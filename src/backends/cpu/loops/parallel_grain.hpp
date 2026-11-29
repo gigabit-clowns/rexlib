@@ -66,5 +66,24 @@ bool should_split_inner_space(
 	std::size_t workers
 ) noexcept;
 
+/**
+ * @brief Get the number of chunks to cut the inner space of a nested loop
+ * into.
+ *
+ * There is at most one chunk per thread and per inner iteration, and no
+ * more chunks than the loop has grains of work, so that no chunk is given
+ * less than a grain.
+ *
+ * @param outer_count The iterations of the outer space.
+ * @param inner_count The iterations of the inner space, for each outer one.
+ * @param workers The number of threads available.
+ * @return std::size_t The number of chunks. Never zero.
+ */
+std::size_t count_inner_chunks(
+	std::size_t outer_count,
+	std::size_t inner_count,
+	std::size_t workers
+) noexcept;
+
 } // namespace cpu
 } // namespace rexlib
