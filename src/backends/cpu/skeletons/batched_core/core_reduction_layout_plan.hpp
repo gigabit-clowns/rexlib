@@ -3,7 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/elementwise/batched_map_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/span.hpp>
@@ -19,27 +19,23 @@ namespace cpu
 {
 
 /**
- * @brief The iteration of an operation that reduces the core of every batch
- * element to statistics, and then maps that core with them.
+ * @brief The layouts a reduction over the core of a batch element walks.
  *
- * The map is a batched_map_plan whose mapped inputs are the inputs carrying
- * the core of the outputs. The reductions fold the core of those same
- * inputs, at each batch element the map plan's batch layout places them
- * at, through the scalar layout and the reduced layout. Every other input
- * is read once per batch element.
+ * The reductions fold the core of the inputs carrying the core of the
+ * outputs, at each batch element the batch layout of a
+ * batched_core_layout_plan places them at, through the scalar layout and
+ * the reduced layout.
  */
-class batch_reduce_map_plan
+class core_reduction_layout_plan
 {
 public:
 	/**
-	 * @brief Plan the reductions over the core of a map.
+	 * @brief Plan the reductions over the core of a batch plan.
 	 *
 	 * @tparam ReductionIndexing The index operands added to the reduced
 	 * layout: no_index_tag, linear_index_tag or multidimensional_index_tag,
 	 * over the core axes in ascending order.
-	 * @param map_plan The map, whose mapped inputs are core_inputs.
-	 * @param input_descriptors Descriptors of the inputs the map plan was
-	 * made from.
+	 * @param plan The batch plan, whose core inputs are @p core_inputs.
 	 * @param core_inputs The inputs carrying the core of the outputs,
 	 * ascending. At least one.
 	 * @param statistic_count The number of statistics each reduction
@@ -47,33 +43,27 @@ public:
 	 * @param reduction_indexing Selects the index operands of the reduced
 	 * layout.
 	 * @throws std::invalid_argument When no input carries the core of the
-	 * outputs, or when one of them does not broadcast to the frame of the
-	 * map plan.
+	 * outputs.
 	 */
 	template <typename ReductionIndexing>
-	batch_reduce_map_plan(
-		batched_map_plan map_plan,
-		span<const operand_descriptor> input_descriptors,
+	core_reduction_layout_plan(
+		const batched_core_layout_plan &plan,
 		span<const std::size_t> core_inputs,
 		std::size_t statistic_count,
 		ReductionIndexing reduction_indexing
 	);
 
-	batch_reduce_map_plan(const batch_reduce_map_plan &other) = delete;
-	batch_reduce_map_plan(batch_reduce_map_plan &&other) noexcept = default;
-	~batch_reduce_map_plan() = default;
+	core_reduction_layout_plan(
+		const core_reduction_layout_plan &other
+	) = delete;
+	core_reduction_layout_plan(core_reduction_layout_plan &&other) noexcept =
+		default;
+	~core_reduction_layout_plan() = default;
 
-	batch_reduce_map_plan&
-	operator=(const batch_reduce_map_plan &other) = delete;
-	batch_reduce_map_plan&
-	operator=(batch_reduce_map_plan &&other) noexcept = default;
-
-	/**
-	 * @brief Get the plan of the map.
-	 *
-	 * @return const batched_map_plan& The map plan.
-	 */
-	const batched_map_plan& get_map_plan() const noexcept;
+	core_reduction_layout_plan&
+	operator=(const core_reduction_layout_plan &other) = delete;
+	core_reduction_layout_plan&
+	operator=(core_reduction_layout_plan &&other) noexcept = default;
 
 	/**
 	 * @brief Get the layout of rank 0 a reduction writes its statistics
@@ -97,7 +87,6 @@ public:
 	const joint_layout& get_reduced_layout() const noexcept;
 
 private:
-	batched_map_plan m_map_plan;
 	joint_layout m_scalar_layout;
 	joint_layout m_reduced_layout;
 };

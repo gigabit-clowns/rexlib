@@ -5,10 +5,14 @@
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/libraries/eigen/gemm/eigen_gemm.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
+
+#include <algorithm>
+#include <cstddef>
 
 namespace rexlib
 {
@@ -45,12 +49,35 @@ public:
 			classify_core_layout(left_core),
 			classify_core_layout(right_core)
 		))
+		, m_cost(
+			std::max<std::size_t>(
+				right_core.get_extent(0) * right_core.get_extent(1),
+				1
+			)
+		)
 	{
 	}
 
-	void operator()(T *out, const T *left, const T *right) const noexcept
+	void operator()(
+		const batched_core_layout_plan& /*plan*/,
+		const loop_schedule& /*inner*/,
+		T *out,
+		const T *left,
+		const T *right
+	) const noexcept
 	{
 		m_gemm(out, left, right, m_out_core, m_left_core, m_right_core);
+	}
+
+	// The multiplications of one product.
+	std::size_t get_element_cost() const noexcept
+	{
+		return m_cost;
+	}
+
+	std::size_t get_inner_count() const noexcept
+	{
+		return 0;
 	}
 
 private:
@@ -58,6 +85,7 @@ private:
 	operand_core m_left_core;
 	operand_core m_right_core;
 	gemm_fn<T> m_gemm;
+	std::size_t m_cost;
 };
 
 struct vecmat_kernel_factory
@@ -71,9 +99,9 @@ struct vecmat_kernel_factory
 	) const
 	{
 		return vecmat_core_kernel<Out>(
-			plan.get_output_core(),
-			plan.get_left_core(),
-			plan.get_right_core()
+			plan.get_output_core(0),
+			plan.get_input_core(0),
+			plan.get_input_core(1)
 		);
 	}
 };

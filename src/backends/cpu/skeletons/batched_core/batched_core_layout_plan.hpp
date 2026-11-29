@@ -2,124 +2,206 @@
 
 #pragma once
 
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <rexlib/core/layout/core_frame.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
-#include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/operation/shape_rule/core_dimensions_descriptor.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
+#include <type_traits>
+#include <vector>
 
 namespace rexlib
 {
+
+class operand_descriptor;
+
 namespace cpu
 {
 
 /**
- * @brief Splits a matmul/matvec/vecmat/cross operand into a batch and a
- * core.
+ * @brief The index a batch loop over a batched_core_layout_plan is handed
+ * for an index within the core: the batch part of the counter for a linear
+ * one, and none otherwise.
  *
- * Every one of these operations walks broadcastable "batch" axes plus a
- * small, fixed number of "core" axes per operand that a single kernel call
- * consumes whole (two for a matrix operand, one for a vector operand or for
- * cross's named axis). This class performs that split once, up front, so the
- * program builder only has to drive an ordinary elementwise-shaped loop over
- * the batch and hand the core, raw, to the kernel.
+ * @tparam CoreIndexing The index within the core.
+ */
+template <typename CoreIndexing>
+using batch_indexing_of = typename std::conditional<
+	std::is_same<CoreIndexing, linear_index_tag>::value,
+	linear_index_tag,
+	no_index_tag
+>::type;
+
+/**
+ * @brief The iteration of an operation over its batch elements, and the
+ * core of every operand at each of them.
  *
- * @see run_elementwise_loop
- * @see operand_core
+ * The frame is that of the outputs: its core axes are the core of the
+ * outputs, and the batch axes are the rest. The batch layout visits every
+ * batch element once. The operand offsets belong to the batch layout alone:
+ * a core starts at the pointer the batch layout places.
+ *
+ * An input either carries the core of the outputs or has a core of its own,
+ * its trailing axes, possibly none. The core of an operand is kept as its
+ * extents and strides. The core layout walks the core of the outputs
+ * through the outputs and the inputs carrying it.
+ *
+ * The walk of the core may be handed an index. A linear one is the counter:
+ * the row-major position of an element among the elements of the result
+ * that share the values of every input with a core of its own. It is split
+ * in two operands, one in the batch layout and one in the core layout, whose
+ * offsets add up to it. A multidimensional one is the position of an
+ * element within the core, an operand of the core layout alone.
  */
 class batched_core_layout_plan
 {
 public:
 	/**
-	 * @brief Plan operands whose core axes are their trailing axes.
+	 * @brief Plan the batch loop of an operation.
 	 *
-	 * The output's own extents, minus its trailing @p output_core_rank
-	 * axes, are trusted as the canonical batch shape: the operation signature
-	 * already broadcast and validated it.
-	 * Every operand's remaining batch prefix is then handed to a
-	 * joint_layout_builder, which broadcasts it to that shape.
-	 *
-	 * @param output_descriptors Exactly one output descriptor.
-	 * @param input_descriptors Exactly two input descriptors (left, right).
-	 * @param output_core_rank Number of trailing axes of the output that
-	 * are core.
-	 * @param left_core_rank Number of trailing axes of `left` that are
-	 * core.
-	 * @param right_core_rank Number of trailing axes of `right` that are
-	 * core.
-	 *
-	 * @throws std::invalid_argument If an operand's rank is smaller than
-	 * its declared core rank.
+	 * @tparam CoreIndexing The index within the core: no_index_tag,
+	 * linear_index_tag or multidimensional_index_tag.
+	 * @param frame The axes of the outputs, split into their core and their
+	 * batch axes.
+	 * @param output_descriptors Descriptors of the outputs, each of the
+	 * extents of the frame.
+	 * @param input_descriptors Descriptors of the inputs.
+	 * @param input_cores The core of every input, as the shape rule declares
+	 * it.
+	 * @param core_inputs The inputs carrying the core of the outputs,
+	 * ascending. An empty core marks one broadcast against the batch axes.
+	 * Every other input has a core of its own: as many trailing axes of it
+	 * as its core declares.
+	 * @param core_indexing Selects the index within the core.
+	 * @throws std::invalid_argument When there is no output, when the cores
+	 * do not match the inputs, when an input with a core of its own leads it
+	 * with a run of axes, or when an operand does not broadcast to the
+	 * frame.
 	 */
-	static batched_core_layout_plan for_trailing_core(
-		span<const operand_descriptor> output_descriptors,
-		span<const operand_descriptor> input_descriptors,
-		std::size_t output_core_rank,
-		std::size_t left_core_rank,
-		std::size_t right_core_rank
-	);
-
-	/**
-	 * @brief Plan operands sharing one named core axis (cross).
-	 *
-	 * Every operand's full layout is broadcast to the output's full
-	 * extents first (an ordinary elementwise-style broadcast, since the
-	 * named axis is a broadcast axis pinned to a fixed extent, not an
-	 * asymmetric contraction), and the axis at @p core_axis is then pulled
-	 * out of the broadcast result as the core.
-	 *
-	 * @param core_axis Index into the canonical (post-broadcast) rank,
-	 * the same index for every operand.
-	 */
-	static batched_core_layout_plan for_named_axis(
-		span<const operand_descriptor> output_descriptors,
-		span<const operand_descriptor> input_descriptors,
-		std::size_t core_axis
-	);
-
+	template <typename CoreIndexing>
 	batched_core_layout_plan(
-		joint_layout batch_layout,
-		const operand_core &output_core,
-		const operand_core &left_core,
-		const operand_core &right_core
-	) noexcept;
+		core_frame frame,
+		span<const operand_descriptor> output_descriptors,
+		span<const operand_descriptor> input_descriptors,
+		span<const core_dimensions_descriptor> input_cores,
+		span<const std::size_t> core_inputs,
+		CoreIndexing core_indexing
+	);
+	batched_core_layout_plan(const batched_core_layout_plan &other) = delete;
+	batched_core_layout_plan(batched_core_layout_plan &&other) noexcept =
+		default;
+	~batched_core_layout_plan() = default;
+
+	batched_core_layout_plan&
+	operator=(const batched_core_layout_plan &other) = delete;
+	batched_core_layout_plan&
+	operator=(batched_core_layout_plan &&other) noexcept = default;
 
 	/**
-	 * @brief The batch iteration layout.
+	 * @brief Get the core axes and the batch axes of the result.
 	 *
-	 * Operands in order: output, left, right.
+	 * @return const core_frame& The frame.
+	 */
+	const core_frame& get_frame() const noexcept;
+
+	/**
+	 * @brief Get the layout over the batch axes.
+	 *
+	 * Its operands are the outputs, in order, followed by the inputs, in
+	 * order, followed by the batch part of the counter when there is one.
 	 *
 	 * @return const joint_layout& The batch layout.
 	 */
 	const joint_layout& get_batch_layout() const noexcept;
 
-	const operand_core& get_output_core() const noexcept;
-	const operand_core& get_left_core() const noexcept;
-	const operand_core& get_right_core() const noexcept;
+	/**
+	 * @brief Get the layout that walks the core of the outputs.
+	 *
+	 * Its operands are the outputs, in order, followed by the inputs
+	 * carrying the core of the outputs, in order, followed by the core part
+	 * of the counter or the index operands of the core when there are any.
+	 *
+	 * @return const joint_layout& The core layout.
+	 */
+	const joint_layout& get_core_layout() const noexcept;
 
 	/**
-	 * @brief The arithmetic one batch element costs.
+	 * @brief Get the number of batch elements.
 	 *
-	 * Multiplications, which is the term that decides: a matrix product costs
-	 * the product of the left operand's extents by the width of the right
-	 * one, and a vector operand contributes nothing to that width because it
-	 * has none.
-	 *
-	 * It is only ever divided into a grain, so an order of magnitude is all
-	 * it has to be right by. It lives here rather than on the builder because
-	 * cross builds its functor by hand and has to arrive at the same number.
-	 *
-	 * @return std::size_t The cost, in elementwise operations. Never zero.
+	 * @return std::size_t The product of the batch extents.
 	 */
-	std::size_t get_core_cost() const noexcept;
+	std::size_t get_batch_count() const noexcept;
+
+	/**
+	 * @brief Get the number of elements in the core of the outputs.
+	 *
+	 * @return std::size_t The product of the core extents.
+	 */
+	std::size_t get_core_count() const noexcept;
+
+	/**
+	 * @brief Get the strides of an output along the core axes.
+	 *
+	 * @param output The index of the output.
+	 * @return span<const std::ptrdiff_t> One stride per core axis of the
+	 * frame, ascending.
+	 */
+	span<const std::ptrdiff_t> get_output_core_strides(
+		std::size_t output
+	) const noexcept;
+
+	/**
+	 * @brief Get the extents of the core of an input.
+	 *
+	 * @param input The index of the input.
+	 * @return span<const std::size_t> The extents of the core axes of the
+	 * frame for an input carrying the core of the outputs, and of its own
+	 * core otherwise.
+	 */
+	span<const std::size_t> get_input_core_extents(
+		std::size_t input
+	) const noexcept;
+
+	/**
+	 * @brief Get the strides of an input along its core.
+	 *
+	 * @param input The index of the input.
+	 * @return span<const std::ptrdiff_t> One stride per axis of its core.
+	 */
+	span<const std::ptrdiff_t> get_input_core_strides(
+		std::size_t input
+	) const noexcept;
+
+	/**
+	 * @brief Get the core of an output.
+	 *
+	 * @param output The index of the output. Its core has at most three
+	 * axes.
+	 * @return operand_core Its core.
+	 */
+	operand_core get_output_core(std::size_t output) const noexcept;
+
+	/**
+	 * @brief Get the core of an input.
+	 *
+	 * @param input The index of the input. Its core has at most three axes.
+	 * @return operand_core Its core.
+	 */
+	operand_core get_input_core(std::size_t input) const noexcept;
 
 private:
+	core_frame m_frame;
 	joint_layout m_batch_layout;
-	operand_core m_output_core;
-	operand_core m_left_core;
-	operand_core m_right_core;
+	joint_layout m_core_layout;
+	std::vector<std::vector<std::ptrdiff_t>> m_output_core_strides;
+	std::vector<std::vector<std::size_t>> m_input_core_extents;
+	std::vector<std::vector<std::ptrdiff_t>> m_input_core_strides;
+	std::size_t m_batch_count;
+	std::size_t m_core_count;
 };
 
 } // namespace cpu

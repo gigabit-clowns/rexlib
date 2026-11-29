@@ -65,8 +65,7 @@ src/backends/cpu/
   hardware/
   dispatch/
   loops/          strides/  indices/  layouts/
-  skeletons/      elementwise/  reduction/  batch_reduce_map/
-                  batched_core/  fourier/  roll/
+  skeletons/      elementwise/  reduction/  batched_core/  fourier/  roll/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
                   creation/  floating_point/  fourier/  linalg/  logical/
@@ -135,8 +134,11 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
   registers a skeleton's builder, instantiated with its kernel factory,
   through `REXLIB_REGISTER_CPU_PROGRAM_BUILDER`. A skeleton takes run
   kernels; a kernel that computes one element takes part wrapped in
-  `elementwise_element_adaptor` or `reduction_element_adaptor`. Its kernels,
-  weights and helpers go beside it, in a directory of its own.
+  `elementwise_element_adaptor` or `reduction_element_adaptor`. The kernel
+  of `batched_core/` computes one batch element from the cores placed
+  there; one that maps the core, or reduces it and then maps it, takes part
+  wrapped in `core_map_kernel_factory` or `core_reduce_map_kernel_factory`.
+  Its kernels, weights and helpers go beside it, in a directory of its own.
 - **A skeleton.** A directory under `skeletons/`, or `em/skeletons/`, holding
   its program builder and everything its iteration needs. The builder
   derives from `rule_program_builder` over `cpu_program_builder`, provides
@@ -156,8 +158,8 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 What does not depend on the backend lives in core, where a plugin reaches
 it: `rule_program_builder` and `make_output_core_frame` in `core/dispatch/`,
 `rule_type_dispatch` in `core/operation/type_rule/`, `core_input_indices`
-and `own_core_input_indices` in `core/operation/shape_rule/`, `core_frame`
-in `core/layout/` and `make_index_array` in `core/meta/`.
+in `core/operation/shape_rule/`, `core_frame` in `core/layout/` and
+`make_index_array` in `core/meta/`.
 
 `random/` must draw the same bits on every backend (see
 [random numbers](random-numbers.md)). It, `default_kernel_factory` and the

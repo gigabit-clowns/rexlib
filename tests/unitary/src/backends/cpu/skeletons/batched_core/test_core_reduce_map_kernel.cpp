@@ -2,7 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/batch_reduce_map/batch_reduce_map_program_builder.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/skeletons/batched_core/core_reduce_map_kernel.hpp>
+
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/skeletons/batched_core/core_reduce_map_kernel_factory.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
@@ -145,6 +150,10 @@ template <std::size_t PassCount>
 class mean_subtraction
 {
 public:
+	using statistics_type = std::array<double, 1>;
+
+	static REXLIB_CONST_CONSTEXPR std::size_t pass_count = PassCount;
+
 	reduction_element_adaptor<mean_kernel> make_reduction(
 		std::size_t pass,
 		const std::array<double, 1> &previous
@@ -168,15 +177,12 @@ public:
 template <std::size_t PassCount>
 struct mean_subtraction_factory
 {
-	static REXLIB_CONST_CONSTEXPR std::size_t statistic_count = 1;
-	static REXLIB_CONST_CONSTEXPR std::size_t pass_count = PassCount;
-
 	template <typename... Outs, typename... Ins>
 	mean_subtraction<PassCount> operator()(
 		const ops::fftshift_operation&,
 		type_list<Outs...>,
 		type_list<Ins...>,
-		const batch_reduce_map_plan&
+		const batched_core_layout_plan&
 	) const
 	{
 		return mean_subtraction<PassCount>();
@@ -184,9 +190,9 @@ struct mean_subtraction_factory
 };
 
 template <std::size_t PassCount>
-using mean_subtraction_builder = batch_reduce_map_program_builder<
+using mean_subtraction_builder = batched_core_program_builder<
 	ops::fftshift_operation,
-	mean_subtraction_factory<PassCount>,
+	core_reduce_map_kernel_factory<mean_subtraction_factory<PassCount>>,
 	float64_only
 >;
 
@@ -277,6 +283,10 @@ private:
 class counter_writer
 {
 public:
+	using statistics_type = std::array<double, 1>;
+
+	static REXLIB_CONST_CONSTEXPR std::size_t pass_count = 1;
+
 	reduction_element_adaptor<index_check_kernel> make_reduction(
 		std::size_t,
 		const std::array<double, 1>&
@@ -304,26 +314,26 @@ public:
 
 struct counter_writer_factory
 {
-	static REXLIB_CONST_CONSTEXPR std::size_t statistic_count = 1;
-	static REXLIB_CONST_CONSTEXPR std::size_t pass_count = 1;
-
 	template <typename... Outs, typename... Ins>
 	counter_writer operator()(
 		const em::standardize_background_operation&,
 		type_list<Outs...>,
 		type_list<Ins...>,
-		const batch_reduce_map_plan&
+		const batched_core_layout_plan&
 	) const
 	{
 		return counter_writer();
 	}
 };
 
-using counter_writer_builder = batch_reduce_map_program_builder<
+using counter_writer_builder = batched_core_program_builder<
 	em::standardize_background_operation,
-	counter_writer_factory,
+	core_reduce_map_kernel_factory<
+		counter_writer_factory,
+		multidimensional_index_tag,
+		linear_index_tag
+	>,
 	float64_only,
-	multidimensional_index_tag,
 	linear_index_tag
 >;
 
@@ -446,9 +456,9 @@ std::vector<double> make_ramp(std::size_t count)
 } // anonymous namespace
 
 TEST_CASE(
-	"batch_reduce_map_program_builder should map every image with the "
+	"core_reduce_map_kernel should map every image with the "
 	"statistics of its own core",
-	"[batch_reduce_map_program_builder]"
+	"[core_reduce_map_kernel]"
 )
 {
 	// Two images of 2 x 2 along axes 0 and 2, batched along axis 1: image 0
@@ -464,9 +474,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batch_reduce_map_program_builder should hand every reduction the "
+	"core_reduce_map_kernel should hand every reduction the "
 	"statistics of the one before",
-	"[batch_reduce_map_program_builder]"
+	"[core_reduce_map_kernel]"
 )
 {
 	// The mean of 0, 0, 0 and 8 is 2, and the mean of what is at or above
@@ -480,9 +490,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batch_reduce_map_program_builder should hand the map the inputs without "
+	"core_reduce_map_kernel should hand the map the inputs without "
 	"core axes and the counter",
-	"[batch_reduce_map_program_builder]"
+	"[core_reduce_map_kernel]"
 )
 {
 	// Three images of 2 x 3, every element being 10 times its row plus its
@@ -548,9 +558,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batch_reduce_map_program_builder should compute what one thread "
+	"core_reduce_map_kernel should compute what one thread "
 	"computes, whether it shares out the images or each image",
-	"[batch_reduce_map_program_builder]"
+	"[core_reduce_map_kernel]"
 )
 {
 	thread_pool pool(3);
@@ -579,9 +589,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batch_reduce_map_program_builder should run a single image without "
+	"core_reduce_map_kernel should run a single image without "
 	"batch axes",
-	"[batch_reduce_map_program_builder]"
+	"[core_reduce_map_kernel]"
 )
 {
 	CHECK(
@@ -591,9 +601,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batch_reduce_map_program_builder should do nothing over an empty batch "
+	"core_reduce_map_kernel should do nothing over an empty batch "
 	"or an empty core",
-	"[batch_reduce_map_program_builder]"
+	"[core_reduce_map_kernel]"
 )
 {
 	CHECK( run_mean_subtraction<1>({ 0, 4 }, { 1 }, {}).empty() );

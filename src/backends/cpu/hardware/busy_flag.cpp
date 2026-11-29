@@ -14,12 +14,12 @@ busy_flag::busy_flag() noexcept
 
 bool busy_flag::try_lock() noexcept
 {
-	return !m_raised.exchange(true, std::memory_order_acquire);
+	return !m_raised.exchange(true);
 }
 
 void busy_flag::unlock() noexcept
 {
-	m_raised.store(false, std::memory_order_release);
+	m_raised.store(false);
 }
 
 } // namespace cpu
