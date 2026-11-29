@@ -3,12 +3,16 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_accumulator_buffers.cpp
 		test_batch_loop.cpp
 		test_claimed_loop.cpp
 		test_elementwise_loop.cpp
+		test_layout_run_walk.cpp
 		test_parallel_grain.cpp
+		test_reduction_accumulators.cpp
 		test_reduction_element_adaptor.cpp
 		test_reduction_loop.cpp
+		test_reduction_loop_runner.cpp
 )
 
 add_subdirectory(indices)

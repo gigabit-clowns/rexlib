@@ -5,6 +5,7 @@
 #include <rexlib/core/platform/assert.hpp>
 
 #include <backends/cpu/hardware/busy_flag.hpp>
+#include <backends/cpu/hardware/chunk_range.hpp>
 #include <core/logger.hpp>
 
 #include <algorithm>
@@ -26,31 +27,6 @@ namespace
 {
 
 const char *const thread_count_environment_variable = "REXLIB_NUM_THREADS";
-
-/**
- * @brief Compute the half-open range of iterations one chunk covers.
- *
- * The first `count % chunk_count` chunks are one iteration longer than the
- * rest, which balances them without ever leaving a chunk empty.
- */
-void compute_chunk_range(
-	std::size_t count,
-	std::size_t chunk_count,
-	std::size_t chunk,
-	std::size_t &begin,
-	std::size_t &end
-) noexcept
-{
-	const auto quotient = count / chunk_count;
-	const auto remainder = count % chunk_count;
-
-	begin = chunk*quotient + std::min(chunk, remainder);
-	end = begin + quotient;
-	if (chunk < remainder)
-	{
-		++end;
-	}
-}
 
 } // anonymous namespace
 

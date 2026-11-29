@@ -4,6 +4,7 @@
 
 #include <backends/cpu/loops/indices/element_index.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
+#include "layout_run_walk.hpp"
 #include "loop_schedule.hpp"
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 
@@ -34,47 +35,18 @@ void run_elementwise_outer_loop_impl(
 	std::index_sequence<Is...>
 )
 {
-	if (begin >= end)
-	{
-		return;
-	}
-
 	joint_cursor ite;
-
-	// seek() answers what iter() answers, the run left in the innermost axis,
-	// so the walk needs to read nothing off the cursor but the offsets. It is
-	// also what keeps the rank zero case from needing a shape of its own:
-	// a layout of no axes holds one position and reports a run of one, where
-	// asking next() for the remainder would answer zero and be
-	// indistinguishable from an exhausted iteration.
-	auto run = layout.seek(ite, begin);
-	if (run == 0)
-	{
-		return;
-	}
-
-	const auto offsets = ite.get_offsets(); // Stable address
-	auto remaining = end - begin;
-	for (;;)
-	{
-		// Never more than the run left in the current vector, so that the
-		// inner loop is always handed one contiguous stretch of one axis, and
-		// never more than the range asks for, so that two walkers splitting
-		// that range visit between them exactly what one walker visits alone.
-		const auto count = std::min(run, remaining);
-		inner_loop(ite, count, std::get<Is>(pointers) + offsets[Is]...);
-
-		remaining -= count;
-		if (remaining == 0)
+	walk_layout_runs(
+		layout,
+		ite,
+		begin,
+		end,
+		[&] (std::size_t, std::size_t count)
 		{
-			// Leaving before the last advance, which would only rewind every
-			// axis of every operand for nobody to read.
-			break;
+			const auto offsets = ite.get_offsets();
+			inner_loop(ite, count, std::get<Is>(pointers) + offsets[Is]...);
 		}
-
-		run = layout.next(ite, count);
-		REXLIB_ASSERT( run > 0 ); // end was past the end of the layout.
-	}
+	);
 }
 
 template <bool...>

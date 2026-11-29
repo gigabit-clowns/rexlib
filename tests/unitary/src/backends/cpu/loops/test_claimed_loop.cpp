@@ -24,13 +24,11 @@ TEST_CASE(
 	std::vector<std::unique_ptr<std::atomic<int>>> visits;
 	for (std::size_t i = 0; i < count; ++i)
 	{
-		visits.push_back(std::unique_ptr<std::atomic<int>>(
-			new std::atomic<int>(0)
-		));
+		visits.push_back(std::make_unique<std::atomic<int>>(0));
 	}
 
 	run_claimed_loop(
-		pool,
+		loop_schedule(pool, 1),
 		count,
 		[&](std::size_t index)
 		{
@@ -52,7 +50,7 @@ TEST_CASE(
 	thread_pool pool(0);
 	std::size_t calls = 0;
 
-	run_claimed_loop(pool, 0, [&](std::size_t) { ++calls; });
+	run_claimed_loop(loop_schedule(pool, 1), 0, [&](std::size_t) { ++calls; });
 
 	CHECK( calls == 0 );
 }
@@ -66,7 +64,7 @@ TEST_CASE(
 
 	CHECK_THROWS_AS(
 		run_claimed_loop(
-			pool,
+			loop_schedule(pool, 1),
 			8,
 			[](std::size_t index)
 			{
@@ -78,4 +76,24 @@ TEST_CASE(
 		),
 		std::runtime_error
 	);
+}
+
+TEST_CASE(
+	"run_claimed_loop should run every iteration for a schedule without a "
+	"pool",
+	"[claimed_loop]"
+)
+{
+	std::vector<int> visits(16, 0);
+
+	run_claimed_loop(
+		loop_schedule(),
+		visits.size(),
+		[&](std::size_t index)
+		{
+			++visits[index];
+		}
+	);
+
+	CHECK( visits == std::vector<int>(16, 1) );
 }
