@@ -2,6 +2,7 @@
 
 #include <rexlib/em/ops/optics/ctf_2d_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
@@ -97,10 +98,12 @@ struct ctf_2d_kernel_factory
 
 } // anonymous namespace
 
-REXLIB_REGISTER_MULTIDIMENSIONAL_INDEXED_ELEMENTWISE_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	ctf_2d,
-	em::ctf_2d_operation,
-	ctf_2d_kernel_factory
+	multidimensional_indexed_elementwise_program_builder<
+		em::ctf_2d_operation,
+		ctf_2d_kernel_factory
+	>
 );
 
 } // namespace cpu
