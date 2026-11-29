@@ -10,11 +10,14 @@ namespace cpu
 {
 
 template <typename Fft, ops::fourier_direction Direction>
+template <typename Op>
 inline
 complex_fourier_transform<Fft, Direction>::complex_fourier_transform(
-	ops::fourier_normalization normalization
-) noexcept
-	: m_normalization(normalization)
+	const Op &operation,
+	const fourier_layout_plan &plan
+)
+	: m_normalization(operation.get_normalization())
+	, m_fft(plan)
 {
 }
 
@@ -42,7 +45,7 @@ void complex_fourier_transform<Fft, Direction>::operator()(
 	}
 	else
 	{
-		Fft::complex_to_complex(
+		m_fft.complex_to_complex(
 			plan,
 			Direction,
 			m_normalization,
@@ -67,7 +70,7 @@ void complex_fourier_transform<Fft, Direction>::operator()(
 
 	if (!plan.get_axes().empty())
 	{
-		Fft::in_place_complex(
+		m_fft.in_place_complex(
 			plan,
 			Direction,
 			m_normalization,

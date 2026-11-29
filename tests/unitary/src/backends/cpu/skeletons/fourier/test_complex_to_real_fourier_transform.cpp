@@ -15,6 +15,7 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
+#include <rexlib/ops/fourier/irfft_operation.hpp>
 
 #include <array>
 #include <cmath>
@@ -63,13 +64,20 @@ TEST_CASE(
 	"[complex_to_real_fourier_transform]"
 )
 {
-	const transform_type transform(ops::fourier_normalization::backward);
 	const std::vector<std::size_t> axes = { 0 };
 	const fourier_layout_plan plan(
 		make_operand_descriptor(4, numerical_type::float64),
 		make_operand_descriptor(3, numerical_type::complex_float64),
 		make_span(axes),
 		fourier_transform_kind::complex_to_real
+	);
+	const transform_type transform(
+		ops::irfft_operation(
+			ops::axis_list{ 0 },
+			4,
+			ops::fourier_normalization::backward
+		),
+		plan
 	);
 	const std::array<complex_type, 3> input = {{
 		complex_type(10.0, 0.0),

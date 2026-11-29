@@ -126,7 +126,7 @@ TEST_CASE(
 		make_span(core_inputs.data(), core_inputs.size()),
 		no_index_tag()
 	);
-	const core_reduce_map_kernel_factory<sum_subtraction_factory> factory;
+	const core_reduce_map_kernel_factory<sum_subtraction_factory> factory{};
 
 	const auto kernel = factory(
 		ops::fftshift_operation(ops::axis_list{ 1 }),

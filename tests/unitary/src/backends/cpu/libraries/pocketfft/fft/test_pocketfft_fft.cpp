@@ -16,6 +16,7 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 using namespace rexlib;
@@ -63,6 +64,22 @@ bool is_close(const complex_type &left, const complex_type &right)
 } // anonymous namespace
 
 TEST_CASE(
+	"pocketfft_fft should support single and double precision, real or "
+	"complex",
+	"[pocketfft_fft]"
+)
+{
+	STATIC_REQUIRE( pocketfft_fft::supports<float32_t>::value );
+	STATIC_REQUIRE( pocketfft_fft::supports<float64_t>::value );
+	STATIC_REQUIRE( pocketfft_fft::supports<std::complex<float32_t>>::value );
+	STATIC_REQUIRE( pocketfft_fft::supports<std::complex<float64_t>>::value );
+
+	STATIC_REQUIRE( !pocketfft_fft::supports<float16_t>::value );
+	STATIC_REQUIRE( !pocketfft_fft::supports<std::complex<float16_t>>::value );
+	STATIC_REQUIRE( !pocketfft_fft::supports<std::int32_t>::value );
+}
+
+TEST_CASE(
 	"pocketfft_fft::complex_to_complex transforms each row along the named "
 	"axis",
 	"[pocketfft_fft]"
@@ -84,7 +101,8 @@ TEST_CASE(
 	}
 	std::array<complex_type, 8> output{};
 
-	pocketfft_fft::complex_to_complex(
+	const pocketfft_fft fft(plan);
+	fft.complex_to_complex(
 		plan,
 		ops::fourier_direction::forward,
 		ops::fourier_normalization::ortho,
@@ -115,7 +133,8 @@ TEST_CASE(
 	);
 	std::array<complex_type, 4> data = ramp_spectrum;
 
-	pocketfft_fft::in_place_complex(
+	const pocketfft_fft fft(plan);
+	fft.in_place_complex(
 		plan,
 		ops::fourier_direction::inverse,
 		ops::fourier_normalization::backward,
@@ -146,7 +165,8 @@ TEST_CASE(
 	const std::array<float64_t, 4> input = {{ 1.0, 2.0, 3.0, 4.0 }};
 	std::array<complex_type, 3> output{};
 
-	pocketfft_fft::real_to_complex(
+	const pocketfft_fft fft(plan);
+	fft.real_to_complex(
 		plan,
 		ops::fourier_direction::forward,
 		ops::fourier_normalization::backward,
@@ -176,7 +196,8 @@ TEST_CASE(
 	std::array<float64_t, 4> output{};
 
 	// The forward normalization leaves the inverse transform unscaled.
-	pocketfft_fft::complex_to_real(
+	const pocketfft_fft fft(plan);
+	fft.complex_to_real(
 		plan,
 		ops::fourier_direction::inverse,
 		ops::fourier_normalization::forward,

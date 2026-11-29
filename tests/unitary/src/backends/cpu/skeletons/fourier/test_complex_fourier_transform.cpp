@@ -14,6 +14,7 @@
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/fourier/fft_operation.hpp>
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
 
 #include <array>
@@ -62,6 +63,11 @@ fourier_layout_plan make_plan(
 	);
 }
 
+ops::fft_operation make_operation(ops::fourier_normalization normalization)
+{
+	return ops::fft_operation(ops::axis_list{ 0 }, normalization);
+}
+
 loop_schedule make_schedule()
 {
 	return loop_schedule(*get_serial_pool(), 1);
@@ -94,8 +100,11 @@ TEST_CASE(
 	"[complex_fourier_transform]"
 )
 {
-	const forward_transform transform(ops::fourier_normalization::backward);
 	const auto plan = make_plan(numerical_type::complex_float64, { 0 });
+	const forward_transform transform(
+		make_operation(ops::fourier_normalization::backward),
+		plan
+	);
 	const std::array<complex_type, 4> input = {{
 		complex_type(1.0, 0.0),
 		complex_type(2.0, 0.0),
@@ -118,8 +127,11 @@ TEST_CASE(
 	"[complex_fourier_transform]"
 )
 {
-	const forward_transform transform(ops::fourier_normalization::backward);
 	const auto plan = make_plan(numerical_type::float64, { 0 });
+	const forward_transform transform(
+		make_operation(ops::fourier_normalization::backward),
+		plan
+	);
 	const std::array<float64_t, 4> input = {{ 1.0, 2.0, 3.0, 4.0 }};
 	std::array<complex_type, 4> output{};
 
@@ -137,8 +149,11 @@ TEST_CASE(
 	"[complex_fourier_transform]"
 )
 {
-	const inverse_transform transform(ops::fourier_normalization::backward);
 	const auto plan = make_plan(numerical_type::complex_float64, { 0 });
+	const inverse_transform transform(
+		make_operation(ops::fourier_normalization::backward),
+		plan
+	);
 	std::array<complex_type, 4> output{};
 
 	transform(plan, output.data(), ramp_spectrum.data(), make_schedule());
@@ -157,11 +172,12 @@ TEST_CASE(
 	"[complex_fourier_transform]"
 )
 {
-	const forward_transform transform(ops::fourier_normalization::forward);
+	const auto operation = make_operation(ops::fourier_normalization::forward);
 
 	SECTION("complex operand")
 	{
 		const auto plan = make_plan(numerical_type::complex_float64, {});
+		const forward_transform transform(operation, plan);
 		std::array<complex_type, 4> output{};
 
 		transform(plan, output.data(), ramp_spectrum.data(), make_schedule());
@@ -172,6 +188,7 @@ TEST_CASE(
 	SECTION("real operand")
 	{
 		const auto plan = make_plan(numerical_type::float64, {});
+		const forward_transform transform(operation, plan);
 		const std::array<float64_t, 4> input = {{ 1.0, 2.0, 3.0, 4.0 }};
 		std::array<complex_type, 4> output{};
 

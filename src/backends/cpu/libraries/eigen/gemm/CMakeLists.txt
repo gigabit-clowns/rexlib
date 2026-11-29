@@ -3,7 +3,6 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		eigen_gemm.cpp
 		eigen_gemm_complex_float32.cpp
 		eigen_gemm_complex_float64.cpp
 		eigen_gemm_float32.cpp

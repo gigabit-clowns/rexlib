@@ -9,5 +9,6 @@ target_sources(
 add_subdirectory(batched_core)
 add_subdirectory(elementwise)
 add_subdirectory(fourier)
+add_subdirectory(matrix_product)
 add_subdirectory(reduction)
 add_subdirectory(roll)

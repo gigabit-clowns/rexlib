@@ -65,7 +65,8 @@ src/backends/cpu/
   hardware/
   dispatch/
   loops/          strides/  indices/  layouts/
-  skeletons/      elementwise/  reduction/  batched_core/  fourier/  roll/
+  skeletons/      elementwise/  reduction/  batched_core/  fourier/
+                  matrix_product/  roll/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
                   creation/  floating_point/  fourier/  linalg/  logical/
@@ -109,9 +110,10 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 7. Libraries come in two kinds.
    - An algorithm library computes something for the backend: Eigen,
      pocketfft, MKL, pdqsort; cuFFT and cuBLAS on CUDA. It gets an adaptor
-     directory per algorithm under `libraries/`. An adaptor may include a
-     skeleton's plan; a skeleton never includes an adaptor. A skeleton takes
-     the algorithm as a policy, and the program passes the adaptor in.
+     directory per algorithm under `libraries/`. An adaptor may include
+     what a skeleton defines for its policy, such as its plan; a skeleton
+     never includes an adaptor. A skeleton takes the algorithm as a policy,
+     and the program passes the adaptor in.
    - A programming library is a way to write code: Highway; cub on CUDA. Any
      role may use it, as it uses the standard library. A Highway kernel goes
      where the rules above put the kernel. It is a run kernel, handed the
@@ -147,11 +149,14 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 - **A helper.** The home that [where a helper goes](#where-a-helper-goes)
   gives it.
 - **An algorithm library adaptor.** `libraries/<library>/<algorithm>/`,
-  named `<library>_<algorithm>`, with the support predicate of the element
-  types the library computes in. A skeleton that takes the algorithm as a
-  policy, as `skeletons/fourier/` takes `pocketfft_fft`, defines what the
-  policy provides. The library's headers are included only by the adaptor's
-  own sources, never by a header another role includes.
+  a class named `<library>_<algorithm>`. Its nested `supports` predicate
+  says which element types the library computes in. A skeleton that takes
+  the algorithm as a policy, as `skeletons/fourier/` takes `pocketfft_fft`
+  and `skeletons/matrix_product/` takes `eigen_gemm`, defines what the
+  policy provides. What the skeleton builds for a program holds by value
+  what the adaptor prepared from the plan, so a library with handles has
+  where to keep them. The library's headers are included only by the
+  adaptor's own sources, never by a header another role includes.
 
 ## Shared between backends
 

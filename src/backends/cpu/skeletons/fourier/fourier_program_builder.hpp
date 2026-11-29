@@ -38,28 +38,23 @@ namespace cpu
  * @tparam Op The operation this builder targets. It must take one operand and
  * produce one, and its parameters must name the transformed axes through
  * get_axes().
- * @tparam Transform The transform to perform. It is built from the scaling
- * convention the operation carries, names which domain each operand lives in
- * through a static get_kind(), and performs the transform when invoked as
- * transform(plan, output, input) with the operand pointers already displaced
- * by their offsets. See @ref complex_fourier_transform,
+ * @tparam Transform The transform to perform. It is built from the
+ * operation and the plan, names which domain each operand lives in through a
+ * static get_kind(), and performs the transform when invoked as
+ * transform(plan, output, input, schedule) with the operand pointers already
+ * displaced by their offsets. Its fft_type names the Fourier transform
+ * algorithm, whose supports predicate says which element types this builder
+ * accepts. See @ref complex_fourier_transform,
  * @ref real_to_complex_fourier_transform and
  * @ref complex_to_real_fourier_transform.
- * @tparam Support Predicate over the element types the type rule resolves
- * its pivots to. It says which combinations this backend can execute, and
- * accepts every one by default.
  */
-template <
-	typename Op,
-	typename Transform,
-	template <typename...> class Support = rule_always_supported
->
+template <typename Op, typename Transform>
 class fourier_program_builder final
 	: public rule_program_builder<
-		fourier_program_builder<Op, Transform, Support>,
+		fourier_program_builder<Op, Transform>,
 		cpu_program_builder,
 		Op,
-		Support
+		Transform::fft_type::template supports
 	>
 {
 public:
@@ -120,7 +115,7 @@ private:
 	 * @brief Build the functor running the transform.
 	 *
 	 * There is no kernel factory: the transform is the functor's payload,
-	 * and is built from the operation's own normalization.
+	 * and is built from the operation and the plan.
 	 *
 	 * @tparam Outs Element types of the outputs.
 	 * @tparam Ins Element types of the inputs.
