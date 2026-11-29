@@ -86,7 +86,7 @@ TEST_CASE(
 {
 	// A 3 by 2 matrix times a vector of two elements.
 	const auto plan = make_plan({ 3 }, { 3, 2 }, { 2 });
-	const matrix_vector_product<eigen_gemm> factory;
+	const matrix_vector_product<eigen_gemm> factory{};
 
 	const auto kernel = factory(
 		ops::matvec_operation(),
@@ -116,7 +116,7 @@ TEST_CASE(
 	const auto plan = make_plan(
 		{ 2 }, { 2, 2 }, { 2 }, numerical_type::complex_float32
 	);
-	const matrix_vector_product<eigen_gemm> factory;
+	const matrix_vector_product<eigen_gemm> factory{};
 	const auto kernel = factory(
 		ops::matvec_operation(),
 		type_list<complex_type>(),

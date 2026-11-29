@@ -124,7 +124,7 @@ TEST_CASE(
 		make_span(core_inputs.data(), core_inputs.size()),
 		no_index_tag()
 	);
-	const core_map_kernel_factory<offset_maker_factory> factory;
+	const core_map_kernel_factory<offset_maker_factory> factory{};
 
 	const auto kernel = factory(
 		operation_type({ 1 }, 1, -1, 1),
