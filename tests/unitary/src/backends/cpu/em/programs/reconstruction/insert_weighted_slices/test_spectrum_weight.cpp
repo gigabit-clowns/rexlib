@@ -4,6 +4,8 @@
 
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
 
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -14,7 +16,12 @@ TEST_CASE(
 	"[spectrum_weight]"
 )
 {
-	STATIC_CHECK( spectrum_weight::extra_index == 3 );
+	STATIC_CHECK(
+		std::is_same<
+			spectrum_weight::state_input_indices_type,
+			std::index_sequence<3>
+		>::value
+	);
 	STATIC_CHECK( spectrum_weight::transform_index == 4 );
 	STATIC_CHECK( spectrum_weight::radial_index == 5 );
 }

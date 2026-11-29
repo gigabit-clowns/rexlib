@@ -5,6 +5,7 @@
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
+#include <backends/cpu/numerical/arithmetic.hpp>
 
 namespace rexlib
 {
@@ -19,14 +20,7 @@ struct product_fold
 	template <typename T>
 	T operator()(const T &accumulator, const T &value) const noexcept
 	{
-		return accumulator * value;
-	}
-
-	// Booleans multiply the only way their own type can hold, which is the
-	// same choice the elementwise multiplication makes.
-	bool operator()(bool accumulator, bool value) const noexcept
-	{
-		return accumulator && value;
+		return product_of(accumulator, value);
 	}
 
 	template <typename T>

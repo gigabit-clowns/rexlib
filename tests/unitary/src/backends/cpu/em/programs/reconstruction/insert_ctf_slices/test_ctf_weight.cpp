@@ -5,6 +5,8 @@
 
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -17,7 +19,12 @@ TEST_CASE(
 )
 {
 	STATIC_CHECK( ctf_weight::transform_index == 3 );
-	STATIC_CHECK( ctf_weight::extra_index == 4 );
+	STATIC_CHECK(
+		std::is_same<
+			ctf_weight::state_input_indices_type,
+			std::index_sequence<4>
+		>::value
+	);
 	STATIC_CHECK( ctf_weight::radial_index == 5 );
 }
 

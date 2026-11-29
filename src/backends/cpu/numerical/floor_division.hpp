@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include <cmath>
 #include <type_traits>
 
 namespace rexlib
@@ -29,35 +28,18 @@ typename std::enable_if<
 	std::is_integral<T>::value && std::is_unsigned<T>::value,
 	T
 >::type
-floor_div(T x, T y)
-{
-	return static_cast<T>(x / y);
-}
+floor_div(T x, T y);
 
 template <typename T>
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_signed<T>::value,
 	T
 >::type
-floor_div(T x, T y)
-{
-	const auto quotient = static_cast<T>(x / y);
-	const auto remainder = static_cast<T>(x % y);
-
-	// The truncated quotient is one too large exactly when the division
-	// was inexact and the operands disagree in sign.
-	return (remainder != T(0) && (x < T(0)) != (y < T(0)))
-		? static_cast<T>(quotient - T(1))
-		: quotient;
-}
+floor_div(T x, T y);
 
 template <typename T>
 typename std::enable_if<!std::is_integral<T>::value, T>::type
-floor_div(T x, T y)
-{
-	using std::floor;
-	return floor(x / y);
-}
+floor_div(T x, T y);
 
 /**
  * @brief Give a remainder the sign of the divisor.
@@ -68,12 +50,7 @@ floor_div(T x, T y)
  * @return T The corrected remainder.
  */
 template <typename T>
-T to_divisor_sign(T remainder, T divisor)
-{
-	return (remainder != T(0) && (remainder < T(0)) != (divisor < T(0)))
-		? static_cast<T>(remainder + divisor)
-		: remainder;
-}
+T to_divisor_sign(T remainder, T divisor);
 
 /**
  * @brief Remainder of a division that rounds towards negative infinity.
@@ -92,28 +69,20 @@ typename std::enable_if<
 	std::is_integral<T>::value && std::is_unsigned<T>::value,
 	T
 >::type
-floor_mod(T x, T y)
-{
-	return static_cast<T>(x % y);
-}
+floor_mod(T x, T y);
 
 template <typename T>
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_signed<T>::value,
 	T
 >::type
-floor_mod(T x, T y)
-{
-	return to_divisor_sign(static_cast<T>(x % y), y);
-}
+floor_mod(T x, T y);
 
 template <typename T>
 typename std::enable_if<!std::is_integral<T>::value, T>::type
-floor_mod(T x, T y)
-{
-	using std::fmod;
-	return to_divisor_sign(fmod(x, y), y);
-}
+floor_mod(T x, T y);
 
 } // namespace cpu
 } // namespace rexlib
+
+#include "floor_division.inl"

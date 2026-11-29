@@ -10,6 +10,7 @@
 #include <rexlib/em/ops/reconstruction/insert_ctf_slices_operation.hpp>
 
 #include <cstddef>
+#include <utility>
 
 namespace rexlib
 {
@@ -20,7 +21,7 @@ namespace cpu
  * @brief The sample weights of insert_ctf_slices: the CTF c(k) for the
  * numerator and c(k)^2 for the denominator.
  *
- * @see unit_weight
+ * @see slice_insertion_functor
  * @see em::insert_ctf_slices_operation
  */
 class ctf_weight
@@ -99,9 +100,10 @@ public:
 	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 5;
 
 	/**
-	 * @brief Index of the CTF parameters among the inputs.
+	 * @brief Indices of the inputs the state of a slice reads: the CTF
+	 * parameters.
 	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t extra_index = 4;
+	using state_input_indices_type = std::index_sequence<4>;
 
 	/**
 	 * @brief Get the parameters of an operation.

@@ -15,7 +15,7 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, truthiness, division rounding, the ordering of unordered values. Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, truthiness, the arithmetic of booleans, the sign, integer powers, division and half rounding, the ordering of unordered values. Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
@@ -44,7 +44,9 @@ them. It has exactly one of five homes:
    directory, as `centred_ball` defines the background of
    `standardize_background`.
 5. It belongs to one iteration (its plan, tuning, tiling, culling geometry,
-   chunks, row views or phase conventions): that skeleton's directory.
+   chunks, row views or phase conventions), or it is written in the kernel
+   vocabulary of one skeleton, as `sum_fold` is a fold of the reduction
+   skeleton: that skeleton's directory.
 
 A helper that fits none of them is a design question, not a new directory.
 When a second operation needs a helper that sits in a program or a skeleton,

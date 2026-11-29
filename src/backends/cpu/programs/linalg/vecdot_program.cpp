@@ -4,6 +4,7 @@
 
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/numerical/arithmetic.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
@@ -20,30 +21,10 @@ namespace
 {
 
 /**
- * @brief The contribution one pair of elements makes to the contraction.
- *
- * The first operand is conjugated, which is what makes a vector contracted
- * with itself its squared magnitude rather than a complex number, and is
- * what the array API and NumPy's vecdot both do. For real operands the
- * conjugation is the identity, so this is a plain product everywhere else.
- */
-template <typename T>
-T contract(const T &left, const T &right) noexcept
-{
-	return left * right;
-}
-
-template <typename T>
-std::complex<T> contract(
-	const std::complex<T> &left,
-	const std::complex<T> &right
-) noexcept
-{
-	return std::conj(left) * right;
-}
-
-/**
  * @brief Sum the products of two operands along the contracted axis.
+ *
+ * The first operand is conjugated, as the array API's vecdot does, so a
+ * vector contracted with itself gives its squared magnitude.
  *
  * The only reduction taking two inputs, which is why it spells its members
  * out rather than using the fold adaptor: what enters the accumulator is
@@ -68,7 +49,7 @@ struct vecdot_kernel
 		const T *right
 	) const noexcept
 	{
-		accumulator = contract(load(left), load(right));
+		accumulator = conjugated_product_of(load(left), load(right));
 	}
 
 	template <typename Accumulator, typename T>
@@ -78,7 +59,7 @@ struct vecdot_kernel
 		const T *right
 	) const noexcept
 	{
-		accumulator += contract(load(left), load(right));
+		accumulator += conjugated_product_of(load(left), load(right));
 	}
 
 	template <typename Accumulator>

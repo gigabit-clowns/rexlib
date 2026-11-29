@@ -14,6 +14,7 @@
 #include <complex>
 #include <cstddef>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace rexlib
@@ -30,8 +31,39 @@ namespace cpu
  * accumulator, unless the output is the accumulator itself, and receives
  * every slice.
  *
+ * A sample weight policy provides:
+ * @code
+ * // The parameters the operation carries, and how to read them.
+ * class parameters_type;
+ * static parameters_type make_parameters(const Op &operation);
+ *
+ * // The positions, among the inputs, of the transforms and of the radial
+ * // weights, and of the inputs the state of a slice reads.
+ * static const std::size_t transform_index;
+ * static const std::size_t radial_index;
+ * using state_input_indices_type = std::index_sequence<...>;
+ *
+ * // The state of one slice, built from the parameters, the extent of a
+ * // slice, a pointer to each state input placed at the slice and then the
+ * // operand_core of each state input.
+ * template <typename T> class slice_state;
+ *
+ * // Fill the weights of a run of samples of one row of a slice.
+ * template <typename T>
+ * static void fill(
+ *     const slice_state<T> &state,
+ *     std::ptrdiff_t stored_row,
+ *     double k_y,
+ *     std::ptrdiff_t k_begin,
+ *     std::size_t count,
+ *     T *numerator_weights,
+ *     T *denominator_weights
+ * ) noexcept;
+ * @endcode
+ *
  * @tparam T The real type of the accumulators.
- * @tparam SampleWeight The weights of a sample in the accumulators.
+ * @tparam SampleWeight The sample weight policy: the weights of a sample in
+ * the accumulators.
  */
 template <typename T, typename SampleWeight>
 class slice_insertion_functor
@@ -97,6 +129,14 @@ private:
 		std::vector<slice_state_type> &states,
 		std::vector<complex_type> &phases,
 		thread_pool &pool
+	) const;
+
+	template <typename OffsetOf, typename... Ins, std::size_t... Is>
+	slice_state_type make_slice_state(
+		std::size_t extent,
+		const OffsetOf &offset_of,
+		const std::tuple<const Ins*...> &inputs,
+		std::index_sequence<Is...>
 	) const;
 
 	template <typename Window, typename VolumePhase, typename... Ins>

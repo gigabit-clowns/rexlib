@@ -18,8 +18,8 @@ public:
 	/**
 	 * @brief Construct the tuning the programs use.
 	 *
-	 * A tile takes up to 1 MiB of the accumulators, and there are at least 8
-	 * tiles per thread.
+	 * The tile byte budget and the tiles per thread are the ones
+	 * `config.hpp` states.
 	 */
 	slice_insertion_tuning() noexcept;
 

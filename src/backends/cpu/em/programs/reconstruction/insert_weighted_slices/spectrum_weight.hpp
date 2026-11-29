@@ -8,6 +8,7 @@
 #include <rexlib/em/ops/reconstruction/insert_weighted_slices_operation.hpp>
 
 #include <cstddef>
+#include <utility>
 
 namespace rexlib
 {
@@ -18,7 +19,7 @@ namespace cpu
  * @brief The sample weights of insert_weighted_slices: 1 for the numerator
  * and the weight of the frequency for the denominator.
  *
- * @see unit_weight
+ * @see slice_insertion_functor
  * @see em::insert_weighted_slices_operation
  */
 class spectrum_weight
@@ -86,9 +87,9 @@ public:
 	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 5;
 
 	/**
-	 * @brief Index of the weights among the inputs.
+	 * @brief Indices of the inputs the state of a slice reads: the weights.
 	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t extra_index = 3;
+	using state_input_indices_type = std::index_sequence<3>;
 
 	/**
 	 * @brief Get the parameters of an operation.

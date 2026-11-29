@@ -4,6 +4,7 @@
 
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/numerical/arithmetic.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 namespace rexlib
@@ -19,12 +20,7 @@ struct subtract_kernel
 	template <typename T>
 	void operator()(T *result, const T *x, const T *y) const noexcept
 	{
-		store(result, load(x) - load(y));
-	}
-
-	void operator()(bool *result, const bool *x, const bool *y) const noexcept
-	{
-		store(result, load(x) != load(y)); // xor
+		store(result, difference_of(load(x), load(y)));
 	}
 };
 

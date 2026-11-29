@@ -7,6 +7,7 @@
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
+#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 #include <cstddef>
@@ -18,21 +19,6 @@ namespace cpu
 
 namespace
 {
-
-struct sum_fold
-{
-	template <typename T>
-	T operator()(const T &accumulator, const T &value) const noexcept
-	{
-		return accumulator + value;
-	}
-
-	template <typename T>
-	static T identity() noexcept
-	{
-		return T(0);
-	}
-};
 
 /**
  * @brief Total the elements, then divide by how many there were.
