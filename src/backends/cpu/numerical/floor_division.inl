@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "floor_division.hpp"
+
+#include <cmath>
+
+namespace rexlib
+{
+namespace cpu
+{
+
+template <typename T>
+inline
+typename std::enable_if<
+	std::is_integral<T>::value && std::is_unsigned<T>::value,
+	T
+>::type
+floor_div(T x, T y)
+{
+	return static_cast<T>(x / y);
+}
+
+template <typename T>
+inline
+typename std::enable_if<
+	std::is_integral<T>::value && std::is_signed<T>::value,
+	T
+>::type
+floor_div(T x, T y)
+{
+	const auto quotient = static_cast<T>(x / y);
+	const auto remainder = static_cast<T>(x % y);
+
+	// The truncated quotient is one too large exactly when the division
+	// was inexact and the operands disagree in sign.
+	return (remainder != T(0) && (x < T(0)) != (y < T(0)))
+		? static_cast<T>(quotient - T(1))
+		: quotient;
+}
+
+template <typename T>
+inline
+typename std::enable_if<!std::is_integral<T>::value, T>::type
+floor_div(T x, T y)
+{
+	using std::floor;
+	return floor(x / y);
+}
+
+template <typename T>
+inline
+T to_divisor_sign(T remainder, T divisor)
+{
+	return (remainder != T(0) && (remainder < T(0)) != (divisor < T(0)))
+		? static_cast<T>(remainder + divisor)
+		: remainder;
+}
+
+template <typename T>
+inline
+typename std::enable_if<
+	std::is_integral<T>::value && std::is_unsigned<T>::value,
+	T
+>::type
+floor_mod(T x, T y)
+{
+	return static_cast<T>(x % y);
+}
+
+template <typename T>
+inline
+typename std::enable_if<
+	std::is_integral<T>::value && std::is_signed<T>::value,
+	T
+>::type
+floor_mod(T x, T y)
+{
+	return to_divisor_sign(static_cast<T>(x % y), y);
+}
+
+template <typename T>
+inline
+typename std::enable_if<!std::is_integral<T>::value, T>::type
+floor_mod(T x, T y)
+{
+	using std::fmod;
+	return to_divisor_sign(fmod(x, y), y);
+}
+
+} // namespace cpu
+} // namespace rexlib

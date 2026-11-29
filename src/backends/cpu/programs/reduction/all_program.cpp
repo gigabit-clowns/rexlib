@@ -4,8 +4,8 @@
 
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/skeletons/reduction/boolean_lift.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/numerical/boolean_cast.hpp>
 
 namespace rexlib
 {
@@ -27,18 +27,6 @@ struct conjunction_fold
 	static T identity() noexcept
 	{
 		return true;
-	}
-};
-
-/**
- * @brief Each element enters as the answer to whether it is set.
- */
-struct boolean_lift
-{
-	template <typename Accumulator, typename T>
-	static Accumulator apply(const T &value) noexcept
-	{
-		return boolean_cast(value);
 	}
 };
 

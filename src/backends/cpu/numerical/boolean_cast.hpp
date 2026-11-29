@@ -21,10 +21,9 @@ namespace cpu
  * @return bool Whether the element is true.
  */
 template <typename T>
-bool boolean_cast(const T &value) noexcept
-{
-	return value != T(0);
-}
+bool boolean_cast(const T &value) noexcept;
 
 } // namespace cpu
 } // namespace rexlib
+
+#include "boolean_cast.inl"

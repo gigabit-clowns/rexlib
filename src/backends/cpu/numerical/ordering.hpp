@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include <cmath>
 #include <type_traits>
 
 namespace rexlib
@@ -28,37 +27,14 @@ namespace cpu
  * @return T The larger, or whichever is not a number.
  */
 template <typename T>
-inline
 typename std::enable_if<!std::is_floating_point<T>::value, T>::type
-maximum_of(T x, T y) noexcept
-{
-	return x < y ? y : x;
-}
+maximum_of(T x, T y) noexcept;
 
 template <typename T>
-inline
 typename std::enable_if<std::is_floating_point<T>::value, T>::type
-maximum_of(T x, T y) noexcept
-{
-	using std::isnan;
+maximum_of(T x, T y) noexcept;
 
-	if (isnan(x))
-	{
-		return x;
-	}
-	if (isnan(y))
-	{
-		return y;
-	}
-
-	return x < y ? y : x;
-}
-
-inline
-bool maximum_of(bool x, bool y) noexcept
-{
-	return x || y;
-}
+bool maximum_of(bool x, bool y) noexcept;
 
 /**
  * @brief The smaller of two elements, an unordered one winning.
@@ -71,37 +47,14 @@ bool maximum_of(bool x, bool y) noexcept
  * @return T The smaller, or whichever is not a number.
  */
 template <typename T>
-inline
 typename std::enable_if<!std::is_floating_point<T>::value, T>::type
-minimum_of(T x, T y) noexcept
-{
-	return y < x ? y : x;
-}
+minimum_of(T x, T y) noexcept;
 
 template <typename T>
-inline
 typename std::enable_if<std::is_floating_point<T>::value, T>::type
-minimum_of(T x, T y) noexcept
-{
-	using std::isnan;
+minimum_of(T x, T y) noexcept;
 
-	if (isnan(x))
-	{
-		return x;
-	}
-	if (isnan(y))
-	{
-		return y;
-	}
-
-	return y < x ? y : x;
-}
-
-inline
-bool minimum_of(bool x, bool y) noexcept
-{
-	return x && y;
-}
+bool minimum_of(bool x, bool y) noexcept;
 
 /**
  * @brief Whether an element should displace the current largest.
@@ -122,31 +75,12 @@ bool minimum_of(bool x, bool y) noexcept
  * @return bool True if @p x should displace @p y.
  */
 template <typename T>
-inline
 typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
-exceeds(T x, T y) noexcept
-{
-	return y < x;
-}
+exceeds(T x, T y) noexcept;
 
 template <typename T>
-inline
 typename std::enable_if<std::is_floating_point<T>::value, bool>::type
-exceeds(T x, T y) noexcept
-{
-	using std::isnan;
-
-	if (isnan(x))
-	{
-		return !isnan(y);
-	}
-	if (isnan(y))
-	{
-		return false;
-	}
-
-	return y < x;
-}
+exceeds(T x, T y) noexcept;
 
 /**
  * @brief Whether a boolean should displace the current largest.
@@ -158,44 +92,19 @@ exceeds(T x, T y) noexcept
  * @param y The element currently held.
  * @return bool True if @p x is set and @p y is not.
  */
-inline
-bool exceeds(bool x, bool y) noexcept
-{
-	return x && !y;
-}
+bool exceeds(bool x, bool y) noexcept;
 
 template <typename T>
-inline
 typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
-precedes(T x, T y) noexcept
-{
-	return x < y;
-}
+precedes(T x, T y) noexcept;
 
 template <typename T>
-inline
 typename std::enable_if<std::is_floating_point<T>::value, bool>::type
-precedes(T x, T y) noexcept
-{
-	using std::isnan;
+precedes(T x, T y) noexcept;
 
-	if (isnan(x))
-	{
-		return !isnan(y);
-	}
-	if (isnan(y))
-	{
-		return false;
-	}
-
-	return x < y;
-}
-
-inline
-bool precedes(bool x, bool y) noexcept
-{
-	return !x && y;
-}
+bool precedes(bool x, bool y) noexcept;
 
 } // namespace cpu
 } // namespace rexlib
+
+#include "ordering.inl"
