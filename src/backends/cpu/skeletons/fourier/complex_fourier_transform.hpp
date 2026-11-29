@@ -5,6 +5,7 @@
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/skeletons/fourier/fourier_layout_plan.hpp>
 
+#include <rexlib/core/platform/attributes.hpp>
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
 
 #include <complex>
@@ -23,9 +24,9 @@ namespace cpu
  * transform along no axis is the identity, and copies the operand across.
  *
  * @tparam Fft The Fourier transform algorithm, such as @ref pocketfft_fft.
- * It provides static complex_to_complex and in_place_complex members with
- * the signatures pocketfft_fft has, and is never asked to transform along no
- * axis.
+ * It is constructed from the plan, and provides complex_to_complex and
+ * in_place_complex members with the signatures pocketfft_fft has. It is
+ * never asked to transform along no axis.
  * @tparam Direction Which way round to transform.
  */
 template <typename Fft, ops::fourier_direction Direction>
@@ -33,13 +34,23 @@ class complex_fourier_transform
 {
 public:
 	/**
-	 * @brief Construct the transform of a scaling convention.
-	 *
-	 * @param normalization Which of the transform pair carries the scaling.
+	 * @brief The Fourier transform algorithm.
 	 */
-	explicit complex_fourier_transform(
-		ops::fourier_normalization normalization
-	) noexcept;
+	using fft_type = Fft;
+
+	/**
+	 * @brief Construct the transform an operation asks for over a plan.
+	 *
+	 * @tparam Op The operation. It names which of the transform pair
+	 * carries the scaling through get_normalization().
+	 * @param operation The operation.
+	 * @param plan The planned transform. The algorithm prepares for it.
+	 */
+	template <typename Op>
+	complex_fourier_transform(
+		const Op &operation,
+		const fourier_layout_plan &plan
+	);
 
 	/**
 	 * @brief Get the domain each operand lives in.
@@ -85,6 +96,7 @@ public:
 
 private:
 	ops::fourier_normalization m_normalization;
+	REXLIB_NO_UNIQUE_ADDRESS fft_type m_fft;
 };
 
 /**

@@ -78,5 +78,23 @@ operand_core split_trailing_core(
 	return operand_core(core_rank, core_extents, core_strides);
 }
 
+operand_core pad_as_column(const operand_core &vector_core) noexcept
+{
+	return operand_core(
+		2,
+		{{ vector_core.get_extent(0), 1 }},
+		{{ vector_core.get_stride(0), 1 }}
+	);
+}
+
+operand_core pad_as_row(const operand_core &vector_core) noexcept
+{
+	return operand_core(
+		2,
+		{{ 1, vector_core.get_extent(0) }},
+		{{ 1, vector_core.get_stride(0) }}
+	);
+}
+
 } // namespace cpu
 } // namespace rexlib

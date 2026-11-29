@@ -112,3 +112,35 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"pad_as_column should read a vector core as a matrix of one column",
+	"[operand_core]"
+)
+{
+	const operand_core vector_core(1, {{ 5, 0 }}, {{ 2, 0 }});
+
+	const auto padded = pad_as_column(vector_core);
+
+	CHECK( padded.get_rank() == 2 );
+	CHECK( padded.get_extent(0) == 5 );
+	CHECK( padded.get_extent(1) == 1 );
+	CHECK( padded.get_stride(0) == 2 );
+	CHECK( padded.get_stride(1) == 1 );
+}
+
+TEST_CASE(
+	"pad_as_row should read a vector core as a matrix of one row",
+	"[operand_core]"
+)
+{
+	const operand_core vector_core(1, {{ 5, 0 }}, {{ 2, 0 }});
+
+	const auto padded = pad_as_row(vector_core);
+
+	CHECK( padded.get_rank() == 2 );
+	CHECK( padded.get_extent(0) == 1 );
+	CHECK( padded.get_extent(1) == 5 );
+	CHECK( padded.get_stride(0) == 1 );
+	CHECK( padded.get_stride(1) == 2 );
+}

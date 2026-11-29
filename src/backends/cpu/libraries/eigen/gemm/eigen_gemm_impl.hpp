@@ -4,28 +4,27 @@
 
 /**
  * @file
- * @brief Definitions behind eigen_gemm.hpp's resolve_gemm and friends.
+ * @brief The definition of resolve_eigen_gemm.
  *
- * Not for general use: a builder wanting to resolve a gemm includes
- * eigen_gemm.hpp, which declares the three resolve functions without
- * naming Eigen at all. This header carries what defines them, and exists
- * so that the explicit instantiations can be spread across several
- * translation units instead of crowding into one.
+ * Only the eigen_gemm_<type>.cpp translation units include this header.
+ * Everything else includes resolve_eigen_gemm.hpp, which declares the
+ * function without naming Eigen.
  *
- * They have to be spread because one fixed-path element type carries a
- * three level dispatch grid: resolve_gemm alone names 5x5x5 distinct
+ * The explicit instantiations are spread over several translation units
+ * because an element type on the fixed-size grid names 5x5x5 distinct
  * (M, K, N) shapes, each a separate instantiation of Eigen's product
- * expression templates, with resolve_gemv and resolve_vecgemm adding a
- * 5x5 grid apiece. All four such types in one translation unit peaked
- * near ten gigabytes, which is more than a CI runner has; one type per
- * translation unit brings the worst of them under two and a half, and
- * costs nothing at runtime, since either way the grid is walked once per
- * program and collapses to a stored function pointer.
+ * expression templates. All such types in one translation unit peaked near
+ * ten gigabytes, which is more than a CI runner has. A type per translation
+ * unit keeps each under two and a half, and costs nothing at run time: the
+ * grid is walked once per program and collapses to a stored function
+ * pointer.
  *
  * @see REXLIB_INSTANTIATE_EIGEN_GEMM
  */
 
-#include <backends/cpu/libraries/eigen/gemm/eigen_gemm.hpp>
+#include <backends/cpu/libraries/eigen/gemm/dispatch_extent.hpp>
+#include <backends/cpu/libraries/eigen/gemm/resolve_eigen_gemm.hpp>
+#include <backends/cpu/loops/layouts/core_layout_kind.hpp>
 
 #include <Eigen/Dense>
 
@@ -90,10 +89,7 @@ struct eigen_matrix_options<1, 1, RowMajor>
  * The tag mirrors dispatch_extent's visitors: which overload runs is
  * chosen once at compile time by the caller's ConjugateLeft template
  * argument, rather than by a runtime branch that would have to give both
- * branches one common type. vecmat is the only caller that ever asks for
- * the conjugated overload (see resolve_vecgemm), matching how NumPy's
- * vecmat conjugates the vector it treats as a row, the same way vecdot
- * conjugates its own first operand.
+ * branches one common type.
  */
 template <typename Derived>
 inline
@@ -133,8 +129,7 @@ auto maybe_conjugate_left(
  * actual extents when they are literals: nothing here re-checks that.
  *
  * @tparam ConjugateLeft Whether the left operand is conjugated before the
- * product, as vecmat's vector operand is. Defaults to false, leaving
- * matmul's and matvec's callers unaffected.
+ * product. Defaults to false.
  */
 template <
 	int M, int K, int N, bool RowMajor, typename T, bool ConjugateLeft = false
@@ -225,7 +220,7 @@ void gemm_call_strided(
 /**
  * @brief Types worth instantiating the fixed-size dispatch grid for.
  *
- * eigen_scalar_support decides what this backend executes at all; this is
+ * is_eigen_scalar decides what this backend executes at all; this is
  * the separate, narrower question of what is worth the compile time cost of
  * naming small extents as literals individually. Every other supported type
  * still executes correctly and still keeps whichever operands are
@@ -252,24 +247,27 @@ struct eigen_fixed_path_support
 };
 
 /**
- * @brief Whether every one of a batch of operand kinds is row-major
- * contiguous (a vector core is compatible with either major order).
+ * @brief Whether the three operands of a product can be read as contiguous
+ * row-major matrices.
  *
- * What decides between gemm_call_contiguous and gemm_call_strided: only
- * row-major is fast-pathed, since this codebase's layouts default to it,
- * and a column-major operand is still correct, just through the strided
- * path, which halves the size of the dispatch grid below for a case this
- * backend does not expect to be common.
+ * It decides between gemm_call_contiguous and gemm_call_strided. Only
+ * row-major is given the contiguous path, since the layouts of this
+ * codebase default to it. A column-major operand is still multiplied
+ * correctly, through the strided path, which halves the grid below for a
+ * case this backend does not expect to be common.
  */
-inline bool all_row_major_compatible(
-	core_layout_kind a, core_layout_kind b, core_layout_kind c
+inline bool are_row_major_compatible(
+	const operand_core &out_core,
+	const operand_core &left_core,
+	const operand_core &right_core
 ) noexcept
 {
 	return
-		is_row_major_compatible(a) &&
-		is_row_major_compatible(b) &&
-		is_row_major_compatible(c);
+		is_row_major_compatible(classify_core_layout(out_core)) &&
+		is_row_major_compatible(classify_core_layout(left_core)) &&
+		is_row_major_compatible(classify_core_layout(right_core));
 }
+
 
 /**
  * @brief Pick the N instantiation of gemm_call_contiguous for an M and a K
@@ -293,19 +291,21 @@ template <int M, int K, typename T>
 struct select_gemm_n_visitor
 {
 	template <int N>
-	gemm_fn<T> operator()(std::integral_constant<int, N>) const noexcept
+	eigen_gemm_function_type<T> operator()(
+		std::integral_constant<int, N>
+	) const noexcept
 	{
 		return &gemm_call_contiguous<M, K, N, true, T>;
 	}
 
-	gemm_fn<T> operator()(std::size_t) const noexcept
+	eigen_gemm_function_type<T> operator()(std::size_t) const noexcept
 	{
 		return &gemm_call_contiguous<M, K, Eigen::Dynamic, true, T>;
 	}
 };
 
 template <int M, int K, typename T>
-gemm_fn<T> select_gemm_n(std::size_t n) noexcept
+eigen_gemm_function_type<T> select_gemm_n(std::size_t n) noexcept
 {
 	return dispatch_extent(n, select_gemm_n_visitor<M, K, T>{});
 }
@@ -325,12 +325,14 @@ public:
 	}
 
 	template <int K>
-	gemm_fn<T> operator()(std::integral_constant<int, K>) const noexcept
+	eigen_gemm_function_type<T> operator()(
+		std::integral_constant<int, K>
+	) const noexcept
 	{
 		return select_gemm_n<M, K, T>(m_n);
 	}
 
-	gemm_fn<T> operator()(std::size_t) const noexcept
+	eigen_gemm_function_type<T> operator()(std::size_t) const noexcept
 	{
 		return select_gemm_n<M, Eigen::Dynamic, T>(m_n);
 	}
@@ -340,7 +342,10 @@ private:
 };
 
 template <int M, typename T>
-gemm_fn<T> select_gemm_kn(std::size_t k, std::size_t n) noexcept
+eigen_gemm_function_type<T> select_gemm_kn(
+	std::size_t k,
+	std::size_t n
+) noexcept
 {
 	return dispatch_extent(k, select_gemm_kn_visitor<M, T>(n));
 }
@@ -361,12 +366,14 @@ public:
 	}
 
 	template <int M>
-	gemm_fn<T> operator()(std::integral_constant<int, M>) const noexcept
+	eigen_gemm_function_type<T> operator()(
+		std::integral_constant<int, M>
+	) const noexcept
 	{
 		return select_gemm_kn<M, T>(m_k, m_n);
 	}
 
-	gemm_fn<T> operator()(std::size_t) const noexcept
+	eigen_gemm_function_type<T> operator()(std::size_t) const noexcept
 	{
 		return select_gemm_kn<Eigen::Dynamic, T>(m_k, m_n);
 	}
@@ -377,285 +384,151 @@ private:
 };
 
 template <typename T>
-gemm_fn<T> select_gemm_mkn(std::size_t m, std::size_t k, std::size_t n) noexcept
+eigen_gemm_function_type<T> select_gemm_mkn(
+	std::size_t m,
+	std::size_t k,
+	std::size_t n
+) noexcept
 {
 	return dispatch_extent(m, select_gemm_mkn_visitor<T>(k, n));
 }
 
 /**
- * @brief Pick the K instantiation of gemm_call_contiguous for an M already
- * known. N is always one: the right and output operands of a matrix-vector
- * product are vectors.
- *
- * @see select_gemm_n_visitor
+ * @brief Whether conjugating an operand of an element type changes it.
  */
-template <int M, typename T>
-struct select_gemv_k_visitor
+template <typename T>
+struct eigen_conjugation_support
+	: std::false_type
 {
-	template <int K>
-	gemm_fn<T> operator()(std::integral_constant<int, K>) const noexcept
-	{
-		return &gemm_call_contiguous<M, K, 1, true, T>;
-	}
-
-	gemm_fn<T> operator()(std::size_t) const noexcept
-	{
-		return &gemm_call_contiguous<M, Eigen::Dynamic, 1, true, T>;
-	}
 };
 
-template <int M, typename T>
-gemm_fn<T> select_gemv_k(std::size_t k) noexcept
+template <typename T>
+struct eigen_conjugation_support<std::complex<T>>
+	: std::true_type
 {
-	return dispatch_extent(k, select_gemv_k_visitor<M, T>{});
-}
+};
 
 /**
- * @brief Pick the M instantiation of select_gemv_k.
+ * @brief Pick the product of an element type off the fixed-size grid.
  *
- * @see select_gemm_n_visitor
+ * No extent is named as a literal, except the one a vector operand has:
+ * a product whose output is a column, or whose left operand is a row, is
+ * told so, and Eigen multiplies it as a matrix by a vector.
  */
-template <typename T>
-class select_gemv_mk_visitor
-{
-public:
-	explicit select_gemv_mk_visitor(std::size_t k) noexcept
-		: m_k(k)
-	{
-	}
-
-	template <int M>
-	gemm_fn<T> operator()(std::integral_constant<int, M>) const noexcept
-	{
-		return select_gemv_k<M, T>(m_k);
-	}
-
-	gemm_fn<T> operator()(std::size_t) const noexcept
-	{
-		return select_gemv_k<Eigen::Dynamic, T>(m_k);
-	}
-
-private:
-	std::size_t m_k;
-};
-
-template <typename T>
-gemm_fn<T> select_gemv_mk(std::size_t m, std::size_t k) noexcept
-{
-	return dispatch_extent(m, select_gemv_mk_visitor<T>(k));
-}
-
-/**
- * @brief Pick the N instantiation of gemm_call_contiguous for a K already
- * known. M is always one: the left and output operands of a vector-matrix
- * product are vectors. Left is always conjugated: see resolve_vecgemm.
- *
- * @see select_gemm_n_visitor
- */
-template <int K, typename T>
-struct select_vecgemm_n_visitor
-{
-	template <int N>
-	gemm_fn<T> operator()(std::integral_constant<int, N>) const noexcept
-	{
-		return &gemm_call_contiguous<1, K, N, true, T, true>;
-	}
-
-	gemm_fn<T> operator()(std::size_t) const noexcept
-	{
-		return &gemm_call_contiguous<1, K, Eigen::Dynamic, true, T, true>;
-	}
-};
-
-template <int K, typename T>
-gemm_fn<T> select_vecgemm_n(std::size_t n) noexcept
-{
-	return dispatch_extent(n, select_vecgemm_n_visitor<K, T>{});
-}
-
-/**
- * @brief Pick the K instantiation of select_vecgemm_n.
- *
- * @see select_gemm_n_visitor
- */
-template <typename T>
-class select_vecgemm_kn_visitor
-{
-public:
-	explicit select_vecgemm_kn_visitor(std::size_t n) noexcept
-		: m_n(n)
-	{
-	}
-
-	template <int K>
-	gemm_fn<T> operator()(std::integral_constant<int, K>) const noexcept
-	{
-		return select_vecgemm_n<K, T>(m_n);
-	}
-
-	gemm_fn<T> operator()(std::size_t) const noexcept
-	{
-		return select_vecgemm_n<Eigen::Dynamic, T>(m_n);
-	}
-
-private:
-	std::size_t m_n;
-};
-
-template <typename T>
-gemm_fn<T> select_vecgemm_kn(std::size_t k, std::size_t n) noexcept
-{
-	return dispatch_extent(k, select_vecgemm_kn_visitor<T>(n));
-}
-
-template <typename T>
-gemm_fn<T> resolve_gemm(
-	std::size_t /*m*/, std::size_t /*k*/, std::size_t /*n*/,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind,
-	std::false_type /* eigen_fixed_path_support<T> */
+template <typename T, bool ConjugateLeft>
+eigen_gemm_function_type<T> select_dynamic_gemm(
+	std::size_t m,
+	std::size_t n,
+	bool contiguous
 ) noexcept
 {
-	if (all_row_major_compatible(out_kind, left_kind, right_kind))
+	if (!contiguous)
+	{
+		return &gemm_call_strided<T, ConjugateLeft>;
+	}
+	if (n == 1)
 	{
 		return &gemm_call_contiguous<
-			Eigen::Dynamic, Eigen::Dynamic, Eigen::Dynamic, true, T
+			Eigen::Dynamic, Eigen::Dynamic, 1, true, T, ConjugateLeft
 		>;
 	}
-
-	return &gemm_call_strided<T>;
+	if (m == 1)
+	{
+		return &gemm_call_contiguous<
+			1, Eigen::Dynamic, Eigen::Dynamic, true, T, ConjugateLeft
+		>;
+	}
+	return &gemm_call_contiguous<
+		Eigen::Dynamic, Eigen::Dynamic, Eigen::Dynamic, true, T, ConjugateLeft
+	>;
 }
 
 template <typename T>
-gemm_fn<T> resolve_gemm(
-	std::size_t m, std::size_t k, std::size_t n,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind,
+eigen_gemm_function_type<T> resolve_dynamic_gemm(
+	std::size_t m,
+	std::size_t n,
+	bool contiguous,
+	matrix_product_conjugation conjugation,
+	std::true_type /* eigen_conjugation_support<T> */
+) noexcept
+{
+	if (conjugation == matrix_product_conjugation::left)
+	{
+		return select_dynamic_gemm<T, true>(m, n, contiguous);
+	}
+	return select_dynamic_gemm<T, false>(m, n, contiguous);
+}
+
+template <typename T>
+eigen_gemm_function_type<T> resolve_dynamic_gemm(
+	std::size_t m,
+	std::size_t n,
+	bool contiguous,
+	matrix_product_conjugation /*conjugation*/,
+	std::false_type /* eigen_conjugation_support<T> */
+) noexcept
+{
+	return select_dynamic_gemm<T, false>(m, n, contiguous);
+}
+
+// The types on the grid are real, so a conjugation changes nothing.
+template <typename T>
+eigen_gemm_function_type<T> resolve_gemm(
+	std::size_t m,
+	std::size_t k,
+	std::size_t n,
+	bool contiguous,
+	matrix_product_conjugation /*conjugation*/,
 	std::true_type /* eigen_fixed_path_support<T> */
 )
 {
-	if (all_row_major_compatible(out_kind, left_kind, right_kind))
+	static_assert(
+		!eigen_conjugation_support<T>::value,
+		"The fixed-size grid has no conjugated products."
+	);
+
+	if (contiguous)
 	{
 		return select_gemm_mkn<T>(m, k, n);
 	}
-
 	return &gemm_call_strided<T>;
 }
 
 template <typename T>
-gemm_fn<T> resolve_gemv(
-	std::size_t /*m*/, std::size_t /*k*/,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind,
+eigen_gemm_function_type<T> resolve_gemm(
+	std::size_t m,
+	std::size_t /*k*/,
+	std::size_t n,
+	bool contiguous,
+	matrix_product_conjugation conjugation,
 	std::false_type /* eigen_fixed_path_support<T> */
 ) noexcept
 {
-	if (all_row_major_compatible(out_kind, left_kind, right_kind))
-	{
-		return &gemm_call_contiguous<
-			Eigen::Dynamic, Eigen::Dynamic, 1, true, T
-		>;
-	}
-
-	return &gemm_call_strided<T>;
-}
-
-template <typename T>
-gemm_fn<T> resolve_gemv(
-	std::size_t m, std::size_t k,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind,
-	std::true_type /* eigen_fixed_path_support<T> */
-)
-{
-	if (all_row_major_compatible(out_kind, left_kind, right_kind))
-	{
-		return select_gemv_mk<T>(m, k);
-	}
-
-	return &gemm_call_strided<T>;
-}
-
-template <typename T>
-gemm_fn<T> resolve_vecgemm(
-	std::size_t /*k*/, std::size_t /*n*/,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind,
-	std::false_type /* eigen_fixed_path_support<T> */
-) noexcept
-{
-	if (all_row_major_compatible(out_kind, left_kind, right_kind))
-	{
-		return &gemm_call_contiguous<
-			1, Eigen::Dynamic, Eigen::Dynamic, true, T, true
-		>;
-	}
-
-	return &gemm_call_strided<T, true>;
-}
-
-template <typename T>
-gemm_fn<T> resolve_vecgemm(
-	std::size_t k, std::size_t n,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind,
-	std::true_type /* eigen_fixed_path_support<T> */
-)
-{
-	if (all_row_major_compatible(out_kind, left_kind, right_kind))
-	{
-		return select_vecgemm_kn<T>(k, n);
-	}
-
-	return &gemm_call_strided<T, true>;
+	return resolve_dynamic_gemm<T>(
+		m,
+		n,
+		contiguous,
+		conjugation,
+		eigen_conjugation_support<T>{}
+	);
 }
 
 } // namespace detail
 
 template <typename T>
-gemm_fn<T> resolve_gemm(
-	std::size_t m, std::size_t k, std::size_t n,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind
+eigen_gemm_function_type<T> resolve_eigen_gemm(
+	const operand_core &out_core,
+	const operand_core &left_core,
+	const operand_core &right_core,
+	matrix_product_conjugation conjugation
 )
 {
 	return detail::resolve_gemm<T>(
-		m, k, n, out_kind, left_kind, right_kind,
-		detail::eigen_fixed_path_support<T>{}
-	);
-}
-
-template <typename T>
-gemm_fn<T> resolve_gemv(
-	std::size_t m, std::size_t k,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind
-)
-{
-	return detail::resolve_gemv<T>(
-		m, k, out_kind, left_kind, right_kind,
-		detail::eigen_fixed_path_support<T>{}
-	);
-}
-
-template <typename T>
-gemm_fn<T> resolve_vecgemm(
-	std::size_t k, std::size_t n,
-	core_layout_kind out_kind,
-	core_layout_kind left_kind,
-	core_layout_kind right_kind
-)
-{
-	return detail::resolve_vecgemm<T>(
-		k, n, out_kind, left_kind, right_kind,
+		left_core.get_extent(0),
+		left_core.get_extent(1),
+		right_core.get_extent(1),
+		detail::are_row_major_compatible(out_core, left_core, right_core),
+		conjugation,
 		detail::eigen_fixed_path_support<T>{}
 	);
 }
@@ -664,24 +537,14 @@ gemm_fn<T> resolve_vecgemm(
 } // namespace rexlib
 
 /**
- * @brief Instantiate the three gemm resolvers for one element type.
+ * @brief Instantiate resolve_eigen_gemm for one element type.
  *
- * Spelled once per translation unit named eigen_gemm_<type>.cpp, which is
- * the whole of what those files do: a fixed-path type's grid is expensive
- * enough to compile that it wants a translation unit to itself.
- *
- * @param T The element type, which must satisfy eigen_scalar_support.
+ * @param T The element type, which must satisfy is_eigen_scalar.
  */
 #define REXLIB_INSTANTIATE_EIGEN_GEMM(T)                                      \
-	template gemm_fn<T> resolve_gemm<T>(                                      \
-		std::size_t, std::size_t, std::size_t,                                \
-		core_layout_kind, core_layout_kind, core_layout_kind                  \
-	);                                                                        \
-	template gemm_fn<T> resolve_gemv<T>(                                      \
-		std::size_t, std::size_t,                                             \
-		core_layout_kind, core_layout_kind, core_layout_kind                  \
-	);                                                                        \
-	template gemm_fn<T> resolve_vecgemm<T>(                                   \
-		std::size_t, std::size_t,                                             \
-		core_layout_kind, core_layout_kind, core_layout_kind                  \
+	template eigen_gemm_function_type<T> resolve_eigen_gemm<T>(               \
+		const operand_core&,                                                  \
+		const operand_core&,                                                  \
+		const operand_core&,                                                  \
+		matrix_product_conjugation                                            \
 	)

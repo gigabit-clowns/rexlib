@@ -5,8 +5,6 @@
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/fourier/complex_to_real_fourier_transform.hpp>
 #include <backends/cpu/skeletons/fourier/fourier_program_builder.hpp>
-#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
-#include <backends/cpu/libraries/pocketfft/fft/fourier_transform_support.hpp>
 #include <backends/cpu/libraries/pocketfft/fft/pocketfft_fft.hpp>
 
 namespace rexlib
@@ -20,8 +18,7 @@ REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	irfft,
 	fourier_program_builder<
 		ops::irfft_operation,
-		complex_to_real_fourier_transform<pocketfft_fft>,
-		fourier_transform_support
+		complex_to_real_fourier_transform<pocketfft_fft>
 	>
 );
 

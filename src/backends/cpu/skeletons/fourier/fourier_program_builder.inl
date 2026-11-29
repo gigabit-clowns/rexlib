@@ -62,9 +62,9 @@ private:
 	fourier_layout_plan m_plan;
 };
 
-template <typename Op, typename Transform, template <typename...> class Support>
+template <typename Op, typename Transform>
 fourier_layout_plan
-fourier_program_builder<Op, Transform, Support>::make_plan(
+fourier_program_builder<Op, Transform>::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -81,10 +81,10 @@ fourier_program_builder<Op, Transform, Support>::make_plan(
 	);
 }
 
-template <typename Op, typename Transform, template <typename...> class Support>
+template <typename Op, typename Transform>
 template <typename... Outs, typename... Ins>
 auto
-fourier_program_builder<Op, Transform, Support>::make_loop_functor(
+fourier_program_builder<Op, Transform>::make_loop_functor(
 	const Op &operation,
 	fourier_layout_plan &plan,
 	type_list<Outs...> /*output_element_types*/,
@@ -94,7 +94,7 @@ fourier_program_builder<Op, Transform, Support>::make_loop_functor(
 	// The convention is a parameter of the operation and the direction is
 	// baked into the transform's own type, so between the two the scale is
 	// settled before a single element is read.
-	Transform transform(operation.get_normalization());
+	Transform transform(operation, plan);
 
 	return fourier_transform_functor<
 		Transform,
@@ -103,14 +103,10 @@ fourier_program_builder<Op, Transform, Support>::make_loop_functor(
 	>(std::move(transform), std::move(plan));
 }
 
-template <
-	typename Op,
-	typename Transform,
-	template <typename...> class Support
->
+template <typename Op, typename Transform>
 template <typename... Outs, typename... Ins>
 std::shared_ptr<program>
-fourier_program_builder<Op, Transform, Support>::make_program(
+fourier_program_builder<Op, Transform>::make_program(
 	const Op &operation,
 	fourier_layout_plan &plan,
 	type_list<Outs...> output_element_types,

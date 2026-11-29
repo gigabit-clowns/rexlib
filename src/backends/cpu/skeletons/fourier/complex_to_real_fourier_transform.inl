@@ -8,11 +8,14 @@ namespace cpu
 {
 
 template <typename Fft>
+template <typename Op>
 inline
 complex_to_real_fourier_transform<Fft>::complex_to_real_fourier_transform(
-	ops::fourier_normalization normalization
-) noexcept
-	: m_normalization(normalization)
+	const Op &operation,
+	const fourier_layout_plan &plan
+)
+	: m_normalization(operation.get_normalization())
+	, m_fft(plan)
 {
 }
 
@@ -34,7 +37,7 @@ void complex_to_real_fourier_transform<Fft>::operator()(
 	const loop_schedule &schedule
 ) const
 {
-	Fft::complex_to_real(
+	m_fft.complex_to_real(
 		plan,
 		ops::fourier_direction::inverse,
 		m_normalization,

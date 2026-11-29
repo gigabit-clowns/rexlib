@@ -71,6 +71,10 @@ T get_scale(
 
 } // anonymous namespace
 
+pocketfft_fft::pocketfft_fft(const fourier_layout_plan& /*plan*/) noexcept
+{
+}
+
 template <typename T>
 void pocketfft_fft::complex_to_complex(
 	const fourier_layout_plan &plan,
@@ -79,7 +83,7 @@ void pocketfft_fft::complex_to_complex(
 	std::complex<T> *output,
 	const std::complex<T> *input,
 	std::size_t thread_count
-)
+) const
 {
 	pocketfft::c2c(
 		plan.get_shape(),
@@ -101,7 +105,7 @@ void pocketfft_fft::in_place_complex(
 	ops::fourier_normalization normalization,
 	std::complex<T> *data,
 	std::size_t thread_count
-)
+) const
 {
 	pocketfft::c2c(
 		plan.get_shape(),
@@ -124,7 +128,7 @@ void pocketfft_fft::real_to_complex(
 	std::complex<T> *output,
 	const T *input,
 	std::size_t thread_count
-)
+) const
 {
 	pocketfft::r2c(
 		plan.get_shape(),
@@ -147,7 +151,7 @@ void pocketfft_fft::complex_to_real(
 	T *output,
 	const std::complex<T> *input,
 	std::size_t thread_count
-)
+) const
 {
 	pocketfft::c2r(
 		plan.get_shape(),
@@ -172,7 +176,7 @@ template void pocketfft_fft::complex_to_complex<float32_t>(
 	std::complex<float32_t>*,
 	const std::complex<float32_t>*,
 	std::size_t
-);
+) const;
 template void pocketfft_fft::complex_to_complex<float64_t>(
 	const fourier_layout_plan&,
 	ops::fourier_direction,
@@ -180,7 +184,7 @@ template void pocketfft_fft::complex_to_complex<float64_t>(
 	std::complex<float64_t>*,
 	const std::complex<float64_t>*,
 	std::size_t
-);
+) const;
 
 template void pocketfft_fft::in_place_complex<float32_t>(
 	const fourier_layout_plan&,
@@ -188,14 +192,14 @@ template void pocketfft_fft::in_place_complex<float32_t>(
 	ops::fourier_normalization,
 	std::complex<float32_t>*,
 	std::size_t
-);
+) const;
 template void pocketfft_fft::in_place_complex<float64_t>(
 	const fourier_layout_plan&,
 	ops::fourier_direction,
 	ops::fourier_normalization,
 	std::complex<float64_t>*,
 	std::size_t
-);
+) const;
 
 template void pocketfft_fft::real_to_complex<float32_t>(
 	const fourier_layout_plan&,
@@ -204,7 +208,7 @@ template void pocketfft_fft::real_to_complex<float32_t>(
 	std::complex<float32_t>*,
 	const float32_t*,
 	std::size_t
-);
+) const;
 template void pocketfft_fft::real_to_complex<float64_t>(
 	const fourier_layout_plan&,
 	ops::fourier_direction,
@@ -212,7 +216,7 @@ template void pocketfft_fft::real_to_complex<float64_t>(
 	std::complex<float64_t>*,
 	const float64_t*,
 	std::size_t
-);
+) const;
 
 template void pocketfft_fft::complex_to_real<float32_t>(
 	const fourier_layout_plan&,
@@ -221,7 +225,7 @@ template void pocketfft_fft::complex_to_real<float32_t>(
 	float32_t*,
 	const std::complex<float32_t>*,
 	std::size_t
-);
+) const;
 template void pocketfft_fft::complex_to_real<float64_t>(
 	const fourier_layout_plan&,
 	ops::fourier_direction,
@@ -229,7 +233,7 @@ template void pocketfft_fft::complex_to_real<float64_t>(
 	float64_t*,
 	const std::complex<float64_t>*,
 	std::size_t
-);
+) const;
 
 } // namespace cpu
 } // namespace rexlib

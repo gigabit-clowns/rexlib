@@ -65,5 +65,27 @@ operand_core split_trailing_core(
 	std::vector<std::ptrdiff_t> &batch_strides
 );
 
+/**
+ * @brief Read a vector core as a matrix of one column.
+ *
+ * The rows step as the vector does. The column axis has one element, so
+ * it is never stepped, and its stride is one.
+ *
+ * @param vector_core The core, of one axis.
+ * @return operand_core The core of extents {n, 1}.
+ */
+operand_core pad_as_column(const operand_core &vector_core) noexcept;
+
+/**
+ * @brief Read a vector core as a matrix of one row.
+ *
+ * The columns step as the vector does. The row axis has one element, so
+ * it is never stepped, and its stride is one.
+ *
+ * @param vector_core The core, of one axis.
+ * @return operand_core The core of extents {1, n}.
+ */
+operand_core pad_as_row(const operand_core &vector_core) noexcept;
+
 } // namespace cpu
 } // namespace rexlib

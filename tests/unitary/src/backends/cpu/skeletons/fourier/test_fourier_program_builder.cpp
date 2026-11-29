@@ -5,7 +5,6 @@
 #include <backends/cpu/skeletons/fourier/complex_fourier_transform.hpp>
 #include <backends/cpu/skeletons/fourier/fourier_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
-#include <backends/cpu/libraries/pocketfft/fft/fourier_transform_support.hpp>
 #include <backends/cpu/libraries/pocketfft/fft/pocketfft_fft.hpp>
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 
@@ -46,8 +45,7 @@ using complex_type = std::complex<float32_t>;
 
 using fft_builder = fourier_program_builder<
 	ops::fft_operation,
-	forward_complex_fourier_transform<pocketfft_fft>,
-	fourier_transform_support
+	forward_complex_fourier_transform<pocketfft_fft>
 >;
 
 operand_descriptor make_operand_descriptor(
