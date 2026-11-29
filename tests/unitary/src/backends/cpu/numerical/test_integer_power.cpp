@@ -46,6 +46,11 @@ TEST_CASE(
 {
 	CHECK( integer_power(std::uint8_t(2), std::uint8_t(8)) == 0 );
 	CHECK( integer_power(std::uint8_t(3), std::uint8_t(6)) == 217 );
+	CHECK( integer_power(std::uint16_t(255), std::uint16_t(3)) == 767 );
+	CHECK( integer_power(std::int16_t(-255), std::int16_t(3)) == -767 );
+	CHECK( integer_power(std::int64_t(3), std::int64_t(64)) != 0 );
+	CHECK( integer_power(std::int32_t(2), std::int32_t(31)) < 0 );
+	CHECK( integer_power(std::int32_t(2), std::int32_t(32)) == 0 );
 }
 
 TEST_CASE(

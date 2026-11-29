@@ -49,19 +49,27 @@ T integer_power(T base, T exponent) noexcept
 		return T(0);
 	}
 
-	T result(1);
+	// The products are taken in an unsigned type, which wraps, and in one
+	// no narrower than unsigned int, so that they are not promoted to int.
+	using product_type = typename std::common_type<
+		typename std::make_unsigned<T>::type,
+		unsigned
+	>::type;
+
+	auto factor = static_cast<product_type>(base);
+	product_type result(1);
 	while (exponent > T(0))
 	{
 		if (exponent % T(2) != T(0))
 		{
-			result = static_cast<T>(result * base);
+			result *= factor;
 		}
 
-		base = static_cast<T>(base * base);
+		factor *= factor;
 		exponent = static_cast<T>(exponent / T(2));
 	}
 
-	return result;
+	return static_cast<T>(result);
 }
 
 } // namespace cpu
