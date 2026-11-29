@@ -6,6 +6,8 @@
 #include "background_moments_kernel.hpp"
 #include "standardization_map_kernel.hpp"
 
+#include <rexlib/core/platform/constexpr.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +19,7 @@ namespace cpu
 {
 
 /**
- * @brief Batch reduce-map kernel of a background standardization.
+ * @brief Reduce-map kernel of a background standardization.
  *
  * The first reduction computes the mean and the scale of the finite
  * background elements. The second computes them again over those whose
@@ -31,6 +33,8 @@ class standardize_background_kernel
 {
 public:
 	using statistics_type = std::array<double, 2>;
+
+	static REXLIB_CONST_CONSTEXPR std::size_t pass_count = 2;
 
 	/**
 	 * @brief Construct the kernel.

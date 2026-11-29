@@ -2,21 +2,17 @@
 
 #pragma once
 
-#include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
-
-#include <rexlib/core/dispatch/program_builder_registry.hpp>
-#include <rexlib/core/platform/cpp_attributes.hpp>
-
-
-#include <rexlib/core/dispatch/rule_program_builder.hpp>
-#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
+#include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
+#include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/meta/type_list.hpp>
-#include <rexlib/core/operation/shape_rule/core_placement.hpp>
-#include <rexlib/core/platform/constexpr.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
+#include <rexlib/core/platform/attributes.hpp>
+#include <rexlib/core/span.hpp>
 
-#include <cstddef>
 #include <memory>
 
 namespace rexlib
@@ -25,76 +21,70 @@ namespace cpu
 {
 
 /**
- * @brief How many of an operation's trailing axes, per operand, are core.
+ * @brief Program builder for operations that run a kernel once per batch
+ * element.
  *
- * Read from the shape rule of the operation: two for a matrix operand, one
- * for a vector operand.
+ * The shape rule of the operation gives every operand a core, and the rest
+ * of its axes are batch axes, broadcast across the operands. The core axes
+ * of the outputs are the ones the operation names, or its trailing ones. An
+ * input carries that core, or has a core of its own in its trailing axes.
+ * The program visits every batch element and hands the kernel the operands
+ * placed there. The batch elements are spread over the threads, or, when
+ * they are too few, the kernel is handed the threads to spread its own
+ * work over.
  *
- * @tparam Op The operation type. Its shape rule must place the core axes
- * last, and describe one output and two inputs.
- */
-template <typename Op>
-struct batched_core_ranks
-{
-	using shape_rule_type = typename Op::shape_rule_type;
-
-	static_assert(
-		shape_rule_type::placement_type::placement == core_placement::trailing,
-		"A batched core builder walks the trailing axes of its operands, so "
-		"the operation's shape rule must place the core axes last."
-	);
-
-	static_assert(
-		shape_rule_type::output_count == 1 && shape_rule_type::input_count == 2,
-		"A batched core builder serves operations of one output and two inputs."
-	);
-
-	static REXLIB_CONST_CONSTEXPR std::size_t output = type_list_element<
-		0,
-		typename shape_rule_type::output_core_list_type
-	>::type::axis_count;
-
-	static REXLIB_CONST_CONSTEXPR std::size_t left = type_list_element<
-		0,
-		typename shape_rule_type::input_core_list_type
-	>::type::axis_count;
-
-	static REXLIB_CONST_CONSTEXPR std::size_t right = type_list_element<
-		1,
-		typename shape_rule_type::input_core_list_type
-	>::type::axis_count;
-};
-
-/**
- * @brief Generic program builder for the matmul/matvec/vecmat family.
+ * The kernel factory is invoked as
+ * `factory(operation, output_types, input_types, plan)`, where the type
+ * arguments are type_list-s of the resolved element types and plan is the
+ * batched_core_layout_plan of the program. The kernel it returns provides:
  *
- * These operations all walk broadcastable batch axes plus a small, fixed
- * number of trailing "core" axes per operand (see batched_core_layout_plan).
- * This builder owns the scaffolding shared by every one of them: operation
- * type check, operand-count validation, the batch/core split, and type
- * dispatch. cross is not one of them: its core axis is a caller-chosen
- * parameter rather than always the trailing one, so it implements
- * program_builder directly instead of going through this template.
+ * @code
+ * // The work of one batch element. The counter is handed for
+ * // linear_index_tag alone: the batch part of the counter of the plan.
+ * void operator()(
+ *     const batched_core_layout_plan &plan,
+ *     const loop_schedule &inner,
+ *     Outs *...outputs,
+ *     const Ins *...inputs
+ *     [, std::size_t counter]
+ * ) const;
  *
- * @tparam Op The operation type this builder targets. Its shape rule must
- * place the core axes last, as batched_core_ranks reads them.
- * @tparam KernelFactory Factory producing the per-batch-element kernel.
- * Invoked as factory(operation, output_types, input_types, plan), where the
- * type arguments are type_list-s of the resolved element types and plan is
- * the batched_core_layout_plan built for this call. The returned kernel is
- * invoked once per batch element as kernel(out_ptr, left_ptr, right_ptr).
+ * // What the work of one batch element costs, in units of one element of
+ * // an elementwise loop.
+ * std::size_t get_element_cost() const;
+ *
+ * // The iterations of that work that may be spread over the threads, or 0
+ * // when it runs on one.
+ * std::size_t get_inner_count() const;
+ * @endcode
+ *
+ * The plan moves into the program once the kernel is made, so the kernel
+ * copies what it needs of it, or reads it from the one it is handed.
+ *
+ * @tparam Op The operation. Its shape rule names its core axes, or places
+ * them last with a fixed number of them.
+ * @tparam KernelFactory The kernel factory.
  * @tparam Support Predicate over the element types the type rule resolves
  * its pivots to. It says which combinations this backend can execute, and
  * accepts every one by default.
+ * @tparam CoreIndexing The index within the core the plan carries:
+ * no_index_tag, linear_index_tag for the counter of
+ * batched_core_layout_plan, or multidimensional_index_tag.
  */
 template <
 	typename Op,
 	typename KernelFactory,
-	template <typename...> class Support = rule_always_supported
+	template <typename...> class Support = rule_always_supported,
+	typename CoreIndexing = no_index_tag
 >
 class batched_core_program_builder final
 	: public rule_program_builder<
-		batched_core_program_builder<Op, KernelFactory, Support>,
+		batched_core_program_builder<
+			Op,
+			KernelFactory,
+			Support,
+			CoreIndexing
+		>,
 		cpu_program_builder,
 		Op,
 		Support
@@ -141,31 +131,7 @@ public:
 	) const;
 
 private:
-	/**
-	 * @brief Build the functor driving the batch loop.
-	 *
-	 * The kernel factory is handed the plan as well as the element types,
-	 * the core extents being what decides which kernel to produce.
-	 *
-	 * @tparam Outs Element types of the outputs.
-	 * @tparam Ins Element types of the inputs.
-	 * @param operation The operation.
-	 * @param plan The planned iteration, moved from.
-	 * @param output_element_types Element types of the outputs.
-	 * @param input_element_types Element types of the inputs.
-	 * @return The functor the program runs.
-	 */
-	template <typename... Outs, typename... Ins>
-	auto make_loop_functor(
-		const Op &operation,
-		batched_core_layout_plan &plan,
-		type_list<Outs...> output_element_types,
-		type_list<Ins...> input_element_types
-	) const;
-
-	using kernel_factory_type = KernelFactory;
-
-	REXLIB_NO_UNIQUE_ADDRESS kernel_factory_type m_kernel_factory;
+	REXLIB_NO_UNIQUE_ADDRESS KernelFactory m_kernel_factory;
 };
 
 } // namespace cpu
