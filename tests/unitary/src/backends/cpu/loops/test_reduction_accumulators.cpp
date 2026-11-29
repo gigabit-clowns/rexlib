@@ -83,8 +83,8 @@ std::array<int, 12> make_input()
 	return input;
 }
 
-const std::size_t width = 3;
-const std::size_t reduction_count = 4;
+const std::size_t strip_width = 3;
+const std::size_t row_length = 4;
 
 template <typename Kernel>
 accumulators_of<Kernel> make_accumulators(
@@ -96,7 +96,7 @@ accumulators_of<Kernel> make_accumulators(
 		std::tuple<std::ptrdiff_t>(4),
 		std::tuple<std::ptrdiff_t>(1),
 		{{ 1 }},
-		reduction_count
+		row_length
 	);
 }
 
@@ -114,9 +114,9 @@ TEST_CASE(
 	const std::tuple<const int*> first(input.data());
 	const std::tuple<const int*> second(input.data() + 1);
 
-	accumulators.seed(first, width, no_index_tag());
-	accumulators.combine(second, width, reduction_count - 1, no_index_tag());
-	accumulators.finalize(std::tuple<int*>(output.data()), width);
+	accumulators.seed(first, strip_width, no_index_tag());
+	accumulators.combine(second, strip_width, row_length - 1, no_index_tag());
+	accumulators.finalize(std::tuple<int*>(output.data()), strip_width);
 
 	CHECK( output == std::array<int, 3>{{ 6, 22, 38 }} );
 }
@@ -130,7 +130,7 @@ TEST_CASE(
 	std::array<int, 3> output{};
 	const auto kernel = make_reduction_element_adaptor(sum_kernel());
 	accumulators_of<sum_kernel>::partial_buffers buffers;
-	cpu::detail::allocate_accumulator_buffers(buffers, 2 * width);
+	cpu::detail::allocate_accumulator_buffers(buffers, 2 * strip_width);
 
 	// The first chunk folds the first two elements of every row, and the
 	// second chunk the last two.
@@ -139,14 +139,14 @@ TEST_CASE(
 		auto accumulators = make_accumulators(kernel);
 		const std::tuple<const int*> first(input.data() + 2 * chunk);
 		const std::tuple<const int*> second(input.data() + 2 * chunk + 1);
-		accumulators.seed(first, width, no_index_tag());
-		accumulators.combine(second, width, 1, no_index_tag());
-		accumulators.save(buffers, chunk * width, width);
+		accumulators.seed(first, strip_width, no_index_tag());
+		accumulators.combine(second, strip_width, 1, no_index_tag());
+		accumulators.save(buffers, chunk * strip_width, strip_width);
 	}
 
 	auto accumulators = make_accumulators(kernel);
-	accumulators.merge_all(buffers, 0, width, 2, width);
-	accumulators.finalize(std::tuple<int*>(output.data()), width);
+	accumulators.merge_all(buffers, 0, strip_width, 2, strip_width);
+	accumulators.finalize(std::tuple<int*>(output.data()), strip_width);
 
 	CHECK( output == std::array<int, 3>{{ 6, 22, 38 }} );
 }
@@ -162,8 +162,8 @@ TEST_CASE(
 		make_reduction_element_adaptor(sum_kernel_with_identity());
 	auto accumulators = make_accumulators(kernel);
 
-	accumulators.set_identity(width);
-	accumulators.finalize(std::tuple<int*>(output.data()), width);
+	accumulators.set_identity(strip_width);
+	accumulators.finalize(std::tuple<int*>(output.data()), strip_width);
 
 	CHECK( output == std::array<int, 3>{{ 0, 0, 0 }} );
 }
@@ -177,7 +177,10 @@ TEST_CASE(
 	const auto kernel = make_reduction_element_adaptor(sum_kernel());
 	auto accumulators = make_accumulators(kernel);
 
-	CHECK_THROWS_AS( accumulators.set_identity(width), std::invalid_argument );
+	CHECK_THROWS_AS(
+		accumulators.set_identity(strip_width),
+		std::invalid_argument
+	);
 }
 
 TEST_CASE(
@@ -186,5 +189,5 @@ TEST_CASE(
 )
 {
 	CHECK( accumulators_of<sum_kernel>::preferred_run_length(1) > 0 );
-	CHECK( accumulators_of<sum_kernel>::preferred_run_length(width) > 0 );
+	CHECK( accumulators_of<sum_kernel>::preferred_run_length(strip_width) > 0 );
 }
