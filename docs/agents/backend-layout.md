@@ -66,8 +66,9 @@ src/backends/cpu/
                   batched_core/  fourier/  roll/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
-                  creation/  fourier/  linalg/  logical/  numeric/  power/
-                  random/  reduction/  rounding/  selection/  trigonometric/
+                  creation/  floating_point/  fourier/  linalg/  logical/
+                  power/  random/  reduction/  rounding/  selection/
+                  trigonometric/
   em/
     parameters/   ctf_optics/  gridding_window/
     skeletons/    slice_insertion/

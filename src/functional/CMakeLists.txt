@@ -10,10 +10,10 @@ target_sources(
 		compare.cpp
 		complex.cpp
 		creation.cpp
+		floating_point.cpp
 		fourier.cpp
 		linalg.cpp
 		logical.cpp
-		numeric.cpp
 		power.cpp
 		random.cpp
 		reduction.cpp
