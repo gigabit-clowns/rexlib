@@ -5,6 +5,7 @@
 #include "centred_ball.hpp"
 #include "standardize_background_kernel.hpp"
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/batch_reduce_map/batch_reduce_map_program_builder.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
@@ -47,13 +48,15 @@ struct standardize_background_kernel_factory
 
 } // anonymous namespace
 
-REXLIB_REGISTER_BATCH_REDUCE_MAP_PROGRAM_BUILDER_EX(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	standardize_background,
-	em::standardize_background_operation,
-	standardize_background_kernel_factory,
-	rule_always_supported,
-	multidimensional_index_tag,
-	linear_index_tag
+	batch_reduce_map_program_builder<
+		em::standardize_background_operation,
+		standardize_background_kernel_factory,
+		rule_always_supported,
+		multidimensional_index_tag,
+		linear_index_tag
+	>
 );
 
 } // namespace cpu

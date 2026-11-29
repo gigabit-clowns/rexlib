@@ -2,6 +2,7 @@
 
 #include <rexlib/ops/fourier/irfft_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/fourier/complex_to_real_fourier_transform.hpp>
 #include <backends/cpu/skeletons/fourier/fourier_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
@@ -15,11 +16,13 @@ namespace cpu
 
 // The restored extent comes from the output, which the operation signature
 // sized from the extent the operation carries.
-REXLIB_REGISTER_FOURIER_PROGRAM_BUILDER_EX(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	irfft,
-	ops::irfft_operation,
-	complex_to_real_fourier_transform<pocketfft_fft>,
-	fourier_transform_support
+	fourier_program_builder<
+		ops::irfft_operation,
+		complex_to_real_fourier_transform<pocketfft_fft>,
+		fourier_transform_support
+	>
 );
 
 } // namespace cpu

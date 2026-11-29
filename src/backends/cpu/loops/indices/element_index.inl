@@ -12,8 +12,6 @@ namespace rexlib
 {
 namespace cpu
 {
-namespace detail
-{
 
 template <typename F>
 inline
@@ -179,6 +177,5 @@ void invoke_with_index(F &&callable, const Index &index, Args &&...args)
 	std::forward<F>(callable)(std::forward<Args>(args)..., index);
 }
 
-} // namespace detail
 } // namespace cpu
 } // namespace rexlib

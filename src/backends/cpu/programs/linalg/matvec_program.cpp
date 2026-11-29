@@ -2,6 +2,7 @@
 
 #include <rexlib/ops/linalg/matvec_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/libraries/eigen/gemm/eigen_gemm.hpp>
@@ -77,11 +78,13 @@ struct matvec_kernel_factory
 
 } // anonymous namespace
 
-REXLIB_REGISTER_BATCHED_CORE_PROGRAM_BUILDER_EX(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	matvec,
-	ops::matvec_operation,
-	matvec_kernel_factory,
-	eigen_scalar_support
+	batched_core_program_builder<
+		ops::matvec_operation,
+		matvec_kernel_factory,
+		eigen_scalar_support
+	>
 );
 
 } // namespace cpu

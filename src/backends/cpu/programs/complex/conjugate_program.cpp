@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/complex/conjugate_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 #include <complex>
@@ -39,10 +41,12 @@ struct conjugate_kernel
 
 } // anonymous namespace
 
-REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	conjugate,
-	ops::conjugate_operation,
-	default_kernel_factory<conjugate_kernel>
+	elementwise_program_builder<
+		ops::conjugate_operation,
+		default_kernel_factory<elementwise_element_adaptor<conjugate_kernel>>
+	>
 );
 
 } // namespace cpu

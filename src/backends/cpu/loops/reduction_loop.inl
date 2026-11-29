@@ -326,7 +326,11 @@ void run_indexed_reduction_vector_loop(
 	const auto kept_count = kept_layout.compute_element_count();
 	const auto workers = schedule.get_concurrency();
 
-	if (!should_split_inner_space(kept_count, reduction_count, workers))
+	const auto chunk_count =
+		should_split_inner_space(kept_count, reduction_count, workers)
+			? count_inner_chunks(kept_count, reduction_count, workers)
+			: 1;
+	if (chunk_count < 2)
 	{
 		detail::run_reduction_output_split(
 			kernel,
@@ -344,7 +348,6 @@ void run_indexed_reduction_vector_loop(
 		return;
 	}
 
-	const auto chunk_count = std::min(reduction_count, workers);
 	detail::dispatch_reduction_strides(
 		kept_layout,
 		reduced_layout,

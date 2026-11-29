@@ -2,7 +2,9 @@
 
 #include <rexlib/ops/creation/arange_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 #include <cstddef>
@@ -43,26 +45,30 @@ private:
 struct arange_kernel_factory
 {
 	template <typename T>
-	arange_kernel<T> operator()(
+	elementwise_element_adaptor<arange_kernel<T>> operator()(
 		const ops::arange_operation &operation,
 		type_list<T> /*output_types*/,
 		type_list<> /*input_types*/
 	) const
 	{
 		using compute_type = typename arange_kernel<T>::compute_type;
-		return arange_kernel<T>(
-			scalar_value_cast<compute_type>(operation.get_start()),
-			scalar_value_cast<compute_type>(operation.get_step())
+		return make_elementwise_element_adaptor(
+			arange_kernel<T>(
+				scalar_value_cast<compute_type>(operation.get_start()),
+				scalar_value_cast<compute_type>(operation.get_step())
+			)
 		);
 	}
 };
 
 } // anonymous namespace
 
-REXLIB_REGISTER_LINEAR_INDEXED_ELEMENTWISE_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	arange,
-	ops::arange_operation,
-	arange_kernel_factory
+	linear_indexed_elementwise_program_builder<
+		ops::arange_operation,
+		arange_kernel_factory
+	>
 );
 
 } // namespace cpu

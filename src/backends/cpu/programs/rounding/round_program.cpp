@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/rounding/round_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/numerical/rounding.hpp>
 
@@ -26,10 +28,12 @@ struct round_kernel
 
 } // anonymous namespace
 
-REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	round,
-	ops::round_operation,
-	default_kernel_factory<round_kernel>
+	elementwise_program_builder<
+		ops::round_operation,
+		default_kernel_factory<elementwise_element_adaptor<round_kernel>>
+	>
 );
 
 } // namespace cpu

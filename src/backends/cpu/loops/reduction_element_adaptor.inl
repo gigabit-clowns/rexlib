@@ -7,6 +7,9 @@
 
 #include <rexlib/core/platform/constexpr.hpp>
 
+#include <initializer_list>
+#include <tuple>
+
 namespace rexlib
 {
 namespace cpu
@@ -105,7 +108,7 @@ void reduction_element_adaptor<Kernel>::seed_element(
 	Arguments &&...arguments
 ) const
 {
-	detail::invoke_with_index(
+	invoke_with_index(
 		[this] (auto &&...forwarded)
 		{
 			m_kernel.seed(std::forward<decltype(forwarded)>(forwarded)...);
@@ -123,7 +126,7 @@ void reduction_element_adaptor<Kernel>::combine_element(
 	Arguments &&...arguments
 ) const
 {
-	detail::invoke_with_index(
+	invoke_with_index(
 		[this] (auto &&...forwarded)
 		{
 			m_kernel.combine(std::forward<decltype(forwarded)>(forwarded)...);
@@ -154,17 +157,24 @@ void reduction_element_adaptor<Kernel>::combine_run(
 	std::index_sequence<Is...> input_indices
 ) const
 {
+	// The run is folded into copies of the accumulators, which no input can
+	// alias, and they are written back once.
+	auto folded = std::make_tuple(*std::get<As>(accumulators)...);
 	for (std::size_t e = 0; e < count; ++e)
 	{
 		const auto element =
 			detail::step_pointers(inputs, e, strides, input_indices);
 
 		combine_element(
-			detail::get_kernel_index(detail::advance_index_run(index_run, e)),
-			*std::get<As>(accumulators)...,
+			get_kernel_index(advance_index_run(index_run, e)),
+			std::get<As>(folded)...,
 			std::get<Is>(element)...
 		);
 	}
+
+	(void) std::initializer_list<int> {
+		(*std::get<As>(accumulators) = std::get<As>(folded), 0)...
+	};
 }
 
 template <typename Kernel>
@@ -222,8 +232,8 @@ void reduction_element_adaptor<Kernel>::combine_run(
 			detail::step_pointers(inputs, lane, strides, input_indices);
 
 		seed_element(
-			detail::get_kernel_index(
-				detail::advance_index_run(index_run, lane)
+			get_kernel_index(
+				advance_index_run(index_run, lane)
 			),
 			std::get<As>(parts)[lane]...,
 			std::get<Is>(element)...
@@ -245,8 +255,8 @@ void reduction_element_adaptor<Kernel>::combine_run(
 			);
 
 			combine_element(
-				detail::get_kernel_index(
-					detail::advance_index_run(index_run, e + lane)
+				get_kernel_index(
+					advance_index_run(index_run, e + lane)
 				),
 				std::get<As>(parts)[lane]...,
 				std::get<Is>(element)...
@@ -262,7 +272,7 @@ void reduction_element_adaptor<Kernel>::combine_run(
 			detail::step_pointers(inputs, e, strides, input_indices);
 
 		combine_element(
-			detail::get_kernel_index(detail::advance_index_run(index_run, e)),
+			get_kernel_index(advance_index_run(index_run, e)),
 			std::get<As>(parts)[0]...,
 			std::get<Is>(element)...
 		);
@@ -441,7 +451,7 @@ void reduction_element_adaptor<Kernel>::fold_strip_block(
 		const auto column =
 			detail::step_pointers(row, first, kept_strides, input_indices);
 		const auto index =
-			detail::get_kernel_index(detail::advance_index_run(index_run, e));
+			get_kernel_index(advance_index_run(index_run, e));
 
 		for (std::size_t b = 0; b < Block; ++b)
 		{
@@ -503,7 +513,7 @@ void reduction_element_adaptor<Kernel>::fold_strip_columns(
 		const auto column =
 			detail::step_pointers(row, first, kept_strides, input_indices);
 		const auto index =
-			detail::get_kernel_index(detail::advance_index_run(index_run, e));
+			get_kernel_index(advance_index_run(index_run, e));
 
 		for (std::size_t j = 0; j < width; ++j)
 		{

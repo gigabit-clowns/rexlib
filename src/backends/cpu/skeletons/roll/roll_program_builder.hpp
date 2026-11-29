@@ -8,7 +8,6 @@
 
 
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
-#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>
@@ -118,18 +117,5 @@ private:
 
 } // namespace cpu
 } // namespace rexlib
-
-/**
- * @brief Instantiate and auto-register a CPU roll program builder.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param shift_policy The shift policy type.
- */
-#define REXLIB_REGISTER_ROLL_PROGRAM_BUILDER(name, op, shift_policy) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::roll_program_builder<op, shift_policy> \
-	)
 
 #include "roll_program_builder.inl"

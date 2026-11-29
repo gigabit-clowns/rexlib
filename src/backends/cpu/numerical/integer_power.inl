@@ -51,12 +51,11 @@ T integer_power(T base, T exponent) noexcept
 
 	// The products are taken in an unsigned type, which wraps, and in one
 	// no narrower than unsigned int, so that they are not promoted to int.
-	using product_type = typename std::common_type<
-		typename std::make_unsigned<T>::type,
-		unsigned
-	>::type;
+	using unsigned_type = typename std::make_unsigned<T>::type;
+	using product_type =
+		typename std::common_type<unsigned_type, unsigned>::type;
 
-	auto factor = static_cast<product_type>(base);
+	auto factor = static_cast<product_type>(static_cast<unsigned_type>(base));
 	product_type result(1);
 	while (exponent > T(0))
 	{

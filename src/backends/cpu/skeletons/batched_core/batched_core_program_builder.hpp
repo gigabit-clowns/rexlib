@@ -9,7 +9,6 @@
 
 
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
-#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
@@ -171,42 +170,5 @@ private:
 
 } // namespace cpu
 } // namespace rexlib
-
-/**
- * @brief Instantiate and auto-register a CPU matmul/matvec/vecmat family
- * program builder.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type. Its shape rule must place the core axes
- * last.
- * @param kernel_factory Factory producing the per-batch-element kernel.
- */
-#define REXLIB_REGISTER_BATCHED_CORE_PROGRAM_BUILDER(name, op, kernel_factory) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::batched_core_program_builder<op, kernel_factory> \
-	)
-
-/**
- * @brief Register a CPU batched core builder with a support predicate.
- *
- * Only needed when this backend supports a narrower set of element types
- * than the operation allows.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the per-batch-element kernel.
- * @param ... The support predicate, followed by any further template
- * argument of the builder.
- */
-#define REXLIB_REGISTER_BATCHED_CORE_PROGRAM_BUILDER_EX( \
-	name, op, kernel_factory, ... \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::batched_core_program_builder< \
-			op, kernel_factory, __VA_ARGS__ \
-		> \
-	)
 
 #include "batched_core_program_builder.inl"

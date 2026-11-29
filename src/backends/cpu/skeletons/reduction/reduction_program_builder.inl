@@ -25,7 +25,8 @@ namespace cpu
  * @brief Adapts a reduction kernel to the functor_program interface.
  *
  * Stores the kernel and the planned iteration, and on invocation drives
- * run_indexed_reduction_loop with them and the index @p Indexing asks for.
+ * run_indexed_reduction_vector_loop with them and the index @p Indexing asks
+ * for.
  */
 template <typename F, typename Indexing, typename Outputs, typename Inputs>
 class reduction_loop_functor;
@@ -54,7 +55,7 @@ public:
 	{
 		// The grain is settled inside the loop, which is the only place that
 		// knows how deep the fold behind each output is.
-		run_indexed_reduction_loop(
+		run_indexed_reduction_vector_loop(
 			m_functor,
 			m_plan.get_kept_layout(),
 			m_plan.get_reduced_layout(),

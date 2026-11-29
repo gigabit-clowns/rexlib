@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/extremum_locator_kernel.hpp>
 #include <backends/cpu/numerical/ordering.hpp>
 
@@ -33,10 +35,14 @@ struct minimum_order
 
 } // anonymous namespace
 
-REXLIB_REGISTER_LINEAR_INDEXED_REDUCTION_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	argmin,
-	ops::argmin_operation,
-	default_kernel_factory<extremum_locator_kernel<minimum_order>>
+	linear_indexed_reduction_program_builder<
+		ops::argmin_operation,
+		default_kernel_factory<
+			reduction_element_adaptor<extremum_locator_kernel<minimum_order>>
+		>
+	>
 );
 
 } // namespace cpu

@@ -6,6 +6,7 @@ target_sources(
 		test_accumulator_buffers.cpp
 		test_batch_loop.cpp
 		test_claimed_loop.cpp
+		test_elementwise_element_adaptor.cpp
 		test_elementwise_loop.cpp
 		test_layout_run_walk.cpp
 		test_parallel_grain.cpp

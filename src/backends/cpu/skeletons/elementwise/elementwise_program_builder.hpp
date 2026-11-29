@@ -9,7 +9,6 @@
 
 
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
-#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <rexlib/core/operation/shape_rule/own_core_input_indices.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/skeletons/elementwise/batched_map_plan.hpp>
@@ -49,20 +48,23 @@ namespace cpu
  * and type dispatch.
  *
  * @tparam Op The operation type this builder targets.
- * @tparam KernelFactory Factory producing the per-element kernel. Invoked as
+ * @tparam KernelFactory Factory producing the kernel. Invoked as
  * factory(operation, output_types, input_types), where operation is the
  * concrete @p Op and the type arguments are type_list-s of the resolved
- * element types. The returned kernel is invoked with one mutable pointer per
- * output operand, in signature order, followed by one const pointer per input
- * operand, in signature order, followed by the index @p Indexing asks for.
- * Use default_kernel_factory for stateless kernels. With inputs of their own
+ * element types. The returned kernel is a run kernel, as
+ * @ref run_elementwise_vector_loop describes, over the outputs, in signature
+ * order, followed by the inputs, in signature order, and it is handed the
+ * index run of @p Indexing. An element kernel, invoked with one mutable
+ * pointer per output, one const pointer per input and then the index of the
+ * element, takes part wrapped in an @ref elementwise_element_adaptor. Use
+ * default_kernel_factory for stateless kernels. With inputs of their own
  * core, the factory is invoked as factory(operation, output_types,
  * input_types, plan), plan being the batched_map_plan, and returns a kernel
  * maker: `maker.make_map(inputs)`, or `maker.make_map(inputs, counter)` for
  * @ref linear_index_tag, makes the kernel of a batch element from the tuple
  * of every input placed there and from the batch part of its counter. That
- * kernel is invoked as above, with the inputs the map walks only, and with
- * the index within the core.
+ * kernel is an element kernel, invoked with the inputs the map walks only,
+ * and with the index within the core.
  * @tparam Support Predicate over the element types the type rule resolves
  * its pivots to. It says which combinations this backend can execute, and
  * accepts every one by default.
@@ -222,80 +224,5 @@ using multidimensional_indexed_elementwise_program_builder =
 
 } // namespace cpu
 } // namespace rexlib
-
-/**
- * @brief Instantiate and auto-register a CPU elementwise program builder.
- *
- * The operand element types are dispatched by interpreting the operation's
- * own typing rule, so the builder states nothing about typing.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the per-element kernel.
- */
-#define REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER(name, op, kernel_factory) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::elementwise_program_builder<op, kernel_factory> \
-	)
-
-/**
- * @brief Instantiate and auto-register a CPU elementwise program builder
- * whose kernel is handed the linear index of every element.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the per-element kernel.
- */
-#define REXLIB_REGISTER_LINEAR_INDEXED_ELEMENTWISE_PROGRAM_BUILDER( \
-	name, op, kernel_factory \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::linear_indexed_elementwise_program_builder< \
-			op, kernel_factory \
-		> \
-	)
-
-/**
- * @brief Instantiate and auto-register a CPU elementwise program builder
- * whose kernel is handed the coordinates of every element.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the per-element kernel.
- */
-#define REXLIB_REGISTER_MULTIDIMENSIONAL_INDEXED_ELEMENTWISE_PROGRAM_BUILDER( \
-	name, op, kernel_factory \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::multidimensional_indexed_elementwise_program_builder< \
-			op, kernel_factory \
-		> \
-	)
-
-/**
- * @brief Register a CPU elementwise builder with a support predicate.
- *
- * Only needed when this backend supports a narrower set of element types
- * than the operation allows, or for an operation that does not declare a
- * typing rule yet.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the per-element kernel.
- * @param ... The support predicate, followed by any further template
- * argument of the builder.
- */
-#define REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER_EX( \
-	name, op, kernel_factory, ... \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::elementwise_program_builder< \
-			op, kernel_factory, __VA_ARGS__ \
-		> \
-	)
 
 #include "elementwise_program_builder.inl"

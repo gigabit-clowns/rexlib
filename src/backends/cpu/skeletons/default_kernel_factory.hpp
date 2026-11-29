@@ -12,9 +12,9 @@ namespace cpu
 /**
  * @brief Kernel factory returning a value-initialized kernel.
  *
- * Suits the stateless kernels of most elementwise operations.
+ * Suits the stateless kernels of most operations.
  *
- * @tparam Kernel The per-element functor type to be value-initialized.
+ * @tparam Kernel The kernel type to be value-initialized.
  */
 template <typename Kernel>
 class default_kernel_factory

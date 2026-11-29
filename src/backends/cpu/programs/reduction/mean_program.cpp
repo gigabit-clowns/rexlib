@@ -4,8 +4,10 @@
 
 #include <rexlib/core/numerical/numerical_cast.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
 #include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
@@ -50,10 +52,12 @@ public:
 
 } // anonymous namespace
 
-REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	mean,
-	ops::mean_operation,
-	default_kernel_factory<mean_kernel>
+	reduction_program_builder<
+		ops::mean_operation,
+		default_kernel_factory<reduction_element_adaptor<mean_kernel>>
+	>
 );
 
 } // namespace cpu
