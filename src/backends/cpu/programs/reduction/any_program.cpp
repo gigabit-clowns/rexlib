@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/reduction/any_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/boolean_lift.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
 
@@ -30,16 +32,16 @@ struct disjunction_fold
 	}
 };
 
-// Named rather than spelled inline: the kernel is two template
-// arguments, and a comma inside a macro argument is not one.
 using any_kernel = fold_reduction_kernel<disjunction_fold, boolean_lift>;
 
 } // anonymous namespace
 
-REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	any,
-	ops::any_operation,
-	default_kernel_factory<any_kernel>
+	reduction_program_builder<
+		ops::any_operation,
+		default_kernel_factory<reduction_element_adaptor<any_kernel>>
+	>
 );
 
 } // namespace cpu

@@ -35,12 +35,12 @@ namespace cpu
 {
 
 /**
- * @brief Adapts a per-element kernel to the functor_program interface.
+ * @brief Adapts a run kernel to the functor_program interface.
  *
  * Stores the kernel and the joint layout, and on invocation unpacks the
- * operand pointer tuples and drives run_indexed_elementwise_loop, passing the
- * output pointers followed by the input pointers, and the index @p Indexing
- * asks for, to the kernel.
+ * operand pointer tuples and drives run_indexed_elementwise_vector_loop over
+ * the output pointers followed by the input pointers, with the index
+ * @p Indexing asks for.
  */
 template <typename F, typename Indexing, typename Outputs, typename Inputs>
 class elementwise_loop_functor;
@@ -86,7 +86,7 @@ private:
 		std::index_sequence<InputIndices...>
 	) const
 	{
-		run_indexed_elementwise_loop(
+		run_indexed_elementwise_vector_loop(
 			m_functor,
 			m_layout,
 			Indexing(),
@@ -102,6 +102,15 @@ private:
 
 namespace detail
 {
+
+template <bool...>
+struct bool_pack
+{
+};
+
+template <bool... Values>
+using all_true =
+	std::is_same<bool_pack<true, Values...>, bool_pack<Values..., true>>;
 
 template <std::size_t Index, typename Indices>
 struct contains_index;

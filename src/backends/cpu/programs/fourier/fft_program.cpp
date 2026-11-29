@@ -2,6 +2,7 @@
 
 #include <rexlib/ops/fourier/fft_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/fourier/complex_fourier_transform.hpp>
 #include <backends/cpu/skeletons/fourier/fourier_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
@@ -17,11 +18,13 @@ namespace cpu
 // output and transformed there, which is what lets one transform serve both
 // and is why the full spectrum is stored: half of it is redundant, but
 // storing only that half is what rfft is for.
-REXLIB_REGISTER_FOURIER_PROGRAM_BUILDER_EX(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	fft,
-	ops::fft_operation,
-	forward_complex_fourier_transform<pocketfft_fft>,
-	fourier_transform_support
+	fourier_program_builder<
+		ops::fft_operation,
+		forward_complex_fourier_transform<pocketfft_fft>,
+		fourier_transform_support
+	>
 );
 
 } // namespace cpu

@@ -9,7 +9,6 @@
 
 
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
-#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_layout_plan.hpp>
@@ -41,10 +40,13 @@ namespace cpu
  * @tparam KernelFactory Factory producing the reduction kernel. Invoked as
  * factory(operation, output_types, input_types), where operation is the
  * concrete @p Op and the type arguments are type_list-s of the resolved
- * element types. The returned kernel describes the fold through the members
- * @ref run_indexed_reduction_loop documents. Use default_kernel_factory for
- * stateless kernels, and fold_reduction_kernel for an operation that is no
- * more than a binary fold with a neutral element.
+ * element types. The returned kernel is a vector reduction kernel, as
+ * @ref run_indexed_reduction_vector_loop describes. An element reduction
+ * kernel, which describes the fold through the members
+ * @ref run_indexed_reduction_loop documents, takes part wrapped in a
+ * @ref reduction_element_adaptor. Use default_kernel_factory for stateless
+ * kernels, and fold_reduction_kernel for an operation that is no more than a
+ * binary fold with a neutral element.
  * @tparam Support Predicate over the element types the type rule resolves
  * its pivots to. It says which combinations this backend can execute, and
  * accepts every one by default.
@@ -172,80 +174,5 @@ using multidimensional_indexed_reduction_program_builder =
 
 } // namespace cpu
 } // namespace rexlib
-
-/**
- * @brief Instantiate and auto-register a CPU reduction program builder.
- *
- * The operand element types are dispatched by interpreting the operation's
- * own typing rule, so the builder states nothing about typing.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the reduction kernel.
- */
-#define REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER(name, op, kernel_factory) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::reduction_program_builder<op, kernel_factory> \
-	)
-
-/**
- * @brief Instantiate and auto-register a CPU reduction builder whose kernel
- * is handed the linear index of every element within the reduced space.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the reduction kernel.
- */
-#define REXLIB_REGISTER_LINEAR_INDEXED_REDUCTION_PROGRAM_BUILDER( \
-	name, op, kernel_factory \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::linear_indexed_reduction_program_builder< \
-			op, kernel_factory \
-		> \
-	)
-
-/**
- * @brief Instantiate and auto-register a CPU reduction builder whose kernel
- * is handed the coordinates of every element within the reduced space.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the reduction kernel.
- */
-#define REXLIB_REGISTER_MULTIDIMENSIONAL_INDEXED_REDUCTION_PROGRAM_BUILDER( \
-	name, op, kernel_factory \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::multidimensional_indexed_reduction_program_builder< \
-			op, kernel_factory \
-		> \
-	)
-
-/**
- * @brief Register a CPU reduction builder with a support predicate.
- *
- * Only needed when this backend supports a narrower set of element types
- * than the operation allows, or for an operation that does not declare a
- * typing rule yet.
- *
- * @param name Identifier of the registration object.
- * @param op The operation type.
- * @param kernel_factory Factory producing the reduction kernel.
- * @param ... The support predicate, followed by any further template
- * argument of the builder.
- */
-#define REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER_EX( \
-	name, op, kernel_factory, ... \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::reduction_program_builder< \
-			op, kernel_factory, __VA_ARGS__ \
-		> \
-	)
 
 #include "reduction_program_builder.inl"

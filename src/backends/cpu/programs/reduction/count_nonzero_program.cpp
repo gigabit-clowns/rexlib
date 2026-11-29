@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
 #include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 #include <backends/cpu/numerical/boolean_cast.hpp>
@@ -32,16 +34,16 @@ struct nonzero_lift
 	}
 };
 
-// Named rather than spelled inline: the kernel is two template
-// arguments, and a comma inside a macro argument is not one.
 using count_nonzero_kernel = fold_reduction_kernel<sum_fold, nonzero_lift>;
 
 } // anonymous namespace
 
-REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	count_nonzero,
-	ops::count_nonzero_operation,
-	default_kernel_factory<count_nonzero_kernel>
+	reduction_program_builder<
+		ops::count_nonzero_operation,
+		default_kernel_factory<reduction_element_adaptor<count_nonzero_kernel>>
+	>
 );
 
 } // namespace cpu

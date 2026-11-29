@@ -2,7 +2,9 @@
 
 #include <rexlib/ops/creation/linspace_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 #include <cstddef>
@@ -57,7 +59,7 @@ private:
 struct linspace_kernel_factory
 {
 	template <typename T>
-	linspace_kernel<T> operator()(
+	elementwise_element_adaptor<linspace_kernel<T>> operator()(
 		const ops::linspace_operation &operation,
 		type_list<T> /*output_types*/,
 		type_list<> /*input_types*/
@@ -86,16 +88,20 @@ struct linspace_kernel_factory
 		// the single sample of a length one sequence keeps its start.
 		const auto stop_index = (endpoint && count > 1) ? count - 1 : count;
 
-		return linspace_kernel<T>(start, step, stop, stop_index);
+		return make_elementwise_element_adaptor(
+			linspace_kernel<T>(start, step, stop, stop_index)
+		);
 	}
 };
 
 } // anonymous namespace
 
-REXLIB_REGISTER_LINEAR_INDEXED_ELEMENTWISE_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	linspace,
-	ops::linspace_operation,
-	linspace_kernel_factory
+	linear_indexed_elementwise_program_builder<
+		ops::linspace_operation,
+		linspace_kernel_factory
+	>
 );
 
 } // namespace cpu

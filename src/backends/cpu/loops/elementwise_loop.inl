@@ -2,17 +2,17 @@
 
 #include "elementwise_loop.hpp"
 
+#include "elementwise_element_adaptor.hpp"
 #include <backends/cpu/loops/indices/element_index.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 #include "layout_run_walk.hpp"
 #include "loop_schedule.hpp"
-#include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
-#include <initializer_list>
+#include <functional>
 #include <tuple>
 #include <utility>
 #include <type_traits>
@@ -46,174 +46,6 @@ void run_elementwise_outer_loop_impl(
 			const auto offsets = ite.get_offsets();
 			inner_loop(ite, count, std::get<Is>(pointers) + offsets[Is]...);
 		}
-	);
-}
-
-template <bool...>
-struct bool_pack
-{
-};
-
-template <bool... Values>
-using all_true =
-	std::is_same<bool_pack<true, Values...>, bool_pack<Values..., true>>;
-
-template <typename... Strides>
-struct all_contiguous
-{
-	using type = typename all_true<
-		std::is_same<Strides, contiguous_stride_tag>::value...
-	>::type;
-};
-
-template <
-	typename Op,
-	typename IndexRun,
-	typename... Pointers,
-	std::size_t... Is
->
-inline
-void run_contiguous_element_loop(
-	const Op &op,
-	const std::tuple<Pointers*...> &pointers,
-	const IndexRun &index_run,
-	std::size_t count,
-	std::index_sequence<Is...>
-)
-{
-	static_assert(
-		sizeof...(Is) == sizeof...(Pointers),
-		"Index count and pointer count must match."
-	);
-
-	for (std::size_t i = 0; i < count; ++i)
-	{
-		invoke_with_index(
-			op,
-			get_kernel_index(advance_index_run(index_run, i)),
-			(std::get<Is>(pointers) + i)...
-		);
-	}
-}
-
-template <
-	typename Op,
-	typename IndexRun,
-	typename... Pointers,
-	typename... Strides,
-	std::size_t... Is
->
-inline
-void run_generic_element_loop(
-	const Op &op,
-	const std::tuple<Pointers*...> &pointers,
-	const std::tuple<Strides...> &strides,
-	const IndexRun &index_run,
-	std::size_t count,
-	std::index_sequence<Is...>
-)
-{
-	static_assert(
-		sizeof...(Is) == sizeof...(Pointers),
-		"Index count and pointer count must match,"
-	);
-	static_assert(
-		sizeof...(Is) == sizeof...(Strides),
-		"Index count and stride count must match."
-	);
-
-	auto iterators = std::make_tuple(
-		make_strided_pointer_iterator(
-			std::get<Is>(pointers),
-			std::get<Is>(strides)
-		)...
-	);
-	for (std::size_t i = 0; i < count; ++i)
-	{
-		invoke_with_index(
-			op,
-			get_kernel_index(advance_index_run(index_run, i)),
-			std::get<Is>(iterators).data()...
-		);
-		(void) std::initializer_list<int> {
-			(++std::get<Is>(iterators), 0)...
-		};
-	}
-}
-
-template <
-	typename Op,
-	typename IndexRun,
-	typename... Pointers,
-	typename... Strides
->
-inline
-void dispatch_element_loop(
-	const Op &op,
-	const std::tuple<Pointers*...> &pointers,
-	const std::tuple<Strides...> &/*strides*/,
-	const IndexRun &index_run,
-	std::size_t count,
-	std::true_type
-)
-{
-	run_contiguous_element_loop(
-		op,
-		pointers,
-		index_run,
-		count,
-		std::index_sequence_for<Pointers...>()
-	);
-}
-
-template <
-	typename Op,
-	typename IndexRun,
-	typename... Pointers,
-	typename... Strides
->
-inline
-void dispatch_element_loop(
-	const Op &op,
-	const std::tuple<Pointers*...> &pointers,
-	const std::tuple<Strides...> &strides,
-	const IndexRun &index_run,
-	std::size_t count,
-	std::false_type
-)
-{
-	run_generic_element_loop(
-		op,
-		pointers,
-		strides,
-		index_run,
-		count,
-		std::index_sequence_for<Pointers...>()
-	);
-}
-
-template <
-	typename Op,
-	typename IndexRun,
-	typename... Pointers,
-	typename... Strides
->
-inline
-void run_element_loop(
-	const Op &op,
-	const std::tuple<Pointers*...> &pointers,
-	const std::tuple<Strides...> &strides,
-	const IndexRun &index_run,
-	std::size_t count
-)
-{
-	dispatch_element_loop(
-		op,
-		pointers,
-		strides,
-		index_run,
-		count,
-		typename all_contiguous<Strides...>::type()
 	);
 }
 
@@ -419,7 +251,7 @@ void run_indexed_elementwise_vector_loop(
 			const auto &index_run
 		)
 		{
-			detail::invoke_with_index(
+			invoke_with_index(
 				kernel,
 				index_run,
 				vector_pointers,
@@ -491,22 +323,8 @@ void run_indexed_elementwise_loop(
 	Pointers... pointers
 )
 {
-	detail::run_indexed_vector_loop_impl(
-		[&op] (
-			const auto &vector_pointers,
-			const auto &strides,
-			std::size_t count,
-			const auto &index_run
-		)
-		{
-			detail::run_element_loop(
-				op,
-				vector_pointers,
-				strides,
-				index_run,
-				count
-			);
-		},
+	run_indexed_elementwise_vector_loop(
+		make_elementwise_element_adaptor(std::cref(op)),
 		layout,
 		indexing,
 		schedule,

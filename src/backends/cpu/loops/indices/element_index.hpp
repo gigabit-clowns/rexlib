@@ -15,8 +15,6 @@ namespace rexlib
 {
 namespace cpu
 {
-namespace detail
-{
 
 /**
  * @brief Invoke a callable with the index run of a traversal that hands out
@@ -219,7 +217,6 @@ void invoke_with_index(F &&callable, no_index_tag index, Args &&...args);
 template <typename F, typename Index, typename... Args>
 void invoke_with_index(F &&callable, const Index &index, Args &&...args);
 
-} // namespace detail
 } // namespace cpu
 } // namespace rexlib
 

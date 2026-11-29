@@ -114,7 +114,11 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
      the algorithm as a policy, and the program passes the adaptor in.
    - A programming library is a way to write code: Highway; cub on CUDA. Any
      role may use it, as it uses the standard library. A Highway kernel goes
-     where the rules above put the kernel.
+     where the rules above put the kernel. It is a run kernel, handed the
+     pointers and the count of a run, and its code compiled once per target
+     lives in a `.cpp` of the program's directory. No `loops/` or
+     `skeletons/` header is included inside a per-target region, and the
+     kernel factory resolves the target once, when the program is built.
 8. Sibling skeletons may include each other's plans and functors, as long as
    the includes form no cycle. A program includes no other program's files.
 9. A program is `programs/<category>/<operation>_program.cpp`. A program of
@@ -127,9 +131,11 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 
 - **A program.** One `<operation>_program.cpp` in the operation's category
   under `programs/`, or under `em/programs/` for an EM operation. It
-  registers a skeleton instantiated with its kernel factory, through the
-  skeleton's `REXLIB_REGISTER_*_PROGRAM_BUILDER` macro. Its kernels, weights
-  and helpers go beside it, in a directory of its own.
+  registers a skeleton's builder, instantiated with its kernel factory,
+  through `REXLIB_REGISTER_CPU_PROGRAM_BUILDER`. A skeleton takes run
+  kernels; a kernel that computes one element takes part wrapped in
+  `elementwise_element_adaptor` or `reduction_element_adaptor`. Its kernels,
+  weights and helpers go beside it, in a directory of its own.
 - **A skeleton.** A directory under `skeletons/`, or `em/skeletons/`, holding
   its program builder and everything its iteration needs. The builder
   derives from `rule_program_builder` over `cpu_program_builder`, provides

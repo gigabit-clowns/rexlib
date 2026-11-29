@@ -10,7 +10,6 @@
 #include <rexlib/core/operation/shape_rule/core_input_indices.hpp>
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
-#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/skeletons/batch_reduce_map/batch_reduce_map_plan.hpp>
@@ -157,40 +156,5 @@ private:
 
 } // namespace cpu
 } // namespace rexlib
-
-/**
- * @brief Register a CPU batch reduce-map builder for an operation.
- *
- * @param name Identifier of the registration object.
- * @param op The operation.
- * @param kernel_factory The kernel factory.
- */
-#define REXLIB_REGISTER_BATCH_REDUCE_MAP_PROGRAM_BUILDER( \
-	name, op, kernel_factory \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::batch_reduce_map_program_builder<op, kernel_factory> \
-	)
-
-/**
- * @brief Register a CPU batch reduce-map builder with an explicit
- * type dispatch and indexing.
- *
- * @param name Identifier of the registration object.
- * @param op The operation.
- * @param kernel_factory The kernel factory.
- * @param ... The support predicate, followed optionally by the reduction
- * indexing and then the map indexing.
- */
-#define REXLIB_REGISTER_BATCH_REDUCE_MAP_PROGRAM_BUILDER_EX( \
-	name, op, kernel_factory, ... \
-) \
-	REXLIB_REGISTER_CPU_PROGRAM_BUILDER( \
-		name, \
-		::rexlib::cpu::batch_reduce_map_program_builder< \
-			op, kernel_factory, __VA_ARGS__ \
-		> \
-	)
 
 #include "batch_reduce_map_program_builder.inl"

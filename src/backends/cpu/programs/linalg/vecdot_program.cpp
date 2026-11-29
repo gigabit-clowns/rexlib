@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/linalg/vecdot_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/numerical/arithmetic.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
@@ -91,10 +93,12 @@ struct vecdot_kernel
 
 } // anonymous namespace
 
-REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	vecdot,
-	ops::vecdot_operation,
-	default_kernel_factory<vecdot_kernel>
+	reduction_program_builder<
+		ops::vecdot_operation,
+		default_kernel_factory<reduction_element_adaptor<vecdot_kernel>>
+	>
 );
 
 } // namespace cpu

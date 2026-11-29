@@ -2,8 +2,10 @@
 
 #include <rexlib/ops/assignment/copy_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
@@ -33,11 +35,13 @@ struct copy_support : std::is_convertible<Q, T> {};
 
 } // anonymous namespace
 
-REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER_EX(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	copy,
-	ops::copy_operation,
-	default_kernel_factory<copy_kernel>,
-	copy_support
+	elementwise_program_builder<
+		ops::copy_operation,
+		default_kernel_factory<elementwise_element_adaptor<copy_kernel>>,
+		copy_support
+	>
 );
 
 } // namespace cpu

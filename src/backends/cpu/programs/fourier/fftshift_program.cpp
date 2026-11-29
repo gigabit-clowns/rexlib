@@ -2,6 +2,7 @@
 
 #include <rexlib/ops/fourier/fftshift_operation.hpp>
 
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/roll/roll_program_builder.hpp>
 
 #include <cstddef>
@@ -26,10 +27,9 @@ struct fftshift_shift_policy
 
 } // anonymous namespace
 
-REXLIB_REGISTER_ROLL_PROGRAM_BUILDER(
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	fftshift,
-	ops::fftshift_operation,
-	fftshift_shift_policy
+	roll_program_builder<ops::fftshift_operation, fftshift_shift_policy>
 );
 
 } // namespace cpu

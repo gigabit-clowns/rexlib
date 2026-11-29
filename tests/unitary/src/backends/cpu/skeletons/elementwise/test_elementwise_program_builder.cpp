@@ -4,6 +4,8 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
@@ -100,7 +102,31 @@ struct sum_kernel
 
 using test_builder = elementwise_program_builder<
 	test_binary_operation,
-	default_kernel_factory<sum_kernel>
+	default_kernel_factory<elementwise_element_adaptor<sum_kernel>>
+>;
+
+// Run kernel writing the length of the run it is handed into every element
+// of it. The result is contiguous in the tests that use it.
+struct run_length_kernel
+{
+	template <typename... Pointers, typename... Strides>
+	void operator()(
+		const std::tuple<Pointers...> &pointers,
+		const std::tuple<Strides...>&,
+		std::size_t count
+	) const noexcept
+	{
+		auto *result = std::get<0>(pointers);
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			result[i] = static_cast<float>(count);
+		}
+	}
+};
+
+using run_builder = elementwise_program_builder<
+	test_binary_operation,
+	default_kernel_factory<run_length_kernel>
 >;
 
 operand_descriptor make_float32_signature(std::size_t count)
@@ -360,6 +386,58 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"elementwise_program_builder should hand a run kernel a whole run at "
+	"once",
+	"[elementwise_program_builder]"
+)
+{
+	const run_builder builder;
+	const test_binary_operation operation;
+	cpu_command_queue queue(get_serial_pool());
+
+	const std::size_t count = 6;
+	const std::vector<operand_descriptor> outputs {
+		make_float32_signature(count)
+	};
+	const std::vector<operand_descriptor> inputs {
+		make_float32_signature(count),
+		make_float32_signature(count)
+	};
+	const auto program = builder.build(
+		operation,
+		make_span(outputs),
+		make_span(inputs),
+		queue,
+		nullptr
+	);
+	REQUIRE( program != nullptr );
+
+	const auto result_buffer = make_float32_buffer(count);
+	const std::vector<std::shared_ptr<buffer>> output_operands {
+		result_buffer
+	};
+	const std::vector<std::shared_ptr<const buffer>> input_operands {
+		make_float32_buffer(count),
+		make_float32_buffer(count)
+	};
+	const std::vector<std::shared_ptr<buffer>> scratch_operands;
+
+	auto &executable = dynamic_cast<cpu_program&>(*program);
+	executable.execute(
+		make_span(output_operands),
+		make_span(input_operands),
+		make_span(scratch_operands),
+		*get_serial_pool()
+	);
+
+	const auto *result = static_cast<float*>(result_buffer->get_host_ptr());
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		CHECK( result[i] == static_cast<float>(count) );
+	}
+}
+
+TEST_CASE(
 	"elementwise_program_builder::build throws on an unexpected operation type",
 	"[elementwise_program_builder]"
 )
@@ -490,10 +568,11 @@ struct coordinate_kernel
 	}
 };
 
-using coordinate_builder = multidimensional_indexed_elementwise_program_builder<
-	test_coordinates_operation,
-	default_kernel_factory<coordinate_kernel>
->;
+using coordinate_builder =
+	multidimensional_indexed_elementwise_program_builder<
+		test_coordinates_operation,
+		default_kernel_factory<elementwise_element_adaptor<coordinate_kernel>>
+	>;
 
 } // anonymous namespace
 
