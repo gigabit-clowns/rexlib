@@ -43,7 +43,7 @@ dependencies = []
 # would otherwise provide.
 build = [
     "scikit-build-core==1.1.2",
-    "cmake==4.4.4",
+    "cmake==4.4.5",
     "ninja==1.13.2",
     "nanobind==3.1.0",
 ]
@@ -57,7 +57,7 @@ test = [
 lint = [
     "clang-tidy==23.1.4",
     "editorconfig-checker==3.11.1",
-    "ruff==0.17.4",
+    "ruff==0.17.5",
 ]
 # What measures the coverage of the coverage preset's build.
 coverage = [
@@ -83,7 +83,7 @@ rexlib = "rexlib"
 # and only this version of uv, which CI installs too. The CUDA plugins come
 # from their projects in this repository, and their extras exclude each other.
 [tool.uv]
-required-version = "==0.13.7"
+required-version = "==0.13.8"
 conflicts = [[{ extra = "cuda12" }, { extra = "cuda13" }]]
 
 [tool.uv.sources]

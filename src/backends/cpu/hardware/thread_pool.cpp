@@ -4,6 +4,7 @@
 
 #include <rexlib/core/platform/assert.hpp>
 
+#include <backends/cpu/hardware/busy_flag.hpp>
 #include <core/logger.hpp>
 
 #include <algorithm>
@@ -109,10 +110,10 @@ private:
 	std::condition_variable m_wake; // Workers wait here for a job.
 	std::condition_variable m_done; // The caller waits here for the join.
 
-	// Held for the whole of a job, so that a second host thread submitting at
-	// the same time runs its own loop inline rather than overwriting the job
-	// this one published.
-	std::mutex m_job_mutex;
+	// Raised for the whole of a job, so that a second host thread submitting
+	// at the same time runs its own loop inline rather than overwriting the
+	// job this one published.
+	busy_flag m_job_flag;
 
 	// The job, republished under m_mutex once per run().
 	std::uint64_t m_generation;
@@ -203,17 +204,12 @@ void thread_pool_implementation::run(
 	// pay for waking one.
 	if (chunk_count > 1)
 	{
-		// The job mutex is held for the whole of a job, so failing to take it
-		// means the pool is busy. try_lock rather than lock, for two reasons.
-		// A second host thread submitting at the same time is served by
-		// running its loop inline, which is what it did before this pool
-		// existed, whereas blocking would make it slower than that. And a
-		// body reaching here again finds the job it is itself part of, so
-		// running inline is the only answer that does not wait on the very
-		// threads that are waiting on it: this is what makes nesting safe,
-		// without a caller having to know that it is nested.
-		const std::unique_lock<std::mutex> job_lock(
-			m_job_mutex,
+		// The job flag is raised for the whole of a job, so failing to raise
+		// it means the pool is busy: a second host thread is submitting, or
+		// a body of the running job has reached here again. Both run their
+		// loop inline.
+		const std::unique_lock<busy_flag> job_lock(
+			m_job_flag,
 			std::try_to_lock
 		);
 		if (job_lock.owns_lock())
@@ -231,7 +227,13 @@ void thread_pool_implementation::run(
 				m_failed_chunk = 0;
 				++m_generation;
 			}
-			m_wake.notify_all();
+
+			// The caller runs chunks too, so the job occupies one worker
+			// fewer than it has chunks.
+			for (std::size_t i = 1; i < chunk_count; ++i)
+			{
+				m_wake.notify_one();
+			}
 
 			run_chunks();
 
