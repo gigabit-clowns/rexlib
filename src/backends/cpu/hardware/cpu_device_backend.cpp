@@ -2,7 +2,7 @@
 
 #include "cpu_device_backend.hpp"
 
-#include <rexlib/backends/cpu/cpu_device.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_device.hpp>
 
 #include <rexlib/core/hardware/device_service.hpp>
 #include <rexlib/core/library_version.hpp>

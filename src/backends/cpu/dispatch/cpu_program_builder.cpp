@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <rexlib/backends/cpu/cpu_program_builder.hpp>
+#include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/memory_resource.hpp>

@@ -11,7 +11,7 @@
 #include <backends/cpu/loops/reduction_loop.hpp>
 #include <backends/cpu/loops/layouts/index_operands.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>

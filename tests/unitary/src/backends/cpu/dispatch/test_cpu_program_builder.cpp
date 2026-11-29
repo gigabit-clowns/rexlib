@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <rexlib/backends/cpu/cpu_program_builder.hpp>
+#include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include "mock/mock_program_builder.hpp"

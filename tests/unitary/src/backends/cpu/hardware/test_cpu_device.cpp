@@ -3,11 +3,11 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <rexlib/backends/cpu/cpu_device.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_device.hpp>
 
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/hardware/memory_resource.hpp>
 #include <rexlib/core/hardware/command_queue.hpp>
 

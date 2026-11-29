@@ -2,7 +2,7 @@
 
 #include "claimed_loop.hpp"
 
-#include <rexlib/backends/cpu/parallel_for.hpp>
+#include <rexlib/backends/cpu/hardware/parallel_for.hpp>
 
 #include <atomic>
 

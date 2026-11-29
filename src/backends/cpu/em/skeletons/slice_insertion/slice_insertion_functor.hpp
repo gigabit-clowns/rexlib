@@ -8,7 +8,7 @@
 #include <backends/cpu/em/skeletons/slice_insertion/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/slice_insertion/volume_tile.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include <complex>

@@ -15,7 +15,7 @@
 #include <backends/cpu/loops/claimed_loop.hpp>
 #include <backends/cpu/em/skeletons/slice_insertion/volume_tiling.hpp>
 
-#include <rexlib/backends/cpu/parallel_for.hpp>
+#include <rexlib/backends/cpu/hardware/parallel_for.hpp>
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/platform/assert.hpp>
 

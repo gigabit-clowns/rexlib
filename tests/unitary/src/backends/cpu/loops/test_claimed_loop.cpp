@@ -4,7 +4,7 @@
 
 #include <backends/cpu/loops/claimed_loop.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include <atomic>
 #include <cstddef>
