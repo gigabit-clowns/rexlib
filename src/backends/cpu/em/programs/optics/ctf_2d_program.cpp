@@ -5,9 +5,12 @@
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/loops/elementwise_element_adaptor.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
-#include <backends/cpu/skeletons/elementwise/batched_map_plan.hpp>
-#include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/skeletons/batched_core/core_map_kernel_factory.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
 
@@ -56,15 +59,17 @@ public:
 		);
 		const auto extent = static_cast<std::ptrdiff_t>(m_extent);
 		const auto first_negative = (extent + 1) / 2;
-		return [ctf, extent, first_negative](
-			T *result,
-			const multidimensional_index &index
-		)
-		{
-			const auto row = static_cast<std::ptrdiff_t>(index[0]);
-			const auto k_y = row < first_negative ? row : row - extent;
-			*result = ctf(static_cast<T>(index[1]), static_cast<T>(k_y));
-		};
+		return make_elementwise_element_adaptor(
+			[ctf, extent, first_negative](
+				T *result,
+				const multidimensional_index &index
+			)
+			{
+				const auto row = static_cast<std::ptrdiff_t>(index[0]);
+				const auto k_y = row < first_negative ? row : row - extent;
+				*result = ctf(static_cast<T>(index[1]), static_cast<T>(k_y));
+			}
+		);
 	}
 
 private:
@@ -80,7 +85,7 @@ struct ctf_2d_kernel_factory
 		const em::ctf_2d_operation &operation,
 		type_list<Outs...>,
 		type_list<Ins...>,
-		const batched_map_plan &plan
+		const batched_core_layout_plan &plan
 	) const
 	{
 		const auto extent = operation.get_parameters().get_extent();
@@ -100,9 +105,14 @@ struct ctf_2d_kernel_factory
 
 REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	ctf_2d,
-	multidimensional_indexed_elementwise_program_builder<
+	batched_core_program_builder<
 		em::ctf_2d_operation,
-		ctf_2d_kernel_factory
+		core_map_kernel_factory<
+			ctf_2d_kernel_factory,
+			multidimensional_index_tag
+		>,
+		rule_always_supported,
+		multidimensional_index_tag
 	>
 );
 
