@@ -55,7 +55,7 @@ void slice_insertion_functor<T, SampleWeight>::operator()(
 		m_window,
 		[this, &outputs, &inputs, &pool] (const auto &window)
 		{
-			run_with_window(window, outputs, inputs, pool);
+			this->run_with_window(window, outputs, inputs, pool);
 		}
 	);
 }
