@@ -5,7 +5,7 @@
 
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 
-#include <backends/cpu/loops/indices/multidimensional_index.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
@@ -38,24 +38,19 @@ using namespace rexlib::cpu;
 namespace
 {
 
+// The builders accept single precision alone, so that the test instantiates
+// the reduction for one element type.
+template <typename... Types>
+struct float32_only : std::is_same<std::tuple<Types...>, std::tuple<float>>
+{
+};
+
 using sum_builder = reduction_program_builder<
 	ops::sum_operation,
 	default_kernel_factory<
 		reduction_element_adaptor<fold_reduction_kernel<sum_fold>>
-	>
->;
-
-template <typename... Types>
-struct float64_only : std::is_same<std::tuple<Types...>, std::tuple<double>>
-{
-};
-
-using float64_sum_builder = reduction_program_builder<
-	ops::sum_operation,
-	default_kernel_factory<
-		reduction_element_adaptor<fold_reduction_kernel<sum_fold>>
 	>,
-	float64_only
+	float32_only
 >;
 
 // Folds to the largest linear index of the elements it is handed.
@@ -100,9 +95,11 @@ public:
 	}
 };
 
-using last_index_builder = linear_indexed_reduction_program_builder<
+using last_index_builder = reduction_program_builder<
 	ops::sum_operation,
-	default_kernel_factory<reduction_element_adaptor<last_index_kernel>>
+	default_kernel_factory<reduction_element_adaptor<last_index_kernel>>,
+	float32_only,
+	linear_index_tag
 >;
 
 template <typename Builder, typename Operation, typename T>
@@ -265,7 +262,7 @@ TEST_CASE(
 	"[reduction_program_builder]"
 )
 {
-	const float64_sum_builder builder;
+	const sum_builder builder;
 	const ops::sum_operation operation(ops::axis_list{ 0 }, false);
 	cpu_command_queue queue(get_serial_pool());
 	const std::vector<std::size_t> extents = { 4 };
@@ -273,14 +270,14 @@ TEST_CASE(
 	const std::vector<operand_descriptor> outputs = {
 		operand_descriptor(
 			strided_layout::make_contiguous_layout(make_span(scalar)),
-			numerical_type::float32,
+			numerical_type::float64,
 			nullptr
 		)
 	};
 	const std::vector<operand_descriptor> inputs = {
 		operand_descriptor(
 			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type::float32,
+			numerical_type::float64,
 			nullptr
 		)
 	};

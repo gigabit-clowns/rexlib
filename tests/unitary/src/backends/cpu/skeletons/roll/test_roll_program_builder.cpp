@@ -22,6 +22,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <tuple>
+#include <type_traits>
 #include <vector>
 
 using namespace rexlib;
@@ -39,9 +41,17 @@ struct single_shift_policy
 	}
 };
 
+// The builder accepts single precision alone, so that the test instantiates
+// the roll for one element type.
+template <typename... Types>
+struct float32_only : std::is_same<std::tuple<Types...>, std::tuple<float>>
+{
+};
+
 using roll_builder = roll_program_builder<
 	ops::fftshift_operation,
-	single_shift_policy
+	single_shift_policy,
+	float32_only
 >;
 
 template <typename Builder, typename Operation, typename T>
