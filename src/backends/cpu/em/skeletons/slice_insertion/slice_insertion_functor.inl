@@ -123,7 +123,7 @@ void slice_insertion_functor<T, SampleWeight>::run(
 
 	const auto tile_count = tiling.get_tile_count();
 	run_claimed_loop(
-		pool,
+		loop_schedule(pool, 1),
 		m_plan.get_kept_count() * tile_count,
 		[&](std::size_t task)
 		{
