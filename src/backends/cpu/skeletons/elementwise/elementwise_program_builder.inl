@@ -16,7 +16,7 @@
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/loops/layouts/index_operands.hpp>
-#include <backends/cpu/loops/layouts/named_core_frame.hpp>
+#include <backends/cpu/loops/layouts/core_frame.hpp>
 #include <backends/cpu/skeletons/index_array.hpp>
 #include <backends/cpu/skeletons/output_core_frame.hpp>
 #include <backends/cpu/skeletons/elementwise/batch_pointers.hpp>

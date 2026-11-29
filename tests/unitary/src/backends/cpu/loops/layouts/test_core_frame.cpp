@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/loops/layouts/named_core_frame.hpp>
+#include <backends/cpu/loops/layouts/core_frame.hpp>
 
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/span.hpp>
@@ -52,13 +52,13 @@ strided_layout make_layout(
 } // anonymous namespace
 
 TEST_CASE(
-	"named_core_frame should split the axes into core and batch axes, "
+	"core_frame should split the axes into core and batch axes, "
 	"ascending",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> named = { 3, 1 };
-	const named_core_frame frame({ 2, 3, 4, 5 }, make_span(named));
+	const core_frame frame({ 2, 3, 4, 5 }, make_span(named));
 
 	CHECK(
 		to_vector(frame.get_frame_extents()) ==
@@ -75,30 +75,30 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"named_core_frame should reject an axis out of range or named twice",
-	"[named_core_frame]"
+	"core_frame should reject an axis out of range or named twice",
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> beyond = { 2 };
 	const std::vector<std::size_t> twice = { 1, 1 };
 
 	CHECK_THROWS_AS(
-		named_core_frame({ 2, 3 }, make_span(beyond)),
+		core_frame({ 2, 3 }, make_span(beyond)),
 		std::out_of_range
 	);
 	CHECK_THROWS_AS(
-		named_core_frame({ 2, 3 }, make_span(twice)),
+		core_frame({ 2, 3 }, make_span(twice)),
 		std::invalid_argument
 	);
 }
 
 TEST_CASE(
-	"named_core_frame should select the values of the core and batch axes",
-	"[named_core_frame]"
+	"core_frame should select the values of the core and batch axes",
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> named = { 0, 2 };
-	const named_core_frame frame({ 2, 3, 4 }, make_span(named));
+	const core_frame frame({ 2, 3, 4 }, make_span(named));
 	const std::vector<std::ptrdiff_t> values = { 12, 4, 1 };
 
 	CHECK(
@@ -112,13 +112,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"named_core_frame should embed an operand carrying the core axes at the "
+	"core_frame should embed an operand carrying the core axes at the "
 	"end of the frame",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> named = { 1, 2 };
-	const named_core_frame frame({ 2, 4, 5 }, make_span(named));
+	const core_frame frame({ 2, 4, 5 }, make_span(named));
 
 	const auto embedded = frame.embed(make_layout({ 4, 5 }, { 5, 1 }, 3), true);
 
@@ -128,13 +128,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"named_core_frame should embed an operand without core axes at the end "
+	"core_frame should embed an operand without core axes at the end "
 	"of the batch axes",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> trailing = { 1, 2 };
-	const named_core_frame trailing_frame({ 2, 3, 4 }, make_span(trailing));
+	const core_frame trailing_frame({ 2, 3, 4 }, make_span(trailing));
 	const auto key = make_layout({ 2 }, { 1 }, 5);
 
 	const auto behind = trailing_frame.embed(key, false);
@@ -143,7 +143,7 @@ TEST_CASE(
 	CHECK( behind.get_offset() == 5 );
 
 	const std::vector<std::size_t> around = { 0, 2 };
-	const named_core_frame around_frame({ 3, 2, 4 }, make_span(around));
+	const core_frame around_frame({ 3, 2, 4 }, make_span(around));
 
 	const auto between = around_frame.embed(key, false);
 	CHECK( extents_of(between) == std::vector<std::size_t>{ 1, 2, 1 } );
@@ -151,13 +151,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"named_core_frame should reject an operand without core axes having "
+	"core_frame should reject an operand without core axes having "
 	"more axes than the batch",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> named = { 1, 2 };
-	const named_core_frame frame({ 2, 3, 4 }, make_span(named));
+	const core_frame frame({ 2, 3, 4 }, make_span(named));
 
 	CHECK_THROWS_AS(
 		frame.embed(make_layout({ 2, 3 }, { 3, 1 }), false),
@@ -166,13 +166,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"named_core_frame should align an operand by broadcasting it to the "
+	"core_frame should align an operand by broadcasting it to the "
 	"frame",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const std::vector<std::size_t> named = { 1, 2 };
-	const named_core_frame frame({ 2, 3, 4 }, make_span(named));
+	const core_frame frame({ 2, 3, 4 }, make_span(named));
 
 	const auto scalar = frame.align(make_layout({}, {}), false);
 	CHECK( extents_of(scalar) == std::vector<std::size_t>{ 2, 3, 4 } );
@@ -190,7 +190,7 @@ TEST_CASE(
 
 TEST_CASE(
 	"make_trailing_core_frame should take the last axes as the core axes",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const auto frame = make_trailing_core_frame({ 4, 3, 2 }, 1);
@@ -209,7 +209,7 @@ TEST_CASE(
 TEST_CASE(
 	"make_trailing_core_frame should align an operand without core axes to "
 	"the batch axes",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	const auto frame = make_trailing_core_frame({ 4, 3, 2 }, 1);
@@ -224,7 +224,7 @@ TEST_CASE(
 TEST_CASE(
 	"make_trailing_core_frame should reject more core axes than the frame "
 	"has",
-	"[named_core_frame]"
+	"[core_frame]"
 )
 {
 	CHECK_THROWS_AS(

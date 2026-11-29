@@ -21,7 +21,7 @@ namespace cpu
  * @return bool Whether the element is true.
  */
 template <typename T>
-bool to_boolean(const T &value) noexcept
+bool boolean_cast(const T &value) noexcept
 {
 	return value != T(0);
 }

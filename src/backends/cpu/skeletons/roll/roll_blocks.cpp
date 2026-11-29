@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/skeletons/roll/roll_layout_plan.hpp>
+#include <backends/cpu/skeletons/roll/roll_blocks.hpp>
 
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 
@@ -8,22 +8,6 @@ namespace rexlib
 {
 namespace cpu
 {
-
-roll_axis_shift::roll_axis_shift(std::size_t axis, std::size_t shift) noexcept
-	: m_axis(axis)
-	, m_shift(shift)
-{
-}
-
-std::size_t roll_axis_shift::get_axis() const noexcept
-{
-	return m_axis;
-}
-
-std::size_t roll_axis_shift::get_shift() const noexcept
-{
-	return m_shift;
-}
 
 std::vector<joint_layout> build_roll_blocks(
 	span<const std::size_t> extents,

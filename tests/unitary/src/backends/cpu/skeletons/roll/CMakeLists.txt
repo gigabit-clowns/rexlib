@@ -3,5 +3,6 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_roll_layout_plan.cpp
+		test_roll_axis_shift.cpp
+		test_roll_blocks.cpp
 )

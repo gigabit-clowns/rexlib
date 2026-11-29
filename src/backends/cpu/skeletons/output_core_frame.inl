@@ -21,13 +21,13 @@ namespace detail
 
 template <typename Op>
 inline
-named_core_frame make_output_core_frame(
+core_frame make_output_core_frame(
 	const Op &operation,
 	std::vector<std::size_t> extents,
 	std::integral_constant<core_placement, core_placement::named>
 )
 {
-	return named_core_frame(
+	return core_frame(
 		std::move(extents),
 		operation.get_parameters().get_axes()
 	);
@@ -35,7 +35,7 @@ named_core_frame make_output_core_frame(
 
 template <typename Op>
 inline
-named_core_frame make_output_core_frame(
+core_frame make_output_core_frame(
 	const Op& /*operation*/,
 	std::vector<std::size_t> extents,
 	std::integral_constant<core_placement, core_placement::trailing>
@@ -61,7 +61,7 @@ named_core_frame make_output_core_frame(
 
 template <typename Op>
 inline
-named_core_frame make_output_core_frame(
+core_frame make_output_core_frame(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors
 )

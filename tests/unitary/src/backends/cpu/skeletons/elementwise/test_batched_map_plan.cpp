@@ -201,7 +201,7 @@ TEST_CASE(
 	const std::vector<std::size_t> axes = { 1, 2 };
 
 	const batched_map_plan plan(
-		named_core_frame({ 2, 4, 5 }, make_span(axes)),
+		core_frame({ 2, 4, 5 }, make_span(axes)),
 		make_span(outputs),
 		make_span(inputs),
 		cores,
@@ -244,7 +244,7 @@ TEST_CASE(
 
 	CHECK_THROWS_AS(
 		batched_map_plan(
-			named_core_frame({ 4, 5 }, make_span(axes)),
+			core_frame({ 4, 5 }, make_span(axes)),
 			span<const operand_descriptor>(),
 			make_span(inputs),
 			cores,
@@ -255,7 +255,7 @@ TEST_CASE(
 	);
 	CHECK_THROWS_AS(
 		batched_map_plan(
-			named_core_frame({ 4, 5 }, make_span(axes)),
+			core_frame({ 4, 5 }, make_span(axes)),
 			make_span(outputs),
 			make_span(inputs),
 			make_span(cores.data(), 1),
@@ -266,7 +266,7 @@ TEST_CASE(
 	);
 	CHECK_THROWS_AS(
 		batched_map_plan(
-			named_core_frame({ 4, 5 }, make_span(axes)),
+			core_frame({ 4, 5 }, make_span(axes)),
 			make_span(outputs),
 			make_span(inputs),
 			cores,

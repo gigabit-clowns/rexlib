@@ -14,19 +14,19 @@ namespace cpu
 {
 
 /**
- * @brief The axes of an operation whose core axes are named, split into
- * core axes and batch axes.
+ * @brief The axes of the result of an operation, split into core axes and
+ * batch axes.
  *
- * The frame is the shape of the result. Its named axes are the core axes,
- * and the rest are the batch axes. Both are held in ascending order,
- * whatever order the axes were named in.
+ * The frame is the shape of the result. The axes it is given are the core
+ * axes, and the rest are the batch axes. Both are held in ascending order,
+ * whatever order the core axes were given in.
  *
  * An operand is aligned to the frame before its strides are split. An
  * operand carrying the core axes broadcasts to the frame as any operand
  * does. An operand without core axes is all batch: its axes broadcast
  * against the batch axes of the frame.
  */
-class named_core_frame
+class core_frame
 {
 public:
 	/**
@@ -37,7 +37,7 @@ public:
 	 * @throws std::out_of_range When a named axis is not within the frame.
 	 * @throws std::invalid_argument When an axis is named more than once.
 	 */
-	named_core_frame(
+	core_frame(
 		std::vector<std::size_t> frame_extents,
 		span<const std::size_t> named_axes
 	);
@@ -150,12 +150,12 @@ private:
  *
  * @param frame_extents The extents of the frame.
  * @param core_rank The number of core axes.
- * @return named_core_frame The frame, with its last @p core_rank axes as
+ * @return core_frame The frame, with its last @p core_rank axes as
  * core axes.
  * @throws std::out_of_range When the frame has fewer than @p core_rank
  * axes.
  */
-named_core_frame make_trailing_core_frame(
+core_frame make_trailing_core_frame(
 	std::vector<std::size_t> frame_extents,
 	std::size_t core_rank
 );

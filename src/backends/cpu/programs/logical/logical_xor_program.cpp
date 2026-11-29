@@ -24,7 +24,7 @@ struct logical_xor_kernel
 	template <typename T>
 	void operator()(bool *result, const T *x, const T *y) const noexcept
 	{
-		store(result, to_boolean(load(x)) != to_boolean(load(y)));
+		store(result, boolean_cast(load(x)) != boolean_cast(load(y)));
 	}
 };
 

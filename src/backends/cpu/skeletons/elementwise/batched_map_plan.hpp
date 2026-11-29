@@ -3,7 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/loops/layouts/named_core_frame.hpp>
+#include <backends/cpu/loops/layouts/core_frame.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>
@@ -85,7 +85,7 @@ public:
 	 */
 	template <typename MapIndexing>
 	batched_map_plan(
-		named_core_frame frame,
+		core_frame frame,
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
 		span<const core_dimensions_descriptor> input_cores,
@@ -103,9 +103,9 @@ public:
 	/**
 	 * @brief Get the core axes and the batch axes of the result.
 	 *
-	 * @return const named_core_frame& The frame.
+	 * @return const core_frame& The frame.
 	 */
-	const named_core_frame& get_frame() const noexcept;
+	const core_frame& get_frame() const noexcept;
 
 	/**
 	 * @brief Get the core of an input read once per batch element.
@@ -152,7 +152,7 @@ public:
 	std::size_t get_core_count() const noexcept;
 
 private:
-	named_core_frame m_frame;
+	core_frame m_frame;
 	joint_layout m_batch_layout;
 	joint_layout m_map_layout;
 	std::vector<operand_core> m_input_cores;

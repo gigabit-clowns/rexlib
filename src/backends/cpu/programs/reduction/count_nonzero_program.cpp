@@ -42,7 +42,7 @@ struct nonzero_lift
 	template <typename Accumulator, typename T>
 	static Accumulator apply(const T &value) noexcept
 	{
-		return to_boolean(value) ? Accumulator(1) : Accumulator(0);
+		return boolean_cast(value) ? Accumulator(1) : Accumulator(0);
 	}
 };
 

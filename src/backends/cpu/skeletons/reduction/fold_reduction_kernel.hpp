@@ -6,7 +6,6 @@
 #include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
 
-#include <backends/cpu/skeletons/reduction/reduction_compute_type.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 #include <cstddef>
@@ -83,7 +82,7 @@ public:
 	struct accumulators
 	{
 		using type = type_list<
-			typename reduction_compute_type<
+			typename element_compute_type<
 				typename type_list_element<0, Outputs>::type
 			>::type
 		>;

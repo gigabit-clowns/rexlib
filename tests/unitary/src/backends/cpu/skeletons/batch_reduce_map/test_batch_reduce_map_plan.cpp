@@ -56,14 +56,14 @@ const std::array<std::size_t, 1> keyed_core_inputs = {{ 0 }};
 /**
  * @brief The frame of an output whose core axes are named.
  */
-named_core_frame make_frame(
+core_frame make_frame(
 	const operand_descriptor &output,
 	const std::vector<std::size_t> &axes
 )
 {
 	std::vector<std::size_t> extents;
 	output.get_layout().get_extents(extents);
-	return named_core_frame(std::move(extents), make_span(axes));
+	return core_frame(std::move(extents), make_span(axes));
 }
 
 /**

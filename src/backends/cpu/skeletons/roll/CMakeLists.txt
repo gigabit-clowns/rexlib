@@ -3,5 +3,6 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		roll_layout_plan.cpp
+		roll_axis_shift.cpp
+		roll_blocks.cpp
 )

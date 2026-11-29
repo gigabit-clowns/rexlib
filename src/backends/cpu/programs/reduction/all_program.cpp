@@ -38,7 +38,7 @@ struct boolean_lift
 	template <typename Accumulator, typename T>
 	static Accumulator apply(const T &value) noexcept
 	{
-		return to_boolean(value);
+		return boolean_cast(value);
 	}
 };
 
