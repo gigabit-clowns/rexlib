@@ -7,7 +7,7 @@
 #include <backends/cpu/loops/layouts/index_operands.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/span.hpp>
 

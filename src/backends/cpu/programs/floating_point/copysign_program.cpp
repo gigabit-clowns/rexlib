@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <rexlib/ops/numeric/sign_bit_operation.hpp>
+#include <rexlib/ops/floating_point/copysign_operation.hpp>
 
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
@@ -16,22 +16,26 @@ namespace cpu
 namespace
 {
 
-struct sign_bit_kernel
+struct copysign_kernel
 {
 	template <typename T>
-	void operator()(bool *result, const T *x) const noexcept
+	void operator()(
+		T *result,
+		const T *magnitude,
+		const T *sign
+	) const noexcept
 	{
-		using std::signbit;
-		store(result, signbit(load(x)));
+		using std::copysign;
+		store(result, copysign(load(magnitude), load(sign)));
 	}
 };
 
 } // anonymous namespace
 
 REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER(
-	sign_bit,
-	ops::sign_bit_operation,
-	default_kernel_factory<sign_bit_kernel>
+	copysign,
+	ops::copysign_operation,
+	default_kernel_factory<copysign_kernel>
 );
 
 } // namespace cpu

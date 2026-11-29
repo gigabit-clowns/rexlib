@@ -2,8 +2,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <rexlib/backends/cpu/parallel_for.hpp>
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/parallel_for.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 

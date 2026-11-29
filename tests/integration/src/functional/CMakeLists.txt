@@ -9,10 +9,10 @@ target_sources(
 		test_cpu_compare.cpp
 		test_cpu_complex.cpp
 		test_cpu_creation.cpp
+		test_cpu_floating_point.cpp
 		test_cpu_fourier.cpp
 		test_cpu_linalg.cpp
 		test_cpu_logical.cpp
-		test_cpu_numeric.cpp
 		test_cpu_power.cpp
 		test_cpu_random.cpp
 		test_cpu_reduction.cpp

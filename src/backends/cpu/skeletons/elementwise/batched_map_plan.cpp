@@ -85,7 +85,7 @@ strided_layout split_own_core(
  * its offset.
  */
 void add_batch_operand(
-	const named_core_frame &frame,
+	const core_frame &frame,
 	const strided_layout &aligned,
 	joint_layout_builder &builder
 )
@@ -107,7 +107,7 @@ void add_batch_operand(
  * its offset.
  */
 void add_core_operand(
-	const named_core_frame &frame,
+	const core_frame &frame,
 	const strided_layout &aligned,
 	joint_layout_builder &builder
 )
@@ -125,7 +125,7 @@ void add_core_operand(
  * batch element holds a single value.
  */
 std::vector<std::size_t> find_shared_axes(
-	const named_core_frame &frame,
+	const core_frame &frame,
 	span<const strided_layout> own_core_batches
 )
 {
@@ -154,7 +154,7 @@ std::vector<std::size_t> find_shared_axes(
 }
 
 void add_map_index(
-	const named_core_frame& /*frame*/,
+	const core_frame& /*frame*/,
 	span<const strided_layout> /*own_core_batches*/,
 	joint_layout_builder& /*batch_builder*/,
 	joint_layout_builder& /*map_builder*/,
@@ -165,7 +165,7 @@ void add_map_index(
 }
 
 void add_map_index(
-	const named_core_frame &frame,
+	const core_frame &frame,
 	span<const strided_layout> own_core_batches,
 	joint_layout_builder &batch_builder,
 	joint_layout_builder &map_builder,
@@ -187,7 +187,7 @@ void add_map_index(
 }
 
 void add_map_index(
-	const named_core_frame &frame,
+	const core_frame &frame,
 	span<const strided_layout> /*own_core_batches*/,
 	joint_layout_builder& /*batch_builder*/,
 	joint_layout_builder &map_builder,
@@ -202,7 +202,7 @@ void add_map_index(
 
 template <typename MapIndexing>
 batched_map_plan::batched_map_plan(
-	named_core_frame frame,
+	core_frame frame,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
 	span<const core_dimensions_descriptor> input_cores,
@@ -272,7 +272,7 @@ batched_map_plan::batched_map_plan(
 	m_core_count = m_map_layout.compute_element_count();
 }
 
-const named_core_frame& batched_map_plan::get_frame() const noexcept
+const core_frame& batched_map_plan::get_frame() const noexcept
 {
 	return m_frame;
 }
@@ -305,7 +305,7 @@ std::size_t batched_map_plan::get_core_count() const noexcept
 
 #define REXLIB_INSTANTIATE_BATCHED_MAP_PLAN(map) \
 	template batched_map_plan::batched_map_plan( \
-		named_core_frame, \
+		core_frame, \
 		span<const operand_descriptor>, \
 		span<const operand_descriptor>, \
 		span<const core_dimensions_descriptor>, \

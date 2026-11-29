@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include <memory>
 

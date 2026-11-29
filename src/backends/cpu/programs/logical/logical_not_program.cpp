@@ -22,7 +22,7 @@ struct logical_not_kernel
 	template <typename T>
 	void operator()(bool *result, const T *x) const noexcept
 	{
-		store(result, !to_boolean(load(x)));
+		store(result, !boolean_cast(load(x)));
 	}
 };
 

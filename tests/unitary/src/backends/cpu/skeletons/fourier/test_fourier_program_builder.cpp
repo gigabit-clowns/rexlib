@@ -11,8 +11,8 @@
 
 #include <core/hardware/host_memory/host_buffer.hpp>
 
-#include <rexlib/backends/cpu/cpu_program.hpp>
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_program.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include "../../hardware/mock/serial_pool.hpp"
 #include <rexlib/core/dispatch/operand_descriptor.hpp>

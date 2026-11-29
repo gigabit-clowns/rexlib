@@ -2,7 +2,7 @@
 
 #include "batch_reduce_map_program_builder.hpp"
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
 
 #include <backends/cpu/loops/batch_loop.hpp>

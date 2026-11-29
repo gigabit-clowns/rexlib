@@ -4,7 +4,7 @@
 
 #include <backends/cpu/skeletons/typed_program_builder.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <backends/cpu/skeletons/rule_type_dispatch.hpp>
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 

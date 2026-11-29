@@ -3,6 +3,9 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
+		is_finite_program.cpp
+		is_inf_program.cpp
+		is_nan_program.cpp
 		logical_and_program.cpp
 		logical_not_program.cpp
 		logical_or_program.cpp

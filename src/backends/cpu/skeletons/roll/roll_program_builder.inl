@@ -9,7 +9,7 @@
 #include <backends/cpu/loops/elementwise_loop.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
-#include <backends/cpu/skeletons/roll/roll_layout_plan.hpp>
+#include <backends/cpu/skeletons/roll/roll_blocks.hpp>
 
 #include <cstddef>
 #include <tuple>

@@ -88,4 +88,58 @@ array logical_not(
 	array *out = nullptr
 );
 
+/**
+ * @brief Test element-wise whether an array holds values that are not numbers.
+ *
+ * @param x The array to be tested.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The array holding the element-wise test.
+ *
+ * @note Only floating point and complex arrays are accepted, no other
+ * type being able to hold such a value.
+ */
+REXLIB_API
+array is_nan(
+	const_array_ref x,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Test element-wise whether an array holds infinite values.
+ *
+ * @param x The array to be tested.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The array holding the element-wise test.
+ *
+ * @note Only floating point and complex arrays are accepted, no other
+ * type being able to hold an infinity.
+ */
+REXLIB_API
+array is_inf(
+	const_array_ref x,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Test element-wise whether an array holds finite values.
+ *
+ * @param x The array to be tested.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The array holding the element-wise test.
+ *
+ * @note Only floating point and complex arrays are accepted, no other
+ * type being able to hold a non finite value.
+ */
+REXLIB_API
+array is_finite(
+	const_array_ref x,
+	const execution_context &context,
+	array *out = nullptr
+);
+
 } // namespace rexlib

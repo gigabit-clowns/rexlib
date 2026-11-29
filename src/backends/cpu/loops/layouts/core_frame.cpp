@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/loops/layouts/named_core_frame.hpp>
+#include <backends/cpu/loops/layouts/core_frame.hpp>
 
 #include <core/layout/axis_values.hpp>
 
@@ -14,7 +14,7 @@ namespace rexlib
 namespace cpu
 {
 
-named_core_frame::named_core_frame(
+core_frame::core_frame(
 	std::vector<std::size_t> frame_extents,
 	span<const std::size_t> named_axes
 )
@@ -28,14 +28,14 @@ named_core_frame::named_core_frame(
 		if (axis >= rank)
 		{
 			std::ostringstream oss;
-			oss << "named_core_frame: Axis " << axis
+			oss << "core_frame: Axis " << axis
 				<< " is out of range for a rank of " << rank << ".";
 			throw std::out_of_range(oss.str());
 		}
 		if (named[axis])
 		{
 			std::ostringstream oss;
-			oss << "named_core_frame: Axis " << axis
+			oss << "core_frame: Axis " << axis
 				<< " is named more than once.";
 			throw std::invalid_argument(oss.str());
 		}
@@ -48,32 +48,32 @@ named_core_frame::named_core_frame(
 	}
 }
 
-span<const std::size_t> named_core_frame::get_frame_extents() const noexcept
+span<const std::size_t> core_frame::get_frame_extents() const noexcept
 {
 	return make_span(m_frame_extents);
 }
 
-span<const std::size_t> named_core_frame::get_core_axes() const noexcept
+span<const std::size_t> core_frame::get_core_axes() const noexcept
 {
 	return make_span(m_core_axes);
 }
 
-span<const std::size_t> named_core_frame::get_batch_axes() const noexcept
+span<const std::size_t> core_frame::get_batch_axes() const noexcept
 {
 	return make_span(m_batch_axes);
 }
 
-std::vector<std::size_t> named_core_frame::get_core_extents() const
+std::vector<std::size_t> core_frame::get_core_extents() const
 {
 	return select_axes(make_span(m_frame_extents), make_span(m_core_axes));
 }
 
-std::vector<std::size_t> named_core_frame::get_batch_extents() const
+std::vector<std::size_t> core_frame::get_batch_extents() const
 {
 	return select_axes(make_span(m_frame_extents), make_span(m_batch_axes));
 }
 
-strided_layout named_core_frame::embed(
+strided_layout core_frame::embed(
 	const strided_layout &layout,
 	bool carries_core
 ) const
@@ -94,7 +94,7 @@ strided_layout named_core_frame::embed(
 	if (rank > positions.size())
 	{
 		std::ostringstream oss;
-		oss << "named_core_frame: An operand "
+		oss << "core_frame: An operand "
 			<< (carries_core ? "carrying" : "without")
 			<< " core axes has " << rank << " axes, but it can be placed in "
 			<< "only " << positions.size() << ".";
@@ -123,7 +123,7 @@ strided_layout named_core_frame::embed(
 	);
 }
 
-strided_layout named_core_frame::align(
+strided_layout core_frame::align(
 	const strided_layout &layout,
 	bool carries_core
 ) const
@@ -133,21 +133,21 @@ strided_layout named_core_frame::align(
 	);
 }
 
-std::vector<std::ptrdiff_t> named_core_frame::select_core(
+std::vector<std::ptrdiff_t> core_frame::select_core(
 	span<const std::ptrdiff_t> frame_values
 ) const
 {
 	return select_axes(frame_values, make_span(m_core_axes));
 }
 
-std::vector<std::ptrdiff_t> named_core_frame::select_batch(
+std::vector<std::ptrdiff_t> core_frame::select_batch(
 	span<const std::ptrdiff_t> frame_values
 ) const
 {
 	return select_axes(frame_values, make_span(m_batch_axes));
 }
 
-named_core_frame make_trailing_core_frame(
+core_frame make_trailing_core_frame(
 	std::vector<std::size_t> frame_extents,
 	std::size_t core_rank
 )
@@ -163,7 +163,7 @@ named_core_frame make_trailing_core_frame(
 
 	std::vector<std::size_t> core_axes(core_rank);
 	std::iota(core_axes.begin(), core_axes.end(), rank - core_rank);
-	return named_core_frame(std::move(frame_extents), make_span(core_axes));
+	return core_frame(std::move(frame_extents), make_span(core_axes));
 }
 
 } // namespace cpu

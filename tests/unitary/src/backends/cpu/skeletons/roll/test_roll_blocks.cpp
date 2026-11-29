@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/roll/roll_layout_plan.hpp>
+#include <backends/cpu/skeletons/roll/roll_blocks.hpp>
 
 #include <backends/cpu/loops/elementwise_loop.hpp>
 
@@ -14,19 +14,8 @@ using namespace rexlib;
 using namespace rexlib::cpu;
 
 TEST_CASE(
-	"roll_axis_shift stores the axis and shift it is given",
-	"[roll_axis_shift]"
-)
-{
-	const roll_axis_shift shift(2, 5);
-
-	CHECK( shift.get_axis() == 2 );
-	CHECK( shift.get_shift() == 5 );
-}
-
-TEST_CASE(
 	"build_roll_blocks makes one identity block when nothing is shifted",
-	"[roll_layout_plan]"
+	"[roll_blocks]"
 )
 {
 	const std::vector<std::size_t> extents = { 4 };
@@ -51,7 +40,7 @@ TEST_CASE(
 
 TEST_CASE(
 	"build_roll_blocks splits a single shifted axis into two blocks",
-	"[roll_layout_plan]"
+	"[roll_blocks]"
 )
 {
 	// A shift of 2 along an axis of extent 5: the output's first two
@@ -87,7 +76,7 @@ TEST_CASE(
 TEST_CASE(
 	"build_roll_blocks combines strides and base offsets into each block's "
 	"offset",
-	"[roll_layout_plan]"
+	"[roll_blocks]"
 )
 {
 	const std::vector<std::size_t> extents = { 6 };
@@ -120,7 +109,7 @@ TEST_CASE(
 TEST_CASE(
 	"build_roll_blocks combines two shifted axes independently into "
 	"2^2 blocks",
-	"[roll_layout_plan]"
+	"[roll_blocks]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3 };

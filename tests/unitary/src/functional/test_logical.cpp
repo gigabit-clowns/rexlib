@@ -4,6 +4,9 @@
 
 #include <rexlib/functional/logical.hpp>
 
+#include <rexlib/ops/logical/is_finite_operation.hpp>
+#include <rexlib/ops/logical/is_inf_operation.hpp>
+#include <rexlib/ops/logical/is_nan_operation.hpp>
 #include <rexlib/ops/logical/logical_and_operation.hpp>
 #include <rexlib/ops/logical/logical_not_operation.hpp>
 #include <rexlib/ops/logical/logical_or_operation.hpp>
@@ -49,4 +52,31 @@ TEST_CASE_METHOD(
 )
 {
 	check_unary_verb<logical_not_operation>(logical_not);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"is_nan dispatches a is_nan_operation with its single input",
+	"[array_logical]"
+)
+{
+	check_unary_verb<is_nan_operation>(is_nan);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"is_inf dispatches a is_inf_operation with its single input",
+	"[array_logical]"
+)
+{
+	check_unary_verb<is_inf_operation>(is_inf);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"is_finite dispatches a is_finite_operation with its single input",
+	"[array_logical]"
+)
+{
+	check_unary_verb<is_finite_operation>(is_finite);
 }
