@@ -8,9 +8,9 @@
 #include <rexlib/core/platform/cpp_attributes.hpp>
 
 
-#include <backends/cpu/skeletons/typed_program_builder.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
@@ -84,38 +84,25 @@ struct batched_core_ranks
  * type arguments are type_list-s of the resolved element types and plan is
  * the batched_core_layout_plan built for this call. The returned kernel is
  * invoked once per batch element as kernel(out_ptr, left_ptr, right_ptr).
- * @tparam TypeDispatch The type dispatch policy. Defaults to interpreting
- * the operation's own typing rule.
+ * @tparam Support Predicate over the element types the type rule resolves
+ * its pivots to. It says which combinations this backend can execute, and
+ * accepts every one by default.
  */
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch = rule_type_dispatch<typename Op::type_rule_type>
+	template <typename...> class Support = rule_always_supported
 >
 class batched_core_program_builder final
-	: public typed_program_builder<
-		batched_core_program_builder<Op, KernelFactory, TypeDispatch>,
+	: public rule_program_builder<
+		batched_core_program_builder<Op, KernelFactory, Support>,
+		cpu_program_builder,
 		Op,
-		TypeDispatch
+		Support
 	>
 {
 public:
 	batched_core_program_builder() noexcept = default;
-
-	/**
-	 * @brief Whether every operand reaches the rank its core needs.
-	 *
-	 * A rank smaller than the core it is asked to supply is declined rather
-	 * than a batch axis being misread as a core one.
-	 *
-	 * @param output_descriptors The output operand descriptors.
-	 * @param input_descriptors The input operand descriptors.
-	 * @return bool True if every operand is at least as deep as its core.
-	 */
-	bool accepts_descriptors(
-		span<const operand_descriptor> output_descriptors,
-		span<const operand_descriptor> input_descriptors
-	) const noexcept;
 
 	/**
 	 * @brief Split every operand into its batch axes and its core.
@@ -131,6 +118,30 @@ public:
 		span<const operand_descriptor> input_descriptors
 	) const;
 
+	/**
+	 * @brief Build the program running the batch loop.
+	 *
+	 * @tparam Outs Element types of the outputs.
+	 * @tparam Ins Element types of the inputs.
+	 * @param operation The operation.
+	 * @param plan The planned iteration, moved from.
+	 * @param output_element_types Element types of the outputs.
+	 * @param input_element_types Element types of the inputs.
+	 * @param queue The queue the program is built for. Not read.
+	 * @param cache The program cache. Not read.
+	 * @return std::shared_ptr<program> The program.
+	 */
+	template <typename... Outs, typename... Ins>
+	std::shared_ptr<program> make_program(
+		const Op &operation,
+		batched_core_layout_plan &plan,
+		type_list<Outs...> output_element_types,
+		type_list<Ins...> input_element_types,
+		command_queue &queue,
+		program_cache *cache
+	) const;
+
+private:
 	/**
 	 * @brief Build the functor driving the batch loop.
 	 *
@@ -153,7 +164,6 @@ public:
 		type_list<Ins...> input_element_types
 	) const;
 
-private:
 	using kernel_factory_type = KernelFactory;
 
 	REXLIB_NO_UNIQUE_ADDRESS kernel_factory_type m_kernel_factory;
@@ -178,7 +188,7 @@ private:
 	)
 
 /**
- * @brief Register a CPU batched core builder with an explicit type dispatch.
+ * @brief Register a CPU batched core builder with a support predicate.
  *
  * Only needed when this backend supports a narrower set of element types
  * than the operation allows.
@@ -186,8 +196,8 @@ private:
  * @param name Identifier of the registration object.
  * @param op The operation type.
  * @param kernel_factory Factory producing the per-batch-element kernel.
- * @param ... The type dispatch policy. It comes last so that the commas in its
- * template arguments do not split the macro arguments.
+ * @param ... The support predicate, followed by any further template
+ * argument of the builder.
  */
 #define REXLIB_REGISTER_BATCHED_CORE_PROGRAM_BUILDER_EX( \
 	name, op, kernel_factory, ... \

@@ -4,7 +4,7 @@
 
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
 namespace rexlib
@@ -37,7 +37,7 @@ REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER_EX(
 	copy,
 	ops::copy_operation,
 	default_kernel_factory<copy_kernel>,
-	rule_type_dispatch<ops::copy_operation::type_rule_type, copy_support>
+	copy_support
 );
 
 } // namespace cpu

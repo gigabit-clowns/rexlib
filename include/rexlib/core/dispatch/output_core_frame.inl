@@ -5,6 +5,7 @@
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/operation/shape_rule/core_placement.hpp>
+#include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
 
 #include <cstddef>
 #include <type_traits>
@@ -12,8 +13,6 @@
 #include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 namespace detail
@@ -27,9 +26,12 @@ core_frame make_output_core_frame(
 	std::integral_constant<core_placement, core_placement::named>
 )
 {
+	using accessors_type =
+		shape_rule_accessors<typename Op::shape_rule_type>;
+
 	return core_frame(
 		std::move(extents),
-		operation.get_parameters().get_axes()
+		accessors_type::get_named_axes(operation.get_parameters())
 	);
 }
 
@@ -80,5 +82,4 @@ core_frame make_output_core_frame(
 	);
 }
 
-} // namespace cpu
 } // namespace rexlib

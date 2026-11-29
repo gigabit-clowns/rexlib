@@ -7,10 +7,11 @@
 #include <rexlib/core/platform/cpp_attributes.hpp>
 #include <rexlib/core/span.hpp>
 
-#include <backends/cpu/skeletons/core_input_indices.hpp>
-#include <backends/cpu/skeletons/typed_program_builder.hpp>
+#include <rexlib/core/operation/shape_rule/core_input_indices.hpp>
+#include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/skeletons/batch_reduce_map/batch_reduce_map_plan.hpp>
 
@@ -68,7 +69,9 @@ namespace cpu
  * @tparam Op The operation. Its shape rule names its core axes, or places
  * them last with a fixed number of them.
  * @tparam KernelFactory The kernel factory.
- * @tparam TypeDispatch The type dispatch policy.
+ * @tparam Support Predicate over the element types the type rule resolves
+ * its pivots to. It says which combinations this backend can execute, and
+ * accepts every one by default.
  * @tparam ReductionIndexing The index handed to the reduction kernels,
  * over the core axes in ascending order.
  * @tparam MapIndexing no_index_tag, or linear_index_tag to hand the map the
@@ -78,21 +81,22 @@ namespace cpu
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch = rule_type_dispatch<typename Op::type_rule_type>,
+	template <typename...> class Support = rule_always_supported,
 	typename ReductionIndexing = no_index_tag,
 	typename MapIndexing = no_index_tag
 >
 class batch_reduce_map_program_builder final
-	: public typed_program_builder<
+	: public rule_program_builder<
 		batch_reduce_map_program_builder<
 			Op,
 			KernelFactory,
-			TypeDispatch,
+			Support,
 			ReductionIndexing,
 			MapIndexing
 		>,
+		cpu_program_builder,
 		Op,
-		TypeDispatch
+		Support
 	>
 {
 	static_assert(
@@ -114,6 +118,30 @@ public:
 		span<const operand_descriptor> input_descriptors
 	) const;
 
+	/**
+	 * @brief Build the program running the batch loop.
+	 *
+	 * @tparam Outs Element types of the outputs.
+	 * @tparam Ins Element types of the inputs.
+	 * @param operation The operation.
+	 * @param plan The planned iteration, moved from.
+	 * @param output_element_types Element types of the outputs.
+	 * @param input_element_types Element types of the inputs.
+	 * @param queue The queue the program is built for. Not read.
+	 * @param cache The program cache. Not read.
+	 * @return std::shared_ptr<program> The program.
+	 */
+	template <typename... Outs, typename... Ins>
+	std::shared_ptr<program> make_program(
+		const Op &operation,
+		batch_reduce_map_plan &plan,
+		type_list<Outs...> output_element_types,
+		type_list<Ins...> input_element_types,
+		command_queue &queue,
+		program_cache *cache
+	) const;
+
+private:
 	template <typename... Outs, typename... Ins>
 	auto make_loop_functor(
 		const Op &operation,
@@ -122,7 +150,6 @@ public:
 		type_list<Ins...> input_element_types
 	) const;
 
-private:
 	using kernel_factory_type = KernelFactory;
 
 	REXLIB_NO_UNIQUE_ADDRESS kernel_factory_type m_kernel_factory;
@@ -153,7 +180,7 @@ private:
  * @param name Identifier of the registration object.
  * @param op The operation.
  * @param kernel_factory The kernel factory.
- * @param ... The type dispatch policy, followed optionally by the reduction
+ * @param ... The support predicate, followed optionally by the reduction
  * indexing and then the map indexing.
  */
 #define REXLIB_REGISTER_BATCH_REDUCE_MAP_PROGRAM_BUILDER_EX( \

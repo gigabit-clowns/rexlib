@@ -7,6 +7,7 @@ target_sources(
 		test_core_dimensions.cpp
 		test_core_dimensions_descriptor.cpp
 		test_core_dimensions_descriptor_table.cpp
+		test_core_input_indices.cpp
 		test_extent_domain.cpp
 		test_extent_pivot_descriptor.cpp
 		test_extent_pivot_descriptor_table.cpp
@@ -15,6 +16,7 @@ target_sources(
 		test_extent_transform.cpp
 		test_fixed_extent.cpp
 		test_operand_shape_rule.cpp
+		test_own_core_input_indices.cpp
 		test_positive_extent_domain.cpp
 		test_same_extent_transform.cpp
 		test_shape_rule_accessors.cpp

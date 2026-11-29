@@ -8,9 +8,9 @@
 #include <rexlib/core/platform/cpp_attributes.hpp>
 
 
-#include <backends/cpu/skeletons/typed_program_builder.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_layout_plan.hpp>
 
@@ -36,9 +36,8 @@ namespace cpu
  * whole of that split is decided once here and the program that results holds
  * no decision left to make per element.
  *
- * @tparam Op The operation type this builder targets. Its parameters must
- * name the reduced axes through get_axes() and whether they are kept through
- * get_keep_dimensions().
+ * @tparam Op The operation type this builder targets. Its shape rule names
+ * the reduced axes and says whether they are kept.
  * @tparam KernelFactory Factory producing the reduction kernel. Invoked as
  * factory(operation, output_types, input_types), where operation is the
  * concrete @p Op and the type arguments are type_list-s of the resolved
@@ -46,11 +45,9 @@ namespace cpu
  * @ref run_indexed_reduction_loop documents. Use default_kernel_factory for
  * stateless kernels, and fold_reduction_kernel for an operation that is no
  * more than a binary fold with a neutral element.
- * @tparam TypeDispatch The type dispatch policy. It resolves the runtime
- * operand data types into compile-time element types. It defaults to
- * interpreting the operation's own typing rule, so a builder only names one
- * when this backend supports a narrower set of element types than the
- * operation itself allows.
+ * @tparam Support Predicate over the element types the type rule resolves
+ * its pivots to. It says which combinations this backend can execute, and
+ * accepts every one by default.
  * @tparam Indexing The index the kernel is handed within the reduced space:
  * nothing for @ref no_index_tag, the linear index of the element for
  * @ref linear_index_tag, and its coordinates for
@@ -59,14 +56,15 @@ namespace cpu
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch = rule_type_dispatch<typename Op::type_rule_type>,
+	template <typename...> class Support = rule_always_supported,
 	typename Indexing = no_index_tag
 >
 class reduction_program_builder final
-	: public typed_program_builder<
-		reduction_program_builder<Op, KernelFactory, TypeDispatch, Indexing>,
+	: public rule_program_builder<
+		reduction_program_builder<Op, KernelFactory, Support, Indexing>,
+		cpu_program_builder,
 		Op,
-		TypeDispatch
+		Support
 	>
 {
 public:
@@ -90,6 +88,30 @@ public:
 	) const;
 
 	/**
+	 * @brief Build the program running the reduction loop.
+	 *
+	 * @tparam Outs Element types of the outputs.
+	 * @tparam Ins Element types of the inputs.
+	 * @param operation The operation.
+	 * @param plan The planned iteration, moved from.
+	 * @param output_element_types Element types of the outputs.
+	 * @param input_element_types Element types of the inputs.
+	 * @param queue The queue the program is built for. Not read.
+	 * @param cache The program cache. Not read.
+	 * @return std::shared_ptr<program> The program.
+	 */
+	template <typename... Outs, typename... Ins>
+	std::shared_ptr<program> make_program(
+		const Op &operation,
+		reduction_layout_plan &plan,
+		type_list<Outs...> output_element_types,
+		type_list<Ins...> input_element_types,
+		command_queue &queue,
+		program_cache *cache
+	) const;
+
+private:
+	/**
 	 * @brief Build the functor driving the reduction loop.
 	 *
 	 * @tparam Outs Element types of the outputs.
@@ -108,7 +130,6 @@ public:
 		type_list<Ins...> input_element_types
 	) const;
 
-private:
 	using kernel_factory_type = KernelFactory;
 
 	REXLIB_NO_UNIQUE_ADDRESS kernel_factory_type m_kernel_factory;
@@ -129,7 +150,7 @@ using linear_indexed_reduction_program_builder =
 	reduction_program_builder<
 		Op,
 		KernelFactory,
-		rule_type_dispatch<typename Op::type_rule_type>,
+		rule_always_supported,
 		linear_index_tag
 	>;
 
@@ -145,7 +166,7 @@ using multidimensional_indexed_reduction_program_builder =
 	reduction_program_builder<
 		Op,
 		KernelFactory,
-		rule_type_dispatch<typename Op::type_rule_type>,
+		rule_always_supported,
 		multidimensional_index_tag
 	>;
 
@@ -205,7 +226,7 @@ using multidimensional_indexed_reduction_program_builder =
 	)
 
 /**
- * @brief Register a CPU reduction builder with an explicit type dispatch.
+ * @brief Register a CPU reduction builder with a support predicate.
  *
  * Only needed when this backend supports a narrower set of element types
  * than the operation allows, or for an operation that does not declare a
@@ -214,8 +235,8 @@ using multidimensional_indexed_reduction_program_builder =
  * @param name Identifier of the registration object.
  * @param op The operation type.
  * @param kernel_factory Factory producing the reduction kernel.
- * @param ... The type dispatch policy. It comes last so that the commas in its
- * template arguments do not split the macro arguments.
+ * @param ... The support predicate, followed by any further template
+ * argument of the builder.
  */
 #define REXLIB_REGISTER_REDUCTION_PROGRAM_BUILDER_EX( \
 	name, op, kernel_factory, ... \

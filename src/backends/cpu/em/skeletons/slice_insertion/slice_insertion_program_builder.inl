@@ -2,6 +2,8 @@
 
 #include "slice_insertion_program_builder.hpp"
 
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
 
 #include <array>
@@ -59,6 +61,30 @@ slice_insertion_program_builder<Op, SampleWeight>::make_loop_functor(
 		operation.get_window(),
 		SampleWeight::make_parameters(operation),
 		slice_insertion_tuning()
+	);
+}
+
+template <typename Op, typename SampleWeight>
+template <typename... Outs, typename... Ins>
+std::shared_ptr<program>
+slice_insertion_program_builder<Op, SampleWeight>::make_program(
+	const Op &operation,
+	slice_insertion_layout_plan &plan,
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
+) const
+{
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			plan,
+			output_element_types,
+			input_element_types
+		),
+		output_element_types,
+		input_element_types
 	);
 }
 

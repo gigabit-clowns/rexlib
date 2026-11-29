@@ -5,7 +5,7 @@
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/libraries/eigen/gemm/eigen_gemm.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
 
@@ -83,10 +83,7 @@ REXLIB_REGISTER_BATCHED_CORE_PROGRAM_BUILDER_EX(
 	vecmat,
 	ops::vecmat_operation,
 	vecmat_kernel_factory,
-	rule_type_dispatch<
-		ops::vecmat_operation::type_rule_type,
-		eigen_scalar_support
-	>
+	eigen_scalar_support
 );
 
 } // namespace cpu

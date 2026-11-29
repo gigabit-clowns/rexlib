@@ -2,6 +2,8 @@
 
 #include "batch_reduce_map_program_builder.hpp"
 
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
 
@@ -11,8 +13,8 @@
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/loops/reduction_loop.hpp>
 #include <backends/cpu/skeletons/elementwise/batch_pointers.hpp>
-#include <backends/cpu/skeletons/index_array.hpp>
-#include <backends/cpu/skeletons/output_core_frame.hpp>
+#include <rexlib/core/meta/index_array.hpp>
+#include <rexlib/core/dispatch/output_core_frame.hpp>
 
 #include <array>
 #include <cstddef>
@@ -239,7 +241,7 @@ private:
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename ReductionIndexing,
 	typename MapIndexing
 >
@@ -247,7 +249,7 @@ batch_reduce_map_plan
 batch_reduce_map_program_builder<
 	Op,
 	KernelFactory,
-	TypeDispatch,
+	Support,
 	ReductionIndexing,
 	MapIndexing
 >::make_plan(
@@ -281,7 +283,7 @@ batch_reduce_map_program_builder<
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename ReductionIndexing,
 	typename MapIndexing
 >
@@ -290,7 +292,7 @@ auto
 batch_reduce_map_program_builder<
 	Op,
 	KernelFactory,
-	TypeDispatch,
+	Support,
 	ReductionIndexing,
 	MapIndexing
 >::make_loop_functor(
@@ -317,6 +319,42 @@ batch_reduce_map_program_builder<
 		type_list<Ins...>,
 		typename core_input_indices<typename Op::shape_rule_type>::type
 	>(std::move(kernel), std::move(plan));
+}
+
+template <
+	typename Op,
+	typename KernelFactory,
+	template <typename...> class Support,
+	typename ReductionIndexing,
+	typename MapIndexing
+>
+template <typename... Outs, typename... Ins>
+std::shared_ptr<program>
+batch_reduce_map_program_builder<
+	Op,
+	KernelFactory,
+	Support,
+	ReductionIndexing,
+	MapIndexing
+>::make_program(
+	const Op &operation,
+	batch_reduce_map_plan &plan,
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
+) const
+{
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			plan,
+			output_element_types,
+			input_element_types
+		),
+		output_element_types,
+		input_element_types
+	);
 }
 
 } // namespace cpu

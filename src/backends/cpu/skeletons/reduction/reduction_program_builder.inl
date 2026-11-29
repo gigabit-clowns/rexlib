@@ -2,6 +2,9 @@
 
 #include "reduction_program_builder.hpp"
 
+#include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
@@ -71,23 +74,26 @@ private:
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 reduction_layout_plan
-reduction_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+reduction_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
 ) const
 {
+	using accessors_type =
+		shape_rule_accessors<typename Op::shape_rule_type>;
 	const auto &parameters = operation.get_parameters();
+
 	return reduction_layout_plan(
 		output_descriptors,
 		input_descriptors,
-		parameters.get_axes(),
-		parameters.get_keep_dimensions(),
+		accessors_type::get_named_axes(parameters),
+		accessors_type::get_keep_dimensions(parameters),
 		Indexing()
 	);
 }
@@ -95,12 +101,12 @@ reduction_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 template <typename... Outs, typename... Ins>
 auto
-reduction_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+reduction_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_loop_functor(
 	const Op &operation,
 	reduction_layout_plan &plan,
@@ -120,6 +126,35 @@ reduction_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 		type_list<Outs...>,
 		type_list<Ins...>
 	>(std::move(kernel), std::move(plan));
+}
+
+template <
+	typename Op,
+	typename KernelFactory,
+	template <typename...> class Support,
+	typename Indexing
+>
+template <typename... Outs, typename... Ins>
+std::shared_ptr<program>
+reduction_program_builder<Op, KernelFactory, Support, Indexing>::make_program(
+	const Op &operation,
+	reduction_layout_plan &plan,
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
+) const
+{
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			plan,
+			output_element_types,
+			input_element_types
+		),
+		output_element_types,
+		input_element_types
+	);
 }
 
 } // namespace cpu
