@@ -142,7 +142,7 @@ void core_map_kernel<
 	Outs *...outputs
 ) const
 {
-	run_indexed_elementwise_vector_loop(
+	run_elementwise_vector_loop(
 		kernel,
 		plan.get_core_layout(),
 		CoreIndexing(),

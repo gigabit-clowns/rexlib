@@ -215,7 +215,7 @@ auto core_reduce_map_kernel<
 ) const -> statistics_type
 {
 	statistics_type result = {};
-	run_indexed_reduction_vector_loop(
+	run_reduction_vector_loop(
 		m_kernel.make_reduction(pass, previous),
 		m_layouts.get_scalar_layout(),
 		m_layouts.get_reduced_layout(),
@@ -253,7 +253,7 @@ void core_reduce_map_kernel<
 	Outs *...outputs
 ) const
 {
-	run_indexed_elementwise_vector_loop(
+	run_elementwise_vector_loop(
 		kernel,
 		plan.get_core_layout(),
 		CoreIndexing(),

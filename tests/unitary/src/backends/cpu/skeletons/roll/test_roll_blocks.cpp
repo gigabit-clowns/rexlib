@@ -5,6 +5,8 @@
 #include <backends/cpu/skeletons/roll/roll_blocks.hpp>
 
 #include <backends/cpu/loops/elementwise_loop.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/span.hpp>
 
@@ -162,7 +164,14 @@ TEST_CASE(
 
 	for (const auto &block : blocks)
 	{
-		run_elementwise_loop(assign_op{}, block, output.data(), input.data());
+		run_elementwise_loop(
+			assign_op{},
+			block,
+			no_index_tag(),
+			loop_schedule(),
+			output.data(),
+			input.data()
+		);
 	}
 
 	const std::vector<float> expected = { 5, 3, 4, 2, 0, 1 };

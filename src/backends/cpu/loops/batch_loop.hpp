@@ -27,7 +27,7 @@ namespace cpu
  * @endcode
  * where `inner` is the loop_schedule of the work of one batch element, the
  * pointers are placed at the batch element, and `index` is what
- * @ref run_indexed_elementwise_loop hands for @p indexing.
+ * @ref run_elementwise_loop hands for @p indexing.
  *
  * @tparam Visitor Functor invoked once per batch element.
  * @tparam Indexing One of @ref no_index_tag, @ref linear_index_tag and

@@ -4,6 +4,7 @@
 
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/loops/elementwise_loop.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
 
 namespace rexlib
 {
@@ -36,6 +37,7 @@ void run_fourier_conversion(
 	run_elementwise_loop(
 		detail::fourier_conversion_kernel(),
 		plan.get_conversion_layout(),
+		no_index_tag(),
 		schedule,
 		output,
 		input

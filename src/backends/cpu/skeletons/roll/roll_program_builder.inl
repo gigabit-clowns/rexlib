@@ -10,6 +10,7 @@
 #include <rexlib/core/meta/type_list.hpp>
 
 #include <backends/cpu/loops/elementwise_loop.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/skeletons/roll/roll_blocks.hpp>
@@ -74,7 +75,14 @@ public:
 		const T *const in = std::get<0>(inputs);
 		for (const auto &block : m_blocks)
 		{
-			run_elementwise_loop(roll_assign<T>(), block, schedule, out, in);
+			run_elementwise_loop(
+				roll_assign<T>(),
+				block,
+				no_index_tag(),
+				schedule,
+				out,
+				in
+			);
 		}
 	}
 
