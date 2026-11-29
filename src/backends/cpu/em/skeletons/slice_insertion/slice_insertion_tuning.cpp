@@ -2,13 +2,18 @@
 
 #include "slice_insertion_tuning.hpp"
 
+#include <backends/cpu/config.hpp>
+
 namespace rexlib
 {
 namespace cpu
 {
 
 slice_insertion_tuning::slice_insertion_tuning() noexcept
-	: slice_insertion_tuning(1 << 20, 8)
+	: slice_insertion_tuning(
+		REXLIB_SLICE_INSERTION_TILE_BYTE_BUDGET,
+		REXLIB_SLICE_INSERTION_TILES_PER_THREAD
+	)
 {
 }
 

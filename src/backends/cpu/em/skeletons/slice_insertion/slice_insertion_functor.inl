@@ -8,10 +8,8 @@
 #include "virtual_row.hpp"
 
 #include <backends/cpu/em/skeletons/slice_insertion/axis_phase.hpp>
-#include <backends/cpu/em/parameters/gridding_window/box_window.hpp>
-#include <backends/cpu/em/parameters/gridding_window/kaiser_bessel_window.hpp>
+#include <backends/cpu/em/parameters/gridding_window/visit_gridding_window.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/slice_insertion/row_interval.hpp>
-#include <backends/cpu/em/parameters/gridding_window/triangle_window.hpp>
 #include <backends/cpu/loops/claimed_loop.hpp>
 #include <backends/cpu/em/skeletons/slice_insertion/volume_tiling.hpp>
 
@@ -53,26 +51,13 @@ void slice_insertion_functor<T, SampleWeight>::operator()(
 	thread_pool &pool
 ) const
 {
-	switch (m_window.get_profile())
-	{
-	case em::gridding_profile::box:
-		run_with_window(box_window(), outputs, inputs, pool);
-		break;
-	case em::gridding_profile::triangle:
-		run_with_window(triangle_window(), outputs, inputs, pool);
-		break;
-	case em::gridding_profile::kaiser_bessel:
-		run_with_window(
-			kaiser_bessel_window<T>(
-				m_window.get_half_width(),
-				m_window.get_shape()
-			),
-			outputs,
-			inputs,
-			pool
-		);
-		break;
-	}
+	visit_gridding_window<T>(
+		m_window,
+		[this, &outputs, &inputs, &pool] (const auto &window)
+		{
+			run_with_window(window, outputs, inputs, pool);
+		}
+	);
 }
 
 template <typename T, typename SampleWeight>
@@ -188,10 +173,8 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 	const auto &transform_core =
 		m_plan.get_input_core(SampleWeight::transform_index);
 	const auto &radial_core = m_plan.get_input_core(SampleWeight::radial_index);
-	const auto &extra_core = m_plan.get_input_core(SampleWeight::extra_index);
 	const auto *transforms = std::get<SampleWeight::transform_index>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
-	const auto *extras = std::get<SampleWeight::extra_index>(inputs);
 
 	parallel_for(
 		pool,
@@ -260,14 +243,37 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 					radial_offset,
 					phase_offset
 				);
-				states[index] = slice_state_type(
-					m_parameters,
+				states[index] = make_slice_state(
 					n,
-					extras + offset_of(SampleWeight::extra_index),
-					extra_core
+					offset_of,
+					inputs,
+					typename SampleWeight::state_input_indices_type()
 				);
 			}
 		}
+	);
+}
+
+template <typename T, typename SampleWeight>
+template <typename OffsetOf, typename... Ins, std::size_t... Is>
+inline
+typename slice_insertion_functor<T, SampleWeight>::slice_state_type
+slice_insertion_functor<T, SampleWeight>::make_slice_state(
+	std::size_t extent,
+	const OffsetOf &offset_of,
+	const std::tuple<const Ins*...> &inputs,
+	std::index_sequence<Is...>
+) const
+{
+	// Unused when the state of a slice reads no input.
+	(void) offset_of;
+	(void) inputs;
+
+	return slice_state_type(
+		m_parameters,
+		extent,
+		(std::get<Is>(inputs) + offset_of(Is))...,
+		m_plan.get_input_core(Is)...
 	);
 }
 

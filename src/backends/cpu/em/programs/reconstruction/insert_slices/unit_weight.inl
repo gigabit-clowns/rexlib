@@ -11,9 +11,7 @@ template <typename T>
 inline
 unit_weight::slice_state<T>::slice_state(
 	const parameters_type&,
-	std::size_t,
-	const T*,
-	const operand_core&
+	std::size_t
 ) noexcept
 {
 }
