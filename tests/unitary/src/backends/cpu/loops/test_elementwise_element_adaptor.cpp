@@ -160,7 +160,7 @@ TEST_CASE(
 {
 	std::array<int, 2> result{};
 	const std::array<int, 2> value = {{ 4, 5 }};
-	const elementwise_element_adaptor<doubling_kernel> kernel;
+	const elementwise_element_adaptor<doubling_kernel> kernel{};
 
 	kernel(
 		std::make_tuple(result.data(), value.data()),
