@@ -8,10 +8,10 @@
 #include <rexlib/core/platform/cpp_attributes.hpp>
 
 
-#include <backends/cpu/skeletons/typed_program_builder.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/own_core_input_indices.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/shape_rule/own_core_input_indices.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/skeletons/elementwise/batched_map_plan.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 
@@ -63,11 +63,9 @@ namespace cpu
  * of every input placed there and from the batch part of its counter. That
  * kernel is invoked as above, with the inputs the map walks only, and with
  * the index within the core.
- * @tparam TypeDispatch The type dispatch policy. It resolves the runtime
- * operand data types into compile-time element types. It defaults to
- * interpreting the operation's own typing rule, so a builder only names one
- * when this backend supports a narrower set of element types than the
- * operation itself allows.
+ * @tparam Support Predicate over the element types the type rule resolves
+ * its pivots to. It says which combinations this backend can execute, and
+ * accepts every one by default.
  * @tparam Indexing The index the kernel is handed after its operand pointers,
  * within the space of the outputs: nothing for @ref no_index_tag, the linear
  * index of the element as a `std::size_t` for @ref linear_index_tag, and its
@@ -76,19 +74,20 @@ namespace cpu
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch = rule_type_dispatch<typename Op::type_rule_type>,
+	template <typename...> class Support = rule_always_supported,
 	typename Indexing = no_index_tag
 >
 class elementwise_program_builder final
-	: public typed_program_builder<
+	: public rule_program_builder<
 		elementwise_program_builder<
 			Op,
 			KernelFactory,
-			TypeDispatch,
+			Support,
 			Indexing
 		>,
+		cpu_program_builder,
 		Op,
-		TypeDispatch
+		Support
 	>
 {
 public:
@@ -111,22 +110,27 @@ public:
 	) const;
 
 	/**
-	 * @brief Build the functor driving the elementwise loop.
+	 * @brief Build the program running the elementwise loop.
 	 *
+	 * @tparam Plan The type make_plan returns.
 	 * @tparam Outs Element types of the outputs.
 	 * @tparam Ins Element types of the inputs.
 	 * @param operation The operation.
 	 * @param plan The plan, moved from.
 	 * @param output_element_types Element types of the outputs.
 	 * @param input_element_types Element types of the inputs.
-	 * @return The functor the program runs.
+	 * @param queue The queue the program is built for. Not read.
+	 * @param cache The program cache. Not read.
+	 * @return std::shared_ptr<program> The program.
 	 */
 	template <typename Plan, typename... Outs, typename... Ins>
-	auto make_loop_functor(
+	std::shared_ptr<program> make_program(
 		const Op &operation,
 		Plan &plan,
 		type_list<Outs...> output_element_types,
-		type_list<Ins...> input_element_types
+		type_list<Ins...> input_element_types,
+		command_queue &queue,
+		program_cache *cache
 	) const;
 
 private:
@@ -196,7 +200,7 @@ using linear_indexed_elementwise_program_builder =
 	elementwise_program_builder<
 		Op,
 		KernelFactory,
-		rule_type_dispatch<typename Op::type_rule_type>,
+		rule_always_supported,
 		linear_index_tag
 	>;
 
@@ -212,7 +216,7 @@ using multidimensional_indexed_elementwise_program_builder =
 	elementwise_program_builder<
 		Op,
 		KernelFactory,
-		rule_type_dispatch<typename Op::type_rule_type>,
+		rule_always_supported,
 		multidimensional_index_tag
 	>;
 
@@ -272,7 +276,7 @@ using multidimensional_indexed_elementwise_program_builder =
 	)
 
 /**
- * @brief Register a CPU elementwise builder with an explicit type dispatch.
+ * @brief Register a CPU elementwise builder with a support predicate.
  *
  * Only needed when this backend supports a narrower set of element types
  * than the operation allows, or for an operation that does not declare a
@@ -281,8 +285,8 @@ using multidimensional_indexed_elementwise_program_builder =
  * @param name Identifier of the registration object.
  * @param op The operation type.
  * @param kernel_factory Factory producing the per-element kernel.
- * @param ... The type dispatch policy. It comes last so that the commas in its
- * template arguments do not split the macro arguments.
+ * @param ... The support predicate, followed by any further template
+ * argument of the builder.
  */
 #define REXLIB_REGISTER_ELEMENTWISE_PROGRAM_BUILDER_EX( \
 	name, op, kernel_factory, ... \

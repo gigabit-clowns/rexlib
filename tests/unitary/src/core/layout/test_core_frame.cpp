@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/loops/layouts/core_frame.hpp>
+#include <rexlib/core/layout/core_frame.hpp>
 
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/span.hpp>
@@ -12,7 +12,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {

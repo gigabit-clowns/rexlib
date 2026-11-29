@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operation_descriptor.hpp>
@@ -20,7 +20,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {

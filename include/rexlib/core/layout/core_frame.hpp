@@ -3,14 +3,13 @@
 #pragma once
 
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
 #include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 /**
@@ -37,6 +36,7 @@ public:
 	 * @throws std::out_of_range When a named axis is not within the frame.
 	 * @throws std::invalid_argument When an axis is named more than once.
 	 */
+	REXLIB_API
 	core_frame(
 		std::vector<std::size_t> frame_extents,
 		span<const std::size_t> named_axes
@@ -47,6 +47,7 @@ public:
 	 *
 	 * @return span<const std::size_t> One extent per axis.
 	 */
+	REXLIB_API
 	span<const std::size_t> get_frame_extents() const noexcept;
 
 	/**
@@ -54,6 +55,7 @@ public:
 	 *
 	 * @return span<const std::size_t> The axes, ascending.
 	 */
+	REXLIB_API
 	span<const std::size_t> get_core_axes() const noexcept;
 
 	/**
@@ -61,6 +63,7 @@ public:
 	 *
 	 * @return span<const std::size_t> The axes, ascending.
 	 */
+	REXLIB_API
 	span<const std::size_t> get_batch_axes() const noexcept;
 
 	/**
@@ -68,6 +71,7 @@ public:
 	 *
 	 * @return std::vector<std::size_t> One extent per core axis, ascending.
 	 */
+	REXLIB_API
 	std::vector<std::size_t> get_core_extents() const;
 
 	/**
@@ -75,6 +79,7 @@ public:
 	 *
 	 * @return std::vector<std::size_t> One extent per batch axis, ascending.
 	 */
+	REXLIB_API
 	std::vector<std::size_t> get_batch_extents() const;
 
 	/**
@@ -91,6 +96,7 @@ public:
 	 * @throws std::invalid_argument When the operand has more axes than it
 	 * can be placed in.
 	 */
+	REXLIB_API
 	strided_layout embed(
 		const strided_layout &layout,
 		bool carries_core
@@ -108,6 +114,7 @@ public:
 	 * @throws std::invalid_argument When the operand does not broadcast to
 	 * the frame.
 	 */
+	REXLIB_API
 	strided_layout align(
 		const strided_layout &layout,
 		bool carries_core
@@ -122,6 +129,7 @@ public:
 	 * @return std::vector<std::ptrdiff_t> One value per core axis,
 	 * ascending.
 	 */
+	REXLIB_API
 	std::vector<std::ptrdiff_t> select_core(
 		span<const std::ptrdiff_t> frame_values
 	) const;
@@ -135,6 +143,7 @@ public:
 	 * @return std::vector<std::ptrdiff_t> One value per batch axis,
 	 * ascending.
 	 */
+	REXLIB_API
 	std::vector<std::ptrdiff_t> select_batch(
 		span<const std::ptrdiff_t> frame_values
 	) const;
@@ -155,10 +164,10 @@ private:
  * @throws std::out_of_range When the frame has fewer than @p core_rank
  * axes.
  */
+REXLIB_API
 core_frame make_trailing_core_frame(
 	std::vector<std::size_t> frame_extents,
 	std::size_t core_rank
 );
 
-} // namespace cpu
 } // namespace rexlib

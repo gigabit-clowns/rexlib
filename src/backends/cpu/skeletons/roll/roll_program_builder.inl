@@ -2,6 +2,9 @@
 
 #include "roll_program_builder.hpp"
 
+#include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
@@ -79,15 +82,22 @@ private:
 	std::vector<joint_layout> m_blocks;
 };
 
-template <typename Op, typename ShiftPolicy, typename TypeDispatch>
+template <
+	typename Op,
+	typename ShiftPolicy,
+	template <typename...> class Support
+>
 std::vector<joint_layout>
-roll_program_builder<Op, ShiftPolicy, TypeDispatch>::make_plan(
+roll_program_builder<Op, ShiftPolicy, Support>::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
 ) const
 {
-	const auto axes = operation.get_parameters().get_axes();
+	using accessors_type =
+		shape_rule_accessors<typename Op::shape_rule_type>;
+	const auto axes =
+		accessors_type::get_named_axes(operation.get_parameters());
 
 	const auto &output_layout = output_descriptors[0].get_layout();
 	const auto &input_layout = input_descriptors[0].get_layout();
@@ -120,10 +130,14 @@ roll_program_builder<Op, ShiftPolicy, TypeDispatch>::make_plan(
 	);
 }
 
-template <typename Op, typename ShiftPolicy, typename TypeDispatch>
+template <
+	typename Op,
+	typename ShiftPolicy,
+	template <typename...> class Support
+>
 template <typename... Outs, typename... Ins>
 auto
-roll_program_builder<Op, ShiftPolicy, TypeDispatch>::make_loop_functor(
+roll_program_builder<Op, ShiftPolicy, Support>::make_loop_functor(
 	const Op& /*operation*/,
 	std::vector<joint_layout> &blocks,
 	type_list<Outs...> output_element_types,
@@ -135,6 +149,34 @@ roll_program_builder<Op, ShiftPolicy, TypeDispatch>::make_loop_functor(
 	>::type;
 
 	return roll_kernel<out_t>(std::move(blocks));
+}
+
+template <
+	typename Op,
+	typename ShiftPolicy,
+	template <typename...> class Support
+>
+template <typename... Outs, typename... Ins>
+std::shared_ptr<program>
+roll_program_builder<Op, ShiftPolicy, Support>::make_program(
+	const Op &operation,
+	std::vector<joint_layout> &blocks,
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
+) const
+{
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			blocks,
+			output_element_types,
+			input_element_types
+		),
+		output_element_types,
+		input_element_types
+	);
 }
 
 } // namespace cpu

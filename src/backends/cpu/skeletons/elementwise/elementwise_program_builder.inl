@@ -2,6 +2,8 @@
 
 #include "elementwise_program_builder.hpp"
 
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -16,9 +18,9 @@
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/loops/layouts/index_operands.hpp>
-#include <backends/cpu/loops/layouts/core_frame.hpp>
-#include <backends/cpu/skeletons/index_array.hpp>
-#include <backends/cpu/skeletons/output_core_frame.hpp>
+#include <rexlib/core/layout/core_frame.hpp>
+#include <rexlib/core/meta/index_array.hpp>
+#include <rexlib/core/dispatch/output_core_frame.hpp>
 #include <backends/cpu/skeletons/elementwise/batch_pointers.hpp>
 
 #include <cstddef>
@@ -324,11 +326,11 @@ private:
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 auto
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
@@ -346,11 +348,11 @@ elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 joint_layout
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_plan(
 	const Op& /*operation*/,
 	span<const operand_descriptor> output_descriptors,
@@ -396,11 +398,11 @@ elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 batched_map_plan
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
@@ -429,37 +431,43 @@ elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 template <typename Plan, typename... Outs, typename... Ins>
-auto
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
-::make_loop_functor(
+std::shared_ptr<program>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
+::make_program(
 	const Op &operation,
 	Plan &plan,
 	type_list<Outs...> output_element_types,
-	type_list<Ins...> input_element_types
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
 ) const
 {
-	return make_loop_functor(
-		operation,
-		plan,
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			plan,
+			output_element_types,
+			input_element_types,
+			batched_type()
+		),
 		output_element_types,
-		input_element_types,
-		batched_type()
+		input_element_types
 	);
 }
 
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 template <typename... Outs, typename... Ins>
 auto
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_loop_functor(
 	const Op &operation,
 	joint_layout &layout,
@@ -485,12 +493,12 @@ elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 template <typename... Outs, typename... Ins>
 auto
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::make_loop_functor(
 	const Op &operation,
 	batched_map_plan &plan,
@@ -521,11 +529,11 @@ elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 void
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::append_index_operands(
 	joint_layout_builder& /*layout_builder*/,
 	span<const operand_descriptor> /*output_descriptors*/,
@@ -537,12 +545,12 @@ elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
 template <
 	typename Op,
 	typename KernelFactory,
-	typename TypeDispatch,
+	template <typename...> class Support,
 	typename Indexing
 >
 template <typename IndexTag>
 void
-elementwise_program_builder<Op, KernelFactory, TypeDispatch, Indexing>
+elementwise_program_builder<Op, KernelFactory, Support, Indexing>
 ::append_index_operands(
 	joint_layout_builder &layout_builder,
 	span<const operand_descriptor> output_descriptors,

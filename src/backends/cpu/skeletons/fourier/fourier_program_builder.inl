@@ -2,6 +2,9 @@
 
 #include "fourier_program_builder.hpp"
 
+#include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
@@ -59,26 +62,29 @@ private:
 	fourier_layout_plan m_plan;
 };
 
-template <typename Op, typename Transform, typename TypeDispatch>
+template <typename Op, typename Transform, template <typename...> class Support>
 fourier_layout_plan
-fourier_program_builder<Op, Transform, TypeDispatch>::make_plan(
+fourier_program_builder<Op, Transform, Support>::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
 ) const
 {
+	using accessors_type =
+		shape_rule_accessors<typename Op::shape_rule_type>;
+
 	return fourier_layout_plan(
 		output_descriptors[0],
 		input_descriptors[0],
-		operation.get_parameters().get_axes(),
+		accessors_type::get_named_axes(operation.get_parameters()),
 		Transform::get_kind()
 	);
 }
 
-template <typename Op, typename Transform, typename TypeDispatch>
+template <typename Op, typename Transform, template <typename...> class Support>
 template <typename... Outs, typename... Ins>
 auto
-fourier_program_builder<Op, Transform, TypeDispatch>::make_loop_functor(
+fourier_program_builder<Op, Transform, Support>::make_loop_functor(
 	const Op &operation,
 	fourier_layout_plan &plan,
 	type_list<Outs...> /*output_element_types*/,
@@ -95,6 +101,34 @@ fourier_program_builder<Op, Transform, TypeDispatch>::make_loop_functor(
 		type_list<Outs...>,
 		type_list<Ins...>
 	>(std::move(transform), std::move(plan));
+}
+
+template <
+	typename Op,
+	typename Transform,
+	template <typename...> class Support
+>
+template <typename... Outs, typename... Ins>
+std::shared_ptr<program>
+fourier_program_builder<Op, Transform, Support>::make_program(
+	const Op &operation,
+	fourier_layout_plan &plan,
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
+) const
+{
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			plan,
+			output_element_types,
+			input_element_types
+		),
+		output_element_types,
+		input_element_types
+	);
 }
 
 } // namespace cpu

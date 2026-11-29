@@ -8,9 +8,9 @@
 #include <rexlib/core/platform/cpp_attributes.hpp>
 
 
-#include <backends/cpu/skeletons/typed_program_builder.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/skeletons/fourier/fourier_layout_plan.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
@@ -46,20 +46,21 @@ namespace cpu
  * by their offsets. See @ref complex_fourier_transform,
  * @ref real_to_complex_fourier_transform and
  * @ref complex_to_real_fourier_transform.
- * @tparam TypeDispatch The type dispatch policy. It resolves the runtime
- * operand data types into compile time element types. It defaults to
- * interpreting the operation's own typing rule.
+ * @tparam Support Predicate over the element types the type rule resolves
+ * its pivots to. It says which combinations this backend can execute, and
+ * accepts every one by default.
  */
 template <
 	typename Op,
 	typename Transform,
-	typename TypeDispatch = rule_type_dispatch<typename Op::type_rule_type>
+	template <typename...> class Support = rule_always_supported
 >
 class fourier_program_builder final
-	: public typed_program_builder<
-		fourier_program_builder<Op, Transform, TypeDispatch>,
+	: public rule_program_builder<
+		fourier_program_builder<Op, Transform, Support>,
+		cpu_program_builder,
 		Op,
-		TypeDispatch
+		Support
 	>
 {
 public:
@@ -92,6 +93,31 @@ public:
 	) const;
 
 	/**
+	 * @brief Build the program running the transform.
+	 *
+	 * @tparam Outs Element types of the outputs.
+	 * @tparam Ins Element types of the inputs.
+	 * @param operation The operation.
+	 * @param plan The planned iteration, moved from.
+	 * @param output_element_types Element types of the outputs.
+	 * @param input_element_types Element types of the inputs.
+	 * @param queue The queue the program is built for. Not read.
+	 * @param cache The program cache. Not read.
+	 * @return std::shared_ptr<program> The program.
+	 */
+	template <typename... Outs, typename... Ins>
+	std::shared_ptr<program> make_program(
+		const Op &operation,
+		fourier_layout_plan &plan,
+		type_list<Outs...> output_element_types,
+		type_list<Ins...> input_element_types,
+		command_queue &queue,
+		program_cache *cache
+	) const;
+
+
+private:
+	/**
 	 * @brief Build the functor running the transform.
 	 *
 	 * There is no kernel factory: the transform is the functor's payload,
@@ -112,7 +138,6 @@ public:
 		type_list<Outs...> output_element_types,
 		type_list<Ins...> input_element_types
 	) const;
-
 };
 
 } // namespace cpu
@@ -135,7 +160,7 @@ public:
 	)
 
 /**
- * @brief Register a CPU Fourier program builder with an explicit type dispatch.
+ * @brief Register a CPU Fourier program builder with a support predicate.
  *
  * Only needed when the transform supports a narrower set of element types
  * than the operation allows.
@@ -143,8 +168,8 @@ public:
  * @param name Identifier of the registration object.
  * @param op The operation type.
  * @param transform The transform to perform.
- * @param ... The type dispatch policy. It comes last so that the commas in its
- * template arguments do not split the macro arguments.
+ * @param ... The support predicate, followed by any further template
+ * argument of the builder.
  */
 #define REXLIB_REGISTER_FOURIER_PROGRAM_BUILDER_EX( \
 	name, op, transform, ... \

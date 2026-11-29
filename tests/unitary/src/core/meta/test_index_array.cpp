@@ -2,14 +2,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/index_array.hpp>
+#include <rexlib/core/meta/index_array.hpp>
 
 #include <array>
 #include <cstddef>
 #include <utility>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 TEST_CASE(
 	"make_index_array should hold the indices of the sequence in order",

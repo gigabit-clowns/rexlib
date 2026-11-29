@@ -23,8 +23,6 @@ namespace rexlib
 
 class program;
 
-namespace cpu
-{
 
 /**
  * @brief Support predicate accepting every pivot type combination.
@@ -167,7 +165,6 @@ private:
 	);
 };
 
-} // namespace cpu
 } // namespace rexlib
 
 #include "rule_type_dispatch.inl"

@@ -4,8 +4,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 template <std::size_t... Indices>
 inline
@@ -16,5 +14,4 @@ std::array<std::size_t, sizeof...(Indices)> make_index_array(
 	return {{ Indices... }};
 }
 
-} // namespace cpu
 } // namespace rexlib

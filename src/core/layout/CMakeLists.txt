@@ -5,6 +5,7 @@ target_sources(
 	PRIVATE
 		broadcast.cpp
 		broadcast_error.cpp
+		core_frame.cpp
 		index.cpp
 		joint_cursor.cpp
 		joint_layout.cpp

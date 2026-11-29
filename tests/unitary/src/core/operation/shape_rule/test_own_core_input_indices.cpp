@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/own_core_input_indices.hpp>
+#include <rexlib/core/operation/shape_rule/own_core_input_indices.hpp>
 
 #include <rexlib/ops/rules/shape_rules.hpp>
 
@@ -10,7 +10,6 @@
 #include <utility>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 TEST_CASE(
 	"own_core_input_indices should select the inputs whose core is neither "

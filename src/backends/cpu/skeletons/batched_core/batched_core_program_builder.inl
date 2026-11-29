@@ -2,6 +2,8 @@
 
 #include "batched_core_program_builder.hpp"
 
+#include <backends/cpu/hardware/functor_program.hpp>
+
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
@@ -73,25 +75,13 @@ private:
 	batched_core_layout_plan m_plan;
 };
 
-template <typename Op, typename KernelFactory, typename TypeDispatch>
-bool
-batched_core_program_builder<Op, KernelFactory, TypeDispatch>
-::accepts_descriptors(
-	span<const operand_descriptor> output_descriptors,
-	span<const operand_descriptor> input_descriptors
-) const noexcept
-{
-	using core_ranks = batched_core_ranks<Op>;
-
-	return
-		output_descriptors[0].get_layout().get_rank() >= core_ranks::output &&
-		input_descriptors[0].get_layout().get_rank() >= core_ranks::left &&
-		input_descriptors[1].get_layout().get_rank() >= core_ranks::right;
-}
-
-template <typename Op, typename KernelFactory, typename TypeDispatch>
+template <
+	typename Op,
+	typename KernelFactory,
+	template <typename...> class Support
+>
 batched_core_layout_plan
-batched_core_program_builder<Op, KernelFactory, TypeDispatch>::make_plan(
+batched_core_program_builder<Op, KernelFactory, Support>::make_plan(
 	const Op& /*operation*/,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -108,13 +98,17 @@ batched_core_program_builder<Op, KernelFactory, TypeDispatch>::make_plan(
 	);
 }
 
-template <typename Op, typename KernelFactory, typename TypeDispatch>
+template <
+	typename Op,
+	typename KernelFactory,
+	template <typename...> class Support
+>
 template <typename... Outs, typename... Ins>
 auto
 batched_core_program_builder<
 	Op,
 	KernelFactory,
-	TypeDispatch
+	Support
 >::make_loop_functor(
 	const Op &operation,
 	batched_core_layout_plan &plan,
@@ -134,6 +128,34 @@ batched_core_program_builder<
 		type_list<Outs...>,
 		type_list<Ins...>
 	>(std::move(kernel), std::move(plan));
+}
+
+template <
+	typename Op,
+	typename KernelFactory,
+	template <typename...> class Support
+>
+template <typename... Outs, typename... Ins>
+std::shared_ptr<program>
+batched_core_program_builder<Op, KernelFactory, Support>::make_program(
+	const Op &operation,
+	batched_core_layout_plan &plan,
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types,
+	command_queue& /*queue*/,
+	program_cache* /*cache*/
+) const
+{
+	return make_functor_program(
+		make_loop_functor(
+			operation,
+			plan,
+			output_element_types,
+			input_element_types
+		),
+		output_element_types,
+		input_element_types
+	);
 }
 
 } // namespace cpu

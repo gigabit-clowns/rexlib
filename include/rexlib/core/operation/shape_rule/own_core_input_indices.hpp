@@ -10,8 +10,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 namespace detail
 {
@@ -22,10 +20,10 @@ template <
 	typename Selected,
 	std::size_t Index
 >
-struct select_core_inputs;
+struct select_own_core_inputs;
 
 template <typename Core, std::size_t... Selected, std::size_t Index>
-struct select_core_inputs<
+struct select_own_core_inputs<
 	Core,
 	type_list<>,
 	std::index_sequence<Selected...>,
@@ -42,17 +40,17 @@ template <
 	std::size_t... Selected,
 	std::size_t Index
 >
-struct select_core_inputs<
+struct select_own_core_inputs<
 	Core,
 	type_list<First, Rest...>,
 	std::index_sequence<Selected...>,
 	Index
 >
-	: select_core_inputs<
+	: select_own_core_inputs<
 		Core,
 		type_list<Rest...>,
 		typename std::conditional<
-			std::is_same<First, Core>::value &&
+			!std::is_same<First, Core>::value &&
 				(First::axis_count > 0 || First::has_run),
 			std::index_sequence<Selected..., Index>,
 			std::index_sequence<Selected...>
@@ -65,19 +63,19 @@ struct select_core_inputs<
 } // namespace detail
 
 /**
- * @brief The indices of the inputs that carry the core of the outputs under
- * a shape rule.
+ * @brief The indices of the inputs that have a core of their own under a
+ * shape rule.
  *
- * An input carries the core of the outputs when its core dimensions are
- * those of the first output, and not empty.
+ * An input has a core of its own when its core dimensions are not empty
+ * and are not those of the first output.
  *
  * @tparam ShapeRule The operand_shape_rule.
  *
  * The member `type` is a `std::index_sequence` of those inputs, ascending.
  */
 template <typename ShapeRule>
-struct core_input_indices
-	: detail::select_core_inputs<
+struct own_core_input_indices
+	: detail::select_own_core_inputs<
 		typename type_list_element<
 			0,
 			typename ShapeRule::output_core_list_type
@@ -89,5 +87,4 @@ struct core_input_indices
 {
 };
 
-} // namespace cpu
 } // namespace rexlib

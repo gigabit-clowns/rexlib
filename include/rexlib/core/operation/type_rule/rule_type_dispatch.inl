@@ -10,8 +10,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 template <typename Rule, template <typename...> class Support>
 type_rule_interpreter
@@ -172,5 +170,4 @@ rule_type_dispatch<Rule, Support>::dispatch(
 	);
 }
 
-} // namespace cpu
 } // namespace rexlib

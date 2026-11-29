@@ -8,8 +8,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 /**
  * @brief Make an array of the indices of an index sequence.
@@ -23,7 +21,6 @@ std::array<std::size_t, sizeof...(Indices)> make_index_array(
 	std::index_sequence<Indices...>
 ) noexcept;
 
-} // namespace cpu
 } // namespace rexlib
 
 #include "index_array.inl"

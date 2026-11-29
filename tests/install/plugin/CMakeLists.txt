@@ -24,6 +24,7 @@ add_library(
 	sample_device.cpp
 	sample_device_backend.cpp
 	sample_plugin.cpp
+	sample_program_builder.cpp
 	sample_program_builder_registry.cpp
 )
 

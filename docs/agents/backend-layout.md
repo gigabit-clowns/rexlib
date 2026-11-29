@@ -21,13 +21,14 @@ composing everything.
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
 | `loops/` | What sees only layouts, pointers and a schedule: loop drivers, scheduling, strides (`strides/`), element indices (`indices/`), layout preparation (`layouts/`) | Launch geometry, grid-stride loops |
 | `parameters/<type>/` | The evaluation of a catalog parameter type, mirroring `ops/parameters/` | `__device__` evaluators |
-| `skeletons/` | Program templates parameterized by a kernel, which see an operand descriptor or an operation. The root holds their shared base; each skeleton has a directory | The same |
+| `skeletons/` | Program templates shared by a family of operations, parameterized by what varies between them: a kernel, an algorithm or a policy. They see an operand descriptor or an operation. Each has a directory, and its builder derives from core's `rule_program_builder` | The same |
 | `libraries/<library>/<algorithm>/` | The adaptor over one algorithm of one algorithm library, named `<library>_<algorithm>` | `libraries/cufft/fft/`, `libraries/cublas/gemm/` |
 | `programs/<category>/` | The program of one operation, in the catalog's category | The same |
 | `em/` | `parameters/`, `skeletons/` and `programs/` again, for EM code | The same |
 
 Only `parameters/` and `programs/` grow with the catalog, `skeletons/` with
-the iteration patterns, and `libraries/` with the algorithm libraries.
+the families of operations that share a program template, and `libraries/`
+with the algorithm libraries.
 Nothing else adds a directory to the root.
 
 ## Where a helper goes
@@ -131,9 +132,10 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
   skeleton's `REXLIB_REGISTER_*_PROGRAM_BUILDER` macro. Its kernels, weights
   and helpers go beside it, in a directory of its own.
 - **A skeleton.** A directory under `skeletons/`, or `em/skeletons/`, holding
-  its program builder and everything its iteration needs. It derives from
-  `typed_program_builder` and takes its kernel factory, or its algorithm, as
-  a template parameter.
+  its program builder and everything its iteration needs. The builder
+  derives from `rule_program_builder` over `cpu_program_builder`, provides
+  `make_plan` and `make_program`, and takes its kernel factory, or its
+  algorithm, as a template parameter.
 - **A helper.** The home that [where a helper goes](#where-a-helper-goes)
   gives it.
 - **An algorithm library adaptor.** `libraries/<library>/<algorithm>/`,
@@ -145,11 +147,14 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 
 ## Shared between backends
 
+What does not depend on the backend lives in core, where a plugin reaches
+it: `rule_program_builder` and `make_output_core_frame` in `core/dispatch/`,
+`rule_type_dispatch` in `core/operation/type_rule/`, `core_input_indices`
+and `own_core_input_indices` in `core/operation/shape_rule/`, `core_frame`
+in `core/layout/` and `make_index_array` in `core/meta/`.
+
 `random/` must draw the same bits on every backend (see
-[random numbers](random-numbers.md)), and `rule_type_dispatch`,
-`type_dispatch_support_query`, `operand_data_types`, `core_input_indices`,
-`own_core_input_indices`, `index_array` and `default_kernel_factory` in
-`skeletons/` do not depend on the backend.
-They live in the CPU backend until a second backend implements programs.
-Then they move to an installed location, which changes the plugin surface
-(see [plugins](plugins.md)).
+[random numbers](random-numbers.md)). It, `default_kernel_factory` and the
+plans of the skeletons do not depend on the backend either. They stay in the
+CPU backend until a second backend implements a program that needs them,
+and moving them changes the plugin surface (see [plugins](plugins.md)).

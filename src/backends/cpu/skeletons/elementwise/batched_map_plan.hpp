@@ -3,7 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/loops/layouts/core_frame.hpp>
+#include <rexlib/core/layout/core_frame.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>

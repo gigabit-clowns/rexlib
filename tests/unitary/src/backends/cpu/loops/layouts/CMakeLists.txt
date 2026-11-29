@@ -4,6 +4,5 @@ target_sources(
 	rexlib-unitary-tests
 	PRIVATE
 		test_index_operands.cpp
-		test_core_frame.cpp
 		test_operand_core.cpp
 )

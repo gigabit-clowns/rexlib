@@ -10,8 +10,8 @@ namespace cpu
 /**
  * @brief Raise an integer to an integer power.
  *
- * The power is computed by squaring, in the element type, so it wraps as
- * the products of that type do.
+ * The power is computed by squaring and wraps to the element type: it is
+ * the power modulo two to the number of bits of the type.
  *
  * @tparam T The integer element type.
  * @param base The base.

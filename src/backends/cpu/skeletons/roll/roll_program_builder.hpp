@@ -7,9 +7,9 @@
 #include <rexlib/core/dispatch/program_builder_registry.hpp>
 
 
-#include <backends/cpu/skeletons/typed_program_builder.hpp>
+#include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
@@ -35,20 +35,21 @@ namespace cpu
  * @tparam ShiftPolicy Provides
  * `static std::size_t shift_amount(std::size_t extent) noexcept`, the
  * distance an axis of that extent is cyclically shifted by.
- * @tparam TypeDispatch The type dispatch policy. A shift moves elements
- * without converting them, so the operation's own typing rule says all there
- * is to say and this is only named to keep the family uniform.
+ * @tparam Support Predicate over the element types the type rule resolves
+ * its pivots to. It says which combinations this backend can execute, and
+ * accepts every one by default.
  */
 template <
 	typename Op,
 	typename ShiftPolicy,
-	typename TypeDispatch = rule_type_dispatch<typename Op::type_rule_type>
+	template <typename...> class Support = rule_always_supported
 >
 class roll_program_builder final
-	: public typed_program_builder<
-		roll_program_builder<Op, ShiftPolicy, TypeDispatch>,
+	: public rule_program_builder<
+		roll_program_builder<Op, ShiftPolicy, Support>,
+		cpu_program_builder,
 		Op,
-		TypeDispatch
+		Support
 	>
 {
 public:
@@ -71,6 +72,30 @@ public:
 		span<const operand_descriptor> input_descriptors
 	) const;
 
+	/**
+	 * @brief Build the program running the copy of the blocks.
+	 *
+	 * @tparam Outs Element types of the outputs.
+	 * @tparam Ins Element types of the inputs.
+	 * @param operation The operation.
+	 * @param blocks The blocks to copy, moved from.
+	 * @param output_element_types Element types of the outputs.
+	 * @param input_element_types Element types of the inputs.
+	 * @param queue The queue the program is built for. Not read.
+	 * @param cache The program cache. Not read.
+	 * @return std::shared_ptr<program> The program.
+	 */
+	template <typename... Outs, typename... Ins>
+	std::shared_ptr<program> make_program(
+		const Op &operation,
+		std::vector<joint_layout> &blocks,
+		type_list<Outs...> output_element_types,
+		type_list<Ins...> input_element_types,
+		command_queue &queue,
+		program_cache *cache
+	) const;
+
+private:
 	/**
 	 * @brief Build the functor copying the blocks.
 	 *

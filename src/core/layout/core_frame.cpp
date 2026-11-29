@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/loops/layouts/core_frame.hpp>
+#include <rexlib/core/layout/core_frame.hpp>
 
 #include <core/layout/axis_values.hpp>
 
@@ -10,8 +10,6 @@
 #include <utility>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 core_frame::core_frame(
@@ -166,5 +164,4 @@ core_frame make_trailing_core_frame(
 	return core_frame(std::move(frame_extents), make_span(core_axes));
 }
 
-} // namespace cpu
 } // namespace rexlib

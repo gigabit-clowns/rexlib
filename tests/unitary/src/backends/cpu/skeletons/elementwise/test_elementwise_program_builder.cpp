@@ -206,7 +206,7 @@ template <typename Indexing>
 using affine_builder = elementwise_program_builder<
 	test_affine_operation,
 	affine_maker_factory,
-	rule_type_dispatch<test_affine_operation::type_rule_type, float32_only>,
+	float32_only,
 	Indexing
 >;
 
