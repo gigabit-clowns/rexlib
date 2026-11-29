@@ -228,52 +228,6 @@ void run_reduction_output_split(
 
 } // namespace detail
 
-template <typename Kernel, typename... Outs, typename... Ins>
-inline
-void run_reduction_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs
-)
-{
-	run_reduction_vector_loop(
-		kernel,
-		kept_layout,
-		reduced_layout,
-		reduction_count,
-		outputs,
-		inputs,
-		loop_schedule()
-	);
-}
-
-template <typename Kernel, typename... Outs, typename... Ins>
-inline
-void run_reduction_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	const loop_schedule &schedule
-)
-{
-	run_indexed_reduction_vector_loop(
-		kernel,
-		kept_layout,
-		reduced_layout,
-		reduction_count,
-		outputs,
-		inputs,
-		no_index_tag(),
-		schedule
-	);
-}
-
 template <
 	typename Kernel,
 	typename... Outs,
@@ -281,36 +235,7 @@ template <
 	typename Indexing
 >
 inline
-void run_indexed_reduction_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	Indexing indexing
-)
-{
-	run_indexed_reduction_vector_loop(
-		kernel,
-		kept_layout,
-		reduced_layout,
-		reduction_count,
-		outputs,
-		inputs,
-		indexing,
-		loop_schedule()
-	);
-}
-
-template <
-	typename Kernel,
-	typename... Outs,
-	typename... Ins,
-	typename Indexing
->
-inline
-void run_indexed_reduction_vector_loop(
+void run_reduction_vector_loop(
 	const Kernel &kernel,
 	const joint_layout &kept_layout,
 	const joint_layout &reduced_layout,
@@ -373,52 +298,6 @@ void run_indexed_reduction_vector_loop(
 	);
 }
 
-template <typename Kernel, typename... Outs, typename... Ins>
-inline
-void run_reduction_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs
-)
-{
-	run_reduction_loop(
-		kernel,
-		kept_layout,
-		reduced_layout,
-		reduction_count,
-		outputs,
-		inputs,
-		loop_schedule()
-	);
-}
-
-template <typename Kernel, typename... Outs, typename... Ins>
-inline
-void run_reduction_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	const loop_schedule &schedule
-)
-{
-	run_indexed_reduction_loop(
-		kernel,
-		kept_layout,
-		reduced_layout,
-		reduction_count,
-		outputs,
-		inputs,
-		no_index_tag(),
-		schedule
-	);
-}
-
 template <
 	typename Kernel,
 	typename... Outs,
@@ -426,36 +305,7 @@ template <
 	typename Indexing
 >
 inline
-void run_indexed_reduction_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	Indexing indexing
-)
-{
-	run_indexed_reduction_loop(
-		kernel,
-		kept_layout,
-		reduced_layout,
-		reduction_count,
-		outputs,
-		inputs,
-		indexing,
-		loop_schedule()
-	);
-}
-
-template <
-	typename Kernel,
-	typename... Outs,
-	typename... Ins,
-	typename Indexing
->
-inline
-void run_indexed_reduction_loop(
+void run_reduction_loop(
 	const Kernel &kernel,
 	const joint_layout &kept_layout,
 	const joint_layout &reduced_layout,
@@ -466,7 +316,7 @@ void run_indexed_reduction_loop(
 	const loop_schedule &schedule
 )
 {
-	run_indexed_reduction_vector_loop(
+	run_reduction_vector_loop(
 		make_reduction_element_adaptor(kernel),
 		kept_layout,
 		reduced_layout,

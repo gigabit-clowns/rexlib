@@ -32,7 +32,7 @@ void run_batch_loop(
 		: schedule.with_grain(grain_for_cost(element_cost));
 	const auto inner = inside ? schedule : loop_schedule();
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		[&visitor, &inner] (auto... arguments)
 		{
 			visitor(inner, arguments...);

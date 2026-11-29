@@ -127,7 +127,10 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
    more than one file gets a directory, `programs/<category>/<operation>/`,
    per element type translation units included. The catalog category decides
    the directory, never the skeleton the program uses.
-10. Tests and benchmarks mirror the tree. A test may include any role.
+10. Tests and benchmarks mirror the tree. A test may include any role. A
+    header with a function body has a test file of its own,
+    `test_<header>.cpp`. A program has none: the functional tests of its
+    operation test it.
 
 ## Adding
 
@@ -145,7 +148,8 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
   its program builder and everything its iteration needs. The builder
   derives from `rule_program_builder` over `cpu_program_builder`, provides
   `make_plan` and `make_program`, and takes its kernel factory, or its
-  algorithm, as a template parameter.
+  algorithm, as a template parameter. What `make_plan` decides once per
+  program is a class named `<what it plans>_layout_plan`.
 - **A helper.** The home that [where a helper goes](#where-a-helper-goes)
   gives it.
 - **An algorithm library adaptor.** `libraries/<library>/<algorithm>/`,

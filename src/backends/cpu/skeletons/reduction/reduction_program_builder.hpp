@@ -41,9 +41,9 @@ namespace cpu
  * factory(operation, output_types, input_types), where operation is the
  * concrete @p Op and the type arguments are type_list-s of the resolved
  * element types. The returned kernel is a vector reduction kernel, as
- * @ref run_indexed_reduction_vector_loop describes. An element reduction
+ * @ref run_reduction_vector_loop describes. An element reduction
  * kernel, which describes the fold through the members
- * @ref run_indexed_reduction_loop documents, takes part wrapped in a
+ * @ref run_reduction_loop documents, takes part wrapped in a
  * @ref reduction_element_adaptor. Use default_kernel_factory for stateless
  * kernels, and fold_reduction_kernel for an operation that is no more than a
  * binary fold with a neutral element.

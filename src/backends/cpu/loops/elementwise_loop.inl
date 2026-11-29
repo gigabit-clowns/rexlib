@@ -186,56 +186,9 @@ void run_elementwise_outer_loop_range(
 	);
 }
 
-template <typename Kernel, typename... Pointers>
-inline
-void run_elementwise_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &layout,
-	Pointers... pointers
-)
-{
-	run_elementwise_vector_loop(kernel, layout, loop_schedule(), pointers...);
-}
-
-template <typename Kernel, typename... Pointers>
-inline
-void run_elementwise_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &layout,
-	const loop_schedule &schedule,
-	Pointers... pointers
-)
-{
-	run_indexed_elementwise_vector_loop(
-		kernel,
-		layout,
-		no_index_tag(),
-		schedule,
-		pointers...
-	);
-}
-
 template <typename Kernel, typename Indexing, typename... Pointers>
 inline
-void run_indexed_elementwise_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &layout,
-	Indexing indexing,
-	Pointers... pointers
-)
-{
-	run_indexed_elementwise_vector_loop(
-		kernel,
-		layout,
-		indexing,
-		loop_schedule(),
-		pointers...
-	);
-}
-
-template <typename Kernel, typename Indexing, typename... Pointers>
-inline
-void run_indexed_elementwise_vector_loop(
+void run_elementwise_vector_loop(
 	const Kernel &kernel,
 	const joint_layout &layout,
 	Indexing indexing,
@@ -266,56 +219,9 @@ void run_indexed_elementwise_vector_loop(
 	);
 }
 
-template <typename Op, typename... Pointers>
-inline
-void run_elementwise_loop(
-	const Op &op,
-	const joint_layout &layout,
-	Pointers... pointers
-)
-{
-	run_elementwise_loop(op, layout, loop_schedule(), pointers...);
-}
-
-template <typename Op, typename... Pointers>
-inline
-void run_elementwise_loop(
-	const Op &op,
-	const joint_layout &layout,
-	const loop_schedule &schedule,
-	Pointers... pointers
-)
-{
-	run_indexed_elementwise_loop(
-		op,
-		layout,
-		no_index_tag(),
-		schedule,
-		pointers...
-	);
-}
-
 template <typename Op, typename Indexing, typename... Pointers>
 inline
-void run_indexed_elementwise_loop(
-	const Op &op,
-	const joint_layout &layout,
-	Indexing indexing,
-	Pointers... pointers
-)
-{
-	run_indexed_elementwise_loop(
-		op,
-		layout,
-		indexing,
-		loop_schedule(),
-		pointers...
-	);
-}
-
-template <typename Op, typename Indexing, typename... Pointers>
-inline
-void run_indexed_elementwise_loop(
+void run_elementwise_loop(
 	const Op &op,
 	const joint_layout &layout,
 	Indexing indexing,
@@ -323,7 +229,7 @@ void run_indexed_elementwise_loop(
 	Pointers... pointers
 )
 {
-	run_indexed_elementwise_vector_loop(
+	run_elementwise_vector_loop(
 		make_elementwise_element_adaptor(std::cref(op)),
 		layout,
 		indexing,

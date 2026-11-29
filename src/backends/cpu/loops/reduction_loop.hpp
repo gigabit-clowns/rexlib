@@ -49,8 +49,8 @@ class loop_schedule;
  * over several sub-accumulators so that the fold is not one dependent chain.
  * This is the entry point most reduction program builders should use.
  *
- * Both have an indexed counterpart, which additionally hands the kernel where
- * in the reduced space every element sits.
+ * Both can hand the kernel where in the reduced space every element sits,
+ * and both spread the work over the threads of a schedule.
  *
  * @{
  */
@@ -132,85 +132,11 @@ class loop_schedule;
  * and are unrelated to the number of outputs: a kernel may keep two
  * accumulators and write one output, or the other way round.
  *
- * @tparam Kernel The vector reduction kernel.
- * @tparam Outs Element types of the outputs.
- * @tparam Ins Element types of the inputs.
- * @param kernel The kernel describing the fold.
- * @param kept_layout Layout over the axes that survive into the output. Its
- * operands are the inputs, in order, followed by the outputs, in order.
- * @param reduced_layout Layout over the axes being folded away. Its operands
- * are the inputs, in order.
- * @param reduction_count Number of elements folded into each output, that is
- * the product of the reduced extents. Passed to `finalize` for the operations
- * whose result depends on it, such as an average.
- * @param outputs Base pointer of each output.
- * @param inputs Base pointer of each input.
+ * ### The index
  *
- * @throws std::invalid_argument When the reduction is over no elements and
- * @p kernel supplies no identity.
- *
- * @warning Inherits the stride specialization cost of
- * @ref dispatch_inner_loop_strides on both layouts: @p kernel is instantiated
- * for up to `3^(2N)` stride combinations, where `N` is the number of inputs.
- * The outputs are deliberately left out of the dispatch, so the cost does not
- * grow with the number of outputs.
- *
- * @see run_reduction_loop
- * @see run_indexed_reduction_vector_loop
- * @see reduction_element_adaptor
- */
-template <typename Kernel, typename... Outs, typename... Ins>
-void run_reduction_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs
-);
-
-/**
- * @brief Hand the kernel the fold in bulk, spreading the work over the
- * threads a schedule names.
- *
- * As the unscheduled overload, with the same two strategies
- * @ref run_reduction_loop describes.
- *
- * @tparam Kernel The vector reduction kernel.
- * @tparam Outs Element types of the outputs.
- * @tparam Ins Element types of the inputs.
- * @param kernel The kernel describing the fold.
- * @param kept_layout Layout over the axes that survive.
- * @param reduced_layout Layout over the axes being folded away.
- * @param reduction_count How many elements each output folds.
- * @param outputs Base pointer of each output.
- * @param inputs Base pointer of each input.
- * @param schedule The threads to spread the loop over.
- *
- * @throws std::invalid_argument if the reduction is over no elements and the
- * kernel has no identity.
- *
- * @see run_reduction_vector_loop
- * @see loop_schedule
- */
-template <typename Kernel, typename... Outs, typename... Ins>
-void run_reduction_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	const loop_schedule &schedule
-);
-
-/**
- * @brief Hand the kernel the fold in bulk, together with where in the reduced
- * space every element sits.
- *
- * As @ref run_reduction_vector_loop, over a reduced layout that also holds the
- * index operands @ref add_index_operands adds for @p indexing, after the
- * inputs. The kernel is handed one more trailing argument:
+ * Unless @p indexing is @ref no_index_tag, the reduced layout also holds
+ * the index operands @ref add_index_operands adds for it, after the inputs,
+ * and the kernel is handed one more trailing argument:
  * @code
  * kernel.seed         (accumulators..., inputs..., index)
  * kernel.combine_run  (accumulators, inputs, strides, count, index_run)
@@ -228,6 +154,26 @@ void run_reduction_vector_loop(
  * The index does not depend on the order the reduced space is walked in, nor
  * on how the fold is split between threads.
  *
+ * ### The threads
+ *
+ * The surviving space is cut into contiguous ranges and each is folded by
+ * one thread of @p schedule. Every output is written by exactly one of
+ * them, and each is folded in the order it would be folded serially, so the
+ * answer is the same bit for bit whatever the number of threads and whatever
+ * the kernel. `merge` is not called for it.
+ *
+ * The threads divide the outputs, so a reduction with few of them and a deep
+ * fold behind each, of which a reduction to a scalar is the extreme, gains
+ * nothing from this. Such a shape has the fold itself split instead, each
+ * worker taking a contiguous slice of the reduced space and their partials
+ * being merged at the end. That path does call `merge`, and it reassociates
+ * the fold, so a sum of floating point values stops being bit for bit what
+ * one thread computes.
+ *
+ * The kernel is invoked concurrently on one and the same object. Every
+ * accumulator and cursor a range works with belongs to that range. A default
+ * constructed schedule runs the loop on the calling thread.
+ *
  * @tparam Kernel The vector reduction kernel.
  * @tparam Outs Element types of the outputs.
  * @tparam Ins Element types of the inputs.
@@ -238,61 +184,26 @@ void run_reduction_vector_loop(
  * operands are the inputs, in order, followed by the outputs, in order.
  * @param reduced_layout Layout over the axes being folded away. Its operands
  * are the inputs, in order, followed by the index operands of @p indexing.
- * @param reduction_count Number of elements folded into each output.
- * @param outputs Base pointer of each output.
- * @param inputs Base pointer of each input.
- * @param indexing The index to hand the kernel.
- *
- * @throws std::invalid_argument When the reduction is over no elements and
- * @p kernel supplies no identity.
- *
- * @warning A linear index doubles the stride combinations @p kernel is
- * instantiated for.
- *
- * @see run_reduction_vector_loop
- * @see add_index_operands
- */
-template <
-	typename Kernel,
-	typename... Outs,
-	typename... Ins,
-	typename Indexing
->
-void run_indexed_reduction_vector_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	Indexing indexing
-);
-
-/**
- * @brief Hand the kernel the fold in bulk and where every element sits,
- * spreading the work over the threads a schedule names.
- *
- * As the unscheduled overload, split as @ref run_reduction_loop describes.
- *
- * @tparam Kernel The vector reduction kernel.
- * @tparam Outs Element types of the outputs.
- * @tparam Ins Element types of the inputs.
- * @tparam Indexing One of @ref no_index_tag, @ref linear_index_tag and
- * @ref multidimensional_index_tag.
- * @param kernel The kernel describing the fold.
- * @param kept_layout Layout over the axes that survive.
- * @param reduced_layout Layout over the axes being folded away, followed by
- * the index operands of @p indexing.
- * @param reduction_count How many elements each output folds.
+ * @param reduction_count Number of elements folded into each output, that is
+ * the product of the reduced extents. Passed to `finalize` for the operations
+ * whose result depends on it, such as an average.
  * @param outputs Base pointer of each output.
  * @param inputs Base pointer of each input.
  * @param indexing The index to hand the kernel.
  * @param schedule The threads to spread the loop over.
  *
- * @throws std::invalid_argument if the reduction is over no elements and the
- * kernel has no identity.
+ * @throws std::invalid_argument When the reduction is over no elements and
+ * @p kernel supplies no identity.
  *
- * @see run_indexed_reduction_vector_loop
+ * @warning Inherits the stride specialization cost of
+ * @ref dispatch_inner_loop_strides on both layouts: @p kernel is instantiated
+ * for up to `3^(2N)` stride combinations, where `N` is the number of inputs.
+ * The outputs are deliberately left out of the dispatch, so the cost does not
+ * grow with the number of outputs. A linear index doubles the combinations.
+ *
+ * @see run_reduction_loop
+ * @see reduction_element_adaptor
+ * @see add_index_operands
  * @see loop_schedule
  */
 template <
@@ -301,7 +212,7 @@ template <
 	typename... Ins,
 	typename Indexing
 >
-void run_indexed_reduction_vector_loop(
+void run_reduction_vector_loop(
 	const Kernel &kernel,
 	const joint_layout &kept_layout,
 	const joint_layout &reduced_layout,
@@ -330,7 +241,10 @@ void run_indexed_reduction_vector_loop(
  * kernel.finalize(outputs..., accumulators..., count)
  * kernel.identity(accumulators...)               // only when count is zero
  * @endcode
- * with the meanings @ref run_reduction_vector_loop gives them.
+ * with the meanings @ref run_reduction_vector_loop gives them. Unless
+ * @p indexing is @ref no_index_tag, `seed` and `combine` are handed one more
+ * trailing argument, the `index` of the element, as
+ * @ref run_reduction_vector_loop describes it.
  *
  * A kernel that additionally declares
  * @code
@@ -341,105 +255,6 @@ void run_indexed_reduction_vector_loop(
  * a single chain of dependent operations. See @ref has_reassociable_fold for
  * what that commits to, and @ref reduction_element_adaptor for how it is
  * done.
- *
- * @tparam Kernel The element reduction kernel.
- * @tparam Outs Element types of the outputs.
- * @tparam Ins Element types of the inputs.
- * @param kernel The kernel describing the fold.
- * @param kept_layout Layout over the axes that survive into the output. Its
- * operands are the inputs, in order, followed by the outputs, in order.
- * @param reduced_layout Layout over the axes being folded away. Its operands
- * are the inputs, in order.
- * @param reduction_count Number of elements folded into each output.
- * @param outputs Base pointer of each output.
- * @param inputs Base pointer of each input.
- *
- * @throws std::invalid_argument When the reduction is over no elements and
- * @p kernel supplies no identity.
- *
- * @warning Inherits the stride specialization cost of
- * @ref run_reduction_vector_loop.
- *
- * @see run_reduction_vector_loop
- * @see run_indexed_reduction_loop
- * @see reduction_element_adaptor
- */
-template <typename Kernel, typename... Outs, typename... Ins>
-void run_reduction_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs
-);
-
-/**
- * @brief Fold the inputs into the outputs, spreading the surviving space over
- * the threads a schedule names.
- *
- * As the unscheduled overload, but the surviving space is cut into contiguous
- * ranges and each is folded by one thread. Every output is written by exactly
- * one of them, and each is folded in the order it would be folded serially,
- * so the answer is the same bit for bit whatever the number of threads and
- * whatever the kernel. `merge` is not needed here and is not called.
- *
- * The threads divide the outputs, so a reduction with few of them and a deep
- * fold behind each, of which a reduction to a scalar is the extreme, gains
- * nothing from this. Such a shape has the fold itself split instead, each
- * worker taking a contiguous slice of the reduced space and their partials
- * being merged at the end. That path does call `merge`, and it reassociates
- * the fold, so a sum of floating point values stops being bit for bit what
- * one thread computes.
- *
- * The kernel is invoked concurrently on one and the same object. Every
- * accumulator and cursor a chunk works with belongs to that chunk, so a
- * kernel holding no state of its own, which is what every one of them holds,
- * needs no thought.
- *
- * @tparam Kernel The element reduction kernel.
- * @tparam Outs Element types of the outputs.
- * @tparam Ins Element types of the inputs.
- * @param kernel The kernel describing the fold.
- * @param kept_layout Layout over the axes that survive.
- * @param reduced_layout Layout over the axes being folded away.
- * @param reduction_count How many elements each output folds.
- * @param outputs Base pointer of each output.
- * @param inputs Base pointer of each input.
- * @param schedule The threads to spread the loop over.
- *
- * @throws std::invalid_argument if the reduction is over no elements and the
- * kernel has no identity.
- *
- * @see run_reduction_loop
- * @see loop_schedule
- */
-template <typename Kernel, typename... Outs, typename... Ins>
-void run_reduction_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	const loop_schedule &schedule
-);
-
-/**
- * @brief Fold the reduced axes one element at a time, handing the kernel
- * where in the reduced space every element sits.
- *
- * As @ref run_reduction_loop, over a reduced layout that also holds the index
- * operands @ref add_index_operands adds for @p indexing, after the inputs.
- * @p kernel is invoked as:
- * @code
- * kernel.seed    (accumulators..., inputs..., index)
- * kernel.combine (accumulators..., inputs..., index)
- * kernel.merge   (accumulators..., others...)
- * kernel.finalize(outputs..., accumulators..., count)
- * kernel.identity(accumulators...)               // only when count is zero
- * @endcode
- * with `index` as @ref run_indexed_reduction_vector_loop describes it.
  *
  * @tparam Kernel The element reduction kernel.
  * @tparam Outs Element types of the outputs.
@@ -455,15 +270,16 @@ void run_reduction_loop(
  * @param outputs Base pointer of each output.
  * @param inputs Base pointer of each input.
  * @param indexing The index to hand the kernel.
+ * @param schedule The threads to spread the loop over.
  *
  * @throws std::invalid_argument When the reduction is over no elements and
  * @p kernel supplies no identity.
  *
  * @warning Inherits the stride specialization cost of
- * @ref run_indexed_reduction_vector_loop.
+ * @ref run_reduction_vector_loop.
  *
- * @see run_reduction_loop
- * @see add_index_operands
+ * @see run_reduction_vector_loop
+ * @see reduction_element_adaptor
  */
 template <
 	typename Kernel,
@@ -471,50 +287,7 @@ template <
 	typename... Ins,
 	typename Indexing
 >
-void run_indexed_reduction_loop(
-	const Kernel &kernel,
-	const joint_layout &kept_layout,
-	const joint_layout &reduced_layout,
-	std::size_t reduction_count,
-	const std::tuple<Outs*...> &outputs,
-	const std::tuple<const Ins*...> &inputs,
-	Indexing indexing
-);
-
-/**
- * @brief Fold the reduced axes one element at a time, handing the kernel
- * where every element sits, spread over the threads a schedule names.
- *
- * As the unscheduled overload, split as @ref run_reduction_loop describes.
- *
- * @tparam Kernel The element reduction kernel.
- * @tparam Outs Element types of the outputs.
- * @tparam Ins Element types of the inputs.
- * @tparam Indexing One of @ref no_index_tag, @ref linear_index_tag and
- * @ref multidimensional_index_tag.
- * @param kernel The kernel describing the fold.
- * @param kept_layout Layout over the axes that survive.
- * @param reduced_layout Layout over the axes being folded away, followed by
- * the index operands of @p indexing.
- * @param reduction_count How many elements each output folds.
- * @param outputs Base pointer of each output.
- * @param inputs Base pointer of each input.
- * @param indexing The index to hand the kernel.
- * @param schedule The threads to spread the loop over.
- *
- * @throws std::invalid_argument if the reduction is over no elements and the
- * kernel has no identity.
- *
- * @see run_indexed_reduction_loop
- * @see loop_schedule
- */
-template <
-	typename Kernel,
-	typename... Outs,
-	typename... Ins,
-	typename Indexing
->
-void run_indexed_reduction_loop(
+void run_reduction_loop(
 	const Kernel &kernel,
 	const joint_layout &kept_layout,
 	const joint_layout &reduced_layout,

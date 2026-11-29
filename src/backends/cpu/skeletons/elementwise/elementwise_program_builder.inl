@@ -34,7 +34,7 @@ namespace cpu
  * @brief Adapts a run kernel to the functor_program interface.
  *
  * Stores the kernel and the joint layout, and on invocation unpacks the
- * operand pointer tuples and drives run_indexed_elementwise_vector_loop over
+ * operand pointer tuples and drives run_elementwise_vector_loop over
  * the output pointers followed by the input pointers, with the index
  * @p Indexing asks for.
  */
@@ -82,7 +82,7 @@ private:
 		std::index_sequence<InputIndices...>
 	) const
 	{
-		run_indexed_elementwise_vector_loop(
+		run_elementwise_vector_loop(
 			m_functor,
 			m_layout,
 			Indexing(),
