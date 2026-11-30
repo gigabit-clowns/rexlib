@@ -139,22 +139,19 @@ def test_ctf_uses_the_active_context(function, parameters, shape):
 def test_ctf_rejects_what_the_operation_does(
 	function, count, extent, pixel_size, __setup_context
 ):
+	evaluate = getattr(rexlib.em, function)
 	parameters = rexlib.from_dlpack(numpy.zeros(count))
+	optics = __setup_optics()
 
 	with pytest.raises(ValueError):
-		getattr(rexlib.em, function)(
-			parameters, extent, __setup_optics(), pixel_size, __setup_context
-		)
+		evaluate(parameters, extent, optics, pixel_size, __setup_context)
 
 def test_ctf_rejects_the_wrong_number_of_parameters(__setup_context):
+	parameters = rexlib.from_dlpack(numpy.zeros((5, 2)))
+	optics = __setup_optics()
+
 	with pytest.raises(ValueError):
-		rexlib.em.ctf_2d(
-			rexlib.from_dlpack(numpy.zeros((5, 2))),
-			8,
-			__setup_optics(),
-			PIXEL_SIZE,
-			__setup_context
-		)
+		rexlib.em.ctf_2d(parameters, 8, optics, PIXEL_SIZE, __setup_context)
 
 def __setup_optics():
 	return rexlib.em.CtfOptics(300, 2.7, 0.1)
