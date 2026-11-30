@@ -3,7 +3,6 @@
 #pragma once
 
 #include <rexlib/core/meta/type_list.hpp>
-#include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_domain_tags.hpp>
 #include <rexlib/core/operation/shape_rule/core_dimensions.hpp>
 #include <rexlib/core/operation/shape_rule/extent_pivot.hpp>
@@ -53,14 +52,6 @@ using ctf_2d_spectrum_core = core_dimensions<
 using ctf_parameter_core = core_dimensions<axis_same_as<1>>;
 
 /**
- * @brief Element types of the CTF generation.
- */
-using ctf_type_domain = domain_union<
-	single_type_domain<numerical_type::float32>,
-	single_type_domain<numerical_type::float64>
->;
-
-/**
  * @brief Shape rule of ctf_1d_operation.
  */
 using ctf_1d_shape_rule = operand_shape_rule<
@@ -90,7 +81,7 @@ using ctf_2d_shape_rule = operand_shape_rule<
  * @brief Type rule of ctf_1d_operation and ctf_2d_operation.
  */
 using ctf_type_rule = operand_type_rule<
-	type_list<pivot_from_input<0, ctf_type_domain>>,
+	type_list<pivot_from_input<0, single_or_double_type_domain>>,
 	type_list<slot_same_as<0>>,
 	type_list<slot_same_as<0>>
 >;

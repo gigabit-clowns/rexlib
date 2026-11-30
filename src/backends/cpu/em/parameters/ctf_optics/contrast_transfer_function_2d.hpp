@@ -25,6 +25,7 @@ namespace cpu
  *
  * @tparam T The real type the function is evaluated in.
  *
+ * @see em::ctf_2d_operation
  * @see em::insert_ctf_slices_operation
  */
 template <typename T>

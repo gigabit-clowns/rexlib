@@ -3,7 +3,6 @@
 #pragma once
 
 #include <rexlib/core/meta/type_list.hpp>
-#include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_domain_tags.hpp>
 #include <rexlib/core/operation/shape_rule/core_dimensions.hpp>
 #include <rexlib/core/operation/shape_rule/extent_pivot.hpp>
@@ -81,14 +80,6 @@ using slice_insertion_pivots = type_list<
 >;
 
 /**
- * @brief Element types of the slice insertions.
- */
-using slice_insertion_type_domain = domain_union<
-	single_type_domain<numerical_type::float32>,
-	single_type_domain<numerical_type::float64>
->;
-
-/**
  * @brief Shape rule of insert_slices_operation.
  */
 using slice_insertion_shape_rule = operand_shape_rule<
@@ -109,7 +100,7 @@ using slice_insertion_shape_rule = operand_shape_rule<
  * @brief Type rule of insert_slices_operation.
  */
 using slice_insertion_type_rule = operand_type_rule<
-	type_list<pivot_from_input<1, slice_insertion_type_domain>>,
+	type_list<pivot_from_input<1, single_or_double_type_domain>>,
 	type_list<slot_complex_of<0>, slot_same_as<0>>,
 	type_list<
 		slot_complex_of<0>,
@@ -142,7 +133,7 @@ using weighted_slice_insertion_shape_rule = operand_shape_rule<
  * @brief Type rule of insert_weighted_slices_operation.
  */
 using weighted_slice_insertion_type_rule = operand_type_rule<
-	type_list<pivot_from_input<1, slice_insertion_type_domain>>,
+	type_list<pivot_from_input<1, single_or_double_type_domain>>,
 	type_list<slot_complex_of<0>, slot_same_as<0>>,
 	type_list<
 		slot_complex_of<0>,
@@ -176,7 +167,7 @@ using ctf_slice_insertion_shape_rule = operand_shape_rule<
  * @brief Type rule of insert_ctf_slices_operation.
  */
 using ctf_slice_insertion_type_rule = operand_type_rule<
-	type_list<pivot_from_input<1, slice_insertion_type_domain>>,
+	type_list<pivot_from_input<1, single_or_double_type_domain>>,
 	type_list<slot_complex_of<0>, slot_same_as<0>>,
 	type_list<
 		slot_complex_of<0>,
