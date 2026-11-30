@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <backends/cpu/numerical/arithmetic.hpp>
+
+#include <complex>
+#include <cstdint>
+
+using namespace rexlib::cpu;
+
+TEST_CASE(
+	"sum_of, difference_of and product_of should compute with elements",
+	"[arithmetic]"
+)
+{
+	CHECK( sum_of(2, 5) == 7 );
+	CHECK( difference_of(2, 5) == -3 );
+	CHECK( product_of(2, 5) == 10 );
+	CHECK( sum_of(1.5, 0.25) == 1.75 );
+	CHECK( difference_of(1.5, 0.25) == 1.25 );
+	CHECK( product_of(1.5, 0.25) == 0.375 );
+}
+
+TEST_CASE(
+	"sum_of, difference_of and product_of should wrap to the element type",
+	"[arithmetic]"
+)
+{
+	const std::uint8_t large = 200;
+	const std::uint8_t small = 100;
+
+	CHECK( sum_of(large, small) == std::uint8_t(44) );
+	CHECK( difference_of(small, large) == std::uint8_t(156) );
+	CHECK( product_of(large, small) == std::uint8_t(32) );
+}
+
+TEST_CASE(
+	"sum_of should be the disjunction of two booleans",
+	"[arithmetic]"
+)
+{
+	CHECK_FALSE( sum_of(false, false) );
+	CHECK( sum_of(true, false) );
+	CHECK( sum_of(false, true) );
+	CHECK( sum_of(true, true) );
+}
+
+TEST_CASE(
+	"difference_of should be the exclusive disjunction of two booleans",
+	"[arithmetic]"
+)
+{
+	CHECK_FALSE( difference_of(false, false) );
+	CHECK( difference_of(true, false) );
+	CHECK( difference_of(false, true) );
+	CHECK_FALSE( difference_of(true, true) );
+}
+
+TEST_CASE(
+	"product_of should be the conjunction of two booleans",
+	"[arithmetic]"
+)
+{
+	CHECK_FALSE( product_of(false, false) );
+	CHECK_FALSE( product_of(true, false) );
+	CHECK_FALSE( product_of(false, true) );
+	CHECK( product_of(true, true) );
+}
+
+TEST_CASE(
+	"conjugated_product_of should be the plain product of real elements",
+	"[arithmetic]"
+)
+{
+	CHECK( conjugated_product_of(3, -4) == -12 );
+	CHECK( conjugated_product_of(1.5F, 2.0F) == 3.0F );
+}
+
+TEST_CASE(
+	"conjugated_product_of should conjugate its first complex element",
+	"[arithmetic]"
+)
+{
+	const std::complex<double> x(1.0, 2.0);
+	const std::complex<double> y(3.0, -1.0);
+
+	// (1 - 2i)(3 - i) = 1 - 7i
+	CHECK( conjugated_product_of(x, y) == std::complex<double>(1.0, -7.0) );
+	CHECK( conjugated_product_of(x, x) == std::complex<double>(5.0, 0.0) );
+}

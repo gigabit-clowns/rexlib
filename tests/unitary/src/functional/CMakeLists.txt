@@ -10,10 +10,10 @@ target_sources(
 		test_compare.cpp
 		test_complex.cpp
 		test_creation.cpp
+		test_floating_point.cpp
 		test_fourier.cpp
 		test_linalg.cpp
 		test_logical.cpp
-		test_numeric.cpp
 		test_power.cpp
 		test_random.cpp
 		test_reduction.cpp

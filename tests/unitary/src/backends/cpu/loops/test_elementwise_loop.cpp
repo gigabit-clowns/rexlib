@@ -3,14 +3,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <backends/cpu/loops/elementwise_loop.hpp>
-#include <backends/cpu/loops/element_index_tags.hpp>
-#include <backends/cpu/loops/inner_loop_stride_dispatch.hpp>
-#include <backends/cpu/loops/linear_index_run.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
+#include <backends/cpu/loops/indices/linear_index_run.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/loops/multidimensional_index.hpp>
-#include <backends/cpu/plans/index_operands.hpp>
+#include <backends/cpu/loops/indices/multidimensional_index.hpp>
+#include <backends/cpu/loops/layouts/index_operands.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/span.hpp>
@@ -404,6 +404,8 @@ TEST_CASE(
 	run_elementwise_vector_loop(
 		vector_kernel_forwarder{ &kernel, buffer.data() },
 		make_layout({5}, {{{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data()
 	);
 }
@@ -438,6 +440,8 @@ TEST_CASE(
 				{{7}, 500}
 			}
 		),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data(),
 		buffer.data(),
 		buffer.data()
@@ -467,6 +471,8 @@ TEST_CASE(
 	run_elementwise_vector_loop(
 		vector_kernel_forwarder{ &kernel, buffer.data() },
 		make_layout({3, 4}, {{{1, 100}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data()
 	);
 }
@@ -501,6 +507,8 @@ TEST_CASE(
 				{{1, 20}, 1000}
 			}
 		),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data(),
 		buffer.data()
 	);
@@ -524,6 +532,8 @@ TEST_CASE(
 	run_elementwise_vector_loop(
 		vector_kernel_forwarder{ &kernel, buffer.data() },
 		make_layout({}, {{{}, 7}}),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data()
 	);
 }
@@ -544,6 +554,8 @@ TEST_CASE(
 	run_elementwise_vector_loop(
 		vector_kernel_forwarder{ &kernel, buffer.data() },
 		make_layout({0}, {{{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data()
 	);
 }
@@ -564,6 +576,8 @@ TEST_CASE(
 	run_elementwise_vector_loop(
 		forwarder,
 		make_layout({3}, {{{1}, 5}}),
+		no_index_tag(),
+		loop_schedule(),
 		buffer.data()
 	);
 }
@@ -582,6 +596,8 @@ TEST_CASE(
 	run_elementwise_loop(
 		[] (int *r, const int *a, const int *b) { *r = *a + *b; },
 		make_layout({4}, {{{1}, 0}, {{1}, 0}, {{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		result.data(),
 		x.data(),
 		y.data()
@@ -601,6 +617,8 @@ TEST_CASE(
 	run_elementwise_loop(
 		[] (int *r, const int *a) { *r = -(*a); },
 		make_layout({3}, {{{1}, 0}, {{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		result.data(),
 		x.data()
 	);
@@ -621,6 +639,8 @@ TEST_CASE(
 	run_elementwise_loop(
 		[] (int *r, const int *a, const int *b) { *r = *a + *b; },
 		make_layout({3}, {{{1}, 0}, {{1}, 0}, {{0}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		result.data(),
 		x.data(),
 		&y_scalar
@@ -648,6 +668,8 @@ TEST_CASE(
 	run_elementwise_loop(
 		[] (int *r, const int *a, const int *b) { *r = *a + *b; },
 		make_layout({4}, {{{2}, 0}, {{2}, 0}, {{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		result.data(),
 		x.data(),
 		y.data()
@@ -692,6 +714,8 @@ TEST_CASE(
 				{{1, 100}, 0}
 			}
 		),
+		no_index_tag(),
+		loop_schedule(),
 		result.data(),
 		x.data(),
 		y.data()
@@ -730,6 +754,8 @@ TEST_CASE(
 			*r = *x % *y;
 		},
 		make_layout({3}, {{{1}, 0}, {{1}, 0}, {{1}, 0}, {{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		quotient.data(),
 		remainder.data(),
 		a.data(),
@@ -763,6 +789,8 @@ TEST_CASE(
 	run_elementwise_loop(
 		[&operation] (int *r) { operation.run(r); },
 		make_layout({0}, {{{1}, 0}}),
+		no_index_tag(),
+		loop_schedule(),
 		&dummy
 	);
 }
@@ -975,7 +1003,7 @@ struct coordinate_writer
 };
 
 /**
- * @brief Kernel handed to run_indexed_elementwise_vector_loop, called with
+ * @brief Kernel handed to run_elementwise_vector_loop, called with
  * the count of every vector, the linear index at its first element and at
  * the one after, and whether its stride was resolved as contiguous.
  */
@@ -1021,17 +1049,18 @@ struct linear_vector_kernel_forwarder
 } // anonymous namespace
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand every element of a contiguous "
+	"run_elementwise_loop should hand every element of a contiguous "
 	"operand its linear index",
 	"[indexed_elementwise_loop]"
 )
 {
 	std::vector<std::ptrdiff_t> destination(5, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		linear_index_writer(),
 		make_indexed_layout({ 5 }, { { { 1 }, 0 } }, linear_index_tag()),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1039,7 +1068,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should count the linear index from the "
+	"run_elementwise_loop should count the linear index from the "
 	"first element whatever the stride",
 	"[indexed_elementwise_loop]"
 )
@@ -1047,10 +1076,11 @@ TEST_CASE(
 	// Every third element is written, and the ones in between are left alone.
 	std::vector<std::ptrdiff_t> destination(7, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		linear_index_writer(),
 		make_indexed_layout({ 3 }, { { { 3 }, 0 } }, linear_index_tag()),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1061,17 +1091,18 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should count the linear index backwards "
+	"run_elementwise_loop should count the linear index backwards "
 	"through memory on a negative stride",
 	"[indexed_elementwise_loop]"
 )
 {
 	std::vector<std::ptrdiff_t> destination(4, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		linear_index_writer(),
 		make_indexed_layout({ 4 }, { { { -1 }, 3 } }, linear_index_tag()),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1079,16 +1110,17 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should write nothing to an empty operand",
+	"run_elementwise_loop should write nothing to an empty operand",
 	"[indexed_elementwise_loop]"
 )
 {
 	std::vector<std::ptrdiff_t> destination(3, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		linear_index_writer(),
 		make_indexed_layout({ 0 }, { { { 1 }, 0 } }, linear_index_tag()),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1099,7 +1131,7 @@ namespace
 {
 
 /**
- * @brief Element operation handed to run_indexed_elementwise_loop, called
+ * @brief Element operation handed to run_elementwise_loop, called
  * with what the test reads off the index of each element.
  */
 class mock_indexed_operation
@@ -1111,7 +1143,7 @@ public:
 } // anonymous namespace
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand out every linear index exactly "
+	"run_elementwise_loop should hand out every linear index exactly "
 	"once",
 	"[indexed_elementwise_loop]"
 )
@@ -1124,7 +1156,7 @@ TEST_CASE(
 	REQUIRE_CALL(operation, run(3u)).IN_SEQUENCE(order);
 
 	std::vector<std::ptrdiff_t> destination(4, -1);
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		[&operation] (std::ptrdiff_t *result, std::size_t index)
 		{
 			operation.run(index);
@@ -1132,12 +1164,13 @@ TEST_CASE(
 		},
 		make_indexed_layout({ 4 }, { { { 1 }, 0 } }, linear_index_tag()),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should count the linear index in row-major "
+	"run_elementwise_loop should count the linear index in row-major "
 	"order over a column-major operand",
 	"[indexed_elementwise_loop]"
 )
@@ -1146,10 +1179,11 @@ TEST_CASE(
 	// and its linear index is 3i + j.
 	std::vector<std::ptrdiff_t> destination(6, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		linear_index_writer(),
 		make_indexed_layout({ 2, 3 }, { { { 1, 2 }, 0 } }, linear_index_tag()),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1157,7 +1191,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand the index after the pointer of "
+	"run_elementwise_loop should hand the index after the pointer of "
 	"every operand",
 	"[indexed_elementwise_loop]"
 )
@@ -1165,7 +1199,7 @@ TEST_CASE(
 	std::vector<std::ptrdiff_t> destination(6, -1);
 	const std::vector<std::ptrdiff_t> row = { 10, 20, 30 };
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		[] (
 			std::ptrdiff_t *result,
 			const std::ptrdiff_t *value,
@@ -1180,6 +1214,7 @@ TEST_CASE(
 			linear_index_tag()
 		),
 		linear_index_tag(),
+		loop_schedule(),
 		destination.data(),
 		row.data()
 	);
@@ -1191,7 +1226,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand every element of a column-major "
+	"run_elementwise_loop should hand every element of a column-major "
 	"operand its coordinates",
 	"[indexed_elementwise_loop]"
 )
@@ -1200,7 +1235,7 @@ TEST_CASE(
 	// i + 2j + 6k.
 	std::vector<std::ptrdiff_t> destination(24, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		coordinate_writer(),
 		make_indexed_layout(
 			{ 2, 3, 4 },
@@ -1208,6 +1243,7 @@ TEST_CASE(
 			multidimensional_index_tag()
 		),
 		multidimensional_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1227,7 +1263,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand a coordinate of zero along an "
+	"run_elementwise_loop should hand a coordinate of zero along an "
 	"axis of extent one",
 	"[indexed_elementwise_loop]"
 )
@@ -1235,7 +1271,7 @@ TEST_CASE(
 	// Element (i, 0, k) of a 3x1x2 row-major array sits at 2i + k.
 	std::vector<std::ptrdiff_t> destination(6, -1);
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		coordinate_writer(),
 		make_indexed_layout(
 			{ 3, 1, 2 },
@@ -1243,6 +1279,7 @@ TEST_CASE(
 			multidimensional_index_tag()
 		),
 		multidimensional_index_tag(),
+		loop_schedule(),
 		destination.data()
 	);
 
@@ -1253,7 +1290,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand the element of a rank zero "
+	"run_elementwise_loop should hand the element of a rank zero "
 	"operand coordinates of rank zero",
 	"[indexed_elementwise_loop]"
 )
@@ -1262,7 +1299,7 @@ TEST_CASE(
 	const mock_indexed_operation rank_of;
 	REQUIRE_CALL(rank_of, run(0u));
 
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		[&rank_of]
 		(std::ptrdiff_t *result, const multidimensional_index &index)
 		{
@@ -1271,6 +1308,7 @@ TEST_CASE(
 		},
 		make_indexed_layout({}, { { {}, 0 } }, multidimensional_index_tag()),
 		multidimensional_index_tag(),
+		loop_schedule(),
 		&destination
 	);
 
@@ -1278,7 +1316,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_loop should hand out the same indices however "
+	"run_elementwise_loop should hand out the same indices however "
 	"many threads run it",
 	"[indexed_elementwise_loop]"
 )
@@ -1294,14 +1332,14 @@ TEST_CASE(
 
 	std::vector<std::ptrdiff_t> linear(count, -1);
 	std::vector<std::ptrdiff_t> coordinates(count, -1);
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		linear_index_writer(),
 		make_indexed_layout(extents, operands, linear_index_tag()),
 		linear_index_tag(),
 		schedule,
 		linear.data()
 	);
-	run_indexed_elementwise_loop(
+	run_elementwise_loop(
 		coordinate_writer(),
 		make_indexed_layout(extents, operands, multidimensional_index_tag()),
 		multidimensional_index_tag(),
@@ -1324,7 +1362,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_elementwise_vector_loop should place the linear index at the "
+	"run_elementwise_vector_loop should place the linear index at the "
 	"first element of every vector",
 	"[indexed_elementwise_vector_loop]"
 )
@@ -1336,7 +1374,7 @@ TEST_CASE(
 	{
 		REQUIRE_CALL(kernel, run(6u, 0u, 1u, true));
 
-		run_indexed_elementwise_vector_loop(
+		run_elementwise_vector_loop(
 			linear_vector_kernel_forwarder{ &kernel },
 			make_indexed_layout(
 				{ 2, 3 },
@@ -1344,6 +1382,7 @@ TEST_CASE(
 				linear_index_tag()
 			),
 			linear_index_tag(),
+			loop_schedule(),
 			buffer.data()
 		);
 	}
@@ -1354,7 +1393,7 @@ TEST_CASE(
 		REQUIRE_CALL(kernel, run(2u, 1u, 4u, false)).IN_SEQUENCE(seq);
 		REQUIRE_CALL(kernel, run(2u, 2u, 5u, false)).IN_SEQUENCE(seq);
 
-		run_indexed_elementwise_vector_loop(
+		run_elementwise_vector_loop(
 			linear_vector_kernel_forwarder{ &kernel },
 			make_indexed_layout(
 				{ 2, 3 },
@@ -1362,6 +1401,7 @@ TEST_CASE(
 				linear_index_tag()
 			),
 			linear_index_tag(),
+			loop_schedule(),
 			buffer.data()
 		);
 	}
@@ -1371,7 +1411,7 @@ namespace
 {
 
 /**
- * @brief Kernel handed to run_indexed_elementwise_vector_loop, called with
+ * @brief Kernel handed to run_elementwise_vector_loop, called with
  * the length of each vector and the coordinates of its first and last
  * elements in a two dimensional layout.
  */
@@ -1391,7 +1431,7 @@ public:
 } // anonymous namespace
 
 TEST_CASE(
-	"run_indexed_elementwise_vector_loop should place the coordinates at the "
+	"run_elementwise_vector_loop should place the coordinates at the "
 	"first element of every vector",
 	"[indexed_elementwise_vector_loop]"
 )
@@ -1409,7 +1449,7 @@ TEST_CASE(
 	REQUIRE_CALL(kernel, run(2u, coordinates{ 0, 2 }, coordinates{ 1, 2 }))
 		.IN_SEQUENCE(columns);
 
-	run_indexed_elementwise_vector_loop(
+	run_elementwise_vector_loop(
 		[&kernel] (
 			const auto& /*pointers*/,
 			const auto& /*strides*/,
@@ -1430,6 +1470,7 @@ TEST_CASE(
 			multidimensional_index_tag()
 		),
 		multidimensional_index_tag(),
+		loop_schedule(),
 		buffer.data()
 	);
 }

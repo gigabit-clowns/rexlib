@@ -2,7 +2,7 @@
 
 #include "loop_schedule.hpp"
 
-#include <rexlib/backends/cpu/parallel_for.hpp>
+#include <rexlib/backends/cpu/hardware/parallel_for.hpp>
 
 namespace rexlib
 {

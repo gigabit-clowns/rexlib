@@ -4,8 +4,8 @@
 
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
-#include <rexlib/backends/cpu/cpu_program.hpp>
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_program.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include <memory>
 #include <array>

@@ -2,8 +2,8 @@
 
 #include "cpu_command_queue.hpp"
 
-#include <rexlib/backends/cpu/cpu_program.hpp>
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_program.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/hardware/command.hpp>
 
 #include <stdexcept>

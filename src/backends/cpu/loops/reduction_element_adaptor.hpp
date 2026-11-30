@@ -68,6 +68,11 @@ class reduction_element_adaptor
 {
 public:
 	/**
+	 * @brief Wrap a value-initialized element kernel.
+	 */
+	reduction_element_adaptor() = default;
+
+	/**
 	 * @brief Wrap an element kernel.
 	 *
 	 * @param kernel The kernel to adapt.

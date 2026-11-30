@@ -2,7 +2,7 @@
 
 #include "reduction_kernel_traits.hpp"
 
-#include "../config.hpp"
+#include <backends/cpu/config.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 
@@ -31,6 +31,34 @@ struct accumulator_footprint<type_list<Head, Tail...>>
 namespace detail
 {
 
+/**
+ * @brief Bring a count within two bounds.
+ *
+ * @param count The count.
+ * @param minimum The smallest count returned.
+ * @param maximum The largest count returned.
+ * @return std::size_t The count, or the bound it lies beyond.
+ */
+REXLIB_INLINE_CONSTEXPR
+std::size_t clamp_count(
+	std::size_t count,
+	std::size_t minimum,
+	std::size_t maximum
+) noexcept
+{
+	if (count > maximum)
+	{
+		return maximum;
+	}
+
+	if (count < minimum)
+	{
+		return minimum;
+	}
+
+	return count;
+}
+
 // How much of a tile the accumulators may take, and how long the tile may
 // be as a result. See config.hpp for what the defaults are worth and why.
 REXLIB_CONST_CONSTEXPR std::size_t reduction_tile_budget =
@@ -48,22 +76,6 @@ REXLIB_CONST_CONSTEXPR std::size_t minimum_reduction_fold_lanes =
 REXLIB_CONST_CONSTEXPR std::size_t maximum_reduction_fold_lanes =
 	REXLIB_MAXIMUM_REDUCTION_FOLD_LANES;
 
-REXLIB_INLINE_CONSTEXPR
-std::size_t clamp_reduction_tile(std::size_t count) noexcept
-{
-	if (count > maximum_reduction_tile)
-	{
-		return maximum_reduction_tile;
-	}
-
-	if (count < minimum_reduction_tile)
-	{
-		return minimum_reduction_tile;
-	}
-
-	return count;
-}
-
 // The same three for the accumulators one strip block holds, and the input
 // one pass over the blocks of a strip may span.
 REXLIB_CONST_CONSTEXPR std::size_t reduction_strip_block_budget =
@@ -76,38 +88,6 @@ REXLIB_CONST_CONSTEXPR std::size_t reduction_strip_pass_budget =
 	REXLIB_REDUCTION_STRIP_PASS_BUDGET;
 REXLIB_CONST_CONSTEXPR std::size_t minimum_reduction_strip_block_run =
 	REXLIB_MINIMUM_REDUCTION_STRIP_BLOCK_RUN;
-
-REXLIB_INLINE_CONSTEXPR
-std::size_t clamp_reduction_strip_block(std::size_t count) noexcept
-{
-	if (count > maximum_reduction_strip_block)
-	{
-		return maximum_reduction_strip_block;
-	}
-
-	if (count < minimum_reduction_strip_block)
-	{
-		return minimum_reduction_strip_block;
-	}
-
-	return count;
-}
-
-REXLIB_INLINE_CONSTEXPR
-std::size_t clamp_reduction_fold_lanes(std::size_t count) noexcept
-{
-	if (count > maximum_reduction_fold_lanes)
-	{
-		return maximum_reduction_fold_lanes;
-	}
-
-	if (count < minimum_reduction_fold_lanes)
-	{
-		return minimum_reduction_fold_lanes;
-	}
-
-	return count;
-}
 
 /**
  * @brief Detect a kernel's optional identity member.
@@ -142,9 +122,11 @@ template <typename Accumulators>
 struct reduction_tile_size
 	: std::integral_constant<
 		std::size_t,
-		detail::clamp_reduction_tile(
+		detail::clamp_count(
 			detail::reduction_tile_budget /
-			accumulator_footprint<Accumulators>::value
+			accumulator_footprint<Accumulators>::value,
+			detail::minimum_reduction_tile,
+			detail::maximum_reduction_tile
 		)
 	>
 {
@@ -154,9 +136,11 @@ template <typename Accumulators>
 struct reduction_fold_lane_count
 	: std::integral_constant<
 		std::size_t,
-		detail::clamp_reduction_fold_lanes(
+		detail::clamp_count(
 			detail::reduction_fold_lane_budget /
-			accumulator_footprint<Accumulators>::value
+			accumulator_footprint<Accumulators>::value,
+			detail::minimum_reduction_fold_lanes,
+			detail::maximum_reduction_fold_lanes
 		)
 	>
 {
@@ -166,9 +150,11 @@ template <typename Accumulators>
 struct reduction_strip_block_size
 	: std::integral_constant<
 		std::size_t,
-		detail::clamp_reduction_strip_block(
+		detail::clamp_count(
 			detail::reduction_strip_block_budget /
-			accumulator_footprint<Accumulators>::value
+			accumulator_footprint<Accumulators>::value,
+			detail::minimum_reduction_strip_block,
+			detail::maximum_reduction_strip_block
 		)
 	>
 {

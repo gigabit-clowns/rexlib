@@ -85,5 +85,16 @@ bool should_split_inner_space(
 		outer_count*inner_count >= get_parallel_grain_size();
 }
 
+std::size_t count_inner_chunks(
+	std::size_t outer_count,
+	std::size_t inner_count,
+	std::size_t workers
+) noexcept
+{
+	const auto grains = outer_count*inner_count / get_parallel_grain_size();
+	const auto chunks = std::min(std::min(inner_count, workers), grains);
+	return std::max<std::size_t>(chunks, 1);
+}
+
 } // namespace cpu
 } // namespace rexlib

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <rexlib/backends/cpu/cpu_device.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_device.hpp>
 
 #include "cpu_command_queue.hpp"
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include <core/hardware/host_memory/host_memory_resource.hpp>
 

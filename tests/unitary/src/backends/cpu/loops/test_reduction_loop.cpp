@@ -4,14 +4,14 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <backends/cpu/config.hpp>
-#include <backends/cpu/loops/element_index_tags.hpp>
-#include <backends/cpu/loops/linear_index_run.hpp>
+#include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <backends/cpu/loops/indices/linear_index_run.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/loops/multidimensional_index.hpp>
+#include <backends/cpu/loops/indices/multidimensional_index.hpp>
 #include <backends/cpu/loops/reduction_loop.hpp>
-#include <backends/cpu/plans/index_operands.hpp>
+#include <backends/cpu/loops/layouts/index_operands.hpp>
 
-#include <rexlib/backends/cpu/thread_pool.hpp>
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>
@@ -313,7 +313,9 @@ TEST_CASE(
 		make_layout({4}, {{3}}),
 		4,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	CHECK( output == std::vector<int>({18, 22, 26}) );
@@ -340,7 +342,9 @@ TEST_CASE(
 		make_layout({3}, {{1}}),
 		3,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 	CHECK( output == std::vector<int>({3, 12, 21, 30}) );
 }
@@ -364,7 +368,9 @@ TEST_CASE(
 		make_layout({4, 3}, {{3, 1}}),
 		12,
 		std::make_tuple(&output),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 	CHECK( output == 66 );
 }
@@ -390,7 +396,9 @@ TEST_CASE(
 		make_layout({}, {{}}),
 		1,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 	CHECK( output == input );
 }
@@ -423,7 +431,9 @@ TEST_CASE(
 		make_layout({rows}, {{static_cast<std::ptrdiff_t>(columns)}}),
 		rows,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	std::vector<int> expected(columns);
@@ -460,7 +470,9 @@ TEST_CASE(
 			make_layout({6}, {{-1}}),
 			6,
 			std::make_tuple(&output),
-			std::make_tuple(static_cast<const int*>(input.data() + 5))
+			std::make_tuple(static_cast<const int*>(input.data() + 5)),
+			no_index_tag(),
+			loop_schedule()
 		);
 
 		CHECK( output == 15 );
@@ -480,7 +492,9 @@ TEST_CASE(
 			make_layout({4}, {{0}}),
 			4,
 			std::make_tuple(&output),
-			std::make_tuple(static_cast<const int*>(input.data() + 5))
+			std::make_tuple(static_cast<const int*>(input.data() + 5)),
+			no_index_tag(),
+			loop_schedule()
 		);
 		CHECK( output == 20 );
 	}
@@ -499,7 +513,9 @@ TEST_CASE(
 			make_layout({2}, {{3}}),
 			2,
 			std::make_tuple(output.data()),
-			std::make_tuple(static_cast<const int*>(input.data()))
+			std::make_tuple(static_cast<const int*>(input.data())),
+			no_index_tag(),
+			loop_schedule()
 		);
 
 		CHECK( output == std::vector<int>({3, -1, 5, -1, 7, -1}) );
@@ -526,7 +542,9 @@ TEST_CASE(
 		make_layout({0}, {{1}}),
 		0,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(nullptr))
+		std::make_tuple(static_cast<const int*>(nullptr)),
+		no_index_tag(),
+		loop_schedule()
 	);
 	CHECK( output == std::vector<int>({0, 0, 0}) );
 }
@@ -553,7 +571,9 @@ TEST_CASE(
 			make_layout({0}, {{1}}),
 			0,
 			std::make_tuple(output.data()),
-			std::make_tuple(static_cast<const int*>(nullptr))
+			std::make_tuple(static_cast<const int*>(nullptr)),
+			no_index_tag(),
+			loop_schedule()
 		),
 		std::invalid_argument
 	);
@@ -576,7 +596,9 @@ TEST_CASE(
 		make_layout({6}, {{1}}),
 		6,
 		std::make_tuple(static_cast<int*>(nullptr)),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 }
 
@@ -604,7 +626,9 @@ TEST_CASE(
 		std::make_tuple(
 			static_cast<const double*>(values.data()),
 			mask.data()
-		)
+		),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	// Column 0 keeps 1 and 4, column 1 keeps neither 2 nor 5, column 2 keeps
@@ -629,7 +653,9 @@ TEST_CASE(
 		make_layout({2}, {{3}}),
 		2,
 		std::make_tuple(lowest.data(), highest.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	CHECK( lowest == std::vector<int>({3, 1, 2}) );
@@ -785,7 +811,7 @@ TEST_CASE(
 		{
 			totals.assign(kept, 0.0);
 			wheres.assign(kept, -1);
-			run_indexed_reduction_loop(
+			run_reduction_loop(
 				sum_and_argmax_kernel(),
 				kept_layout,
 				reduced_layout,
@@ -863,7 +889,7 @@ TEST_CASE(
 		{
 			total = 0.0;
 			where = -1;
-			run_indexed_reduction_loop(
+			run_reduction_loop(
 				sum_and_argmax_kernel(),
 				kept_layout,
 				reduced_layout,
@@ -907,7 +933,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_indexed_reduction_loop should count the linear index row-major "
+	"run_reduction_loop should count the linear index row-major "
 	"under a split fold over a space walked column by column",
 	"[reduction_loop]"
 )
@@ -939,7 +965,7 @@ TEST_CASE(
 
 		double total = 0.0;
 		std::int64_t where = -1;
-		run_indexed_reduction_loop(
+		run_reduction_loop(
 			sum_and_argmax_kernel(),
 			kept_layout,
 			reduced_layout,
@@ -1042,7 +1068,7 @@ std::vector<int> make_reduction_input(
 } // anonymous namespace
 
 TEST_CASE(
-	"run_indexed_reduction_loop should hand every element its index within "
+	"run_reduction_loop should hand every element its index within "
 	"the reduced space whatever order that space is walked in",
 	"[reduction_loop]"
 )
@@ -1066,7 +1092,7 @@ TEST_CASE(
 			}
 		);
 
-		run_indexed_reduction_loop(
+		run_reduction_loop(
 			index_check_kernel<std::size_t>(),
 			kept_layout,
 			make_indexed_layout(
@@ -1077,7 +1103,8 @@ TEST_CASE(
 			8,
 			std::make_tuple(output.data()),
 			std::make_tuple(static_cast<const int*>(input.data())),
-			linear_index_tag()
+			linear_index_tag(),
+			loop_schedule()
 		);
 
 		CHECK( output == std::vector<int>({ 0, 0, 0 }) );
@@ -1092,7 +1119,7 @@ TEST_CASE(
 			}
 		);
 
-		run_indexed_reduction_loop(
+		run_reduction_loop(
 			index_check_kernel<multidimensional_index>(),
 			kept_layout,
 			make_indexed_layout(
@@ -1103,7 +1130,8 @@ TEST_CASE(
 			8,
 			std::make_tuple(output.data()),
 			std::make_tuple(static_cast<const int*>(input.data())),
-			multidimensional_index_tag()
+			multidimensional_index_tag(),
+			loop_schedule()
 		);
 
 		CHECK( output == std::vector<int>({ 0, 0, 0 }) );
@@ -1305,7 +1333,9 @@ TEST_CASE(
 		make_layout({3}, {{1}}),
 		3,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	CHECK( output == std::vector<int>({3, 12, 21, 30}) );
@@ -1338,7 +1368,9 @@ TEST_CASE(
 		make_layout({4}, {{3}}),
 		4,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	CHECK( output == std::vector<int>({18, 22, 26}) );
@@ -1372,14 +1404,16 @@ TEST_CASE(
 		make_layout({3}, {{2}}),
 		3,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 
 	CHECK( output == std::vector<int>({0 + 2 + 4, 6 + 8 + 10}) );
 }
 
 TEST_CASE(
-	"run_indexed_reduction_vector_loop should place the index run at the "
+	"run_reduction_vector_loop should place the index run at the "
 	"element after the seed",
 	"[reduction_loop]"
 )
@@ -1393,14 +1427,15 @@ TEST_CASE(
 		REQUIRE_CALL(kernel, combine_run(_, _, _)).TIMES(4);
 		REQUIRE_CALL(kernel, index_run(1u, true)).TIMES(4);
 
-		run_indexed_reduction_vector_loop(
+		run_reduction_vector_loop(
 			forwarding_vector_kernel{ &kernel },
 			make_layout({4}, {{3}, {1}}),
 			make_indexed_layout({3}, {{1}}, linear_index_tag()),
 			3,
 			std::make_tuple(output.data()),
 			std::make_tuple(static_cast<const int*>(input.data())),
-			linear_index_tag()
+			linear_index_tag(),
+			loop_schedule()
 		);
 		CHECK( output == std::vector<int>({3, 12, 21, 30}) );
 	}
@@ -1411,14 +1446,15 @@ TEST_CASE(
 		REQUIRE_CALL(kernel, combine_strip(_, _, _, _, _));
 		REQUIRE_CALL(kernel, index_run(1u, true));
 
-		run_indexed_reduction_vector_loop(
+		run_reduction_vector_loop(
 			forwarding_vector_kernel{ &kernel },
 			make_layout({3}, {{1}, {1}}),
 			make_indexed_layout({4}, {{3}}, linear_index_tag()),
 			4,
 			std::make_tuple(output.data()),
 			std::make_tuple(static_cast<const int*>(input.data())),
-			linear_index_tag()
+			linear_index_tag(),
+			loop_schedule()
 		);
 		CHECK( output == std::vector<int>({18, 22, 26}) );
 	}
@@ -1445,7 +1481,9 @@ TEST_CASE(
 		make_layout({}, {{}}),
 		1,
 		std::make_tuple(output.data()),
-		std::make_tuple(static_cast<const int*>(input.data()))
+		std::make_tuple(static_cast<const int*>(input.data())),
+		no_index_tag(),
+		loop_schedule()
 	);
 	CHECK( output == input );
 }

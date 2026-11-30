@@ -3,6 +3,8 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_busy_flag.cpp
+		test_chunk_range.cpp
 		test_cpu_command_queue.cpp
 		test_cpu_device.cpp
 		test_cpu_device_backend.cpp

@@ -9,6 +9,7 @@ target_sources(
 		test_operand_type_rule.cpp
 		test_operation_data_types.cpp
 		test_real_type_transform.cpp
+		test_rule_type_dispatch.cpp
 		test_same_type_transform.cpp
 		test_type_pivot_descriptor.cpp
 		test_type_pivot_descriptor_table.cpp

@@ -115,6 +115,9 @@ there touches plugins:
 - `program_builder`, with `program_builder_registry` and
   `program_builder_registration`, and the operations and operand descriptors
   a builder reads;
+- `rule_program_builder`, the base for the builder of an operation declared
+  by rules, with `rule_type_dispatch` and the core frame helpers of
+  `core/layout/`, `core/dispatch/` and `core/operation/shape_rule/`;
 - `plugin`, `REXLIB_DEFINE_PLUGIN` and `plugin_compatibility`;
 - the service catalog: `service_catalog`, `device_service` and
   `program_service`;
@@ -148,7 +151,9 @@ binding and their tests; another backend adds its program when it is ready.
 5. Its program builders, each adding itself to a `program_builder_registry`
    the plugin owns through a `program_builder_registration`, and nothing else
    at namespace scope that calls into librexlib
-   (`sample_arange_program_builder.cpp`).
+   (`sample_arange_program_builder.cpp`). A builder derives from
+   `rule_program_builder` over the base builder of the backend, which says
+   which queues and operands the backend serves (`sample_program_builder.cpp`).
 6. `rexlib_install_plugin(<target>)`, which installs it where rexlib looks
    for plugins, beside the library, with the RPATH back to it.
 7. Built with the same C++ ABI as the rexlib it runs with, which the loader

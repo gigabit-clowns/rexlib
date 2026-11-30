@@ -64,3 +64,36 @@ TEST_CASE(
 		CHECK_FALSE( should_split_inner_space(1, grain - 1, 4) );
 	}
 }
+
+TEST_CASE(
+	"count_inner_chunks should cut no chunk of less than a grain",
+	"[parallel_grain]"
+)
+{
+	const auto grain = get_parallel_grain_size();
+
+	CHECK( count_inner_chunks(1, 2*grain - 1, 8) == 1 );
+	CHECK( count_inner_chunks(1, 3*grain, 8) == 3 );
+	CHECK( count_inner_chunks(3, grain, 8) == 3 );
+}
+
+TEST_CASE(
+	"count_inner_chunks should cut at most one chunk per thread and per "
+	"inner iteration",
+	"[parallel_grain]"
+)
+{
+	const auto grain = get_parallel_grain_size();
+
+	CHECK( count_inner_chunks(1, 100*grain, 8) == 8 );
+	CHECK( count_inner_chunks(100*grain, 2, 8) == 2 );
+}
+
+TEST_CASE(
+	"count_inner_chunks should cut one chunk when there is nothing to cut",
+	"[parallel_grain]"
+)
+{
+	CHECK( count_inner_chunks(0, 0, 8) == 1 );
+	CHECK( count_inner_chunks(1, 1, 8) == 1 );
+}

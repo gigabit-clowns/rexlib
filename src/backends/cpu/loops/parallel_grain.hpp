@@ -31,7 +31,7 @@ std::size_t get_parallel_grain_size() noexcept;
  *
  * The budget is stated in elementwise operations, so a loop whose iteration
  * costs more than one of them divides it down: a reduction's surviving
- * element costs as many as it folds, a linalg batch element costs a whole
+ * element costs as many as it folds, a matmul batch element costs a whole
  * matrix product, and both arrive at a grain in their own iterations without
  * a unit having to be invented for either.
  *
@@ -61,6 +61,25 @@ std::size_t grain_for_cost(std::size_t cost_per_iteration) noexcept;
  * @return false The outer space is to be split, or nothing is.
  */
 bool should_split_inner_space(
+	std::size_t outer_count,
+	std::size_t inner_count,
+	std::size_t workers
+) noexcept;
+
+/**
+ * @brief Get the number of chunks to cut the inner space of a nested loop
+ * into.
+ *
+ * There is at most one chunk per thread and per inner iteration, and no
+ * more chunks than the loop has grains of work, so that no chunk is given
+ * less than a grain.
+ *
+ * @param outer_count The iterations of the outer space.
+ * @param inner_count The iterations of the inner space, for each outer one.
+ * @param workers The number of threads available.
+ * @return std::size_t The number of chunks. Never zero.
+ */
+std::size_t count_inner_chunks(
 	std::size_t outer_count,
 	std::size_t inner_count,
 	std::size_t workers

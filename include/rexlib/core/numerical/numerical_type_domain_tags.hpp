@@ -191,14 +191,32 @@ struct domain_difference
 		Domain::value & ~Excluded::value;
 };
 
+namespace detail
+{
+
+/**
+ * @brief Holder of the mask of any_type_domain.
+ *
+ * A template, so that a header can define its member before C++17.
+ *
+ * @tparam Derived The domain holding the mask.
+ */
+template <typename Derived>
+struct any_type_domain_value
+{
+	static REXLIB_CONST_CONSTEXPR numerical_type_domain value =
+		numerical_type_domain::all();
+};
+
+} // namespace detail
+
 /**
  * @brief Named domain holding every representable type.
  */
 struct any_type_domain
 	: named_domain<any_type_domain>
+	, detail::any_type_domain_value<any_type_domain>
 {
-	static REXLIB_CONST_CONSTEXPR numerical_type_domain value =
-		numerical_type_domain::all();
 };
 
 /// Signed and unsigned integers.
@@ -232,3 +250,5 @@ using signed_arithmetic_type_domain = domain_union<
 >;
 
 } // namespace rexlib
+
+#include "numerical_type_domain_tags.inl"

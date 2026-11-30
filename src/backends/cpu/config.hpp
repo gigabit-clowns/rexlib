@@ -122,7 +122,7 @@
 //
 // Stated in elementwise operations, so that a loop whose iteration costs more
 // than one of them divides it down rather than inventing a unit of its own: a
-// reduction's surviving element costs as many as it folds, and a linalg batch
+// reduction's surviving element costs as many as it folds, and a matmul batch
 // element costs a whole matrix product. See grain_for_cost.
 //
 // This is the default. It may be overridden at run time through the
@@ -130,4 +130,16 @@
 // suite of small operands reach the threaded paths at all.
 #ifndef REXLIB_PARALLEL_GRAIN_SIZE
 	#define REXLIB_PARALLEL_GRAIN_SIZE 32768UL
+#endif
+
+// The bytes of the accumulators one tile of a slice insertion may take: a
+// tile is the part of the volume a thread holds while it inserts into it.
+#ifndef REXLIB_SLICE_INSERTION_TILE_BYTE_BUDGET
+	#define REXLIB_SLICE_INSERTION_TILE_BYTE_BUDGET 1048576UL
+#endif
+
+// The number of tiles a slice insertion cuts the volume into per thread, at
+// least.
+#ifndef REXLIB_SLICE_INSERTION_TILES_PER_THREAD
+	#define REXLIB_SLICE_INSERTION_TILES_PER_THREAD 8UL
 #endif
