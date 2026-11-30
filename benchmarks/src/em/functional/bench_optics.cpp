@@ -60,16 +60,6 @@ private:
 	execution_context m_context;
 };
 
-std::size_t count_of(const extent_list_type &extents)
-{
-	std::size_t result = 1;
-	for (const auto extent : extents)
-	{
-		result *= extent;
-	}
-	return result;
-}
-
 std::string describe(const extent_list_type &extents)
 {
 	std::ostringstream oss;
