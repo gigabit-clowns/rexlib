@@ -5,6 +5,8 @@
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 
+#include <cstddef>
+
 namespace rexlib
 {
 namespace cpu
@@ -71,6 +73,44 @@ public:
 	 * @return T The phase, in radians.
 	 */
 	T compute_phase(T k_x, T k_y) const noexcept;
+
+	/**
+	 * @brief Evaluate the function at a run of consecutive frequencies along
+	 * x.
+	 *
+	 * @tparam Output Random access to the values: a pointer or a
+	 * strided_pointer_iterator.
+	 * @param k_x The first frequency along x, in samples.
+	 * @param k_y The frequency along y, in samples.
+	 * @param count The number of frequencies.
+	 * @param values Receives c(k_x + i, k_y) for each i below @p count.
+	 */
+	template <typename Output>
+	void evaluate_run_along_x(
+		T k_x,
+		T k_y,
+		std::size_t count,
+		Output values
+	) const noexcept;
+
+	/**
+	 * @brief Evaluate the function at a run of consecutive frequencies along
+	 * y.
+	 *
+	 * @tparam Output Random access to the values: a pointer or a
+	 * strided_pointer_iterator.
+	 * @param k_x The frequency along x, in samples.
+	 * @param k_y The first frequency along y, in samples.
+	 * @param count The number of frequencies.
+	 * @param values Receives c(k_x, k_y + i) for each i below @p count.
+	 */
+	template <typename Output>
+	void evaluate_run_along_y(
+		T k_x,
+		T k_y,
+		std::size_t count,
+		Output values
+	) const noexcept;
 
 private:
 	contrast_transfer_function_1d<T> m_isotropic;

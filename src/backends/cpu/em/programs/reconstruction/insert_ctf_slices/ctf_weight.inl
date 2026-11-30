@@ -2,9 +2,6 @@
 
 #include "ctf_weight.hpp"
 
-#include <cmath>
-#include <cstdint>
-
 namespace rexlib
 {
 namespace cpu
@@ -83,21 +80,12 @@ void ctf_weight::fill(
 	T *denominator_weights
 ) noexcept
 {
-	// The phase and the square vectorize; the sine, without a vector
-	// variant, runs alone between them.
-	const auto function = state.get_function();
-	const auto first = static_cast<T>(k_begin);
-	const auto row = static_cast<T>(k_y);
-	const auto signed_count = static_cast<std::int32_t>(count);
-	for (std::int32_t i = 0; i < signed_count; ++i)
-	{
-		numerator_weights[i] =
-			function.compute_phase(first + static_cast<T>(i), row);
-	}
-	for (std::size_t i = 0; i < count; ++i)
-	{
-		numerator_weights[i] = std::sin(numerator_weights[i]);
-	}
+	state.get_function().evaluate_run_along_x(
+		static_cast<T>(k_begin),
+		static_cast<T>(k_y),
+		count,
+		numerator_weights
+	);
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		denominator_weights[i] = numerator_weights[i] * numerator_weights[i];

@@ -125,7 +125,7 @@ public:
 	 * @param stored_row The stored index of the row.
 	 * @param k_y The frequency of the row along y.
 	 * @param k_begin The first sample.
-	 * @param count The number of samples. Below 2^31.
+	 * @param count The number of samples.
 	 * @param numerator_weights Receives c(k) for each sample.
 	 * @param denominator_weights Receives c(k)^2 for each sample.
 	 */

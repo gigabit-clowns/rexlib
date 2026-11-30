@@ -4,6 +4,8 @@
 
 #include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 
+#include <cstddef>
+
 namespace rexlib
 {
 namespace cpu
@@ -60,6 +62,18 @@ public:
 	 * @return T The phase, in radians.
 	 */
 	T compute_squared_phase(T squared_frequency) const noexcept;
+
+	/**
+	 * @brief Evaluate the function at a run of consecutive frequencies.
+	 *
+	 * @tparam Output Random access to the values: a pointer or a
+	 * strided_pointer_iterator.
+	 * @param first The first frequency, in samples.
+	 * @param count The number of frequencies.
+	 * @param values Receives c(first + i) for each i below @p count.
+	 */
+	template <typename Output>
+	void evaluate_run(T first, std::size_t count, Output values) const noexcept;
 
 private:
 	T m_defocus;

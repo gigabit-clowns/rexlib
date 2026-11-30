@@ -280,3 +280,108 @@ TEST_CASE_METHOD(
 		}
 	}
 }
+
+TEST_CASE_METHOD(
+	optics_fixture,
+	"ctf_2d should write an output whose columns are contiguous",
+	"[em_optics]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 16, 15, 1);
+	const auto h = n / 2 + 1;
+	const extent_list_type transposed_extents = { h, n };
+	auto out = empty(
+		array_descriptor(
+			strided_layout::make_contiguous_layout(
+				make_span(transposed_extents)
+			).transpose(),
+			numerical_type::float64
+		),
+		memory_resource_affinity::device,
+		context
+	);
+	const std::vector<double> parameters = { 18000, 12000, 0.6, 0.3 };
+
+	const auto result = em::ctf_2d(
+		make_parameters<double>({ 4 }, parameters),
+		n,
+		optics,
+		pixel_size,
+		context,
+		&out
+	);
+
+	// The output was reused, so its columns are contiguous in storage.
+	REQUIRE( result.get_storage() == out.get_storage() );
+	const auto values = read_host<double>(result, n * h);
+	for (std::size_t column = 0; column < h; ++column)
+	{
+		for (std::size_t row = 0; row < n; ++row)
+		{
+			INFO( "row " << row << ", column " << column );
+			const auto expected = reference_ctf(
+				optics,
+				pixel_size,
+				n,
+				parameters,
+				static_cast<double>(column),
+				row_frequency(row, n)
+			);
+			CHECK( std::abs(values[column * n + row] - expected) < 1e-9 );
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	optics_fixture,
+	"ctf_1d should write an output that is strided along its core",
+	"[em_optics]"
+)
+{
+	const std::size_t n = 12;
+	const std::size_t h = 7;
+	const extent_list_type transposed_extents = { h, 3 };
+	auto out = empty(
+		array_descriptor(
+			strided_layout::make_contiguous_layout(
+				make_span(transposed_extents)
+			).transpose(),
+			numerical_type::float64
+		),
+		memory_resource_affinity::device,
+		context
+	);
+	const std::vector<double> defoci = { 10000, 20000, 30000 };
+
+	const auto result = em::ctf_1d(
+		make_parameters<double>({ 3, 2 }, {
+			defoci[0], 0.1,
+			defoci[1], 0.1,
+			defoci[2], 0.1
+		}),
+		n,
+		optics,
+		pixel_size,
+		context,
+		&out
+	);
+
+	REQUIRE( result.get_storage() == out.get_storage() );
+	const auto values = read_host<double>(result, 3 * h);
+	for (std::size_t signal = 0; signal < 3; ++signal)
+	{
+		for (std::size_t k = 0; k < h; ++k)
+		{
+			INFO( "signal " << signal << ", frequency " << k );
+			const auto expected = reference_ctf(
+				optics,
+				pixel_size,
+				n,
+				{ defoci[signal], defoci[signal], 0, 0.1 },
+				static_cast<double>(k),
+				0
+			);
+			CHECK( std::abs(values[k * 3 + signal] - expected) < 1e-9 );
+		}
+	}
+}

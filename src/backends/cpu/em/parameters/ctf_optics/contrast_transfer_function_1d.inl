@@ -2,6 +2,8 @@
 
 #include "contrast_transfer_function_1d.hpp"
 
+#include <backends/cpu/em/parameters/ctf_optics/sine_run.hpp>
+
 #include <cmath>
 
 namespace rexlib
@@ -50,6 +52,26 @@ T contrast_transfer_function_1d<T>::compute_squared_phase(
 		m_defocus * squared_frequency -
 		m_aberration * (squared_frequency * squared_frequency) +
 		m_phase;
+}
+
+template <typename T>
+template <typename Output>
+inline
+void contrast_transfer_function_1d<T>::evaluate_run(
+	T first,
+	std::size_t count,
+	Output values
+) const noexcept
+{
+	evaluate_sine_run<T>(
+		[function = *this, first](T offset)
+		{
+			const auto k = first + offset;
+			return function.compute_squared_phase(k * k);
+		},
+		count,
+		values
+	);
 }
 
 } // namespace cpu

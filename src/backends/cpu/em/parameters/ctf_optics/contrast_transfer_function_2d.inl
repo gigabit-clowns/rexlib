@@ -2,6 +2,8 @@
 
 #include "contrast_transfer_function_2d.hpp"
 
+#include <backends/cpu/em/parameters/ctf_optics/sine_run.hpp>
+
 #include <cmath>
 
 namespace rexlib
@@ -64,6 +66,46 @@ T contrast_transfer_function_2d<T>::compute_phase(
 		m_isotropic.compute_squared_phase(xx + yy) +
 		m_axial * (xx - yy) +
 		m_diagonal * (k_x * k_y);
+}
+
+template <typename T>
+template <typename Output>
+inline
+void contrast_transfer_function_2d<T>::evaluate_run_along_x(
+	T k_x,
+	T k_y,
+	std::size_t count,
+	Output values
+) const noexcept
+{
+	evaluate_sine_run<T>(
+		[function = *this, k_x, k_y](T offset)
+		{
+			return function.compute_phase(k_x + offset, k_y);
+		},
+		count,
+		values
+	);
+}
+
+template <typename T>
+template <typename Output>
+inline
+void contrast_transfer_function_2d<T>::evaluate_run_along_y(
+	T k_x,
+	T k_y,
+	std::size_t count,
+	Output values
+) const noexcept
+{
+	evaluate_sine_run<T>(
+		[function = *this, k_x, k_y](T offset)
+		{
+			return function.compute_phase(k_x, k_y + offset);
+		},
+		count,
+		values
+	);
 }
 
 } // namespace cpu

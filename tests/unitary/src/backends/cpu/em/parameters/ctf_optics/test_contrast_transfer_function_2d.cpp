@@ -7,6 +7,8 @@
 
 
 #include <cmath>
+#include <cstddef>
+#include <vector>
 
 #include <boost/math/constants/constants.hpp>
 
@@ -145,5 +147,32 @@ TEST_CASE(
 				WithinAbs(exact(k_x, k_y), 2e-3)
 			);
 		}
+	}
+}
+
+TEST_CASE(
+	"contrast_transfer_function_2d should evaluate a run of frequencies along "
+	"either axis as it does each of them",
+	"[contrast_transfer_function_2d]"
+)
+{
+	const contrast_transfer_function_2d<double> ctf(
+		ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.2, 256),
+		18000, 12000, 0.6, 0.3
+	);
+
+	std::vector<double> values(100);
+	ctf.evaluate_run_along_x(3, -60, values.size(), values.data());
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		const auto expected = ctf(3.0 + static_cast<double>(i), -60);
+		CHECK_THAT( values[i], WithinAbs(expected, 1e-12) );
+	}
+
+	ctf.evaluate_run_along_y(3, -60, values.size(), values.data());
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		const auto expected = ctf(3, -60.0 + static_cast<double>(i));
+		CHECK_THAT( values[i], WithinAbs(expected, 1e-12) );
 	}
 }

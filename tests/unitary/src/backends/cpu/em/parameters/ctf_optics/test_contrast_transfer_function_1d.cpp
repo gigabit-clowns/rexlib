@@ -6,6 +6,8 @@
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
 
 #include <cmath>
+#include <cstddef>
+#include <vector>
 
 #include <boost/math/constants/constants.hpp>
 
@@ -64,4 +66,26 @@ TEST_CASE(
 
 	CHECK( ctf(0) == 0.0 );
 	CHECK( ctf(12) == 0.0 );
+}
+
+TEST_CASE(
+	"contrast_transfer_function_1d should evaluate a run of frequencies as it "
+	"does each of them",
+	"[contrast_transfer_function_1d]"
+)
+{
+	const contrast_transfer_function_1d<double> ctf(
+		ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.2, 256),
+		18000,
+		0.3
+	);
+
+	std::vector<double> values(100);
+	ctf.evaluate_run(5, values.size(), values.data());
+
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		const auto expected = ctf(5.0 + static_cast<double>(i));
+		CHECK_THAT( values[i], WithinAbs(expected, 1e-12) );
+	}
 }
