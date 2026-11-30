@@ -34,9 +34,9 @@ TEST_CASE(
 {
 	const unit_weight::slice_state<float> state(
 		unit_weight::make_parameters(
-			em::insert_slices_operation(em::gridding_window::linear())
-		),
-		8
+			em::insert_slices_operation(em::gridding_window::linear()),
+			8
+		)
 	);
 	std::vector<float> numerator(5, 0.0f);
 	std::vector<float> denominator(5, 0.0f);

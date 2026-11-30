@@ -3,10 +3,10 @@
 #pragma once
 
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
-#include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/reconstruction/insert_ctf_slices_operation.hpp>
 
 #include <cstddef>
@@ -28,29 +28,9 @@ class ctf_weight
 {
 public:
 	/**
-	 * @brief Parameters of the operation: the optics and the pixel size.
+	 * @brief Parameters of the operation: the coefficients of the phase.
 	 */
-	class parameters_type
-	{
-	public:
-		/**
-		 * @brief Construct the parameters.
-		 *
-		 * @param optics The optics of the microscope.
-		 * @param pixel_size The size of a pixel, in angstroms.
-		 */
-		parameters_type(
-			const em::ctf_optics &optics,
-			double pixel_size
-		) noexcept;
-
-		const em::ctf_optics& get_optics() const noexcept;
-		double get_pixel_size() const noexcept;
-
-	private:
-		em::ctf_optics m_optics;
-		double m_pixel_size;
-	};
+	using parameters_type = ctf_phase_coefficients;
 
 	/**
 	 * @brief The CTF of one slice.
@@ -67,13 +47,11 @@ public:
 		 * @brief Build the state of a slice.
 		 *
 		 * @param parameters The parameters of the operation.
-		 * @param extent The extent of a slice.
 		 * @param ctf The four CTF parameters of the slice.
 		 * @param ctf_core The core of the CTF parameters.
 		 */
 		slice_state(
 			const parameters_type &parameters,
-			std::size_t extent,
 			const T *ctf,
 			const operand_core &ctf_core
 		) noexcept;
@@ -109,10 +87,12 @@ public:
 	 * @brief Get the parameters of an operation.
 	 *
 	 * @param operation The operation.
+	 * @param extent The extent of a slice.
 	 * @return parameters_type The parameters.
 	 */
 	static parameters_type make_parameters(
-		const em::insert_ctf_slices_operation &operation
+		const em::insert_ctf_slices_operation &operation,
+		std::size_t extent
 	) noexcept;
 
 	/**

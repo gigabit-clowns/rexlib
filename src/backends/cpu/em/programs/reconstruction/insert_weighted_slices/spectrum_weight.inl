@@ -20,7 +20,6 @@ template <typename T>
 inline
 spectrum_weight::slice_state<T>::slice_state(
 	const parameters_type&,
-	std::size_t,
 	const T *weights,
 	const operand_core &weights_core
 ) noexcept
@@ -42,7 +41,8 @@ T spectrum_weight::slice_state<T>::get_weight(
 
 inline
 spectrum_weight::parameters_type spectrum_weight::make_parameters(
-	const em::insert_weighted_slices_operation&
+	const em::insert_weighted_slices_operation&,
+	std::size_t
 ) noexcept
 {
 	return parameters_type();

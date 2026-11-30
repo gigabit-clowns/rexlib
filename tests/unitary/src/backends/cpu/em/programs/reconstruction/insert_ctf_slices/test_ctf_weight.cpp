@@ -29,20 +29,27 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"ctf_weight should take the optics and the pixel size of the operation",
+	"ctf_weight should derive the coefficients of the operation and the "
+	"extent of its slices",
 	"[ctf_weight]"
 )
 {
+	const em::ctf_optics optics(200, 2.0, 0.07);
 	const auto parameters = ctf_weight::make_parameters(
 		em::insert_ctf_slices_operation(
 			em::gridding_window::linear(),
-			em::ctf_optics(200, 2.0, 0.07),
+			optics,
 			1.25
-		)
+		),
+		96
 	);
 
-	CHECK( parameters.get_optics().get_voltage() == 200 );
-	CHECK( parameters.get_pixel_size() == 1.25 );
+	const ctf_phase_coefficients expected(optics, 1.25, 96);
+	CHECK( parameters.get_defocus_scale() == expected.get_defocus_scale() );
+	CHECK( parameters.get_aberration() == expected.get_aberration() );
+	CHECK(
+		parameters.get_amplitude_phase() == expected.get_amplitude_phase()
+	);
 }
 
 TEST_CASE(
@@ -52,19 +59,18 @@ TEST_CASE(
 )
 {
 	const em::ctf_optics optics(300, 2.7, 0.1);
-	const ctf_weight::parameters_type parameters(optics, 1.5);
+	const ctf_weight::parameters_type parameters(optics, 1.5, 64);
 	// Strided by 2, so that the stride of the core is honoured.
 	const std::vector<float> ctf = {
 		15000, -1, 12000, -1, 0.4f, -1, 0.2f, -1
 	};
 	const ctf_weight::slice_state<float> state(
 		parameters,
-		64,
 		ctf.data(),
 		operand_core(1, { 4, 0, 0 }, { 2, 0, 0 })
 	);
 	const contrast_transfer_function_2d<float> expected(
-		ctf_phase_coefficients(optics, 1.5, 64),
+		parameters,
 		15000, 12000, 0.4f, 0.2f
 	);
 	std::vector<float> numerator(3);

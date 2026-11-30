@@ -45,12 +45,8 @@ public:
 		 * @brief Build the state of a slice.
 		 *
 		 * @param parameters The parameters of the operation.
-		 * @param extent The extent of a slice.
 		 */
-		slice_state(
-			const parameters_type &parameters,
-			std::size_t extent
-		) noexcept;
+		explicit slice_state(const parameters_type &parameters) noexcept;
 	};
 
 	/**
@@ -72,10 +68,12 @@ public:
 	 * @brief Get the parameters of an operation.
 	 *
 	 * @param operation The operation.
+	 * @param extent The extent of a slice.
 	 * @return parameters_type The parameters.
 	 */
 	static parameters_type make_parameters(
-		const em::insert_slices_operation &operation
+		const em::insert_slices_operation &operation,
+		std::size_t extent
 	) noexcept;
 
 	/**
