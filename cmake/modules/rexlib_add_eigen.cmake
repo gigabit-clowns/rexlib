@@ -25,7 +25,7 @@ function(rexlib_add_eigen)
 	target_include_directories(
 		eigen
 		SYSTEM INTERFACE
-			"${arg_SOURCE_DIR}"
+			"${eigen_SOURCE_DIR}"
 	)
 	target_compile_features(
 		eigen

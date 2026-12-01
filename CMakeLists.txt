@@ -100,35 +100,35 @@ option(
 )
 cmake_dependent_option(
 	REXLIB_USE_SYSTEM_BOOST
-	"Find an installed Boost rather than fetching it"
+	"Find an installed Boost rather than building it"
 	OFF
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
 cmake_dependent_option(
 	REXLIB_USE_SYSTEM_SPDLOG
-	"Find an installed spdlog rather than fetching it"
+	"Find an installed spdlog rather than building it"
 	OFF
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
 cmake_dependent_option(
 	REXLIB_USE_SYSTEM_HALF
-	"Find an installed half rather than fetching it"
+	"Find an installed half rather than building it"
 	OFF
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
 cmake_dependent_option(
 	REXLIB_USE_SYSTEM_POCKETFFT
-	"Find an installed pocketfft rather than fetching it"
+	"Find an installed pocketfft rather than building it"
 	OFF
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
 cmake_dependent_option(
 	REXLIB_USE_SYSTEM_EIGEN
-	"Find an installed Eigen rather than fetching it"
+	"Find an installed Eigen rather than building it"
 	OFF
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON
