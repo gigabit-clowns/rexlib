@@ -10,8 +10,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
-#include <algorithm>
-#include <sstream>
 #include <string>
 
 using namespace rexlib;
@@ -57,31 +55,6 @@ TEST_CASE( "default construct dynamic_library", "[dynamic_library]" )
 	REQUIRE( lib.get_symbol("rexlib_get_plugin") == nullptr );
 }
 
-// Whether path ends with the part of expected below the asset root. A path
-// recovered from a symbol is absolute and uses the separators of the
-// platform, which may differ from those of the asset root.
-static bool ends_with_asset_path(std::string path, const std::string &expected)
-{
-	auto relative = expected.substr(get_asset_root().size());
-	std::replace(relative.begin(), relative.end(), '\\', '/');
-	std::replace(path.begin(), path.end(), '\\', '/');
-	return path.size() >= relative.size() &&
-		path.compare(
-			path.size() - relative.size(), relative.size(), relative
-		) == 0;
-}
-
-TEST_CASE( "recover shared library path from symbol", "[dynamic_library]" )
-{
-	const auto path = get_mock_plugin_path("dummy-plugin");
-	dynamic_library dl(path);
-	const auto *symbol = dl.get_symbol("rexlib_get_plugin");
-
-	const auto recovered = dynamic_library::query_symbol_filename(symbol);
-
-	CHECK( ends_with_asset_path(recovered, path) );
-}
-
 TEST_CASE(
 	"open a dynamic library whose path is not ASCII",
 	"[dynamic_library]"
@@ -92,11 +65,7 @@ TEST_CASE(
 	dynamic_library dl(path);
 	REQUIRE( dl.is_open() );
 
-	const auto *symbol = dl.get_symbol("rexlib_get_plugin");
-	REQUIRE( symbol != nullptr );
-
-	const auto recovered = dynamic_library::query_symbol_filename(symbol);
-	CHECK( ends_with_asset_path(recovered, path) );
+	REQUIRE( dl.get_symbol("rexlib_get_plugin") != nullptr );
 }
 
 TEST_CASE(

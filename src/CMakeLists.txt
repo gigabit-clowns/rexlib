@@ -101,8 +101,8 @@ target_link_libraries(
 		spdlog::spdlog_header_only
 		half::half
 		Boost::filesystem # Eventually replace by std::filesystem (C++17)
-		Boost::headers # Container and ContainerHash
-		${CMAKE_DL_LIBS} # Loading the plugins
+		Boost::headers # Container, ContainerHash and DLL
+		${CMAKE_DL_LIBS} # DLL
 )
 if(WIN32)
 	target_link_libraries(rexlib-core-obj PUBLIC ws2_32) # gethostname

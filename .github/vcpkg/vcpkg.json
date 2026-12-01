@@ -3,6 +3,7 @@
   "dependencies": [
     "boost-container",
     "boost-container-hash",
+    "boost-dll",
     "boost-filesystem",
     "boost-intrusive",
     "boost-math",

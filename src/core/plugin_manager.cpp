@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include <boost/dll/runtime_symbol_info.hpp>
 #include <boost/filesystem.hpp>
 
 namespace rexlib
@@ -216,15 +217,16 @@ void plugin_manager::create_if_null()
 
 std::string get_default_plugin_directory()
 {
-	// Address of any core function
-	const auto* symbol =
-		reinterpret_cast<const void*>(&get_default_plugin_directory);
-
-	auto path = utf8_to_path(dynamic_library::query_symbol_filename(symbol));
-	if(path.empty())
+	boost::filesystem::path path;
+	try
+	{
+		path = boost::dll::this_line_location();
+	}
+	catch(const boost::dll::fs::system_error& e)
 	{
 		throw plugin_load_error(
-			"Could not retrieve the default plugin directory"
+			std::string("Could not retrieve the default plugin directory: ") +
+			e.what()
 		);
 	}
 

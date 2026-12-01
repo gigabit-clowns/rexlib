@@ -48,19 +48,20 @@ a dispatcher, a Python pool or a user's variable, and outlive the manager, so
 unloading it would leave them pointing at unmapped code. A shared object it
 refuses is unloaded.
 
-`dynamic_library` takes paths in UTF-8 on every platform and resolves every
-symbol a library needs as it loads (`RTLD_NOW | RTLD_LOCAL`; Windows binds a
-DLL's imports at load), so a plugin that needs a symbol the running rexlib
-lacks fails with `dynamic_library_error` instead of at its first call. So
-does, on Linux and macOS, a plugin built against another SONAME of rexlib,
-which the dynamic loader cannot resolve, before the compatibility check
-runs. On
-Windows it loads with `LoadLibraryExW` and
-`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`, so the
-DLLs a plugin needs are found beside it, and neither `PATH` nor the working
-directory is searched. The platform calls are in
-`src/core/system/dynamic_library_handle_{posix,windows}.cpp`, which CMake
-picks between.
+`dynamic_library` wraps a `boost::dll::shared_library`. It takes paths in UTF-8
+on every platform and resolves every symbol a library needs as it loads
+(`RTLD_NOW | RTLD_LOCAL`; Windows binds a DLL's imports at load), so a plugin
+that needs a symbol the running rexlib lacks fails with `dynamic_library_error`
+instead of at its first call. So does, on Linux and macOS, a plugin built
+against another SONAME of rexlib, which the dynamic loader cannot resolve,
+before the compatibility check runs. A path with a directory is loaded with
+`load_with_altered_search_path`, so on Windows the DLLs a plugin needs are
+found beside it first; a bare name is searched for by the system
+(`search_system_folders`). Only Boost.DLL's portable load modes are used, so
+the source tells no platform apart. `release()` keeps a library loaded by
+moving it to a list that is never freed, which Boost.DLL has no call for.
+`get_default_plugin_directory` finds the library it is in with
+`boost::dll::this_line_location()`.
 
 ## Built-in plugins
 

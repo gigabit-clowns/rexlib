@@ -98,6 +98,11 @@
 	url = https://github.com/boostorg/detail.git
 	branch = boost-1.92.0
 	shallow = true
+[submodule "third_party/boost/libs/dll"]
+	path = third_party/boost/libs/dll
+	url = https://github.com/boostorg/dll.git
+	branch = boost-1.92.0
+	shallow = true
 [submodule "third_party/boost/libs/dynamic_bitset"]
 	path = third_party/boost/libs/dynamic_bitset
 	url = https://github.com/boostorg/dynamic_bitset.git
@@ -206,6 +211,11 @@
 [submodule "third_party/boost/libs/tuple"]
 	path = third_party/boost/libs/tuple
 	url = https://github.com/boostorg/tuple.git
+	branch = boost-1.92.0
+	shallow = true
+[submodule "third_party/boost/libs/type_index"]
+	path = third_party/boost/libs/type_index
+	url = https://github.com/boostorg/type_index.git
 	branch = boost-1.92.0
 	shallow = true
 [submodule "third_party/boost/libs/type_traits"]
