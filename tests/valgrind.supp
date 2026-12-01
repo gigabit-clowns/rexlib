@@ -9,3 +9,12 @@
    ...
    fun:_dl_open
 }
+
+# What dynamic_library::release keeps of each library it leaves loaded.
+{
+   rexlib-released-dynamic-libraries
+   Memcheck:Leak
+   match-leak-kinds: reachable
+   ...
+   fun:_ZN6rexlib15dynamic_libraryC*
+}
