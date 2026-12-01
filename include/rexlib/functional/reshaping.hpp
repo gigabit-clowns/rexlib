@@ -10,24 +10,6 @@
 
 #include <cstddef>
 
-/**
- * @file reshaping.hpp
- * @brief Functions that rearrange the axes of an array.
- *
- * A reshaping function returns the elements of its input arranged along
- * other axes, without changing their values. Every function here except
- * the @ref reshape and @ref flatten families is a view: the result shares
- * the storage of the input and is described by a new layout, so nothing is
- * allocated, no element is touched and no execution context is needed.
- * Writing through such a result writes through the input. Each view comes
- * in two overloads, as @ref subarray does: one taking a mutable array and
- * returning a mutable view, and one returning a read-only view.
- *
- * @ref reshape and @ref flatten return a view when the layout of the input
- * allows it and a copy otherwise; @ref reshape_copy and @ref flatten_copy
- * always copy.
- */
-
 namespace rexlib
 {
 
