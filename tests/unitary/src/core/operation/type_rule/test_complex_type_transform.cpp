@@ -29,8 +29,8 @@ TEST_CASE(
 )
 {
 	const auto &domain = complex_type_transform::domain_type::get();
-	CHECK( !domain.contains(numerical_type::int32) );
-	CHECK( !domain.contains(numerical_type::boolean) );
+	CHECK_FALSE( domain.contains(numerical_type::int32) );
+	CHECK_FALSE( domain.contains(numerical_type::boolean) );
 	CHECK( domain.contains(numerical_type::float32) );
 	CHECK( domain.contains(numerical_type::complex_float32) );
 }

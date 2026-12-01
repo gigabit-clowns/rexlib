@@ -24,8 +24,8 @@ TEST_CASE(
 	const auto first = catalog.get_service<mock_service>();
 	const auto second = catalog.get_service<mock_service>();
 
-	REQUIRE(first);
-	CHECK(first == second);
+	REQUIRE( first );
+	CHECK( first == second );
 }
 
 TEST_CASE(
@@ -37,8 +37,8 @@ TEST_CASE(
 	const auto first = catalog.get_service<mock_service>();
 	const auto second = catalog.get_service<device_service>();
 
-	REQUIRE(first);
-	REQUIRE(second);
+	REQUIRE( first );
+	REQUIRE( second );
 	// Different types must not be aliased under a shared catalog key.
 	CHECK(
 		static_cast<service *>(first.get())
@@ -73,7 +73,7 @@ TEST_CASE(
 
 	catalog.get_service<device_service>()->enumerate_backends(backends);
 
-	CHECK(backends.empty());
+	CHECK( backends.empty() );
 }
 
 TEST_CASE(
@@ -89,7 +89,7 @@ TEST_CASE(
 	const auto reloaded =
 		destination.get_service<mock_service>();
 
-	CHECK(reloaded == instance);
+	CHECK( reloaded == instance );
 }
 
 TEST_CASE(
@@ -106,5 +106,5 @@ TEST_CASE(
 	const auto reloaded =
 		destination.get_service<mock_service>();
 
-	CHECK(reloaded == instance);
+	CHECK( reloaded == instance );
 }

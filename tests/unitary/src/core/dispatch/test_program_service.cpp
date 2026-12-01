@@ -44,7 +44,7 @@ TEST_CASE(
 	REQUIRE_CALL(*builder, get_operation_id())
 		.RETURN(operation_id::of<mock_program_builder>());
 
-	CHECK(programs.register_builder(std::move(builder)));
+	REQUIRE( programs.register_builder(std::move(builder)) );
 }
 
 TEST_CASE(
@@ -53,7 +53,7 @@ TEST_CASE(
 )
 {
 	program_service programs;
-	CHECK_FALSE(programs.register_builder(nullptr));
+	CHECK_FALSE( programs.register_builder(nullptr) );
 }
 
 TEST_CASE(
@@ -71,8 +71,8 @@ TEST_CASE(
 	REQUIRE_CALL(*builder2, get_operation_id())
 		.RETURN(operation_id::of<mock_program_builder>());
 
-	CHECK(programs.register_builder(std::move(builder1)));
-	CHECK(programs.register_builder(std::move(builder2)));
+	REQUIRE( programs.register_builder(std::move(builder1)) );
+	REQUIRE( programs.register_builder(std::move(builder2)) );
 }
 
 TEST_CASE(
@@ -129,8 +129,8 @@ TEST_CASE(
 	)
 		.RETURN(prog);
 
-	REQUIRE(programs.register_builder(std::move(builder1)));
-	REQUIRE(programs.register_builder(std::move(builder2)));
+	REQUIRE( programs.register_builder(std::move(builder1)) );
+	REQUIRE( programs.register_builder(std::move(builder2)) );
 
 	CHECK(
 		programs.build(
@@ -186,8 +186,8 @@ TEST_CASE(
 	REQUIRE_CALL(*builder_b, get_operation_id())
 		.RETURN(operation_id::of<mock_operation_b>());
 
-	REQUIRE(programs.register_builder(std::move(builder_a)));
-	REQUIRE(programs.register_builder(std::move(builder_b)));
+	REQUIRE( programs.register_builder(std::move(builder_a)) );
+	REQUIRE( programs.register_builder(std::move(builder_b)) );
 
 	CHECK(
 		programs.build(
@@ -239,7 +239,7 @@ TEST_CASE(
 		.LR_WITH(_5 == nullptr)
 		.RETURN(prog);
 
-	REQUIRE(programs.register_builder(std::move(builder)));
+	REQUIRE( programs.register_builder(std::move(builder)) );
 
 	CHECK(
 		programs.build(
@@ -293,7 +293,7 @@ TEST_CASE(
 		.LR_WITH(_5 == &cache)
 		.RETURN(prog);
 
-	REQUIRE(programs.register_builder(std::move(builder)));
+	REQUIRE( programs.register_builder(std::move(builder)) );
 
 	CHECK(
 		programs.build(
@@ -323,9 +323,9 @@ TEST_CASE(
 	REQUIRE_CALL(*builder, get_operation_id())
 		.RETURN(operation_id::of<mock_operation_a>());
 
-	REQUIRE(programs.register_builder(std::move(builder)));
+	REQUIRE( programs.register_builder(std::move(builder)) );
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		programs.build(
 			op,
 			make_span(output_descriptors),
@@ -378,10 +378,10 @@ TEST_CASE(
 	)
 		.RETURN(backend_priority::unsupported);
 
-	REQUIRE(programs.register_builder(std::move(builder1)));
-	REQUIRE(programs.register_builder(std::move(builder2)));
+	REQUIRE( programs.register_builder(std::move(builder1)) );
+	REQUIRE( programs.register_builder(std::move(builder2)) );
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		programs.build(
 			op,
 			make_span(output_descriptors),

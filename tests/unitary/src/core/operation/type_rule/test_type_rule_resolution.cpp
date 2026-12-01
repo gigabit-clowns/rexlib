@@ -78,6 +78,6 @@ TEST_CASE(
 	CHECK( failed.get_operand_index() == 1 );
 	CHECK_FALSE( failed.is_output_operand() );
 	CHECK( failed.get_offending_type() == numerical_type::int32 );
-	REQUIRE( failed.get_pivot_count() == 1 );
+	CHECK( failed.get_pivot_count() == 1 );
 	CHECK( failed.get_pivot(0) == numerical_type::float64 );
 }

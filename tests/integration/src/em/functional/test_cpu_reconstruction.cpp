@@ -321,7 +321,7 @@ TEST_CASE_METHOD(
 	reconstruction_fixture,
 	"insert_slices should place the spectrum of a projection along z on the "
 	"central plane of the spectrum of the volume",
-	"[em_reconstruction]"
+	"[em_reconstruction][cpu]"
 )
 {
 	const std::size_t n = GENERATE(7, 8);
@@ -349,7 +349,7 @@ TEST_CASE_METHOD(
 	reconstruction_fixture,
 	"insert_slices should map the image axes through the rows of the "
 	"transform",
-	"[em_reconstruction]"
+	"[em_reconstruction][cpu]"
 )
 {
 	// The image x is the volume z and the image y is the volume y, so the
@@ -380,7 +380,7 @@ TEST_CASE_METHOD(
 	reconstruction_fixture,
 	"insert_slices should undo the shift of a projection given in the "
 	"transform",
-	"[em_reconstruction]"
+	"[em_reconstruction][cpu]"
 )
 {
 	const std::size_t n = GENERATE(7, 8);
@@ -418,7 +418,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reconstruction_fixture,
 	"insert_slices should reconstruct a Gaussian blob from its projections",
-	"[em_reconstruction]"
+	"[em_reconstruction][cpu]"
 )
 {
 	// A Gaussian of width s projects onto a Gaussian of the same width in
@@ -506,7 +506,7 @@ TEST_CASE_METHOD(
 	reconstruction_fixture,
 	"insert_slices should give the same bits for a batch split across calls "
 	"into the same accumulators",
-	"[em_reconstruction]"
+	"[em_reconstruction][cpu]"
 )
 {
 	const std::size_t n = 12;

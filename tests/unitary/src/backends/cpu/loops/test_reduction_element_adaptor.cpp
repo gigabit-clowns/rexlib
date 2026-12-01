@@ -257,9 +257,9 @@ TEST_CASE(
 	// Saying nothing is the answer that costs nothing, so it has to be the
 	// one that keeps the fold in order.
 	CHECK( has_reassociable_fold<reassociable_fold_kernel>::value );
-	CHECK( !has_reassociable_fold<forwarding_fold_kernel>::value );
-	CHECK( !has_reassociable_fold<explicitly_serial_kernel>::value );
-	CHECK( !has_reassociable_fold<kernel_with_identity>::value );
+	CHECK_FALSE( has_reassociable_fold<forwarding_fold_kernel>::value );
+	CHECK_FALSE( has_reassociable_fold<explicitly_serial_kernel>::value );
+	CHECK_FALSE( has_reassociable_fold<kernel_with_identity>::value );
 }
 
 TEST_CASE(
@@ -332,7 +332,7 @@ TEST_CASE(
 		index_run_at(0)
 	);
 
-	REQUIRE(
+	CHECK(
 		accumulator == std::accumulate(values.cbegin(), values.cend(), 0)
 	);
 }
@@ -371,7 +371,7 @@ TEST_CASE(
 
 	// Exact arithmetic here, so the reassociation is invisible and the
 	// answer may be compared with a serial fold's without a tolerance.
-	REQUIRE(
+	CHECK(
 		accumulator == std::accumulate(values.cbegin(), values.cend(), 0)
 	);
 }
@@ -444,7 +444,7 @@ TEST_CASE(
 
 		const auto expected_total =
 			std::accumulate(values.cbegin(), values.cend(), 0);
-		REQUIRE( accumulator == expected_total );
+		CHECK( accumulator == expected_total );
 	}
 }
 
@@ -487,7 +487,7 @@ TEST_CASE(
 			index_run_at(0)
 		);
 
-		REQUIRE( accumulator == total );
+		CHECK( accumulator == total );
 	}
 
 	SECTION( "a kernel folding in lanes" )
@@ -511,7 +511,7 @@ TEST_CASE(
 			index_run_at(0)
 		);
 
-		REQUIRE( accumulator == total );
+		CHECK( accumulator == total );
 	}
 }
 
@@ -582,7 +582,7 @@ TEST_CASE(
 			values.size()
 		);
 
-		REQUIRE( accumulator == 21 );
+		CHECK( accumulator == 21 );
 	}
 
 	SECTION( "across a strip" )
@@ -598,7 +598,7 @@ TEST_CASE(
 			2
 		);
 
-		REQUIRE( accumulators == std::vector<int>{ 1+4, 2+5, 3+6 } );
+		CHECK( accumulators == std::vector<int>{ 1+4, 2+5, 3+6 } );
 	}
 }
 
@@ -645,7 +645,7 @@ TEST_CASE(
 	);
 
 	// Column j holds 10 plus the column's three elements.
-	REQUIRE(
+	CHECK(
 		accumulators ==
 		std::vector<int>{ 10+1+5+9, 10+2+6+10, 10+3+7+11, 10+4+8+12 }
 	);
@@ -692,13 +692,13 @@ TEST_CASE(
 			{
 				expected += values[e*widest + j];
 			}
-			REQUIRE( accumulators[j] == expected );
+			CHECK( accumulators[j] == expected );
 		}
 		for (std::size_t j = width; j < widest; ++j)
 		{
-			REQUIRE( accumulators[j] == 0 );
+			CHECK( accumulators[j] == 0 );
 		}
-		REQUIRE( accumulators.back() == -1 );
+		CHECK( accumulators.back() == -1 );
 	}
 }
 
@@ -727,5 +727,5 @@ TEST_CASE(
 		index_run_at(0)
 	);
 
-	REQUIRE( accumulators == std::vector<int>{ 1, 1, 1 } );
+	CHECK( accumulators == std::vector<int>{ 1, 1, 1 } );
 }

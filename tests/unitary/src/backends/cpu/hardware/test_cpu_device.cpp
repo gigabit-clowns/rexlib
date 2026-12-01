@@ -27,7 +27,7 @@ TEST_CASE(
 		memory_resource_affinity::host,
 		memory_resource_affinity::device
 	);
-	REQUIRE(
+	CHECK(
 		&dev.get_memory_resource(affinity) == &get_host_memory_resource()
 	);
 }
@@ -41,7 +41,7 @@ TEST_CASE(
 	const auto queue = dev.create_command_queue();
 
 	REQUIRE( queue != nullptr );
-	REQUIRE( dynamic_cast<cpu_command_queue*>(queue.get()) != nullptr );
+	CHECK( dynamic_cast<cpu_command_queue*>(queue.get()) != nullptr );
 }
 
 TEST_CASE(

@@ -40,5 +40,5 @@ TEST_CASE(
 	auto &mr1 = buffer.get_memory_resource();
 	auto &mr2 = host_memory_resource::get();
 
-	REQUIRE( &mr1 == &mr2 );
+	CHECK( &mr1 == &mr2 );
 }

@@ -22,7 +22,7 @@ TEST_CASE(
 	CHECK( token.is_empty() );
 	CHECK( token.get_timeline() == nullptr );
 	CHECK( token.is_complete() );
-	REQUIRE_NOTHROW( token.wait() );
+	CHECK_NOTHROW( token.wait() );
 }
 
 TEST_CASE(
@@ -48,7 +48,7 @@ TEST_CASE(
 	const command_token token(nullptr, 42);
 	CHECK( token.is_empty() );
 	CHECK( token.is_complete() );
-	REQUIRE_NOTHROW( token.wait() );
+	CHECK_NOTHROW( token.wait() );
 }
 
 TEST_CASE(
@@ -90,14 +90,14 @@ TEST_CASE(
 	const std::size_t id = 3;
 	const command_token original(timeline, id);
 
-	SECTION("copy constructor")
+	SECTION( "copy constructor" )
 	{
 		const command_token copy(original);
 		CHECK( copy.get_timeline() == timeline );
 		CHECK( copy.get_id() == id );
 	}
 
-	SECTION("copy assignment")
+	SECTION( "copy assignment" )
 	{
 		command_token copy;
 		copy = original;
@@ -115,14 +115,14 @@ TEST_CASE(
 	const std::size_t id = 3;
 	command_token original(timeline, id);
 
-	SECTION("move constructor")
+	SECTION( "move constructor" )
 	{
 		const command_token moved(std::move(original));
 		CHECK( moved.get_timeline() == timeline );
 		CHECK( moved.get_id() == id );
 	}
 
-	SECTION("move assignment")
+	SECTION( "move assignment" )
 	{
 		command_token moved;
 		moved = std::move(original);

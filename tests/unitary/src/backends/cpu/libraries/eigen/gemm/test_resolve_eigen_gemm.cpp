@@ -147,7 +147,7 @@ TEST_CASE(
 	const operand_core triple(1, {{ 3, 0 }}, {{ 1, 0 }});
 	const std::vector<std::int32_t> matrix = { 1, 2, 3, 4, 5, 6 };
 
-	SECTION("a 3 by 2 matrix by a column")
+	SECTION( "a 3 by 2 matrix by a column" )
 	{
 		const std::vector<std::int32_t> column = { 10, 20 };
 
@@ -162,7 +162,7 @@ TEST_CASE(
 		CHECK( out == std::vector<std::int32_t>{ 50, 110, 170 } );
 	}
 
-	SECTION("a row by a 2 by 3 matrix")
+	SECTION( "a row by a 2 by 3 matrix" )
 	{
 		const std::vector<std::int32_t> row = { 1, 2 };
 
@@ -196,7 +196,7 @@ TEST_CASE(
 	};
 	const std::vector<complex_type> identity = { 1, 0, 0, 1 };
 
-	SECTION("row-major operands")
+	SECTION( "row-major operands" )
 	{
 		CHECK(
 			multiply(
@@ -219,7 +219,7 @@ TEST_CASE(
 		);
 	}
 
-	SECTION("an output that is not row-major")
+	SECTION( "an output that is not row-major" )
 	{
 		// The output is written column by column.
 		const std::vector<complex_type> transposed = {
@@ -238,7 +238,7 @@ TEST_CASE(
 		);
 	}
 
-	SECTION("a row on the left")
+	SECTION( "a row on the left" )
 	{
 		const operand_core pair(1, {{ 2, 0 }}, {{ 1, 0 }});
 		const std::vector<complex_type> row = { { 3, 4 }, { 1, -2 } };

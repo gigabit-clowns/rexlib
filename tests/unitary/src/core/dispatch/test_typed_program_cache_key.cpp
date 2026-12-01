@@ -15,7 +15,7 @@ TEST_CASE(
 )
 {
 	const typed_program_cache_key<int> key(42);
-	CHECK(key.hash() == std::hash<int>{}(42));
+	CHECK( key.hash() == std::hash<int>{}(42) );
 }
 
 TEST_CASE(
@@ -24,7 +24,7 @@ TEST_CASE(
 )
 {
 	const typed_program_cache_key<std::string> key("plan-1024");
-	CHECK(key.get_key() == "plan-1024");
+	CHECK( key.get_key() == "plan-1024" );
 }
 
 TEST_CASE(
@@ -36,6 +36,6 @@ TEST_CASE(
 	const typed_program_cache_key<int> b(7);
 	const typed_program_cache_key<int> c(8);
 
-	CHECK(a.equals(b));
-	CHECK_FALSE(a.equals(c));
+	CHECK( a.equals(b) );
+	CHECK_FALSE( a.equals(c) );
 }

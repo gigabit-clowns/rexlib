@@ -185,7 +185,7 @@ TEST_CASE(
 			INFO( "deduce(" << left << ", " << right << ")" );
 			if (left == right)
 			{
-				CHECK( !outcome.rejected );
+				CHECK_FALSE( outcome.rejected );
 				CHECK( outcome.outputs == data_type_vector_type{ left } );
 			}
 			else
@@ -223,7 +223,7 @@ TEST_CASE(
 		{
 			// Complex inputs lose their imaginary part; everything else is
 			// left alone.
-			CHECK( !outcome.rejected );
+			CHECK_FALSE( outcome.rejected );
 			CHECK(
 				outcome.outputs ==
 				data_type_vector_type{ make_real(input) }
@@ -264,7 +264,7 @@ TEST_CASE(
 		// With no output supplied, the destination adopts the source type.
 		const auto outcome = run_deduce(rule, inputs, 1);
 		INFO( "deduce(" << input << ")" );
-		CHECK( !outcome.rejected );
+		CHECK_FALSE( outcome.rejected );
 		CHECK( outcome.outputs == data_type_vector_type{ input } );
 
 		// With one supplied, any concrete type is admitted: that is what
@@ -272,7 +272,7 @@ TEST_CASE(
 		for (const auto output : all_concrete_types())
 		{
 			INFO( "accept(" << output << ", " << input << ")" );
-			CHECK( !run_accept(rule, data_type_vector_type{ output }, inputs) );
+			CHECK_FALSE( run_accept(rule, data_type_vector_type{ output }, inputs) );
 		}
 	}
 }
@@ -289,7 +289,7 @@ TEST_CASE(
 	// With no input to fix it, the element type stays undetermined until
 	// the caller supplies an output carrying one.
 	const auto outcome = run_deduce(rule, no_inputs, 1);
-	CHECK( !outcome.rejected );
+	CHECK_FALSE( outcome.rejected );
 	CHECK(
 		outcome.outputs ==
 		data_type_vector_type{ numerical_type::unknown }
@@ -298,7 +298,7 @@ TEST_CASE(
 	for (const auto output : all_concrete_types())
 	{
 		INFO( "accept(" << output << ")" );
-		CHECK( !run_accept(rule, data_type_vector_type{ output }, no_inputs) );
+		CHECK_FALSE( run_accept(rule, data_type_vector_type{ output }, no_inputs) );
 	}
 }
 

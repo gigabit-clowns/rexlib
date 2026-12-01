@@ -46,7 +46,7 @@ TEST_CASE_METHOD(
 	verb_dispatch_fixture,
 	"make_key fills a uint64 array without axes in device memory with the "
 	"seed",
-	"[random]"
+	"[array_random]"
 )
 {
 	const std::uint64_t seed = 0x0123456789abcdefu;
@@ -78,7 +78,7 @@ TEST_CASE_METHOD(
 
 TEST_CASE(
 	"entropy_seed draws a different seed on every call",
-	"[random]"
+	"[array_random]"
 )
 {
 	const auto first = entropy_seed();
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(
 	verb_dispatch_fixture,
 	"fold_in_key dispatches a fold_in_key_operation with the key and the "
 	"data in order",
-	"[random]"
+	"[array_random]"
 )
 {
 	check_binary_verb<fold_in_key_operation>(
@@ -106,7 +106,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
 	"split_key dispatches a split_key_operation carrying the count",
-	"[random]"
+	"[array_random]"
 )
 {
 	std::shared_ptr<mock_buffer> key_storage;
