@@ -379,20 +379,11 @@ array reshape_copy(
 	std::vector<std::size_t> input_extents;
 	input_descriptor.get_layout().get_extents(input_extents);
 
-	strided_layout destination_layout;
-	const auto reshaped = result.get_descriptor().get_layout().try_reshape(
-		make_span(input_extents),
-		destination_layout
-	);
-	if (!reshaped)
-	{
-		throw std::logic_error(
-			"reshape_copy: A contiguous layout could not be reshaped."
-		);
-	}
-
 	array destination(
-		make_view(*result.get_implementation(), std::move(destination_layout))
+		make_view(
+			*result.get_implementation(),
+			strided_layout::make_contiguous_layout(make_span(input_extents))
+		)
 	);
 	execute(
 		ops::copy_operation(),
