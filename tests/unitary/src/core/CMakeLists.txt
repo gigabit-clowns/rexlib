@@ -3,8 +3,10 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_backend_priority.cpp
 		test_builtin_plugin_registration.cpp
 		test_builtin_plugin_registry.cpp
+		test_find_most_suitable_backend.cpp
 		test_library_version.cpp
 		test_plugin_compatibility_check.cpp
 		test_service_catalog.cpp
