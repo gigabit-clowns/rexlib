@@ -12,7 +12,8 @@
   "automerge": true,
   "ignorePresets": [":ignoreModulesAndTests"],
   "constraints": {
-    "ghActionsLock": "v0.4.1"
+    "ghActionsLock": "v0.4.1",
+    "uv": "0.13.8"
   },
   "lockFileMaintenance": {
     "description": "Moves what uv.lock pins beyond the groups' own pins, those they pull in, to their newest releases, once a month",
@@ -116,9 +117,12 @@
     },
     {
       "customType": "regex",
-      "description": "The version of uv that writes uv.lock, which CI installs too",
-      "managerFilePatterns": ["pyproject.toml"],
-      "matchStrings": ["required-version = \"==(?<currentValue>[^\"]+)\""],
+      "description": "The version of uv that writes uv.lock, which CI and Renovate run too",
+      "managerFilePatterns": ["pyproject.toml", "renovate.json"],
+      "matchStrings": [
+        "required-version = \"==(?<currentValue>[^\"]+)\"",
+        "\"uv\": \"(?<currentValue>[^\"]+)\""
+      ],
       "depNameTemplate": "uv",
       "datasourceTemplate": "pypi"
     }
