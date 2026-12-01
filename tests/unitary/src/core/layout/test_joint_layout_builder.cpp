@@ -1014,6 +1014,6 @@ TEST_CASE(
 				strides[axis - 1];
 			mergeable = mergeable && walked == strides[axis];
 		}
-		CHECK( !mergeable );
+		CHECK_FALSE( mergeable );
 	}
 }

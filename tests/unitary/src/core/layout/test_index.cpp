@@ -19,7 +19,7 @@ TEST_CASE(
 	const std::ptrdiff_t index = GENERATE(0, 4, 8, 15);
 
 	const auto sanitized = sanitize_index(index, extent);
-	REQUIRE( sanitized == static_cast<std::size_t>(index) );
+	CHECK( sanitized == static_cast<std::size_t>(index) );
 }
 
 TEST_CASE(
@@ -41,7 +41,7 @@ TEST_CASE(
 	);
 
 	const auto sanitized = sanitize_index(index, extent);
-	REQUIRE( sanitized == expected );
+	CHECK( sanitized == expected );
 }
 
 TEST_CASE("sanitize_index with an out of bounds index should throw", "[index]")
@@ -60,7 +60,7 @@ TEST_CASE("sanitize_index with an out of bounds index should throw", "[index]")
 		})
 	);
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		sanitize_index(index, extent),
 		std::out_of_range,
 		Catch::Matchers::Message(expected_error_msg)

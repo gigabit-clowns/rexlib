@@ -225,7 +225,7 @@ TEST_CASE_METHOD(
 {
 	register_named_backend("mock");
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		service_under_test.create_device_session(device_index("error", 0)),
 		std::invalid_argument,
 		Catch::Matchers::Message(

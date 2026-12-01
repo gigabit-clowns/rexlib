@@ -20,7 +20,7 @@ TEST_CASE(
 )
 {
 	cpu_device_backend backend;
-	REQUIRE( backend.get_name() == "cpu" );
+	CHECK( backend.get_name() == "cpu" );
 }
 
 TEST_CASE(
@@ -29,7 +29,7 @@ TEST_CASE(
 )
 {
 	cpu_device_backend backend;
-	REQUIRE( backend.get_version() == rexlib::get_library_version() );
+	CHECK( backend.get_version() == rexlib::get_library_version() );
 }
 
 TEST_CASE(
@@ -43,7 +43,7 @@ TEST_CASE(
 	backend.enumerate_devices(device_ids);
 
 	REQUIRE( device_ids.size() == 1 );
-	REQUIRE( device_ids[0] == 0 );
+	CHECK( device_ids[0] == 0 );
 }
 
 TEST_CASE(
@@ -57,7 +57,7 @@ TEST_CASE(
 	const std::size_t id = GENERATE(1, 2, 10, 32);
 	device_properties properties;
 
-	REQUIRE( backend.get_device_properties(id, properties) == false );
+	CHECK( backend.get_device_properties(id, properties) == false );
 }
 
 TEST_CASE(
@@ -69,7 +69,7 @@ TEST_CASE(
 	cpu_device_backend backend;
 
 	device_properties properties;
-	REQUIRE( backend.get_device_properties(0, properties) == true );
+	CHECK( backend.get_device_properties(0, properties) == true );
 }
 
 TEST_CASE(
@@ -83,7 +83,7 @@ TEST_CASE(
 	const std::size_t id = GENERATE(1, 2, 10, 32);
 	device_properties properties;
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		backend.create_device(id),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -100,5 +100,5 @@ TEST_CASE(
 	cpu_device_backend backend;
 
 	const auto device = backend.create_device(0);
-	REQUIRE( device != nullptr );
+	CHECK( device != nullptr );
 }

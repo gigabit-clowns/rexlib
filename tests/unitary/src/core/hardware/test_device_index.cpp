@@ -15,8 +15,8 @@ TEST_CASE(
 )
 {
 	device_index index("example-backend", 4);
-	REQUIRE( index.get_backend_name() == "example-backend" );
-	REQUIRE( index.get_device_id() == 4 );
+	CHECK( index.get_backend_name() == "example-backend" );
+	CHECK( index.get_device_id() == 4 );
 }
 
 TEST_CASE(
@@ -26,13 +26,13 @@ TEST_CASE(
 {
 	device_index index;
 
-	REQUIRE( parse_device_index("cuda:3", index) );
-	REQUIRE( index.get_backend_name() == "cuda" );
-	REQUIRE( index.get_device_id() == 3 );
+	CHECK( parse_device_index("cuda:3", index) );
+	CHECK( index.get_backend_name() == "cuda" );
+	CHECK( index.get_device_id() == 3 );
 
-	REQUIRE( parse_device_index("cuda", index) );
-	REQUIRE( index.get_backend_name() == "cuda" );
-	REQUIRE( index.get_device_id() == 0 );
+	CHECK( parse_device_index("cuda", index) );
+	CHECK( index.get_backend_name() == "cuda" );
+	CHECK( index.get_device_id() == 0 );
 }
 
 TEST_CASE(
@@ -41,11 +41,11 @@ TEST_CASE(
 )
 {
 	device_index index;
-	REQUIRE( !parse_device_index("3:example", index) );
-	REQUIRE( !parse_device_index(":3", index) );
-	REQUIRE( !parse_device_index("test:", index) );
-	REQUIRE( !parse_device_index(":", index) );
-	REQUIRE( !parse_device_index("", index) );
+	CHECK_FALSE( parse_device_index("3:example", index) );
+	CHECK_FALSE( parse_device_index(":3", index) );
+	CHECK_FALSE( parse_device_index("test:", index) );
+	CHECK_FALSE( parse_device_index(":", index) );
+	CHECK_FALSE( parse_device_index("", index) );
 }
 
 TEST_CASE(
@@ -56,5 +56,5 @@ TEST_CASE(
 	std::ostringstream oss;
 	const device_index index("example", 4);
 	oss << index;
-	REQUIRE( oss.str() == "example:4" );
+	CHECK( oss.str() == "example:4" );
 }

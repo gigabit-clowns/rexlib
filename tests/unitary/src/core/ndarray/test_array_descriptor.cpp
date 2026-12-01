@@ -138,7 +138,7 @@ TEST_CASE(
 	);
 	const array_descriptor descriptor(layout, numerical_type::int32);
 	std::hash<array_descriptor> hasher;
-	CHECK(descriptor.hash() == hasher(descriptor) );
+	CHECK( descriptor.hash() == hasher(descriptor) );
 }
 
 TEST_CASE(

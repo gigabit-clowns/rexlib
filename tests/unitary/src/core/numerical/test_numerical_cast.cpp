@@ -98,7 +98,7 @@ TEST_CASE(
 	"[numerical_cast]"
 )
 {
-	SECTION("towards complex<float16_t>")
+	SECTION( "towards complex<float16_t>" )
 	{
 		const std::complex<double> src(4.0, -8.0);
 		const auto dst = numerical_cast<std::complex<float16_t>>(src);
@@ -106,7 +106,7 @@ TEST_CASE(
 		CHECK( static_cast<float>(dst.imag()) == -8.0f );
 	}
 
-	SECTION("away from complex<float16_t>")
+	SECTION( "away from complex<float16_t>" )
 	{
 		const std::complex<float16_t> src(float16_t(3.0f), float16_t(5.0f));
 		const auto dst = numerical_cast<std::complex<double>>(src);
@@ -120,21 +120,21 @@ TEST_CASE(
 	"[numerical_cast]"
 )
 {
-	SECTION("ordinary scalar")
+	SECTION( "ordinary scalar" )
 	{
 		const auto dst = numerical_cast<std::complex<double>>(9.0);
 		CHECK( dst.real() == 9.0 );
 		CHECK( dst.imag() == 0.0 );
 	}
 
-	SECTION("float16_t scalar into complex<double>")
+	SECTION( "float16_t scalar into complex<double>" )
 	{
 		const auto dst = numerical_cast<std::complex<double>>(float16_t(2.5f));
 		CHECK( dst.real() == 2.5 );
 		CHECK( dst.imag() == 0.0 );
 	}
 
-	SECTION("scalar into complex<float16_t>")
+	SECTION( "scalar into complex<float16_t>" )
 	{
 		const auto dst = numerical_cast<std::complex<float16_t>>(1.5);
 		CHECK( static_cast<float>(dst.real()) == 1.5f );

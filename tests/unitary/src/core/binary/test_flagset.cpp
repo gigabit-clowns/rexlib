@@ -47,7 +47,7 @@ TEST_CASE( "flagset empty constructor should not have any flags", "[flagset]" )
 		})
 	);
 
-	REQUIRE(flags.contains(flag) == expected_result );
+	CHECK( flags.contains(flag) == expected_result );
 }
 
 TEST_CASE(
@@ -70,7 +70,7 @@ TEST_CASE(
 		})
 	);
 
-	REQUIRE(flags.contains(flag) == expected_result );
+	CHECK( flags.contains(flag) == expected_result );
 }
 
 TEST_CASE(
@@ -93,7 +93,7 @@ TEST_CASE(
 		})
 	);
 
-	REQUIRE(flags.contains(flag) == expected_result );
+	CHECK( flags.contains(flag) == expected_result );
 }
 
 TEST_CASE(
@@ -121,7 +121,7 @@ TEST_CASE(
 		})
 	);
 
-	REQUIRE(flags.contains(flag) == expected_result );
+	CHECK( flags.contains(flag) == expected_result );
 }
 
 TEST_CASE("flagset bool cast", "[flagset]")
@@ -131,10 +131,10 @@ TEST_CASE("flagset bool cast", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(static_cast<bool>(flags) == true);
+	REQUIRE( static_cast<bool>(flags) == true );
 
 	flags = {};
-	REQUIRE(static_cast<bool>(flags) == false);
+	CHECK( static_cast<bool>(flags) == false );
 }
 
 TEST_CASE("flagset raw cast", "[flagset]")
@@ -144,7 +144,7 @@ TEST_CASE("flagset raw cast", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(static_cast<int32_t>(flags) == 0x60000002);
+	CHECK( static_cast<int32_t>(flags) == 0x60000002 );
 }
 
 TEST_CASE("flagset contains", "[flagset]")
@@ -154,12 +154,12 @@ TEST_CASE("flagset contains", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(flags.contains(test_int32_flag_bits::a) == false);
-	REQUIRE(flags.contains(test_int32_flag_bits::b) == true);
-	REQUIRE(flags.contains(test_int32_flag_bits::c) == false);
-	REQUIRE(flags.contains(test_int32_flag_bits::x) == false);
-	REQUIRE(flags.contains(test_int32_flag_bits::y) == true);
-	REQUIRE(flags.contains(test_int32_flag_bits::z) == true);
+	CHECK( flags.contains(test_int32_flag_bits::a) == false );
+	CHECK( flags.contains(test_int32_flag_bits::b) == true );
+	CHECK( flags.contains(test_int32_flag_bits::c) == false );
+	CHECK( flags.contains(test_int32_flag_bits::x) == false );
+	CHECK( flags.contains(test_int32_flag_bits::y) == true );
+	CHECK( flags.contains(test_int32_flag_bits::z) == true );
 }
 
 TEST_CASE("flagset all_of", "[flagset]")
@@ -169,11 +169,11 @@ TEST_CASE("flagset all_of", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(
+	CHECK(
 		flags.all_of({test_int32_flag_bits::b, test_int32_flag_bits::z}) ==
 		true
 	);
-	REQUIRE(
+	CHECK(
 		flags.all_of({test_int32_flag_bits::b, test_int32_flag_bits::x}) ==
 		false
 	);
@@ -186,11 +186,11 @@ TEST_CASE("flagset any_of", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(
+	CHECK(
 		flags.any_of({test_int32_flag_bits::b, test_int32_flag_bits::x}) ==
 		true
 	);
-	REQUIRE(
+	CHECK(
 		flags.any_of({test_int32_flag_bits::c, test_int32_flag_bits::x}) ==
 		false
 	);
@@ -203,11 +203,11 @@ TEST_CASE("flagset none_of", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(
+	CHECK(
 		flags.none_of({test_int32_flag_bits::a, test_int32_flag_bits::x}) ==
 		true
 	);
-	REQUIRE(
+	CHECK(
 		flags.none_of({test_int32_flag_bits::a, test_int32_flag_bits::z}) ==
 		false
 	);
@@ -220,14 +220,14 @@ TEST_CASE("flagset only_of", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(
+	CHECK(
 		flags.only_of({
 			test_int32_flag_bits::b,
 			test_int32_flag_bits::y,
 			test_int32_flag_bits::z
 		}) == true
 	);
-	REQUIRE(
+	CHECK(
 		flags.only_of({
 			test_int32_flag_bits::b,
 			test_int32_flag_bits::y,
@@ -235,7 +235,7 @@ TEST_CASE("flagset only_of", "[flagset]")
 			test_int32_flag_bits::x
 		}) == true
 	);
-	REQUIRE(
+	CHECK(
 		flags.only_of({test_int32_flag_bits::a, test_int32_flag_bits::z}) ==
 		false
 	);
@@ -248,16 +248,16 @@ TEST_CASE("flagset count and parity", "[flagset]")
 		test_int32_flag_bits::y,
 		test_int32_flag_bits::z,
 	};
-	REQUIRE(flags.count() == 3);
-	REQUIRE(flags.parity() == true);
+	REQUIRE( flags.count() == 3 );
+	REQUIRE( flags.parity() == true );
 
 	flags.set(test_int32_flag_bits::x);
-	REQUIRE(flags.count() == 4);
-	REQUIRE(flags.parity() == false);
+	REQUIRE( flags.count() == 4 );
+	REQUIRE( flags.parity() == false );
 
 	flags.clear();
-	REQUIRE(flags.count() == 0);
-	REQUIRE(flags.parity() == false);
+	REQUIRE( flags.count() == 0 );
+	CHECK( flags.parity() == false );
 }
 
 TEST_CASE("flagset has single bit", "[flagset]")
@@ -265,13 +265,13 @@ TEST_CASE("flagset has single bit", "[flagset]")
 	test_int32_flags flags = {
 		test_int32_flag_bits::b,
 	};
-	REQUIRE(flags.has_single_bit() == true);
+	REQUIRE( flags.has_single_bit() == true );
 
 	flags.set(test_int32_flag_bits::a);
-	REQUIRE(flags.has_single_bit() == false);
+	REQUIRE( flags.has_single_bit() == false );
 
 	flags.clear();
-	REQUIRE(flags.has_single_bit() == false);
+	CHECK( flags.has_single_bit() == false );
 }
 
 TEST_CASE("flagset set and clear", "[flagset]")
@@ -297,7 +297,7 @@ TEST_CASE("flagset set and clear", "[flagset]")
 	);
 
 	flags.set({test_int32_flag_bits::a, test_int32_flag_bits::x}, false);
-	REQUIRE(
+	CHECK(
 		flags ==
 		test_int32_flags({test_int32_flag_bits::b, test_int32_flag_bits::c})
 	);
@@ -313,7 +313,7 @@ TEST_CASE("flagset toggle", "[flagset]")
 		test_int32_flag_bits::b,
 		test_int32_flag_bits::c
 	});
-	REQUIRE(
+	CHECK(
 		flags ==
 		test_int32_flags({test_int32_flag_bits::a, test_int32_flag_bits::c})
 	);
