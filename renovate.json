@@ -12,8 +12,7 @@
   "automerge": true,
   "ignorePresets": [":ignoreModulesAndTests"],
   "constraints": {
-    "ghActionsLock": "v0.4.1",
-    "uv": "0.13.8"
+    "ghActionsLock": "v0.4.1"
   },
   "lockFileMaintenance": {
     "description": "Moves what uv.lock pins beyond the groups' own pins, those they pull in, to their newest releases, once a month",
@@ -23,6 +22,10 @@
   "poetry": {
     "description": "Not a poetry project, but supersedes the pep621 manager if left enabled",
     "enabled": false
+  },
+  "pep621": {
+    "description": "The root project alone: Renovate would lock each subproject with the root's uv.lock, and they depend on a rexlib PyPI does not have",
+    "ignorePaths": ["plugins/cuda/", "tests/install/"]
   },
   "git-submodules": {
     "description": "The sources of the dependencies, in third_party/ and plugins/cuda/third_party/",
@@ -117,13 +120,18 @@
     },
     {
       "customType": "regex",
-      "description": "The version of uv that writes uv.lock, which CI and Renovate run too",
-      "managerFilePatterns": ["pyproject.toml", "renovate.json"],
-      "matchStrings": [
-        "required-version = \"==(?<currentValue>[^\"]+)\"",
-        "\"uv\": \"(?<currentValue>[^\"]+)\""
-      ],
+      "description": "The version of uv that writes uv.lock, which CI installs too",
+      "managerFilePatterns": ["pyproject.toml"],
+      "matchStrings": ["required-version = \"==(?<currentValue>[^\"]+)\""],
       "depNameTemplate": "uv",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "description": "The scikit-build-core of the subprojects, which the pep621 manager leaves out, in the same pull request as the root's",
+      "managerFilePatterns": ["plugins/cuda/*/pyproject.toml", "tests/install/plugin/pyproject.toml"],
+      "matchStrings": ["\"scikit-build-core==(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "scikit-build-core",
       "datasourceTemplate": "pypi"
     }
   ]
