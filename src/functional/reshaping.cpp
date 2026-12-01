@@ -75,7 +75,7 @@ template <typename Transform>
 std::shared_ptr<const array_implementation> make_transformed_view(
 	const array_implementation *parent,
 	const char *function_name,
-	Transform &&transform
+	const Transform &transform
 )
 {
 	const auto &checked = get_parent(parent, function_name);
@@ -186,7 +186,7 @@ array matrix_transpose(array &x)
 
 const_array matrix_transpose(const_array_ref x)
 {
-	return swap_axes(std::move(x), -2, -1);
+	return swap_axes(x, -2, -1);
 }
 
 // NOLINTNEXTLINE(misc-const-correctness)
@@ -330,6 +330,7 @@ const_array broadcast_to(const_array_ref x, span<const std::size_t> extents)
 }
 
 array reshape(
+	// NOLINTNEXTLINE(misc-const-correctness)
 	array &x,
 	span<const std::size_t> extents,
 	const execution_context &context
@@ -420,7 +421,7 @@ array flatten_copy(
 	const auto count = get_element_count(
 		get_parent(x.get_implementation(), "flatten_copy")
 	);
-	return reshape_copy(std::move(x), make_span(&count, 1), context, out);
+	return reshape_copy(x, make_span(&count, 1), context, out);
 }
 
 } // namespace rexlib
