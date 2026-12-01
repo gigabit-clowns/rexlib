@@ -84,15 +84,7 @@ public:
 		static std::atomic<implementation*> released(nullptr);
 
 		implementation *const kept = library.release();
-		kept->m_next_released = released.load(std::memory_order_relaxed);
-		while (!released.compare_exchange_weak(
-			kept->m_next_released,
-			kept,
-			std::memory_order_release,
-			std::memory_order_relaxed
-		))
-		{
-		}
+		kept->m_next_released = released.exchange(kept);
 	}
 
 private:

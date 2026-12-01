@@ -11,6 +11,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <string>
+#include <utility>
 
 using namespace rexlib;
 
@@ -53,6 +54,89 @@ TEST_CASE( "default construct dynamic_library", "[dynamic_library]" )
 	dynamic_library lib;
 	CHECK( lib.is_open() == false );
 	CHECK( lib.get_symbol("rexlib_get_plugin") == nullptr );
+}
+
+TEST_CASE(
+	"dynamic_library::release should do nothing when no library is open",
+	"[dynamic_library]"
+)
+{
+	dynamic_library lib;
+	lib.release();
+	CHECK_FALSE( lib.is_open() );
+}
+
+TEST_CASE( "open a dynamic library from a C string", "[dynamic_library]" )
+{
+	const auto path = get_mock_plugin_path("dummy-plugin");
+
+	dynamic_library constructed(path.c_str());
+	CHECK( constructed.is_open() );
+
+	dynamic_library opened;
+	opened.open(path.c_str());
+	CHECK( opened.is_open() );
+}
+
+TEST_CASE(
+	"dynamic_library::open should replace the open library",
+	"[dynamic_library]"
+)
+{
+	dynamic_library lib(get_mock_plugin_path("dummy-plugin"));
+	lib.open(get_mock_plugin_path("dummy-plugin"));
+	CHECK( lib.get_symbol("rexlib_get_plugin") != nullptr );
+}
+
+TEST_CASE(
+	"dynamic_library::close should unload the library",
+	"[dynamic_library]"
+)
+{
+	dynamic_library lib(get_mock_plugin_path("dummy-plugin"));
+	lib.close();
+	CHECK_FALSE( lib.is_open() );
+	CHECK( lib.get_symbol("rexlib_get_plugin") == nullptr );
+}
+
+TEST_CASE( "move construct a dynamic_library", "[dynamic_library]" )
+{
+	dynamic_library source(get_mock_plugin_path("dummy-plugin"));
+
+	dynamic_library destination(std::move(source));
+
+	CHECK( destination.is_open() );
+	CHECK( destination.get_symbol("rexlib_get_plugin") != nullptr );
+}
+
+TEST_CASE( "move assign a dynamic_library", "[dynamic_library]" )
+{
+	dynamic_library source(get_mock_plugin_path("dummy-plugin"));
+	dynamic_library destination;
+
+	destination = std::move(source);
+
+	CHECK( destination.is_open() );
+	CHECK( destination.get_symbol("rexlib_get_plugin") != nullptr );
+}
+
+TEST_CASE( "swap two dynamic_library objects", "[dynamic_library]" )
+{
+	dynamic_library open(get_mock_plugin_path("dummy-plugin"));
+	dynamic_library closed;
+
+	SECTION( "with the member function" )
+	{
+		open.swap(closed);
+	}
+	SECTION( "with the free function" )
+	{
+		swap(open, closed);
+	}
+
+	CHECK_FALSE( open.is_open() );
+	CHECK( closed.is_open() );
+	CHECK( closed.get_symbol("rexlib_get_plugin") != nullptr );
 }
 
 TEST_CASE(
