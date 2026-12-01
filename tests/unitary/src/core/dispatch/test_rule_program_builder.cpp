@@ -285,7 +285,7 @@ TEST_CASE(
 	ALLOW_CALL(base, get_suitability(_, _, _, _))
 		.RETURN(backend_priority::normal);
 
-	SECTION("every operand has the two axes of its core")
+	SECTION( "every operand has the two axes of its core" )
 	{
 		const std::vector<operand_descriptor> inputs {
 			make_operand_descriptor({ 3, 3 }),
@@ -299,7 +299,7 @@ TEST_CASE(
 		CHECK( suitability == backend_priority::normal );
 	}
 
-	SECTION("an input has one axis")
+	SECTION( "an input has one axis" )
 	{
 		const std::vector<operand_descriptor> inputs {
 			make_operand_descriptor({ 3, 3 }),

@@ -53,16 +53,16 @@ TEST_CASE(
 	array arr(storage, descriptor);
 
 	const_array_ref ref;
-	SECTION("from an array")
+	SECTION( "from an array" )
 	{
 		ref = arr;
 	}
-	SECTION("from a const_array")
+	SECTION( "from a const_array" )
 	{
 		const const_array alias = arr.share_const();
 		ref = alias;
 	}
-	SECTION("from an array_ref")
+	SECTION( "from an array_ref" )
 	{
 		const array_ref mutable_ref = arr;
 		ref = mutable_ref;

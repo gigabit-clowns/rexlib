@@ -30,7 +30,7 @@ TEST_CASE(
 )
 {
 	const auto &domain = inexact_type_transform::domain_type::get();
-	CHECK( !domain.contains(numerical_type::char8) );
+	CHECK_FALSE( domain.contains(numerical_type::char8) );
 	CHECK( domain.contains(numerical_type::boolean) );
 	CHECK( domain.contains(numerical_type::int32) );
 	CHECK( domain.contains(numerical_type::float32) );

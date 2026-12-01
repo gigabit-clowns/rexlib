@@ -12,7 +12,7 @@ TEST_CASE(
 	"[library_version]"
 )
 {
-	REQUIRE(
+	CHECK(
 		get_library_version() == version(
 			REXLIB_VERSION_MAJOR,
 			REXLIB_VERSION_MINOR,

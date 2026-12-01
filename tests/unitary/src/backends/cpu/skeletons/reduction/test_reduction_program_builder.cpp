@@ -196,7 +196,7 @@ TEST_CASE(
 	thread_pool threads(3);
 	auto &pool = GENERATE(0, 1) == 0 ? *get_serial_pool() : threads;
 
-	SECTION("along the rows")
+	SECTION( "along the rows" )
 	{
 		const auto result = run<sum_builder>(
 			ops::sum_operation(ops::axis_list{ 1 }, false),
@@ -209,7 +209,7 @@ TEST_CASE(
 		CHECK( result == std::vector<float>{ 6, 60 } );
 	}
 
-	SECTION("along the columns, keeping the axis")
+	SECTION( "along the columns, keeping the axis" )
 	{
 		const auto result = run<sum_builder>(
 			ops::sum_operation(ops::axis_list{ 0 }, true),
@@ -222,7 +222,7 @@ TEST_CASE(
 		CHECK( result == std::vector<float>{ 11, 22, 33 } );
 	}
 
-	SECTION("along every axis")
+	SECTION( "along every axis" )
 	{
 		const auto result = run<sum_builder>(
 			ops::sum_operation(ops::axis_list{ 0, 1 }, false),
