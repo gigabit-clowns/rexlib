@@ -25,3 +25,22 @@ A function acting along the last two or three axes is the operation that
 acts along named axes, with the axes filled in. An established NumPy name
 keeps NumPy's spelling, as `fft2` and `fft3` do; any other function takes a
 `_2d` or `_3d` suffix, as `standardize_background_2d` does.
+
+## Functions that may alias their input
+
+A function that returns its input, or a view of it, when it can and a copy
+otherwise has a `_copy` twin that always copies and takes the optional
+`array *out`: `cast` and `cast_copy`, `transfer` and `transfer_copy`,
+`reshape` and `reshape_copy`. The aliasing one takes an `array &`, so a
+read-only array can only be copied.
+
+## Reshaping functions
+
+The functions of `functional/reshaping.hpp` rearrange the axes of an array
+without changing its values: `transpose`, `permute_axes`, `swap_axes`,
+`matrix_transpose`, `move_axis`, `matrix_diagonal`, `squeeze`, `expand_dims`,
+`broadcast_to`, `reshape` and `flatten`. They are not operations: those that
+are views build a new layout over the storage of their input, as `subarray`
+does, and `reshape` and `flatten` fall back to `copy` when the layout of the
+input cannot be re-strided. "Layout" names `strided_layout` and "view" the
+result of `subarray`, so neither names this family.

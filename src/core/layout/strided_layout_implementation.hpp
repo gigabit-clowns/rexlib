@@ -104,6 +104,16 @@ public:
 
 	strided_layout_implementation squeeze() const;
 
+	strided_layout_implementation squeeze(
+		span<const std::ptrdiff_t> axes
+	) const;
+
+	strided_layout_implementation expand_dims(std::ptrdiff_t axis) const;
+
+	bool try_reshape(
+		span<const std::size_t> extents,
+		strided_layout_implementation &result
+	) const;
 
 	strided_layout_implementation broadcast_to(
 		span<const std::size_t> extents
