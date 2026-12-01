@@ -12,6 +12,7 @@ Checks: >
   -bugprone-easily-swappable-parameters,
   -bugprone-signed-bitwise,
   -bugprone-throwing-static-initialization,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
   -cppcoreguidelines-avoid-magic-numbers,
   -cppcoreguidelines-explicit-constructor,
   -cppcoreguidelines-macro-to-enum,

@@ -152,12 +152,14 @@ void* dynamic_library::get_symbol(const char* name) const noexcept
 		return nullptr;
 	}
 
-	const auto& library = m_implementation->get_library();
-	if (!library.has(name))
+	try
+	{
+		return &m_implementation->get_library().get<char>(name);
+	}
+	catch (const boost::dll::fs::system_error&)
 	{
 		return nullptr;
 	}
-	return &library.get<char>(name);
 }
 
 void* dynamic_library::get_symbol(const std::string& name) const noexcept
