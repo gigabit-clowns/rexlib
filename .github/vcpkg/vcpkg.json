@@ -19,7 +19,7 @@
     "default-registry": {
       "kind": "git",
       "repository": "https://github.com/microsoft/vcpkg",
-      "baseline": "9eec002df1cd109f8f104cd966a763daf9751489"
+      "baseline": "ed403b337098c6dab8fbdf4dfdba9ec89612eb27"
     }
   }
 }
