@@ -42,12 +42,13 @@ public:
 		for (std::size_t axis = 0; axis < 3; ++axis)
 		{
 			const auto extent = core.get_extent(axis);
-			const auto origin = static_cast<double>(extent / 2);
+			const std::size_t origin = extent / 2;
 			auto &factors = m_factors[axis];
 			factors.resize(extent);
 			for (std::size_t i = 0; i < extent; ++i)
 			{
-				const auto offset = static_cast<double>(i) - origin;
+				const auto offset =
+					static_cast<double>(i) - static_cast<double>(origin);
 				factors[i] = transform.evaluate(offset / grid);
 			}
 		}

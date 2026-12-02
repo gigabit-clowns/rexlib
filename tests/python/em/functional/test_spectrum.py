@@ -111,9 +111,10 @@ def test_half_spectrum_radial_average_rejects_what_is_not_a_half_spectrum(
 	rank, shape, __setup_context
 ):
 	spectrum = rexlib.from_dlpack(numpy.zeros(shape))
+	average = __average(rank)
 
 	with pytest.raises(ValueError):
-		__average(rank)(spectrum, __setup_context)
+		average(spectrum, __setup_context)
 
 @pytest.mark.parametrize(
 	("extent", "length"), [(0, 1), (8, 4), (8, 6)]

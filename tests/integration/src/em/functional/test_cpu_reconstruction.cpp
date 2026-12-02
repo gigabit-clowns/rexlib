@@ -20,6 +20,7 @@
 #include <rexlib/functional/selection.hpp>
 #include <rexlib/functional/view.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <complex>
@@ -776,7 +777,13 @@ TEST_CASE_METHOD(
 {
 	const extent_list_type extents = { 2, 6, 6, 6 };
 	const auto volume = make_ramp(count_of(extents));
-	std::vector<float> input(volume.begin(), volume.end());
+	std::vector<float> input(volume.size());
+	std::transform(
+		volume.begin(),
+		volume.end(),
+		input.begin(),
+		[](double value) { return static_cast<float>(value); }
+	);
 	auto out = make_array(
 		context, extents, std::vector<float>(volume.size(), -1.0F)
 	);

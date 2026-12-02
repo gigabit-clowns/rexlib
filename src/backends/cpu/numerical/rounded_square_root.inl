@@ -18,7 +18,7 @@ T rounded_square_root(T value) noexcept
 
 	// The estimate is off by one at most, and the loops settle it.
 	auto root = static_cast<std::uint64_t>(
-		std::sqrt(static_cast<double>(target)) + 0.5
+		std::llround(std::sqrt(static_cast<double>(target)))
 	);
 	while (root * (root + 1) < target)
 	{
