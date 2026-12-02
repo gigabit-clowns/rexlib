@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <complex>
+#include <cstddef>
 
 #include <boost/math/constants/constants.hpp>
 
@@ -45,4 +46,23 @@ TEST_CASE(
 	CHECK_THAT( odd.imag(), WithinAbs(0.0, 1e-14) );
 	CHECK_THAT( even.real(), WithinAbs(1.0, 1e-14) );
 	CHECK_THAT( even.imag(), WithinAbs(0.0, 1e-14) );
+}
+
+TEST_CASE(
+	"tabulated_phase should give the factor along x of any frequency, "
+	"which repeats every N",
+	"[tabulated_phase]"
+)
+{
+	const tabulated_phase<double> phase(7);
+
+	for (const std::ptrdiff_t x : { -9, -1, 4, 6, 10 })
+	{
+		const auto angle = -2.0 * pi * static_cast<double>(x) * 3.0 / 7.0;
+		const auto factor = phase.get_x_factor(x);
+
+		INFO( "x = " << x );
+		CHECK_THAT( factor.real(), WithinAbs(std::cos(angle), 1e-14) );
+		CHECK_THAT( factor.imag(), WithinAbs(std::sin(angle), 1e-14) );
+	}
 }
