@@ -7,8 +7,7 @@ and tested, and what their options do.
 
 The dependencies' sources are git submodules (see
 [dependencies](dependencies.md)), so a clone needs them first:
-`git clone --recurse-submodules`, or `git submodule update --init` in an
-existing clone.
+`git submodule update --init --depth 1`.
 
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug

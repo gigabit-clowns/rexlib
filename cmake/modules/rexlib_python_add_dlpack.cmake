@@ -25,6 +25,6 @@ function(rexlib_python_add_dlpack)
 	target_include_directories(
 		dlpack
 		SYSTEM INTERFACE
-			"${arg_SOURCE_DIR}/include"
+			"${dlpack_SOURCE_DIR}/include"
 	)
 endfunction()
