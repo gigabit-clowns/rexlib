@@ -103,9 +103,12 @@ array make_zeros(
 }
 
 /**
- * @brief The operands of an insertion in float32: random slices under
- * uniformly drawn rotations, unit radial weights, and the accumulators.
+ * @brief The operands of an insertion: random slices under uniformly drawn
+ * rotations, unit radial weights, and the accumulators.
+ *
+ * @tparam T The real type of the operands.
  */
+template <typename T>
 class insertion_operands
 {
 public:
@@ -124,21 +127,21 @@ public:
 		};
 
 		std::mt19937 engine(51);
-		std::uniform_real_distribution<float> unit(-1.0f, 1.0f);
+		std::uniform_real_distribution<T> unit(T(-1), T(1));
 		std::normal_distribution<double> normal;
 
-		std::vector<std::complex<float>> slices(batch * n * h);
+		std::vector<std::complex<T>> slices(batch * n * h);
 		for (auto &value : slices)
 		{
-			value = std::complex<float>(unit(engine), unit(engine));
+			value = std::complex<T>(unit(engine), unit(engine));
 		}
-		std::vector<float> weights(batch * n * h);
+		std::vector<T> weights(batch * n * h);
 		for (auto &value : weights)
 		{
-			value = 0.5f * (unit(engine) + 1.0f);
+			value = T(0.5) * (unit(engine) + T(1));
 		}
-		std::vector<float> transforms;
-		std::vector<float> ctf;
+		std::vector<T> transforms;
+		std::vector<T> ctf;
 		for (std::size_t b = 0; b < batch; ++b)
 		{
 			double w = normal(engine);
@@ -160,20 +163,21 @@ public:
 			}};
 			for (const auto value : rows)
 			{
-				transforms.push_back(static_cast<float>(value));
+				transforms.push_back(static_cast<T>(value));
 			}
-			ctf.insert(ctf.end(), { 15000.0f, 14000.0f, 0.5f, 0.0f });
+			ctf.insert(ctf.end(), { T(15000), T(14000), T(0.5), T(0) });
 		}
 
 		m_numerator = make_zeros(
-			context, volume, numerical_type::complex_float32
+			context, volume, numerical_type_of<std::complex<T>>::value
 		);
-		m_denominator = make_zeros(context, volume, numerical_type::float32);
+		m_denominator =
+			make_zeros(context, volume, numerical_type_of<T>::value);
 		m_slices = make_array(context, { batch, n, h }, slices);
 		m_weights = make_array(context, { batch, n, h }, weights);
 		m_transforms = make_array(context, { batch, 3, 4 }, transforms);
 		m_ctf = make_array(context, { batch, 4 }, ctf);
-		m_radial = make_array(context, { h }, std::vector<float>(h, 1.0f));
+		m_radial = make_array(context, { h }, std::vector<T>(h, T(1)));
 	}
 
 	const std::string& get_description() const noexcept
@@ -198,7 +202,8 @@ private:
 	{
 		std::ostringstream oss;
 		oss << "n = " << slice_extent << ", N = " << volume_extent
-			<< ", B = " << batch;
+			<< ", B = " << batch << ", "
+			<< numerical_type_of<T>::value;
 		return oss.str();
 	}
 
@@ -215,9 +220,10 @@ private:
 /**
  * @brief Benchmark the three insertions over operands, in place.
  */
+template <typename T>
 void benchmark_insertions(
 	const execution_context &context,
-	insertion_operands &operands,
+	insertion_operands<T> &operands,
 	const em::gridding_window &window,
 	bool every_operation
 )
@@ -293,7 +299,9 @@ TEST_CASE(
 	{
 		for (const std::size_t batch : { 64u, 256u })
 		{
-			insertion_operands operands(context.get(), n, 2 * n, batch);
+			insertion_operands<float> operands(
+				context.get(), n, 2 * n, batch
+			);
 			for (const auto &window : {
 				em::gridding_window::linear(),
 				em::gridding_window::kaiser_bessel(2.0, 9.0)
@@ -317,11 +325,107 @@ TEST_CASE(
 {
 	// The accumulators take 6.5 GB.
 	const cpu_context context;
-	insertion_operands operands(context.get(), 512, 1024, 64);
+	insertion_operands<float> operands(context.get(), 512, 1024, 64);
 	benchmark_insertions(
 		context.get(),
 		operands,
 		em::gridding_window::linear(),
 		false
 	);
+}
+
+namespace
+{
+
+/**
+ * @brief Insert operands once, in place, through the plain or the CTF
+ * insertion.
+ */
+template <typename T>
+void insert_once(
+	const execution_context &context,
+	insertion_operands<T> &operands,
+	const em::gridding_window &window,
+	bool ctf
+)
+{
+	if (ctf)
+	{
+		em::insert_ctf_slices(
+			operands.get_numerator(),
+			operands.get_denominator(),
+			operands.get_slices(),
+			operands.get_transforms(),
+			operands.get_ctf(),
+			operands.get_radial(),
+			window,
+			em::ctf_optics(300, 2.7, 0.1),
+			1.0,
+			context,
+			&operands.get_numerator(),
+			&operands.get_denominator()
+		);
+		return;
+	}
+
+	em::insert_slices(
+		operands.get_numerator(),
+		operands.get_denominator(),
+		operands.get_slices(),
+		operands.get_transforms(),
+		operands.get_radial(),
+		window,
+		context,
+		&operands.get_numerator(),
+		&operands.get_denominator()
+	);
+}
+
+/**
+ * @brief One section per insertion of the grid, each inserting once.
+ */
+template <typename T>
+void insert_grid_once(const execution_context &context)
+{
+	for (const std::size_t n : { 64u, 128u, 256u })
+	{
+		for (const std::size_t batch : { 64u, 256u })
+		{
+			for (const auto &window : {
+				em::gridding_window::nearest(),
+				em::gridding_window::linear(),
+				em::gridding_window::kaiser_bessel(2.0, 9.0)
+			})
+			{
+				for (const bool ctf : { false, true })
+				{
+					DYNAMIC_SECTION(
+						(ctf ? "insert_ctf_slices" : "insert_slices")
+						<< ", n = " << n << ", B = " << batch << ", "
+						<< window.get_profile() << ", "
+						<< numerical_type_of<T>::value
+					)
+					{
+						insertion_operands<T> operands(
+							context, n, 2 * n, batch
+						);
+						insert_once(context, operands, window, ctf);
+					}
+				}
+			}
+		}
+	}
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+	"slice insertion of a fixed amount of work, one call per section",
+	"[.slice_insertion_fixed_work]"
+)
+{
+	// One insertion per section, which -c selects.
+	const cpu_context context;
+	insert_grid_once<float>(context.get());
+	insert_grid_once<double>(context.get());
 }
