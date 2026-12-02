@@ -22,7 +22,7 @@ TEST_CASE(
 
 	program_scratch_requirement req(size, alignment, affinity);
 
-	CHECK(req.get_size() == size);
-	CHECK(req.get_alignment() == alignment);
-	CHECK(req.get_affinity() == affinity);
+	CHECK( req.get_size() == size );
+	CHECK( req.get_alignment() == alignment );
+	CHECK( req.get_affinity() == affinity );
 }

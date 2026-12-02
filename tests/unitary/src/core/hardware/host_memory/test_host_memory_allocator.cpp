@@ -55,7 +55,7 @@ TEST_CASE(
 		reinterpret_cast<std::uintptr_t>(buffer->get_host_ptr()) % alignment ==
 		0
 	);
-	REQUIRE( buffer->get_size() >= size );
+	CHECK( buffer->get_size() >= size );
 }
 
 TEST_CASE(
@@ -129,7 +129,7 @@ TEST_CASE(
 	auto& resource1 = allocator.get_memory_resource();
 	auto& resource2 = get_host_memory_resource();
 
-	REQUIRE( &resource1 == &resource2 );
+	CHECK( &resource1 == &resource2 );
 }
 
 TEST_CASE(

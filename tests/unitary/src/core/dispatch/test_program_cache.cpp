@@ -41,7 +41,7 @@ TEST_CASE(
 )
 {
 	const program_cache cache(4);
-	CHECK(cache.get_capacity() == 4);
+	CHECK( cache.get_capacity() == 4 );
 }
 
 TEST_CASE(
@@ -51,7 +51,7 @@ TEST_CASE(
 {
 	program_cache cache(4);
 	const int_key probe(42);
-	CHECK(cache.touch(probe) == nullptr);
+	CHECK( cache.touch(probe) == nullptr );
 }
 
 TEST_CASE(
@@ -65,7 +65,7 @@ TEST_CASE(
 	cache.store(make_int_key(42), value);
 
 	const int_key probe(42);
-	CHECK(cache.touch(probe) == value);
+	CHECK( cache.touch(probe) == value );
 }
 
 TEST_CASE(
@@ -82,7 +82,7 @@ TEST_CASE(
 	cache.store(make_int_key(42), second);
 
 	const int_key probe(42);
-	CHECK(cache.touch(probe) == second);
+	CHECK( cache.touch(probe) == second );
 }
 
 TEST_CASE(
@@ -101,8 +101,8 @@ TEST_CASE(
 
 	const int_key int_probe(42);
 	const long_key long_probe(42);
-	CHECK(cache.touch(int_probe) == value_int);
-	CHECK(cache.touch(long_probe) == value_long);
+	CHECK( cache.touch(int_probe) == value_int );
+	CHECK( cache.touch(long_probe) == value_long );
 }
 
 TEST_CASE(
@@ -123,9 +123,9 @@ TEST_CASE(
 	const int_key probe1(1);
 	const int_key probe2(2);
 	const int_key probe3(3);
-	CHECK(cache.touch(probe1) == nullptr);
-	CHECK(cache.touch(probe2) == v2);
-	CHECK(cache.touch(probe3) == v3);
+	CHECK( cache.touch(probe1) == nullptr );
+	CHECK( cache.touch(probe2) == v2 );
+	CHECK( cache.touch(probe3) == v3 );
 }
 
 TEST_CASE(
@@ -142,15 +142,15 @@ TEST_CASE(
 	cache.store(make_int_key(2), v2);
 
 	const int_key probe1(1);
-	REQUIRE(cache.touch(probe1) == v1); // Touch promotes key 1.
+	REQUIRE( cache.touch(probe1) == v1 ); // Touch promotes key 1.
 
 	cache.store(make_int_key(3), v3);   // Should evict key 2, not key 1.
 
 	const int_key probe2(2);
 	const int_key probe3(3);
-	CHECK(cache.touch(probe1) == v1);
-	CHECK(cache.touch(probe2) == nullptr);
-	CHECK(cache.touch(probe3) == v3);
+	CHECK( cache.touch(probe1) == v1 );
+	CHECK( cache.touch(probe2) == nullptr );
+	CHECK( cache.touch(probe3) == v3 );
 }
 
 TEST_CASE(
@@ -170,9 +170,9 @@ TEST_CASE(
 	const int_key int_probe(1);
 	const long_key long_probe(2);
 	const string_key string_probe("three");
-	CHECK(cache.touch(int_probe) == nullptr);
-	CHECK(cache.touch(long_probe) == v2);
-	CHECK(cache.touch(string_probe) == v3);
+	CHECK( cache.touch(int_probe) == nullptr );
+	CHECK( cache.touch(long_probe) == v2 );
+	CHECK( cache.touch(string_probe) == v3 );
 }
 
 TEST_CASE(
@@ -183,7 +183,7 @@ TEST_CASE(
 	program_cache cache(4);
 	const auto value = std::make_shared<int>(1);
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		cache.store(nullptr, value),
 		std::invalid_argument
 	);
@@ -196,7 +196,7 @@ TEST_CASE(
 {
 	program_cache cache(4);
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		cache.store(make_int_key(1), nullptr),
 		std::invalid_argument
 	);

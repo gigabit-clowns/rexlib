@@ -35,7 +35,7 @@ TEST_CASE("Equal operation_id-s should compre as equal", "[operation_id]")
 	const auto id2 = operation_id::of<mock_operation>();
 
 	CHECK( id1 == id2 );
-	CHECK( !(id1 != id2) );
+	CHECK_FALSE( (id1 != id2) );
 }
 
 TEST_CASE("Unequal operation_id-s should compre as not equal", "[operation_id]")
@@ -55,5 +55,5 @@ TEST_CASE("Unequal operation_id-s should compre as not equal", "[operation_id]")
 	const auto id2 = operation_id::of<mock_operation2>();
 
 	CHECK( id1 != id2 );
-	CHECK( !(id1 == id2) );
+	CHECK_FALSE( (id1 == id2) );
 }

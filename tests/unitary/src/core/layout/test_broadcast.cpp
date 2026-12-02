@@ -67,7 +67,7 @@ TEST_CASE(
 	std::vector<std::size_t> extents1 = {5, 1, 4, 3};
 	std::vector<std::size_t> extents2 = {5, 6, 2, 3};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		broadcast_extents(extents1, extents2),
 		broadcast_error,
 		Catch::Matchers::Message(
@@ -179,7 +179,7 @@ TEST_CASE(
 	std::vector<std::size_t> result = {5, 6, 4, 3};
 	const std::vector<std::size_t> other = {2, 3};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		broadcast_extents_accumulate(result, make_span(other)),
 		broadcast_error,
 		Catch::Matchers::Message(
@@ -244,7 +244,7 @@ TEST_CASE(
 	std::vector<std::size_t> result = {5, 1, 4, 3};
 	const std::vector<std::size_t> other = {5, 6, 2, 3};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		broadcast_extents_accumulate(result, make_span(other)),
 		broadcast_error,
 		Catch::Matchers::Message(

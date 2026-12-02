@@ -64,7 +64,7 @@ strides_of(const array_descriptor &descriptor)
 	return strides;
 }
 
-TEST_CASE( "subarray selects a part of an array", "[view]" )
+TEST_CASE( "subarray selects a part of an array", "[array_view]" )
 {
 	subarray_fixture fixture;
 
@@ -75,9 +75,9 @@ TEST_CASE( "subarray selects a part of an array", "[view]" )
 		};
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{6, 8} );
-		REQUIRE( view.get_descriptor().get_layout().get_offset() == 2 * 6 * 8 );
+		CHECK( view.get_descriptor().get_layout().get_offset() == 2 * 6 * 8 );
 	}
 
 	SECTION( "a slice narrows the axis it addresses" )
@@ -87,9 +87,9 @@ TEST_CASE( "subarray selects a part of an array", "[view]" )
 		};
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{4, 3, 8} );
-		REQUIRE( view.get_descriptor().get_layout().get_offset() == 8 );
+		CHECK( view.get_descriptor().get_layout().get_offset() == 8 );
 	}
 
 	SECTION( "a step makes the view non contiguous" )
@@ -101,7 +101,7 @@ TEST_CASE( "subarray selects a part of an array", "[view]" )
 
 		REQUIRE( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{4, 6, 4} );
-		REQUIRE( strides_of(view.get_descriptor()).back() == 2 );
+		CHECK( strides_of(view.get_descriptor()).back() == 2 );
 	}
 
 	SECTION( "an ellipsis keeps the axes it stands for" )
@@ -111,7 +111,7 @@ TEST_CASE( "subarray selects a part of an array", "[view]" )
 		};
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{6, 8} );
 	}
 
@@ -122,7 +122,7 @@ TEST_CASE( "subarray selects a part of an array", "[view]" )
 		};
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{1, 4, 6, 8} );
 	}
 
@@ -133,13 +133,13 @@ TEST_CASE( "subarray selects a part of an array", "[view]" )
 		};
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{1, 6, 8} );
-		REQUIRE( view.get_descriptor().get_layout().get_offset() == 2 * 6 * 8 );
+		CHECK( view.get_descriptor().get_layout().get_offset() == 2 * 6 * 8 );
 	}
 }
 
-TEST_CASE( "subarray shares the storage of its input", "[view]" )
+TEST_CASE( "subarray shares the storage of its input", "[array_view]" )
 {
 	subarray_fixture fixture;
 	const std::vector<dynamic_subscript> subscripts = {
@@ -150,8 +150,8 @@ TEST_CASE( "subarray shares the storage of its input", "[view]" )
 	{
 		auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( view.get_storage() == fixture.get_storage().get() );
-		REQUIRE( view.share_storage() == fixture.get_storage() );
+		CHECK( view.get_storage() == fixture.get_storage().get() );
+		CHECK( view.share_storage() == fixture.get_storage() );
 	}
 
 	SECTION( "the view keeps the buffer alive on its own" )
@@ -159,7 +159,7 @@ TEST_CASE( "subarray shares the storage of its input", "[view]" )
 		auto view = subarray(fixture.get_parent(), make_span(subscripts));
 		fixture.get_parent() = array();
 
-		REQUIRE( view.get_storage() == fixture.get_storage().get() );
+		CHECK( view.get_storage() == fixture.get_storage().get() );
 	}
 
 	SECTION( "a view of a view composes" )
@@ -170,9 +170,9 @@ TEST_CASE( "subarray shares the storage of its input", "[view]" )
 		};
 		const auto nested = subarray(view, make_span(inner));
 
-		REQUIRE( extents_of(nested.get_descriptor()) ==
+		CHECK( extents_of(nested.get_descriptor()) ==
 			std::vector<std::size_t>{8} );
-		REQUIRE( nested.get_descriptor().get_layout().get_offset() ==
+		CHECK( nested.get_descriptor().get_layout().get_offset() ==
 			(1 * 6 * 8) + (2 * 8) );
 	}
 
@@ -180,12 +180,12 @@ TEST_CASE( "subarray shares the storage of its input", "[view]" )
 	{
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( view.get_descriptor().get_data_type() ==
+		CHECK( view.get_descriptor().get_data_type() ==
 			numerical_type::float32 );
 	}
 }
 
-TEST_CASE( "subarray has a read-only overload", "[view]" )
+TEST_CASE( "subarray has a read-only overload", "[array_view]" )
 {
 	subarray_fixture fixture;
 	const std::vector<dynamic_subscript> subscripts = {
@@ -197,8 +197,8 @@ TEST_CASE( "subarray has a read-only overload", "[view]" )
 		const const_array_ref input(fixture.get_parent());
 		const auto view = subarray(input, make_span(subscripts));
 
-		REQUIRE( view.get_storage() == fixture.get_storage().get() );
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( view.get_storage() == fixture.get_storage().get() );
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{6, 8} );
 	}
 
@@ -207,11 +207,11 @@ TEST_CASE( "subarray has a read-only overload", "[view]" )
 		const array &input = fixture.get_parent();
 		const auto view = subarray(input, make_span(subscripts));
 
-		REQUIRE( view.share_storage() == fixture.get_storage() );
+		CHECK( view.share_storage() == fixture.get_storage() );
 	}
 }
 
-TEST_CASE( "subarray rejects what it can not view", "[view]" )
+TEST_CASE( "subarray rejects what it can not view", "[array_view]" )
 {
 	subarray_fixture fixture;
 
@@ -220,7 +220,7 @@ TEST_CASE( "subarray rejects what it can not view", "[view]" )
 		array empty;
 		const std::vector<dynamic_subscript> subscripts = { ellipsis() };
 
-		REQUIRE_THROWS_AS(
+		CHECK_THROWS_AS(
 			subarray(empty, make_span(subscripts)),
 			std::invalid_argument
 		);
@@ -232,7 +232,7 @@ TEST_CASE( "subarray rejects what it can not view", "[view]" )
 			std::ptrdiff_t(4), all(), all()
 		};
 
-		REQUIRE_THROWS_AS(
+		CHECK_THROWS_AS(
 			subarray(fixture.get_parent(), make_span(subscripts)),
 			std::out_of_range
 		);
@@ -244,14 +244,14 @@ TEST_CASE( "subarray rejects what it can not view", "[view]" )
 			all(), all(), all(), all()
 		};
 
-		REQUIRE_THROWS_AS(
+		CHECK_THROWS_AS(
 			subarray(fixture.get_parent(), make_span(subscripts)),
 			std::invalid_argument
 		);
 	}
 }
 
-TEST_CASE( "subarray keeps the axes it is not given", "[view]" )
+TEST_CASE( "subarray keeps the axes it is not given", "[array_view]" )
 {
 	subarray_fixture fixture;
 
@@ -262,9 +262,9 @@ TEST_CASE( "subarray keeps the axes it is not given", "[view]" )
 		};
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{6, 8} );
-		REQUIRE( view.get_descriptor().get_layout().get_offset() == 6 * 8 );
+		CHECK( view.get_descriptor().get_layout().get_offset() == 6 * 8 );
 	}
 
 	SECTION( "an empty subscript list views the whole array" )
@@ -272,13 +272,16 @@ TEST_CASE( "subarray keeps the axes it is not given", "[view]" )
 		const std::vector<dynamic_subscript> subscripts;
 		const auto view = subarray(fixture.get_parent(), make_span(subscripts));
 
-		REQUIRE( extents_of(view.get_descriptor()) ==
+		CHECK( extents_of(view.get_descriptor()) ==
 			std::vector<std::size_t>{4, 6, 8} );
-		REQUIRE( view.get_descriptor().get_layout().get_offset() == 0 );
+		CHECK( view.get_descriptor().get_layout().get_offset() == 0 );
 	}
 }
 
-TEST_CASE( "subarray shares the access hazard tracker of its input", "[view]" )
+TEST_CASE(
+	"subarray shares the access hazard tracker of its input",
+	"[array_view]"
+)
 {
 	subarray_fixture fixture;
 	const std::vector<dynamic_subscript> subscripts = {

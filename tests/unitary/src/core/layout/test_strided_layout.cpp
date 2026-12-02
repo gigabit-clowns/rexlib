@@ -80,10 +80,10 @@ TEST_CASE(
 		8,
 		1
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( layout.get_offset() == 0 );
-	REQUIRE( layout.get_rank() == extents.size() );
+	CHECK( layout.get_offset() == 0 );
+	CHECK( layout.get_rank() == extents.size() );
 }
 
 TEST_CASE(
@@ -115,10 +115,10 @@ TEST_CASE(
 
 	std::vector<std::ptrdiff_t> obtained_strides;
 	layout.get_strides(obtained_strides);
-	REQUIRE( obtained_strides == strides );
+	CHECK( obtained_strides == strides );
 
-	REQUIRE( layout.get_offset() == offset );
-	REQUIRE( layout.get_rank() == extents.size() );
+	CHECK( layout.get_offset() == offset );
+	CHECK( layout.get_rank() == extents.size() );
 }
 
 TEST_CASE(
@@ -137,7 +137,7 @@ TEST_CASE(
 	};
 	const auto offset = 1234;
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		strided_layout::make_custom_layout(
 			rexlib::make_span(extents),
 			rexlib::make_span(strides),
@@ -166,10 +166,10 @@ TEST_CASE(
 	std::vector<std::ptrdiff_t> obtained_strides;
 	layout.get_strides(obtained_strides);
 	const std::vector<std::ptrdiff_t> expected_strides;
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( layout.get_offset() == 0 );
-	REQUIRE( layout.get_rank() == 0 );
+	CHECK( layout.get_offset() == 0 );
+	CHECK( layout.get_rank() == 0 );
 }
 
 TEST_CASE(
@@ -181,7 +181,7 @@ TEST_CASE(
 	const auto layout = make_test_layout();
 	const std::size_t expected_storage =
 		20 + 7*2 + 9*16 + 23*320 + 55*7680 + 119*860160 + 1;
-	REQUIRE( layout.compute_storage_requirement() == expected_storage );
+	CHECK( layout.compute_storage_requirement() == expected_storage );
 }
 
 TEST_CASE(
@@ -203,7 +203,7 @@ TEST_CASE(
 		rexlib::make_span(extents)
 	);
 
-	REQUIRE( layout.compute_storage_requirement() == 0 );
+	CHECK( layout.compute_storage_requirement() == 0 );
 }
 
 TEST_CASE(
@@ -225,7 +225,7 @@ TEST_CASE(
 		rexlib::make_span(extents)
 	);
 
-	REQUIRE( layout.compute_element_count() == 120*56*40*1*10*8 );
+	CHECK( layout.compute_element_count() == 120*56*40*1*10*8 );
 }
 
 TEST_CASE(
@@ -328,7 +328,7 @@ TEST_CASE(
 	};
 	REQUIRE( obtained_strides == expected_strides );
 
-	REQUIRE( result.get_offset() == layout.get_offset() + 1*860160 );
+	CHECK( result.get_offset() == layout.get_offset() + 1*860160 );
 }
 
 TEST_CASE(
@@ -370,7 +370,7 @@ TEST_CASE(
 	};
 	REQUIRE( obtained_strides == expected_strides );
 
-	REQUIRE( result.get_offset() == layout.get_offset() + 1*2 );
+	CHECK( result.get_offset() == layout.get_offset() + 1*2 );
 }
 
 TEST_CASE(
@@ -423,7 +423,7 @@ TEST_CASE(
 	REQUIRE( obtained_strides == expected_strides );
 
 	const std::ptrdiff_t expected_offset = 860192;
-	REQUIRE( result.get_offset() == expected_offset );
+	CHECK( result.get_offset() == expected_offset );
 }
 
 TEST_CASE(
@@ -438,7 +438,7 @@ TEST_CASE(
 	const auto result = layout.apply_subscripts(rexlib::make_span(subscripts));
 
 	const strided_layout expected_layout;
-	REQUIRE( result == expected_layout );
+	CHECK( result == expected_layout );
 }
 
 TEST_CASE(
@@ -456,7 +456,7 @@ TEST_CASE(
 	const auto result = layout.apply_subscripts(rexlib::make_span(subscripts));
 
 	const strided_layout expected_layout;
-	REQUIRE( result == expected_layout );
+	CHECK( result == expected_layout );
 }
 
 TEST_CASE(
@@ -482,7 +482,7 @@ TEST_CASE(
 		expected_offset
 	);
 
-	REQUIRE( result == expected_layout );
+	CHECK( result == expected_layout );
 }
 
 TEST_CASE(
@@ -498,7 +498,7 @@ TEST_CASE(
 		ellipsis()
 	};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -524,7 +524,7 @@ TEST_CASE(
 		2
 	};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -553,7 +553,7 @@ TEST_CASE(
 			2
 	};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -574,7 +574,7 @@ TEST_CASE(
 		120
 	};
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::out_of_range
 	);
@@ -593,7 +593,7 @@ TEST_CASE(
 		8
 	};
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::out_of_range
 	);
@@ -610,7 +610,7 @@ TEST_CASE(
 		make_slice(121)
 	};
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::out_of_range
 	);
@@ -629,7 +629,7 @@ TEST_CASE(
 		make_slice(9)
 	};
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::out_of_range
 	);
@@ -647,7 +647,7 @@ TEST_CASE(
 		0
 	};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -669,7 +669,7 @@ TEST_CASE(
 		make_slice(1)
 	};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.apply_subscripts(rexlib::make_span(subscripts)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -703,9 +703,9 @@ TEST_CASE(
 		7680,
 		860160
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( transposed.get_offset() == layout.get_offset() );
+	CHECK( transposed.get_offset() == layout.get_offset() );
 }
 
 TEST_CASE(
@@ -719,7 +719,7 @@ TEST_CASE(
 	const auto transposed = layout.transpose();
 
 	const strided_layout expected_layout;
-	REQUIRE( transposed == expected_layout );
+	CHECK( transposed == expected_layout );
 }
 
 TEST_CASE(
@@ -756,9 +756,9 @@ TEST_CASE(
 		16,
 		2
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( permuted.get_offset() == layout.get_offset() );
+	CHECK( permuted.get_offset() == layout.get_offset() );
 }
 
 TEST_CASE(
@@ -770,7 +770,7 @@ TEST_CASE(
 	const auto layout = make_test_layout();
 	const std::vector<std::size_t> permutation = {0, 1, 2, 3, 4, 4};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.permute(rexlib::make_span(permutation)),
 		std::invalid_argument,
 		Catch::Matchers::Message("Index 5 is missing in the axis permutation")
@@ -789,7 +789,7 @@ TEST_CASE(
 	const auto permuted = layout.permute(rexlib::make_span(permutation));
 
 	const strided_layout expected_layout;
-	REQUIRE( permuted == expected_layout );
+	CHECK( permuted == expected_layout );
 }
 
 TEST_CASE(
@@ -801,7 +801,7 @@ TEST_CASE(
 	const strided_layout layout;
 	const std::vector<std::size_t> permutation = {0};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.permute(rexlib::make_span(permutation)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -842,9 +842,9 @@ TEST_CASE(
 		16,
 		2
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( swapped.get_offset() == layout.get_offset() );
+	CHECK( swapped.get_offset() == layout.get_offset() );
 }
 
 TEST_CASE(
@@ -855,12 +855,12 @@ TEST_CASE(
 {
 	const auto layout = make_test_layout();
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_transpose(6, 0),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 6 is out of bounds for extent 6")
 	);
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_transpose(0, 6),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 6 is out of bounds for extent 6")
@@ -875,12 +875,12 @@ TEST_CASE(
 {
 	const strided_layout layout;
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_transpose(0, 0),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 0 is out of bounds for extent 0")
 	);
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_transpose(1, 1),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 1 is out of bounds for extent 0")
@@ -918,9 +918,9 @@ TEST_CASE(
 		2,
 		7680 + 16,
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( swapped.get_offset() == layout.get_offset() );
+	CHECK( swapped.get_offset() == layout.get_offset() );
 }
 
 TEST_CASE(
@@ -931,12 +931,12 @@ TEST_CASE(
 {
 	const auto layout = make_test_layout();
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_diagonal(6, 0),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 6 is out of bounds for extent 6")
 	);
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_diagonal(0, 6),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 6 is out of bounds for extent 6")
@@ -950,12 +950,12 @@ TEST_CASE(
 {
 	const strided_layout layout;
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_diagonal(0, 0),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 0 is out of bounds for extent 0")
 	);
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.matrix_diagonal(1, 0),
 		std::out_of_range,
 		Catch::Matchers::Message("Index 1 is out of bounds for extent 0")
@@ -992,9 +992,9 @@ TEST_CASE(
 		16,
 		2
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( squeezed.get_offset() == 20 );
+	CHECK( squeezed.get_offset() == 20 );
 }
 
 TEST_CASE(
@@ -1007,7 +1007,7 @@ TEST_CASE(
 	const auto squeezed = layout.squeeze();
 
 	const strided_layout expected_layout;
-	REQUIRE( squeezed == expected_layout );
+	CHECK( squeezed == expected_layout );
 }
 
 TEST_CASE(
@@ -1050,9 +1050,9 @@ TEST_CASE(
 		16,
 		2
 	};
-	REQUIRE( obtained_strides == expected_strides );
+	CHECK( obtained_strides == expected_strides );
 
-	REQUIRE( broadcasted.get_offset() == 20 );
+	CHECK( broadcasted.get_offset() == 20 );
 }
 
 TEST_CASE(
@@ -1123,7 +1123,7 @@ TEST_CASE(
 	const auto layout = make_test_layout();
 	const std::vector<std::size_t> target_extents = {56, 24, 1, 10, 8};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.broadcast_to(rexlib::make_span(target_extents)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -1141,7 +1141,7 @@ TEST_CASE(
 	const auto layout = make_test_layout();
 	const std::vector<std::size_t> target_extents = {120, 55, 24, 1, 10, 8};
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		layout.broadcast_to(rexlib::make_span(target_extents)),
 		std::invalid_argument,
 		Catch::Matchers::Message(
@@ -1158,7 +1158,7 @@ TEST_CASE(
 {
 	const auto layout = make_test_layout();
 	std::hash<strided_layout> hasher;
-	CHECK(layout.hash() == hasher(layout) );
+	CHECK( layout.hash() == hasher(layout) );
 }
 
 TEST_CASE(
@@ -1176,7 +1176,7 @@ TEST_CASE(
 )
 {
 	const auto layout = make_test_layout();
-	CHECK(layout.hash() != layout.matrix_transpose().hash());
+	CHECK( layout.hash() != layout.matrix_transpose().hash() );
 }
 
 TEST_CASE(
@@ -1186,7 +1186,7 @@ TEST_CASE(
 {
 	const auto layout1 = make_test_layout();
 	const auto layout2 = make_test_layout();
-	CHECK(layout1.hash() == layout2.hash());
+	CHECK( layout1.hash() == layout2.hash() );
 }
 
 TEST_CASE(
@@ -1220,7 +1220,7 @@ TEST_CASE(
 		rexlib::make_span(strides),
 		2
 	);
-	CHECK(layout1.hash() != layout2.hash());
+	CHECK( layout1.hash() != layout2.hash() );
 }
 
 static std::vector<std::size_t> get_layout_extents(const strided_layout &layout)

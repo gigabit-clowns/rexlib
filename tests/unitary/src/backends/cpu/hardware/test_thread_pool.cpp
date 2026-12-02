@@ -247,7 +247,7 @@ TEST_CASE(
 
 	REQUIRE_THROWS_AS( parallel_for(pool, 100, 1, body), std::runtime_error );
 
-	SECTION("and the pool is usable afterwards")
+	SECTION( "and the pool is usable afterwards" )
 	{
 		std::atomic<std::size_t> total(0);
 		const auto counter =
@@ -256,7 +256,7 @@ TEST_CASE(
 				total.fetch_add(end - begin);
 			};
 
-		REQUIRE_NOTHROW( parallel_for(pool, 100, 1, counter) );
+		CHECK_NOTHROW( parallel_for(pool, 100, 1, counter) );
 		CHECK( total.load() == 100 );
 	}
 }

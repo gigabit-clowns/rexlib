@@ -24,7 +24,7 @@ TEST_CASE(
 {
 	joint_layout layout;
 	const auto extents = layout.get_extents();
-	REQUIRE( extents.empty() );
+	CHECK( extents.empty() );
 }
 
 TEST_CASE(
@@ -34,7 +34,7 @@ TEST_CASE(
 )
 {
 	joint_layout layout;
-	REQUIRE( layout.get_number_of_operands() == 0 );
+	CHECK( layout.get_number_of_operands() == 0 );
 }
 
 TEST_CASE(
@@ -43,7 +43,7 @@ TEST_CASE(
 )
 {
 	joint_layout layout;
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.get_strides(0),
 		std::out_of_range
 	);
@@ -55,7 +55,7 @@ TEST_CASE(
 )
 {
 	joint_layout layout;
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.get_offset(0),
 		std::out_of_range
 	);
@@ -73,7 +73,7 @@ TEST_CASE(
 	joint_layout layout(std::move(implementation));
 
 	const auto result = layout.get_extents();
-	REQUIRE(
+	CHECK(
 		std::equal(
 			extents.cbegin(),
 			extents.cend(),
@@ -90,7 +90,7 @@ TEST_CASE(
 )
 {
 	joint_layout layout;
-	REQUIRE( layout.compute_element_count() == 0 );
+	CHECK( layout.compute_element_count() == 0 );
 }
 
 TEST_CASE(
@@ -105,7 +105,7 @@ TEST_CASE(
 		std::make_unique<joint_layout_implementation>(extents);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE( layout.compute_element_count() == 20*4*16*2 );
+	CHECK( layout.compute_element_count() == 20*4*16*2 );
 }
 
 TEST_CASE(
@@ -122,7 +122,7 @@ TEST_CASE(
 		std::make_unique<joint_layout_implementation>(extents);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE( layout.compute_element_count() == 1 );
+	CHECK( layout.compute_element_count() == 1 );
 }
 
 TEST_CASE(
@@ -136,7 +136,7 @@ TEST_CASE(
 		std::make_unique<joint_layout_implementation>(extents);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE( layout.compute_element_count() == 0 );
+	CHECK( layout.compute_element_count() == 0 );
 }
 
 TEST_CASE(
@@ -155,7 +155,7 @@ TEST_CASE(
 	implementation->add_operand(strides, 0UL);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE( layout.get_number_of_operands() == 2 );
+	CHECK( layout.get_number_of_operands() == 2 );
 }
 
 TEST_CASE(
@@ -174,7 +174,7 @@ TEST_CASE(
 	joint_layout layout(std::move(implementation));
 
 	const auto result = layout.get_strides(0);
-	REQUIRE(
+	CHECK(
 		std::equal(
 			strides.cbegin(),
 			strides.cend(),
@@ -199,7 +199,7 @@ TEST_CASE(
 	implementation->add_operand(strides, 1234UL);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE( layout.get_offset(0) == 1234UL );
+	CHECK( layout.get_offset(0) == 1234UL );
 }
 
 TEST_CASE(
@@ -216,7 +216,7 @@ TEST_CASE(
 	implementation->add_operand(strides, 0UL);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.get_strides(1),
 		std::out_of_range
 	);
@@ -236,7 +236,7 @@ TEST_CASE(
 	implementation->add_operand(strides, 1234UL);
 	joint_layout layout(std::move(implementation));
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		layout.get_offset(1),
 		std::out_of_range
 	);
@@ -387,7 +387,7 @@ TEST_CASE(
 					expected = extents[0] - k - 1;
 				}
 
-				REQUIRE( layout.next(ite, 1) == expected );
+				CHECK( layout.next(ite, 1) == expected );
 			}
 		}
 	}
@@ -463,7 +463,7 @@ TEST_CASE(
 				expected = 15;
 			}
 
-			REQUIRE( layout.next(ite, 7) == expected );
+			CHECK( layout.next(ite, 7) == expected );
 		}
 	}
 
@@ -532,7 +532,7 @@ TEST_CASE(
 			expected = 15;
 		}
 
-		REQUIRE( layout.next(ite, 7, 1) == expected );
+		CHECK( layout.next(ite, 7, 1) == expected );
 	}
 
 	CHECK( indices[0] == first_index );
@@ -575,8 +575,8 @@ TEST_CASE(
 	indices[2] = last_index; // Should not be modified.
 
 	REQUIRE( indices[1] == 0 );
-	REQUIRE( offsets[0] == 2048);
-	REQUIRE( offsets[1] == 1024);
+	REQUIRE( offsets[0] == 2048 );
+	REQUIRE( offsets[1] == 1024 );
 
 	REQUIRE( layout.next(ite, 8, 1, 2) == 7 );
 
@@ -584,9 +584,9 @@ TEST_CASE(
 	REQUIRE( indices[1] == 8 );
 	REQUIRE( indices[2] == last_index );
 	REQUIRE( 2048 + 8*strides1[1] == offsets[0] );
-	REQUIRE( 1024 + 8*strides2[1] == offsets[1] );
+	CHECK( 1024 + 8*strides2[1] == offsets[1] );
 
-	REQUIRE( layout.next(ite, 7, 1, 2) == 0 );
+	CHECK( layout.next(ite, 7, 1, 2) == 0 );
 }
 
 TEST_CASE(
@@ -609,8 +609,8 @@ TEST_CASE(
 	joint_layout layout(std::move(implementation));
 	joint_cursor ite;
 
-	REQUIRE( layout.iter(ite, 2, 2) == 1 );
-	REQUIRE( layout.next(ite, 1, 2, 2) == 0 );
+	CHECK( layout.iter(ite, 2, 2) == 1 );
+	CHECK( layout.next(ite, 1, 2, 2) == 0 );
 }
 
 TEST_CASE(
@@ -642,7 +642,7 @@ TEST_CASE(
 
 		const auto offsets = ite.get_offsets();
 		const auto indices = ite.get_indices();
-		REQUIRE(
+		CHECK(
 			std::equal(
 				expected_offsets.begin(),
 				expected_offsets.end(),
@@ -650,7 +650,7 @@ TEST_CASE(
 				offsets.end()
 			)
 		);
-		REQUIRE(
+		CHECK(
 			std::equal(
 				expected_indices.begin(),
 				expected_indices.end(),
@@ -678,7 +678,7 @@ TEST_CASE(
 	joint_layout layout(std::move(implementation));
 
 	joint_cursor ite;
-	REQUIRE( layout.iter(ite, 3) == 1 );
+	CHECK( layout.iter(ite, 3) == 1 );
 }
 
 TEST_CASE(
@@ -697,8 +697,8 @@ TEST_CASE(
 	joint_layout layout(std::move(implementation));
 
 	joint_cursor ite;
-	REQUIRE( layout.iter(ite, 3) == 1 );
-	REQUIRE( layout.next(ite, 1, 3) == 0 );
+	CHECK( layout.iter(ite, 3) == 1 );
+	CHECK( layout.next(ite, 1, 3) == 0 );
 }
 
 

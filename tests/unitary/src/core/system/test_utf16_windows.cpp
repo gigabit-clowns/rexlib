@@ -21,7 +21,7 @@ TEST_CASE(
 	"[utf16_windows]"
 )
 {
-	REQUIRE_THROWS_AS( utf8_to_utf16("\xff"), std::invalid_argument );
+	CHECK_THROWS_AS( utf8_to_utf16("\xff"), std::invalid_argument );
 }
 
 TEST_CASE( "utf16_to_utf8 should encode UTF-8", "[utf16_windows]" )

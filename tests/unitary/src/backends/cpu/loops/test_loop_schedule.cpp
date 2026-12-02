@@ -47,7 +47,7 @@ TEST_CASE(
 	bool called = false;
 	schedule.run(0, [&called] (std::size_t, std::size_t) { called = true; });
 
-	CHECK( !called );
+	CHECK_FALSE( called );
 }
 
 TEST_CASE(

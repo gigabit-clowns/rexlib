@@ -19,7 +19,7 @@ TEST_CASE(
 
 	const half_float::half result = float16_to_half(half_to_float16(original));
 
-	REQUIRE( static_cast<float>(result) == static_cast<float>(original) );
+	CHECK( static_cast<float>(result) == static_cast<float>(original) );
 }
 
 TEST_CASE(
@@ -32,7 +32,7 @@ TEST_CASE(
 
 	const float16_t widened = half_to_float16(original);
 
-	REQUIRE( float16_to_float(widened) == static_cast<float>(original) );
+	CHECK( float16_to_float(widened) == static_cast<float>(original) );
 }
 
 TEST_CASE(
@@ -44,7 +44,7 @@ TEST_CASE(
 	// exercise rounding rather than an exact copy.
 	const float value = GENERATE(0.1f, 3.14159f, -1.7f);
 
-	REQUIRE(
+	CHECK(
 		float16_to_float(float_to_float16(value)) ==
 		static_cast<float>(half_float::half(value))
 	);
@@ -57,5 +57,5 @@ TEST_CASE(
 {
 	const float value = GENERATE(0.0f, 0.5f, -0.25f, 3.75f, 1024.0f);
 
-	REQUIRE( float16_to_float(float_to_float16(value)) == value );
+	CHECK( float16_to_float(float_to_float16(value)) == value );
 }

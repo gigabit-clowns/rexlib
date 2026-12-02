@@ -149,7 +149,7 @@ TEST_CASE(
 	thread_pool threads(3);
 	auto &pool = GENERATE(0, 1) == 0 ? *get_serial_pool() : threads;
 
-	SECTION("along the rows")
+	SECTION( "along the rows" )
 	{
 		const auto result = run<roll_builder>(
 			ops::fftshift_operation(ops::axis_list{ 1 }),
@@ -162,7 +162,7 @@ TEST_CASE(
 		CHECK( result == std::vector<float>{ 3, 1, 2, 6, 4, 5 } );
 	}
 
-	SECTION("along the columns")
+	SECTION( "along the columns" )
 	{
 		const auto result = run<roll_builder>(
 			ops::fftshift_operation(ops::axis_list{ 0 }),
@@ -175,7 +175,7 @@ TEST_CASE(
 		CHECK( result == std::vector<float>{ 4, 5, 6, 1, 2, 3 } );
 	}
 
-	SECTION("along both axes")
+	SECTION( "along both axes" )
 	{
 		const auto result = run<roll_builder>(
 			ops::fftshift_operation(ops::axis_list{ 0, 1 }),

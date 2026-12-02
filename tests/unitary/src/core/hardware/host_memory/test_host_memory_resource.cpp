@@ -16,7 +16,7 @@ TEST_CASE(
 {
 	auto &a = host_memory_resource::get();
 	auto &b = host_memory_resource::get();
-	REQUIRE( &a == &b );
+	CHECK( &a == &b );
 }
 
 TEST_CASE(
@@ -25,7 +25,7 @@ TEST_CASE(
 )
 {
 	const auto& resource = host_memory_resource::get();
-	REQUIRE( resource.get_kind() == memory_resource_kind::host );
+	CHECK( resource.get_kind() == memory_resource_kind::host );
 }
 
 TEST_CASE(
@@ -37,5 +37,5 @@ TEST_CASE(
 	const auto allocator = resource.create_allocator();
 
 	REQUIRE( allocator );
-	REQUIRE( allocator == host_memory_allocator::create() );
+	CHECK( allocator == host_memory_allocator::create() );
 }
