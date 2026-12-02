@@ -41,10 +41,10 @@ commits both files.
 | Source distribution | `uv build --sdist`, kept for the wheel jobs to build from |
 | Linux x86_64 and aarch64, macOS arm64, Windows x86_64 and arm64, wheels | cibuildwheel builds the `rexlib` wheels from the source distribution, as `pyproject.toml` sets it up: one per CPython before 3.12, one abi3 wheel for 3.12 and every later CPython, which abi3audit checks, and one per free-threaded CPython. Each is tested on every interpreter it serves: imported, then run through the Python suite but for the tests of the dummy plugins, which no wheel carries; the free-threaded 3.15 one, for which numpy publishes no wheel, by its import alone. The compiler cache carries the library from one interpreter's build to the next; on Linux, where the wheels are built in a container, the container runs the runner's ccache from `/host`. Each job then builds the install test's sample plugin as a wheel against the abi3 wheel, with Python 3.15 and without build isolation, and checks that the default catalog loads it |
 | Linux x86_64 and aarch64, CUDA 12 and 13, wheel | cibuildwheel builds the CUDA plugin's wheel of each CUDA major, as `plugins/cuda/cuda12/` and `cuda13/` set it up, against the rexlib wheels of the run, and checks that the default catalog loads the plugin, which needs no GPU |
-| ABI report, on pushes to `main` only | Report only: abidiff compares the exported symbols of librexlib in the Linux x86_64 abi3 wheel with those of the latest release's, in the job summary. It skips itself until a release carries that wheel, never fails, and the gate does not wait for it. The wheels carry no debug information, so a change of a class's layout goes unseen |
+| ABI report | Report only: the symbols librexlib exports of its own, in the install of Linux x86_64, against those of the last release, which it builds as the install job builds the library, in the job summary. A removed symbol breaks what was built against the release, unless it is weak, as every such binary has a copy of its own. A change does not fail it: before 1.0 a minor version may break the ABI, and the report tells which kind of release the next one has to be. The gate does not wait for it. Without debug information a change of a type's layout goes unseen; with it, libabigail needs more memory than a runner has, as the debug librexlib is over 1 GB. Until a release is tagged it says that it has nothing to compare with. The release workflow, whose tree is the one tagged, skips it |
 | Documentation | The `docs` preset; a Doxygen warning fails it |
 | Lint | `gh actions-lock --verify`, which fails when the lockfile misses an action or a locked commit no longer verifies; then the `lint` preset, with the `lint` group installed: clang-tidy on the library's sources as they compile, every file git tracks against `.editorconfig`, and the Python files against ruff. The dependencies are installed, as in the jobs with warnings as errors |
-| All checks | Fails unless every other job succeeded |
+| All checks | Fails unless every other job but the ABI report succeeded |
 
 A toolchain that the supported runner images carry in more than one version is
 built with the default of the oldest image and with that of the newest: gcc and
@@ -69,10 +69,11 @@ coverage job's gcovr leaves it out.
 The jobs that build the dependencies from their sources check the submodules
 out with the repository (`submodules: true`), each at the depth of one
 commit: the library's sanitizer jobs, Documentation, and the source
-distribution, which carries them. The CUDA plugin's sanitizer jobs and wheels
-check out the plugin's alone, `plugins/cuda/third_party`, so that a host the
-library's dependencies come from cannot fail them. The jobs against installed
-dependencies leave them out.
+distribution, which carries them. The ABI report checks out those of the
+release it builds, `third_party` at the same depth. The CUDA plugin's sanitizer
+jobs and wheels check out the plugin's alone, `plugins/cuda/third_party`, so
+that a host the library's dependencies come from cannot fail them. The jobs
+against installed dependencies leave them out.
 
 The coverage and valgrind job builds the `coverage` preset. It runs the suites
 under valgrind with `ctest --test-dir build/coverage -T MemCheck`: the preset
@@ -268,8 +269,9 @@ A release is a tag `v<version>` on `main`, where `<version>` is what
 bumped in a pull request, and once it is merged whoever releases pushes the
 tag.
 
-The tag starts `.github/workflows/release.yml`. It calls `ci.yml` whole, so a
-release is built and tested by the jobs every pull request runs, and then:
+The tag starts `.github/workflows/release.yml`. It calls `ci.yml` whole but
+for the ABI report, so a release is built and tested by the jobs every pull
+request runs, and then:
 
 - checks the tag against `VERSION`, `VERSION` against `plugins/cuda/VERSION`,
   and every wheel and the source distribution against that version, and stops
@@ -279,8 +281,8 @@ release is built and tested by the jobs every pull request runs, and then:
   `pypi`, with no token stored, skipping a file PyPI already holds, so that
   a release whose upload failed partway runs again;
 - creates the GitHub release, with notes GitHub generates from the pull
-  requests merged since the last release and the distributions attached, which
-  the ABI report compares against;
+  requests merged since the last release and the distributions attached; the
+  ABI report compares with the newest tag in a tree's history;
 - once the distributions are on PyPI, deploys the documentation CI built to
   GitHub Pages, from the environment `github-pages`.
 

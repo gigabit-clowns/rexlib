@@ -1025,59 +1025,129 @@ jobs:
           name: cuda${{ matrix.cuda }}-wheel-linux-${{ matrix.arch }}
           path: wheelhouse/*.whl
 
-  # Report only: the exported symbols of librexlib against those of the latest
-  # release, compared by abidiff in the abi3 wheels of Linux x86_64, on pushes
-  # to main. It skips itself until a release carries that wheel, and never
-  # fails.
+  # Report only: the symbols librexlib exports of its own, in the install of
+  # Linux x86_64, against those of the last release, built as the install job
+  # builds the library, in the job summary. A removed symbol breaks what was
+  # built against the release, unless it is weak, as every such binary has a
+  # copy of its own. A change does not fail the job: before 1.0 a minor
+  # version may break the ABI, and the report tells which kind of release the
+  # next one has to be. The gate does not wait for it. Without debug
+  # information a change of a type's layout goes unseen; with it, libabigail
+  # needs more memory than a runner has. Until a release is tagged it has
+  # nothing to compare with, and says so. A release, whose tree is the one
+  # tagged, skips it.
   abi-report:
-    name: ABI report
-    needs: wheels
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    timeout-minutes: 15
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }}
+    needs: install
+    if: github.workflow == 'CI'
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - name: ABI report
+            os: ubuntu-22.04
+            install-artifact: install-linux-x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: clang
+      CXX: clang++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
-      - name: Fetch the wheels
+      - name: Check out the repository, with its history and tags
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check out the last release beside the tree
+        id: release
+        run: |
+          if ! tag=$(git describe --tags --abbrev=0 --match 'v*'); then
+            echo "## No release to compare the exported symbols with" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git worktree add "$RUNNER_TEMP/release" "$tag"
+          git -C "$RUNNER_TEMP/release" submodule update --init --depth 1 \
+            -- third_party
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Set up the compiler cache
+        if: steps.release.outputs.tag
+        uses: hendrikmuhs/ccache-action@v1.2.25
+        with:
+          key: ${{ matrix.os }}-${{ env.CXX }}-${{ github.job }}
+          save: ${{ env.SAVE_CACHES }}
+          evict-old-files: job
+          install: binary
+
+      - name: Build the last release
+        if: steps.release.outputs.tag
+        run: |
+          cmake -S "$RUNNER_TEMP/release" --preset release \
+            -DBUILD_TESTING=OFF -DREXLIB_CHECK_HEADERS=OFF
+          cmake --build "$RUNNER_TEMP/release/build/release"
+
+      - name: Fetch the installed library
+        if: steps.release.outputs.tag
         uses: actions/download-artifact@v8.0.2
         with:
-          name: wheels-linux-x86_64
-          path: current
+          name: ${{ matrix.install-artifact }}
+          path: ${{ runner.temp }}
 
-      - name: Fetch the latest release's wheel
-        id: baseline
+      - name: Unpack the installed library
+        if: steps.release.outputs.tag
+        run: tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/rexlib.tar.gz"
+
+      # rexlib's own symbols are those in the namespace rexlib, with their
+      # vtables, type information, thunks and guard variables, and the C
+      # functions named rexlib_; the rest are instantiations of the standard
+      # library's templates.
+      - name: Compare
+        if: steps.release.outputs.tag
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
-          if tag="$(gh release view --json tagName --jq .tagName)" &&
-            gh release download "$tag" --dir baseline \
-              --pattern 'rexlib-*-abi3-manylinux*_x86_64.whl'; then
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          export LC_ALL=C
+          exported() {
+            nm -D --defined-only "$1" | awk '
+              $3 ~ /^(_Z(T[VITS]|Th[n0-9]+_|Tv[n0-9]+_[n0-9]+_|GV)?Z?N[rVKRO]*6rexlib|rexlib)/ {
+                print $3, ($2 ~ /^[VWvw]$/ ? "weak" : "strong")
+              }' | sort
+          }
+          exported "$RUNNER_TEMP/release/build/release/src/librexlib.so" \
+            > release.txt
+          exported "$(ls "$RUNNER_TEMP"/rexlib/lib*/librexlib.so)" > tree.txt
+          awk 'NR == FNR { tree[$1]; next } !($1 in tree)' \
+            tree.txt release.txt > removed.txt
+          awk '$2 == "strong" { print $1 }' removed.txt > removed-strong.txt
+          awk '$2 == "weak" { print $1 }' removed.txt > removed-weak.txt
+          awk 'NR == FNR { release[$1]; next } !($1 in release) { print $1 }' \
+            release.txt tree.txt > added.txt
+          if [ -s removed-strong.txt ]; then
+            verdict="The exported symbols changed, and what was built against $RELEASE_TAG breaks."
+          elif [ -s removed-weak.txt ] || [ -s added.txt ]; then
+            verdict="The exported symbols changed, and what was built against $RELEASE_TAG still works."
           else
-            echo "::notice::No release carries the wheel to compare with"
+            verdict="The exported symbols are those of $RELEASE_TAG."
           fi
-
-      - name: Install libabigail
-        if: steps.baseline.outputs.tag
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes abigail-tools
-
-      - name: Compare the exported symbols
-        if: steps.baseline.outputs.tag
-        env:
-          TAG: ${{ steps.baseline.outputs.tag }}
-        run: |
-          for wheel in baseline current; do
-            unzip -q -o -j "$wheel"/rexlib-*-abi3-*.whl \
-              'rexlib/lib*/librexlib.so*' -d "$wheel/lib"
-          done
+          section() {
+            if [ -s "$2" ]; then
+              echo
+              echo "### $1"
+              echo
+              echo '```'
+              c++filt < "$2"
+              echo '```'
+            fi
+          }
           {
-            echo "## librexlib against $TAG"
-            echo '```'
-            abidiff baseline/lib/librexlib.so* current/lib/librexlib.so* \
-              || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "## $verdict"
+            section Removed removed-strong.txt
+            section 'Removed, weak' removed-weak.txt
+            section Added added.txt
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   documentation:
     name: Documentation
