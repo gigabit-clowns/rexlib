@@ -141,6 +141,34 @@ strided_layout strided_layout::squeeze() const
 
 REXLIB_NODISCARD
 strided_layout
+strided_layout::squeeze(span<const std::ptrdiff_t> axes) const
+{
+	return strided_layout(get_implementation().squeeze(axes));
+}
+
+REXLIB_NODISCARD
+strided_layout strided_layout::expand_dims(std::ptrdiff_t axis) const
+{
+	return strided_layout(get_implementation().expand_dims(axis));
+}
+
+bool strided_layout::try_reshape(
+	span<const std::size_t> extents,
+	strided_layout &result
+) const
+{
+	strided_layout_implementation implementation;
+	if (!get_implementation().try_reshape(extents, implementation))
+	{
+		return false;
+	}
+
+	result = strided_layout(std::move(implementation));
+	return true;
+}
+
+REXLIB_NODISCARD
+strided_layout
 strided_layout::broadcast_to(span<const std::size_t> extents) const
 {
 	if (extents_equal(extents))
