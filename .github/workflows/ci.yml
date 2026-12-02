@@ -1025,59 +1025,110 @@ jobs:
           name: cuda${{ matrix.cuda }}-wheel-linux-${{ matrix.arch }}
           path: wheelhouse/*.whl
 
-  # Report only: the exported symbols of librexlib against those of the latest
-  # release, compared by abidiff in the abi3 wheels of Linux x86_64, on pushes
-  # to main. It skips itself until a release carries that wheel, and never
-  # fails.
+  # Report only: the last release is built beside the tree, both with their
+  # debug information, and libabigail says what changed in the ABI of
+  # librexlib between the two, as the public headers declare it, in the job
+  # summary. A change does not fail it: before 1.0 a minor version may break
+  # the ABI, and the report tells which kind of release the next one has to
+  # be. It fails only when it could not compare, and the gate does not wait
+  # for it. Until a release is tagged it has nothing to compare with, and says
+  # so. A release, whose tree is the one tagged, skips it.
   abi-report:
-    name: ABI report
-    needs: wheels
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    timeout-minutes: 15
-    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }}
+    if: github.workflow == 'CI'
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - name: ABI report
+            os: ubuntu-26.04
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: gcc
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
-      - name: Fetch the wheels
-        uses: actions/download-artifact@v8.0.2
+      - name: Check out the repository, with its history and tags
+        uses: actions/checkout@v7.0.1
         with:
-          name: wheels-linux-x86_64
-          path: current
+          persist-credentials: false
+          fetch-depth: 0
 
-      - name: Fetch the latest release's wheel
-        id: baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Check out the last release beside the tree
+        id: release
         run: |
-          if tag="$(gh release view --json tagName --jq .tagName)" &&
-            gh release download "$tag" --dir baseline \
-              --pattern 'rexlib-*-abi3-manylinux*_x86_64.whl'; then
-            echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No release carries the wheel to compare with"
+          if ! tag=$(git describe --tags --abbrev=0 --match 'v*'); then
+            echo "## No release to compare the ABI with" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          git worktree add "$RUNNER_TEMP/release" "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the library's submodules of both
+        if: steps.release.outputs.tag
+        run: |
+          for tree in . "$RUNNER_TEMP/release"; do
+            git -C "$tree" submodule update --init --depth 1 -- third_party
+          done
 
       - name: Install libabigail
-        if: steps.baseline.outputs.tag
+        if: steps.release.outputs.tag
         run: |
           sudo apt-get update
           sudo apt-get install --yes abigail-tools
 
-      - name: Compare the exported symbols
-        if: steps.baseline.outputs.tag
-        env:
-          TAG: ${{ steps.baseline.outputs.tag }}
+      - name: Set up the compiler cache
+        if: steps.release.outputs.tag
+        uses: hendrikmuhs/ccache-action@v1.2.25
+        with:
+          key: ${{ matrix.os }}-${{ env.CXX }}-${{ github.job }}
+          save: ${{ env.SAVE_CACHES }}
+          evict-old-files: job
+          install: binary
+
+      - name: Build both
+        if: steps.release.outputs.tag
         run: |
-          for wheel in baseline current; do
-            unzip -q -o -j "$wheel"/rexlib-*-abi3-*.whl \
-              'rexlib/lib*/librexlib.so*' -d "$wheel/lib"
+          for tree in . "$RUNNER_TEMP/release"; do
+            cmake -S "$tree" --preset debug \
+              -DREXLIB_BUILD_TESTING=OFF -DREXLIB_CHECK_HEADERS=OFF
+            cmake --build "$tree/build/debug"
           done
+
+      # The first two bits of what abidiff returns say that it could not
+      # compare, and those do fail the job. The next two say whether the ABI
+      # changed, and whether it did so in a way that breaks what was built
+      # against the release.
+      - name: Compare
+        if: steps.release.outputs.tag
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          status=0
+          abidiff \
+            --headers-dir1 "$RUNNER_TEMP/release/include" \
+            --headers-dir2 include \
+            "$RUNNER_TEMP/release/build/debug/src/librexlib.so" \
+            build/debug/src/librexlib.so > abi.txt || status=$?
+          if [ $((status & 3)) -ne 0 ]; then
+            verdict="The ABI could not be compared with that of $RELEASE_TAG."
+          elif [ $((status & 8)) -ne 0 ]; then
+            verdict="The ABI changed, and what was built against $RELEASE_TAG breaks."
+          elif [ $((status & 4)) -ne 0 ]; then
+            verdict="The ABI changed, and what was built against $RELEASE_TAG still works."
+          else
+            verdict="The ABI is that of $RELEASE_TAG."
+          fi
           {
-            echo "## librexlib against $TAG"
+            echo "## $verdict"
+            echo
             echo '```'
-            abidiff baseline/lib/librexlib.so* current/lib/librexlib.so* \
-              || true
+            cat abi.txt
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $((status & 3))
 
   documentation:
     name: Documentation
