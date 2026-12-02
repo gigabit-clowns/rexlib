@@ -15,6 +15,7 @@ tests and build files.
 | `tests/headers/` | The check that compiles each public header on its own, under every C++ standard the compiler has |
 | `tests/install/` | The test that installs rexlib and builds `plugin/` and `consumer/`, projects of their own, against the install |
 | `tests/python/` | The binding's pytest suites, mirroring its module structure, with two dummy plugins in `assets/` |
+| `examples/` | Programs that use rexlib for a whole task, one directory each: `python/<name>/` for a Python one, `cpp/<name>/` for a C++ one, indexed in `examples/README.md` |
 | `benchmarks/` | Catch2 benchmarks, mirroring the layout of `src/`, which reuse the fixtures of `tests/unitary/` |
 | `python/src/` | The nanobind binding, compiled into the `rexlib._binding` extension |
 | `python/rexlib/` | The Python package: everything the binding cannot express |
@@ -27,7 +28,7 @@ tests and build files.
 | `docs/templates/source/` | Templates of a header, an inline file and a source |
 | `docs/agents/` | The docs that `AGENTS.md` indexes |
 | `VERSION` | The version of the library, the binding and every distribution of a release; `plugins/cuda/VERSION` holds the plugin's, the same before 1.0 |
-| `pyproject.toml`, `uv.lock` | The `rexlib` wheel, the dependency groups of development, and the lock that pins them |
+| `pyproject.toml`, `uv.lock` | The `rexlib` wheel, the dependency groups of development and of the examples, and the lock that pins them |
 | `third_party/` | The sources of the library's and the binding's dependencies: git submodules at release tags, Boost one per library under `boost/libs/`, and a copy of half; see [dependencies](dependencies.md) |
 | `.github/workflows/` | `ci.yml`, which every pull request runs, and `release.yml`; see [ci](ci.md) |
 
