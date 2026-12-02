@@ -227,7 +227,7 @@ protected:
 			)
 				.LR_RETURN(program)
 		);
-		REQUIRE(programs->register_builder(std::move(builder)));
+		REQUIRE( programs->register_builder(std::move(builder)) );
 	}
 
 	// Make @ref program report the given scratch requirements

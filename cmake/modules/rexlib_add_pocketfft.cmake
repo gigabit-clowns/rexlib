@@ -23,6 +23,6 @@ function(rexlib_add_pocketfft)
 	target_include_directories(
 		pocketfft
 		SYSTEM INTERFACE
-			"${arg_SOURCE_DIR}"
+			"${pocketfft_SOURCE_DIR}"
 	)
 endfunction()

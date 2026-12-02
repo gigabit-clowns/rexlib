@@ -28,7 +28,7 @@ TEST_CASE(
 
 	joint_cursor iterator(n_dim, offsets);
 
-	SECTION("const")
+	SECTION( "const" )
 	{
 		const auto indices =
 			static_cast<const joint_cursor&>(iterator).get_indices();
@@ -36,7 +36,7 @@ TEST_CASE(
 		REQUIRE( indices.size() == n_dim );
 		for (std::size_t i = 0; i < indices.size(); ++i)
 		{
-			CHECK(indices[i] == 0);
+			CHECK( indices[i] == 0 );
 		}
 
 		const auto offsets2 =
@@ -45,17 +45,17 @@ TEST_CASE(
 		REQUIRE( offsets2.size() == offsets.size() );
 		for (std::size_t i = 0; i < offsets2.size(); ++i)
 		{
-			CHECK(offsets2[i] == offsets[i]);
+			CHECK( offsets2[i] == offsets[i] );
 		}
 	}
-	SECTION("non-const")
+	SECTION( "non-const" )
 	{
 		const auto indices = iterator.get_indices();
 
 		REQUIRE( indices.size() == n_dim );
 		for (std::size_t i = 0; i < indices.size(); ++i)
 		{
-			CHECK(indices[i] == 0);
+			CHECK( indices[i] == 0 );
 		}
 
 		const auto offsets2 = iterator.get_offsets();
@@ -63,7 +63,7 @@ TEST_CASE(
 		REQUIRE( offsets2.size() == offsets.size() );
 		for (std::size_t i = 0; i < offsets2.size(); ++i)
 		{
-			CHECK(offsets2[i] == offsets[i]);
+			CHECK( offsets2[i] == offsets[i] );
 		}
 	}
 }
@@ -80,7 +80,7 @@ TEST_CASE( "array iterator should not reallocate data", "[joint_cursor]" )
 
 	for (std::size_t i = 0; i < 16; ++i)
 	{
-		CHECK( offsets_ptr == iterator.get_offsets().data());
-		CHECK( indices_ptr == iterator.get_indices().data());
+		CHECK( offsets_ptr == iterator.get_offsets().data() );
+		CHECK( indices_ptr == iterator.get_indices().data() );
 	}
 }

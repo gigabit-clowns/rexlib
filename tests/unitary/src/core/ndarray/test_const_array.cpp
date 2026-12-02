@@ -59,13 +59,13 @@ TEST_CASE(
 	const array_descriptor descriptor(layout, data_type);
 
 	const_array view;
-	SECTION("from implementation")
+	SECTION( "from implementation" )
 	{
 		view = const_array(
 			std::make_shared<array_implementation>(storage, descriptor)
 		);
 	}
-	SECTION("implicitly from another array")
+	SECTION( "implicitly from another array" )
 	{
 		view = array(storage, descriptor).share_const();
 	}

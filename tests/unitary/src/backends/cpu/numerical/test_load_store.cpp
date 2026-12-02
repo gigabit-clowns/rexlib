@@ -20,7 +20,7 @@ using namespace rexlib::cpu;
 TEST_CASE( "load returns a non-float16 element unchanged", "[load_store]" )
 {
 	const double value = GENERATE(0.0, 2.5, -7.0);
-	REQUIRE( load(&value) == value );
+	CHECK( load(&value) == value );
 }
 
 TEST_CASE( "load widens a float16_t element to float", "[load_store]" )
@@ -29,7 +29,7 @@ TEST_CASE( "load widens a float16_t element to float", "[load_store]" )
 	const float16_t element(value);
 
 	STATIC_REQUIRE( std::is_same<decltype(load(&element)), float>::value );
-	REQUIRE( load(&element) == value );
+	CHECK( load(&element) == value );
 }
 
 TEST_CASE(
@@ -41,8 +41,8 @@ TEST_CASE(
 
 	const std::complex<float> result = load(&element);
 
-	REQUIRE( result.real() == 1.5f );
-	REQUIRE( result.imag() == -2.25f );
+	CHECK( result.real() == 1.5f );
+	CHECK( result.imag() == -2.25f );
 }
 
 
@@ -53,7 +53,7 @@ TEST_CASE( "store writes a non-float16 element unchanged", "[load_store]" )
 
 	store(&element, value);
 
-	REQUIRE( element == value );
+	CHECK( element == value );
 }
 
 TEST_CASE( "store rounds a float into a float16_t element", "[load_store]" )
@@ -63,7 +63,7 @@ TEST_CASE( "store rounds a float into a float16_t element", "[load_store]" )
 
 	store(&element, value);
 
-	REQUIRE( static_cast<float>(element) == value );
+	CHECK( static_cast<float>(element) == value );
 }
 
 TEST_CASE(
@@ -75,8 +75,8 @@ TEST_CASE(
 
 	store(&element, std::complex<float>(1.5f, -2.25f));
 
-	REQUIRE( static_cast<float>(element.real()) == 1.5f );
-	REQUIRE( static_cast<float>(element.imag()) == -2.25f );
+	CHECK( static_cast<float>(element.real()) == 1.5f );
+	CHECK( static_cast<float>(element.imag()) == -2.25f );
 }
 
 
@@ -90,7 +90,7 @@ TEST_CASE( "cast converts between scalar types", "[load_store]" )
 	int truncated = 0;
 	const double other = 3.9;
 	cast(&truncated, &other);
-	REQUIRE( truncated == 3 );
+	CHECK( truncated == 3 );
 }
 
 TEST_CASE( "cast rounds into a float16_t destination", "[load_store]" )
@@ -101,7 +101,7 @@ TEST_CASE( "cast rounds into a float16_t destination", "[load_store]" )
 
 	cast(&destination, &source);
 
-	REQUIRE( static_cast<float>(destination) == value );
+	CHECK( static_cast<float>(destination) == value );
 }
 
 TEST_CASE( "cast widens from a float16_t source", "[load_store]" )
@@ -111,7 +111,7 @@ TEST_CASE( "cast widens from a float16_t source", "[load_store]" )
 
 	cast(&destination, &source);
 
-	REQUIRE( destination == 2.5 );
+	CHECK( destination == 2.5 );
 }
 
 TEST_CASE(
@@ -124,7 +124,7 @@ TEST_CASE(
 
 	cast(&destination, &source);
 
-	REQUIRE( static_cast<float>(destination) == 6.25f );
+	CHECK( static_cast<float>(destination) == 6.25f );
 }
 
 TEST_CASE( "cast converts a scalar into a complex destination", "[load_store]" )
@@ -134,8 +134,8 @@ TEST_CASE( "cast converts a scalar into a complex destination", "[load_store]" )
 
 	cast(&destination, &source);
 
-	REQUIRE( destination.real() == 4.0f );
-	REQUIRE( destination.imag() == 0.0f );
+	CHECK( destination.real() == 4.0f );
+	CHECK( destination.imag() == 0.0f );
 }
 
 TEST_CASE(
@@ -148,8 +148,8 @@ TEST_CASE(
 
 	cast(&destination, &source);
 
-	REQUIRE( static_cast<float>(destination.real()) == 1.5f );
-	REQUIRE( static_cast<float>(destination.imag()) == 0.0f );
+	CHECK( static_cast<float>(destination.real()) == 1.5f );
+	CHECK( static_cast<float>(destination.imag()) == 0.0f );
 }
 
 TEST_CASE( "cast converts between complex types", "[load_store]" )
@@ -159,8 +159,8 @@ TEST_CASE( "cast converts between complex types", "[load_store]" )
 
 	cast(&destination, &source);
 
-	REQUIRE( destination.real() == 1.5 );
-	REQUIRE( destination.imag() == -2.25 );
+	CHECK( destination.real() == 1.5 );
+	CHECK( destination.imag() == -2.25 );
 }
 
 TEST_CASE(
@@ -173,8 +173,8 @@ TEST_CASE(
 
 	cast(&destination, &source);
 
-	REQUIRE( destination.real() == 3.5f );
-	REQUIRE( destination.imag() == 0.5f );
+	CHECK( destination.real() == 3.5f );
+	CHECK( destination.imag() == 0.5f );
 }
 
 TEST_CASE(
@@ -187,8 +187,8 @@ TEST_CASE(
 
 	cast(&destination, &source);
 
-	REQUIRE( static_cast<float>(destination.real()) == 2.5f );
-	REQUIRE( static_cast<float>(destination.imag()) == -4.75f );
+	CHECK( static_cast<float>(destination.real()) == 2.5f );
+	CHECK( static_cast<float>(destination.imag()) == -4.75f );
 }
 
 TEST_CASE(
@@ -201,6 +201,6 @@ TEST_CASE(
 
 	cast(&destination, &source);
 
-	REQUIRE( static_cast<float>(destination.real()) == 1.25f );
-	REQUIRE( static_cast<float>(destination.imag()) == -8.0f );
+	CHECK( static_cast<float>(destination.real()) == 1.25f );
+	CHECK( static_cast<float>(destination.imag()) == -8.0f );
 }

@@ -124,7 +124,7 @@ TEST_CASE(
 {
 	const auto plan = make_keyed_plan();
 
-	SECTION("a linear index is one operand")
+	SECTION( "a linear index is one operand" )
 	{
 		const core_reduction_layout_plan layouts(
 			plan,
@@ -136,7 +136,7 @@ TEST_CASE(
 		CHECK( layouts.get_reduced_layout().get_number_of_operands() == 2 );
 	}
 
-	SECTION("a multidimensional index is one operand per core axis")
+	SECTION( "a multidimensional index is one operand per core axis" )
 	{
 		const core_reduction_layout_plan layouts(
 			plan,

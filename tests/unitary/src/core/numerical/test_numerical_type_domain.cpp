@@ -19,7 +19,7 @@ TEST_CASE(
 
 	CHECK( domain.empty() );
 	CHECK( domain.get_mask() == 0 );
-	CHECK( !domain.contains(numerical_type::float32) );
+	CHECK_FALSE( domain.contains(numerical_type::float32) );
 }
 
 TEST_CASE(
@@ -32,11 +32,11 @@ TEST_CASE(
 		numerical_type::complex_float64
 	};
 
-	CHECK( !domain.empty() );
+	CHECK_FALSE( domain.empty() );
 	CHECK( domain.contains(numerical_type::float32) );
 	CHECK( domain.contains(numerical_type::complex_float64) );
-	CHECK( !domain.contains(numerical_type::float64) );
-	CHECK( !domain.contains(numerical_type::boolean) );
+	CHECK_FALSE( domain.contains(numerical_type::float64) );
+	CHECK_FALSE( domain.contains(numerical_type::boolean) );
 }
 
 TEST_CASE(
@@ -52,8 +52,8 @@ TEST_CASE(
 	};
 
 	CHECK( domain.contains(numerical_type::int32) );
-	CHECK( !domain.contains(numerical_type::unknown) );
-	CHECK( !domain.contains(numerical_type::count) );
+	CHECK_FALSE( domain.contains(numerical_type::unknown) );
+	CHECK_FALSE( domain.contains(numerical_type::count) );
 }
 
 TEST_CASE(
@@ -61,8 +61,8 @@ TEST_CASE(
 	"[numerical_type_domain]"
 )
 {
-	CHECK( !is_domain_representable(numerical_type::unknown) );
-	CHECK( !is_domain_representable(numerical_type::count) );
+	CHECK_FALSE( is_domain_representable(numerical_type::unknown) );
+	CHECK_FALSE( is_domain_representable(numerical_type::count) );
 	CHECK( is_domain_representable(numerical_type::boolean) );
 	CHECK( is_domain_representable(numerical_type::complex_float64) );
 }
@@ -80,7 +80,7 @@ TEST_CASE(
 		CHECK( domain.contains(static_cast<numerical_type>(i)) );
 	}
 
-	CHECK( !domain.contains(numerical_type::unknown) );
+	CHECK_FALSE( domain.contains(numerical_type::unknown) );
 	CHECK( numerical_type_domain::none().empty() );
 }
 
@@ -109,7 +109,7 @@ TEST_CASE(
 	} );
 
 	CHECK( (~lhs).contains(numerical_type::float64) );
-	CHECK( !(~lhs).contains(numerical_type::float32) );
+	CHECK_FALSE( (~lhs).contains(numerical_type::float32) );
 	CHECK( (lhs | ~lhs) == numerical_type_domain::all() );
 	CHECK( (lhs & ~lhs).empty() );
 	CHECK( lhs != rhs );
@@ -127,8 +127,8 @@ TEST_CASE(
 	CHECK( domain.contains(numerical_type::float16) );
 	CHECK( domain.contains(numerical_type::float32) );
 	CHECK( domain.contains(numerical_type::float64) );
-	CHECK( !domain.contains(numerical_type::complex_float32) );
-	CHECK( !domain.contains(numerical_type::int32) );
+	CHECK_FALSE( domain.contains(numerical_type::complex_float32) );
+	CHECK_FALSE( domain.contains(numerical_type::int32) );
 }
 
 TEST_CASE(
@@ -199,20 +199,20 @@ TEST_CASE(
 	// These are the domains that replace the hand written category checks,
 	// so their exclusions are the load bearing part.
 	const auto arithmetic = arithmetic_type_domain::get();
-	CHECK( !arithmetic.contains(numerical_type::boolean) );
-	CHECK( !arithmetic.contains(numerical_type::char8) );
+	CHECK_FALSE( arithmetic.contains(numerical_type::boolean) );
+	CHECK_FALSE( arithmetic.contains(numerical_type::char8) );
 	CHECK( arithmetic.contains(numerical_type::uint8) );
 	CHECK( arithmetic.contains(numerical_type::complex_float32) );
 
 	const auto real_arithmetic = real_arithmetic_type_domain::get();
 	CHECK( real_arithmetic.contains(numerical_type::uint8) );
 	CHECK( real_arithmetic.contains(numerical_type::float64) );
-	CHECK( !real_arithmetic.contains(numerical_type::complex_float32) );
+	CHECK_FALSE( real_arithmetic.contains(numerical_type::complex_float32) );
 
 	const auto signed_arithmetic = signed_arithmetic_type_domain::get();
 	CHECK( signed_arithmetic.contains(numerical_type::int32) );
 	CHECK( signed_arithmetic.contains(numerical_type::complex_float32) );
-	CHECK( !signed_arithmetic.contains(numerical_type::uint32) );
+	CHECK_FALSE( signed_arithmetic.contains(numerical_type::uint32) );
 }
 
 TEST_CASE(
@@ -227,7 +227,7 @@ TEST_CASE(
 	>;
 
 	CHECK( narrowed::get() == real_arithmetic_type_domain::get() );
-	CHECK( !narrowed::get().contains(numerical_type::complex_float32) );
+	CHECK_FALSE( narrowed::get().contains(numerical_type::complex_float32) );
 }
 
 TEST_CASE(

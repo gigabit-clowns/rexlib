@@ -49,7 +49,7 @@ TEST_CASE(
 	const access_hazard_tracker tracker;
 
 	CHECK( collect_ids(tracker, access).empty() );
-	REQUIRE_NOTHROW( tracker.wait(access) );
+	CHECK_NOTHROW( tracker.wait(access) );
 }
 
 TEST_CASE(
@@ -134,13 +134,13 @@ TEST_CASE(
 	const auto timeline = std::make_shared<mock_command_timeline>();
 	access_hazard_tracker tracker;
 
-	SECTION("as a read")
+	SECTION( "as a read" )
 	{
 		tracker.add(command_token(), read_only);
 		CHECK( collect_ids(tracker, write_only).empty() );
 	}
 
-	SECTION("as a write, which still replaces what was recorded")
+	SECTION( "as a write, which still replaces what was recorded" )
 	{
 		tracker.add(command_token(timeline, 1), write_only);
 		tracker.add(command_token(timeline, 2), read_only);
@@ -176,13 +176,13 @@ TEST_CASE(
 	tracker.add(command_token(timeline, 1), write_only);
 	tracker.add(command_token(timeline, 2), read_only);
 
-	SECTION("a read waits for the write")
+	SECTION( "a read waits for the write" )
 	{
 		REQUIRE_CALL(*timeline, wait(1u));
 		tracker.wait(read_only);
 	}
 
-	SECTION("a write waits for the write and for the reads")
+	SECTION( "a write waits for the write and for the reads" )
 	{
 		REQUIRE_CALL(*timeline, wait(1u));
 		REQUIRE_CALL(*timeline, wait(2u));
