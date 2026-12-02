@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <rexlib/functional/reshaping.hpp>
 
@@ -13,10 +14,12 @@
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
 
 using namespace rexlib;
 using namespace rexlib::ops;
+using Catch::Generators::table;
 using trompeloeil::_;
 using rexlib::test::verb_dispatch_fixture;
 
@@ -53,7 +56,10 @@ std::vector<std::ptrdiff_t> strides_of(const array_descriptor &descriptor)
 
 } // anonymous namespace
 
-TEST_CASE( "transpose reverses the axes of an array", "[reshaping]" )
+TEST_CASE(
+	"transpose should reverse the axes of an array",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {2, 3, 4});
@@ -69,7 +75,10 @@ TEST_CASE( "transpose reverses the axes of an array", "[reshaping]" )
 		numerical_type::float32 );
 }
 
-TEST_CASE( "a read-only view shares the storage of its input", "[reshaping]" )
+TEST_CASE(
+	"a read-only view should share the storage of its input",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	const auto x = make_array(storage, {2, 3});
@@ -81,7 +90,10 @@ TEST_CASE( "a read-only view shares the storage of its input", "[reshaping]" )
 		std::vector<std::size_t>{3, 2} );
 }
 
-TEST_CASE( "permute_axes reorders the axes of an array", "[reshaping]" )
+TEST_CASE(
+	"permute_axes should reorder the axes of an array",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {2, 3, 4});
@@ -108,7 +120,10 @@ TEST_CASE( "permute_axes reorders the axes of an array", "[reshaping]" )
 	}
 }
 
-TEST_CASE( "swap_axes exchanges two axes of an array", "[reshaping]" )
+TEST_CASE(
+	"swap_axes should exchange two axes of an array",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {2, 3, 4});
@@ -122,7 +137,10 @@ TEST_CASE( "swap_axes exchanges two axes of an array", "[reshaping]" )
 	CHECK_THROWS_AS( swap_axes(x, 0, 3), std::out_of_range );
 }
 
-TEST_CASE( "matrix_transpose exchanges the last two axes", "[reshaping]" )
+TEST_CASE(
+	"matrix_transpose should exchange the last two axes",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {2, 3, 4});
@@ -138,7 +156,10 @@ TEST_CASE( "matrix_transpose exchanges the last two axes", "[reshaping]" )
 	CHECK_THROWS_AS( matrix_transpose(vector), std::out_of_range );
 }
 
-TEST_CASE( "move_axis moves one axis of an array", "[reshaping]" )
+TEST_CASE(
+	"move_axis should move one axis of an array",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {2, 3, 4, 5});
@@ -161,12 +182,23 @@ TEST_CASE( "move_axis moves one axis of an array", "[reshaping]" )
 
 	SECTION( "out of bounds" )
 	{
-		CHECK_THROWS_AS( move_axis(x, 4, 0), std::out_of_range );
-		CHECK_THROWS_AS( move_axis(x, 0, -5), std::out_of_range );
+		std::ptrdiff_t source;
+		std::ptrdiff_t destination;
+		std::tie(source, destination) = GENERATE(
+			table<std::ptrdiff_t, std::ptrdiff_t>({
+				{4, 0},
+				{0, -5}
+			})
+		);
+
+		CHECK_THROWS_AS( move_axis(x, source, destination), std::out_of_range );
 	}
 }
 
-TEST_CASE( "matrix_diagonal views the diagonal of matrices", "[reshaping]" )
+TEST_CASE(
+	"matrix_diagonal should view the diagonal of matrices",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {2, 3, 4});
@@ -181,7 +213,10 @@ TEST_CASE( "matrix_diagonal views the diagonal of matrices", "[reshaping]" )
 	CHECK_THROWS_AS( matrix_diagonal(x, 2, -1), std::invalid_argument );
 }
 
-TEST_CASE( "squeeze removes axes of extent one", "[reshaping]" )
+TEST_CASE(
+	"squeeze should remove axes of extent one",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {1, 3, 1, 4});
@@ -216,24 +251,44 @@ TEST_CASE( "squeeze removes axes of extent one", "[reshaping]" )
 	}
 }
 
-TEST_CASE( "expand_dims inserts an axis of extent one", "[reshaping]" )
+TEST_CASE(
+	"expand_dims should insert an axis of extent one",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {3, 4});
 
-	CHECK( extents_of(expand_dims(x, 0).get_descriptor()) ==
-		std::vector<std::size_t>{1, 3, 4} );
-	CHECK( extents_of(expand_dims(x, 2).get_descriptor()) ==
-		std::vector<std::size_t>{3, 4, 1} );
-	CHECK( extents_of(expand_dims(x, -1).get_descriptor()) ==
-		std::vector<std::size_t>{3, 4, 1} );
-	CHECK( extents_of(expand_dims(x, -2).get_descriptor()) ==
-		std::vector<std::size_t>{3, 1, 4} );
-	CHECK_THROWS_AS( expand_dims(x, 3), std::out_of_range );
-	CHECK_THROWS_AS( expand_dims(x, -4), std::out_of_range );
+	SECTION( "within bounds" )
+	{
+		std::ptrdiff_t axis;
+		std::vector<std::size_t> expected;
+		std::tie(axis, expected) = GENERATE(
+			table<std::ptrdiff_t, std::vector<std::size_t>>({
+				{0, {1, 3, 4}},
+				{1, {3, 1, 4}},
+				{2, {3, 4, 1}},
+				{-1, {3, 4, 1}},
+				{-2, {3, 1, 4}},
+				{-3, {1, 3, 4}}
+			})
+		);
+
+		CHECK( extents_of(expand_dims(x, axis).get_descriptor()) == expected );
+	}
+
+	SECTION( "out of bounds" )
+	{
+		const auto axis = GENERATE(std::ptrdiff_t(3), std::ptrdiff_t(-4));
+
+		CHECK_THROWS_AS( expand_dims(x, axis), std::out_of_range );
+	}
 }
 
-TEST_CASE( "broadcast_to repeats axes with a null stride", "[reshaping]" )
+TEST_CASE(
+	"broadcast_to should repeat axes with a null stride",
+	"[array_reshaping]"
+)
 {
 	const auto storage = std::make_shared<mock_buffer>();
 	auto x = make_array(storage, {3, 1});
@@ -253,7 +308,10 @@ TEST_CASE( "broadcast_to repeats axes with a null stride", "[reshaping]" )
 	);
 }
 
-TEST_CASE( "a view of an uninitialized array throws", "[reshaping]" )
+TEST_CASE(
+	"a view of an uninitialized array should throw",
+	"[array_reshaping]"
+)
 {
 	array x;
 	const array y;
@@ -266,9 +324,9 @@ TEST_CASE( "a view of an uninitialized array throws", "[reshaping]" )
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"reshape returns a view without allocating or dispatching when the "
-	"layout allows it",
-	"[reshaping]"
+	"reshape should return a view without allocating or dispatching "
+	"when the layout allows it",
+	"[array_reshaping]"
 )
 {
 	const auto storage = std::make_shared<mock_buffer>();
@@ -290,8 +348,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"reshape throws when the element count changes",
-	"[reshaping]"
+	"reshape should throw when the element count changes",
+	"[array_reshaping]"
 )
 {
 	const auto storage = std::make_shared<mock_buffer>();
@@ -310,8 +368,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"reshape copies when the layout does not allow a view",
-	"[reshaping]"
+	"reshape should copy when the layout does not allow a view",
+	"[array_reshaping]"
 )
 {
 	const auto source_buffer = std::make_shared<mock_buffer>();
@@ -352,8 +410,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"reshape_copy copies even when the layout allows a view",
-	"[reshaping]"
+	"reshape_copy should copy even when the layout allows a view",
+	"[array_reshaping]"
 )
 {
 	const auto source_buffer = std::make_shared<mock_buffer>();
