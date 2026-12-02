@@ -4,9 +4,22 @@ target_sources(
 	_binding
 	PRIVATE
 		arithmetic.cpp
+		bitwise.cpp
 		cast.cpp
+		compare.cpp
+		complex.cpp
 		creation.cpp
+		floating_point.cpp
 		fourier.cpp
+		linalg.cpp
+		logical.cpp
 		main.cpp
+		power.cpp
+		random.cpp
+		reduction.cpp
+		rounding.cpp
+		selection.cpp
 		transfer.cpp
+		trigonometric.cpp
+		view.cpp
 )

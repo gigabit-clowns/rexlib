@@ -69,6 +69,31 @@ reach `make_contiguous_array_descriptor`. An iterator that is not a sequence,
 a generator for one, is refused, which pybind11 had accepted. Tests pin both
 halves, including the round trip: a shape this reports is one it accepts.
 
+### A subscript is Python's, resolved against the shape by the package
+
+rexlib's `slice` is a start, a count and a step, where Python's is a start, a
+stop and a step that only mean something against an extent. The binding binds
+rexlib's as `Slice` and loads a `dynamic_subscript` from an int, a `Slice`,
+`...` or `None`, deciding nothing. `rexlib.subarray` takes Python's own
+subscripts and turns each `slice` into a `Slice` with `slice.indices` and the
+extent of the axis it addresses, which is what lets `__getitem__` be written
+over it.
+
+The overload of `subarray` taking a `const_array_ref` is left out, as
+`const_array` is not bound.
+
+**Revisit when** `const_array` is bound, or rexlib takes a slice by its stop.
+
+### The bounds of `arange` and `linspace` are of the array's type
+
+A bound arrives as a Python number and is converted to the data type of the
+array before it reaches rexlib, as the fill value of `full` is. A bound the
+type cannot hold, such as `0.5` for an integer array, is a `TypeError` rather
+than a value rexlib would round.
+
+**Revisit when** rexlib needs bounds of another type than the array's, which
+it accepts but does not ask for.
+
 ### numpy is not a dependency of the package
 
 `Array` exchanges memory with numpy and needs none of it: the buffer protocol

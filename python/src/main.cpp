@@ -1,5 +1,6 @@
 
 #include "core/hardware/main.hpp"
+#include "core/layout/main.hpp"
 #include "core/ndarray/main.hpp"
 #include "core/numerical/main.hpp"
 #include "core/dispatch/main.hpp"
@@ -27,6 +28,9 @@ NB_MODULE(_binding, m) {
 
 	auto ndarray_module = m.def_submodule("ndarray");
 	bind_ndarray(ndarray_module);
+
+	auto layout_module = m.def_submodule("layout");
+	bind_layout(layout_module);
 
 	auto hardware_module = m.def_submodule("hardware");
 	bind_hardware(hardware_module);
