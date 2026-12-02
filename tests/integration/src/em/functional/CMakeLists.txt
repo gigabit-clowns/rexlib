@@ -6,4 +6,5 @@ target_sources(
 		test_cpu_optics.cpp
 		test_cpu_preprocessing.cpp
 		test_cpu_reconstruction.cpp
+		test_cpu_spectrum.cpp
 )

@@ -4,7 +4,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/em/parameters/gridding_window/gridding_window_transform.hpp>
+#include <backends/cpu/em/parameters/gridding_window/gridding_window_transform.hpp> // editorconfig-checker-disable-line
 
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 

@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+#include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/ndarray/const_array_ref.hpp>
+#include <rexlib/core/platform/dynamic_shared_object.h>
+
+#include <cstddef>
+
+namespace rexlib
+{
+
+class execution_context;
+
+namespace em
+{
+
+/**
+ * @brief Average the half spectrum of square images over its frequency
+ * shells.
+ *
+ * @param spectrum The half spectra, with the core axes (N, N / 2 + 1).
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The mean of each shell, with the core axis (N / 2 + 1)
+ * after the batch axes of @p spectrum.
+ *
+ * @see half_spectrum_radial_average_2d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_average_2d(
+	const_array_ref spectrum,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Average the half spectrum of cubic volumes over its frequency
+ * shells.
+ *
+ * @param spectrum The half spectra, with the core axes (N, N, N / 2 + 1).
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The mean of each shell, with the core axis (N / 2 + 1)
+ * after the batch axes of @p spectrum.
+ *
+ * @see half_spectrum_radial_average_3d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_average_3d(
+	const_array_ref spectrum,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Spread a value per frequency shell over the half spectrum of
+ * square images.
+ *
+ * @param profile The value of each shell, with the core axis (N / 2 + 1).
+ * @param extent The number of pixels N along each axis of an image.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The half spectra, with the core axes (N, N / 2 + 1) after
+ * the batch axes of @p profile.
+ *
+ * @throws std::invalid_argument When @p extent is zero.
+ *
+ * @see radial_half_spectrum_2d_operation
+ */
+REXLIB_API
+array radial_half_spectrum_2d(
+	const_array_ref profile,
+	std::size_t extent,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Spread a value per frequency shell over the half spectrum of
+ * cubic volumes.
+ *
+ * @param profile The value of each shell, with the core axis (N / 2 + 1).
+ * @param extent The number of voxels N along each axis of a volume.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The half spectra, with the core axes (N, N, N / 2 + 1)
+ * after the batch axes of @p profile.
+ *
+ * @throws std::invalid_argument When @p extent is zero.
+ *
+ * @see radial_half_spectrum_3d_operation
+ */
+REXLIB_API
+array radial_half_spectrum_3d(
+	const_array_ref profile,
+	std::size_t extent,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+} // namespace em
+} // namespace rexlib

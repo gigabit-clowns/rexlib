@@ -57,7 +57,8 @@ TEST_CASE(
 
 	CHECK( rounded_square_root(last) == root );
 	CHECK( rounded_square_root(last + 1) == root + 1 );
-	CHECK( rounded_square_root(std::int64_t(1) << 62) == std::int64_t(1) << 31 );
+	const auto largest = std::int64_t(1) << 62;
+	CHECK( rounded_square_root(largest) == std::int64_t(1) << 31 );
 }
 
 TEST_CASE(

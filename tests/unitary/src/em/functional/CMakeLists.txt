@@ -6,4 +6,5 @@ target_sources(
 		test_optics.cpp
 		test_preprocessing.cpp
 		test_reconstruction.cpp
+		test_spectrum.cpp
 )
