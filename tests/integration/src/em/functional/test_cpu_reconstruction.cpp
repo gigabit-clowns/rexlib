@@ -4,6 +4,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <rexlib/em/functional/reconstruction.hpp>
+#include <rexlib/em/functional/spectrum.hpp>
 
 #include "../../functional/fixtures/cpu_execution_context_fixture.hpp"
 
@@ -11,8 +12,12 @@
 #include <rexlib/core/layout/dynamic_subscript.hpp>
 #include <rexlib/core/layout/slice.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
+#include <rexlib/functional/arithmetic.hpp>
+#include <rexlib/functional/compare.hpp>
+#include <rexlib/functional/complex.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/fourier.hpp>
+#include <rexlib/functional/selection.hpp>
 #include <rexlib/functional/view.hpp>
 
 #include <array>
@@ -421,7 +426,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	reconstruction_fixture,
-	"insert_slices should reconstruct a Gaussian blob from its projections",
+	"insert_slices and the finishing operations should reconstruct a "
+	"Gaussian blob from its projections",
 	"[em_reconstruction]"
 )
 {
@@ -449,52 +455,77 @@ TEST_CASE_METHOD(
 		transforms.insert(transforms.end(), rows.begin(), rows.end());
 	}
 
+	const auto window = em::gridding_window::linear();
 	const auto result = insert(
 		image,
 		{ n, n },
 		transforms,
 		{ count, 3, 4 },
 		big,
-		em::gridding_window::linear()
+		window
 	);
 
-	std::vector<complex_type> quotient(result.get_numerator().size());
-	for (std::size_t i = 0; i < quotient.size(); ++i)
-	{
-		const auto weight = result.get_denominator()[i];
-		quotient[i] = weight > 1e-3
-			? result.get_numerator()[i] / weight
-			: complex_type(0.0);
-	}
+	// The denominator, floored at a thousandth of the average of its shell.
+	const extent_list_type volume = { big, big, big / 2 + 1 };
+	auto numerator = make_array(context, volume, result.get_numerator());
+	const auto denominator =
+		make_array(context, volume, result.get_denominator());
+	const auto one = make_array(context, { 1 }, std::vector<double>{ 1.0 });
+	const auto zero = make_array(context, { 1 }, std::vector<double>{ 0.0 });
+	const auto thousandth =
+		make_array(context, { 1 }, std::vector<double>{ 1e-3 });
+	const auto floor = em::radial_half_spectrum_3d(
+		multiply(
+			em::half_spectrum_radial_average_3d(denominator, context),
+			thousandth,
+			context
+		),
+		big,
+		context
+	);
+	const auto weights = maximum(denominator, floor, context);
+	const auto divisor = where(
+		greater(weights, zero, context),
+		weights,
+		one,
+		context
+	);
+
+	auto real_part = real(numerator);
+	auto imaginary_part = imag(numerator);
+	divide(real_part, divisor, context, &real_part);
+	divide(imaginary_part, divisor, context, &imaginary_part);
+
+	auto padded = irfft3(numerator, big, context);
+	const auto start = static_cast<std::ptrdiff_t>(big / 2 - n / 2);
+	const std::array<dynamic_subscript, 3> box = {{
+		slice(start, n, 1), slice(start, n, 1), slice(start, n, 1)
+	}};
 	const auto reconstruction = read_array<double>(
-		irfft3(
-			make_array(context, { big, big, big / 2 + 1 }, quotient),
+		em::correct_gridding_3d(
+			subarray(padded, make_span(box)),
+			window,
 			big,
 			context
 		)
 	);
 
-	// The correlation with the blob over the box of the images, centred.
-	const auto volume_centre = static_cast<double>(big / 2);
+	// The correlation with the blob over the box of the images.
+	REQUIRE( reconstruction.size() == n * n * n );
 	double product = 0.0;
 	double reconstruction_norm = 0.0;
 	double blob_norm = 0.0;
-	for (std::size_t z = 0; z < big; ++z)
-	for (std::size_t y = 0; y < big; ++y)
-	for (std::size_t x = 0; x < big; ++x)
+	for (std::size_t z = 0; z < n; ++z)
+	for (std::size_t y = 0; y < n; ++y)
+	for (std::size_t x = 0; x < n; ++x)
 	{
-		const auto dz = static_cast<double>(z) - volume_centre;
-		const auto dy = static_cast<double>(y) - volume_centre;
-		const auto dx = static_cast<double>(x) - volume_centre;
-		if (std::abs(dz) > centre || std::abs(dy) > centre ||
-			std::abs(dx) > centre)
-		{
-			continue;
-		}
+		const auto dz = static_cast<double>(z) - centre;
+		const auto dy = static_cast<double>(y) - centre;
+		const auto dx = static_cast<double>(x) - centre;
 		const auto blob = std::exp(
 			-(dx * dx + dy * dy + dz * dz) / (2 * width * width)
 		);
-		const auto value = reconstruction[(z * big + y) * big + x];
+		const auto value = reconstruction[(z * n + y) * n + x];
 		product += value * blob;
 		reconstruction_norm += value * value;
 		blob_norm += blob * blob;
