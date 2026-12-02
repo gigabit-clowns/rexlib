@@ -4,6 +4,7 @@
 
 #include <rexlib/em/functional/reconstruction.hpp>
 
+#include <rexlib/em/ops/reconstruction/correct_gridding_3d_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_ctf_slices_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_slices_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_weighted_slices_operation.hpp>
@@ -39,6 +40,17 @@ bool has_window(
 		typed &&
 		typed->get_window().get_profile() == profile &&
 		typed->get_window().get_half_width() == half_width;
+}
+
+/**
+ * @brief Whether @p op is a correct_gridding_3d_operation carrying the
+ * given grid extent.
+ */
+bool has_grid_extent(const operation &op, std::size_t grid_extent)
+{
+	const auto *typed =
+		dynamic_cast<const correct_gridding_3d_operation*>(&op);
+	return typed && typed->get_grid_extent() == grid_extent;
 }
 
 /**
@@ -298,6 +310,78 @@ TEST_CASE_METHOD(
 			0.0,
 			context
 		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"correct_gridding_3d dispatches a correct_gridding_3d_operation carrying "
+	"the window and the grid extent",
+	"[em_reconstruction]"
+)
+{
+	std::shared_ptr<mock_buffer> storage;
+	const array volume = make_operand(storage);
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<correct_gridding_3d_operation>(_1) )
+		.WITH(
+			has_window<correct_gridding_3d_operation>(
+				_1, gridding_profile::kaiser_bessel, 2.0
+			)
+		)
+		.WITH( has_grid_extent(_1, 128) )
+		.WITH( _2.size() == 1 )
+		.WITH( _3.size() == 1 )
+		.LR_WITH( in_session(_4) )
+		.WITH( storage_of(_2, 0) == nullptr )
+		.LR_WITH( storage_of(_3, 0) == storage.get() );
+
+	correct_gridding_3d(
+		volume,
+		gridding_window::kaiser_bessel(2.0, 9.0),
+		128,
+		context
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"correct_gridding_3d passes the output it is given",
+	"[em_reconstruction]"
+)
+{
+	std::shared_ptr<mock_buffer> storage;
+	std::shared_ptr<mock_buffer> out_storage;
+	const array volume = make_operand(storage);
+	array out = make_operand(out_storage);
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<correct_gridding_3d_operation>(_1) )
+		.LR_WITH( storage_of(_2, 0) == out_storage.get() )
+		.LR_WITH( storage_of(_3, 0) == storage.get() );
+
+	correct_gridding_3d(
+		volume,
+		gridding_window::linear(),
+		64,
+		context,
+		&out
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"correct_gridding_3d rejects a grid extent of 0",
+	"[em_reconstruction]"
+)
+{
+	std::shared_ptr<mock_buffer> storage;
+	const array volume = make_operand(storage);
+
+	CHECK_THROWS_AS(
+		correct_gridding_3d(volume, gridding_window::linear(), 0, context),
 		std::invalid_argument
 	);
 }

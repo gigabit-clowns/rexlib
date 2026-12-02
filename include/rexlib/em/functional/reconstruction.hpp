@@ -8,6 +8,7 @@
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
+#include <cstddef>
 #include <utility>
 
 namespace rexlib
@@ -146,6 +147,30 @@ std::pair<array, array> insert_ctf_slices(
 	const execution_context &context,
 	array *numerator_out = nullptr,
 	array *denominator_out = nullptr
+);
+
+/**
+ * @brief Divide volumes by the Fourier transform of a gridding window.
+ *
+ * @param volume The volumes, with the core axes (n_z, n_y, n_x).
+ * @param window The gridding window.
+ * @param grid_extent The extent of the grid the frequencies are measured
+ * on, in voxels.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The corrected volumes, of the shape of @p volume.
+ *
+ * @throws std::invalid_argument When @p grid_extent is zero.
+ *
+ * @see correct_gridding_3d_operation
+ */
+REXLIB_API
+array correct_gridding_3d(
+	const_array_ref volume,
+	const gridding_window &window,
+	std::size_t grid_extent,
+	const execution_context &context,
+	array *out = nullptr
 );
 
 } // namespace em

@@ -8,15 +8,19 @@
 #include "../../functional/fixtures/cpu_execution_context_fixture.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
+#include <rexlib/core/layout/dynamic_subscript.hpp>
+#include <rexlib/core/layout/slice.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/fourier.hpp>
+#include <rexlib/functional/view.hpp>
 
 #include <array>
 #include <cmath>
 #include <complex>
 #include <cstddef>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 using namespace rexlib;
@@ -591,4 +595,244 @@ TEST_CASE_METHOD(
 		read_array<std::complex<float>>(whole.first)
 	);
 	CHECK( read_array<float>(split.second) == read_array<float>(whole.second) );
+}
+
+namespace
+{
+
+/**
+ * @brief The Fourier transform of the profile of a window at a frequency,
+ * 1 at 0.
+ */
+double window_transform(const em::gridding_window &window, double u)
+{
+	const double pi = 3.141592653589793;
+	const auto sinc = [pi](double x)
+	{
+		return x == 0.0 ? 1.0 : std::sin(pi * x) / (pi * x);
+	};
+
+	switch (window.get_profile())
+	{
+	case em::gridding_profile::box:
+		return sinc(u);
+	case em::gridding_profile::triangle:
+		return sinc(u) * sinc(u);
+	case em::gridding_profile::kaiser_bessel:
+		break;
+	}
+
+	const auto beta = window.get_shape();
+	const auto angle = 2.0 * pi * window.get_half_width() * u;
+	const auto argument = beta * beta - angle * angle;
+	const auto root = std::sqrt(std::abs(argument));
+	const auto value = root == 0.0
+		? 1.0
+		: (argument > 0.0 ? std::sinh(root) : std::sin(root)) / root;
+	return value / (std::sinh(beta) / beta);
+}
+
+/**
+ * @brief A volume of the given extents divided by the transform of a
+ * window, on a grid of the given extent.
+ */
+std::vector<double> reference_correction(
+	const std::vector<double> &volume,
+	const extent_list_type &extents,
+	const em::gridding_window &window,
+	std::size_t grid_extent
+)
+{
+	const auto factor = [&](std::size_t axis, std::size_t index)
+	{
+		const auto origin = static_cast<double>(extents[axis] / 2);
+		const auto offset = static_cast<double>(index) - origin;
+		return window_transform(
+			window, offset / static_cast<double>(grid_extent)
+		);
+	};
+
+	std::vector<double> result(volume.size());
+	for (std::size_t i = 0; i < extents[0]; ++i)
+	for (std::size_t j = 0; j < extents[1]; ++j)
+	for (std::size_t k = 0; k < extents[2]; ++k)
+	{
+		const auto position = (i * extents[1] + j) * extents[2] + k;
+		result[position] = volume[position] /
+			(factor(0, i) * factor(1, j) * factor(2, k));
+	}
+	return result;
+}
+
+std::vector<double> make_ramp(std::size_t count)
+{
+	std::vector<double> values(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		values[i] = 1.0 + 0.25 * static_cast<double>(i % 37);
+	}
+	return values;
+}
+
+} // anonymous namespace
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"correct_gridding_3d should divide every element by the transform of "
+	"the window at its frequency",
+	"[em_reconstruction]"
+)
+{
+	const auto window = GENERATE(
+		em::gridding_window::nearest(),
+		em::gridding_window::linear(),
+		em::gridding_window::kaiser_bessel(2.0, 9.0)
+	);
+	const extent_list_type extents = { 4, 5, 6 };
+	const auto volume = make_ramp(count_of(extents));
+
+	const auto result = read_array<double>(
+		em::correct_gridding_3d(
+			make_array(context, extents, volume),
+			window,
+			16,
+			context
+		)
+	);
+
+	const auto expected =
+		reference_correction(volume, extents, window, 16);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t i = 0; i < result.size(); ++i)
+	{
+		INFO( "window " << window.get_profile() << ", element " << i );
+		CHECK(
+			std::abs(result[i] - expected[i]) <=
+			1e-12 * std::abs(expected[i])
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"correct_gridding_3d should leave the origin of every axis as it is",
+	"[em_reconstruction]"
+)
+{
+	const extent_list_type extents = { 3, 4, 5 };
+	std::vector<double> volume(count_of(extents), 1.0);
+
+	const auto result = read_array<double>(
+		em::correct_gridding_3d(
+			make_array(context, extents, volume),
+			em::gridding_window::kaiser_bessel(1.5, 6.0),
+			8,
+			context
+		)
+	);
+
+	CHECK( result[(1 * 4 + 2) * 5 + 2] == 1.0 );
+	CHECK( result[0] > 1.0 );
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"correct_gridding_3d should correct every volume of a batch in "
+	"float32, into the output it is given",
+	"[em_reconstruction]"
+)
+{
+	const extent_list_type extents = { 2, 6, 6, 6 };
+	const auto volume = make_ramp(count_of(extents));
+	std::vector<float> input(volume.begin(), volume.end());
+	auto out = make_array(
+		context, extents, std::vector<float>(volume.size(), -1.0F)
+	);
+
+	const auto result = em::correct_gridding_3d(
+		make_array(context, extents, input),
+		em::gridding_window::linear(),
+		12,
+		context,
+		&out
+	);
+
+	CHECK( result.get_storage() == out.get_storage() );
+	const auto values = read_array<float>(out);
+	for (std::size_t element = 0; element < 2; ++element)
+	{
+		const auto first = volume.begin() +
+			static_cast<std::ptrdiff_t>(element * 216);
+		const std::vector<double> single(first, first + 216);
+		const auto expected = reference_correction(
+			single, { 6, 6, 6 }, em::gridding_window::linear(), 12
+		);
+		for (std::size_t i = 0; i < 216; ++i)
+		{
+			const auto value = values[element * 216 + i];
+			CHECK( std::abs(value - expected[i]) <= 1e-6 * expected[i] );
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"correct_gridding_3d should correct the centred crop of a larger "
+	"volume",
+	"[em_reconstruction]"
+)
+{
+	const std::size_t big = 12;
+	const std::size_t n = 6;
+	const auto whole = make_ramp(big * big * big);
+	auto padded = make_array(context, { big, big, big }, whole);
+	const auto start = static_cast<std::ptrdiff_t>(big / 2 - n / 2);
+	const std::array<dynamic_subscript, 3> centre = {{
+		slice(start, n, 1), slice(start, n, 1), slice(start, n, 1)
+	}};
+
+	const auto result = read_array<double>(
+		em::correct_gridding_3d(
+			subarray(padded, make_span(centre)),
+			em::gridding_window::linear(),
+			big,
+			context
+		)
+	);
+
+	std::vector<double> crop;
+	for (std::size_t z = 0; z < n; ++z)
+	for (std::size_t y = 0; y < n; ++y)
+	for (std::size_t x = 0; x < n; ++x)
+	{
+		const auto offset = static_cast<std::size_t>(start);
+		crop.push_back(
+			whole[((z + offset) * big + y + offset) * big + x + offset]
+		);
+	}
+	const auto expected = reference_correction(
+		crop, { n, n, n }, em::gridding_window::linear(), big
+	);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t i = 0; i < result.size(); ++i)
+	{
+		CHECK( std::abs(result[i] - expected[i]) <= 1e-12 * expected[i] );
+	}
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"correct_gridding_3d should reject an image",
+	"[em_reconstruction]"
+)
+{
+	CHECK_THROWS_AS(
+		em::correct_gridding_3d(
+			make_array(context, { 4, 4 }, std::vector<double>(16, 1.0)),
+			em::gridding_window::linear(),
+			8,
+			context
+		),
+		std::invalid_argument
+	);
 }

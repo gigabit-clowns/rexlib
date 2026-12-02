@@ -78,6 +78,7 @@ src/backends/cpu/
     programs/     optics/ctf_1d/
                   optics/ctf_2d/
                   preprocessing/standardize_background/
+                  reconstruction/correct_gridding_3d/
                   reconstruction/insert_slices/
                   reconstruction/insert_weighted_slices/
                   reconstruction/insert_ctf_slices/
