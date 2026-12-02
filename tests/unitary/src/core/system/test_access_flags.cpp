@@ -11,6 +11,6 @@ TEST_CASE(
 	"[access_flags]"
 )
 {
-	REQUIRE( std::string(to_string(access_flag_bits::read)) == "read" );
-	REQUIRE( std::string(to_string(access_flag_bits::write)) == "write" );
+	CHECK( std::string(to_string(access_flag_bits::read)) == "read" );
+	CHECK( std::string(to_string(access_flag_bits::write)) == "write" );
 }

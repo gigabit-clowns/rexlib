@@ -24,7 +24,7 @@ TEST_CASE( "open a dynamic library", "[dynamic_library]" )
 	REQUIRE( dl.get_symbol("lorem_ipsum") == nullptr );
 
 	const auto *symbol = dl.get_symbol("rexlib_get_plugin");
-	REQUIRE( symbol != nullptr );
+	CHECK( symbol != nullptr );
 }
 
 TEST_CASE(
@@ -44,17 +44,17 @@ TEST_CASE(
 
 		library.release();
 
-		REQUIRE_FALSE( library.is_open() );
+		CHECK_FALSE( library.is_open() );
 	}
 
-	REQUIRE( get_compatibility()->size == sizeof(plugin_compatibility) );
+	CHECK( get_compatibility()->size == sizeof(plugin_compatibility) );
 }
 
 TEST_CASE( "default construct dynamic_library", "[dynamic_library]" )
 {
 	dynamic_library lib;
-	REQUIRE( lib.is_open() == false );
-	REQUIRE( lib.get_symbol("rexlib_get_plugin") == nullptr );
+	CHECK( lib.is_open() == false );
+	CHECK( lib.get_symbol("rexlib_get_plugin") == nullptr );
 }
 
 // Whether path ends with the part of expected below the asset root. A path
@@ -106,8 +106,8 @@ TEST_CASE(
 {
 	const auto path = get_asset_root() + get_path_separator() + "nowhere";
 
-	REQUIRE_THROWS_AS( dynamic_library(path), dynamic_library_error );
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_AS( dynamic_library(path), dynamic_library_error );
+	CHECK_THROWS_WITH(
 		dynamic_library(path),
 		Catch::Matchers::ContainsSubstring("nowhere")
 	);
@@ -119,7 +119,7 @@ TEST_CASE(
 	"[dynamic_library]"
 )
 {
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		dynamic_library(get_mock_plugin_path("plugin-with-missing-symbol")),
 		dynamic_library_error
 	);

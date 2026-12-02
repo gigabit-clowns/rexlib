@@ -17,8 +17,8 @@ TEST_CASE(
 {
 	memory_allocator_table set;
 
-	CHECK(set.get_allocator(memory_resource_affinity::host) == nullptr);
-	CHECK(set.get_allocator(memory_resource_affinity::device) == nullptr);
+	CHECK( set.get_allocator(memory_resource_affinity::host) == nullptr );
+	CHECK( set.get_allocator(memory_resource_affinity::device) == nullptr );
 }
 
 TEST_CASE(
@@ -46,7 +46,9 @@ TEST_CASE(
 
 	memory_allocator_table set(dev);
 
-	CHECK(set.get_allocator(memory_resource_affinity::host) == host_allocator);
+	CHECK(
+		set.get_allocator(memory_resource_affinity::host) == host_allocator
+	);
 	CHECK(
 		set.get_allocator(memory_resource_affinity::device) == device_allocator
 	);
@@ -94,7 +96,7 @@ TEST_CASE(
 	auto allocator = std::make_shared<mock_memory_allocator>();
 	set.set_allocator(memory_resource_affinity::host, allocator);
 
-	CHECK(set.get_allocator(memory_resource_affinity::host) == allocator);
+	CHECK( set.get_allocator(memory_resource_affinity::host) == allocator );
 }
 
 TEST_CASE(
@@ -111,8 +113,8 @@ TEST_CASE(
 	auto previous =
 		set.set_allocator(memory_resource_affinity::device, second);
 
-	CHECK(previous == first);
-	CHECK(set.get_allocator(memory_resource_affinity::device) == second);
+	CHECK( previous == first );
+	CHECK( set.get_allocator(memory_resource_affinity::device) == second );
 }
 
 TEST_CASE(
@@ -127,7 +129,7 @@ TEST_CASE(
 	auto previous =
 		set.set_allocator(memory_resource_affinity::host, allocator);
 
-	CHECK(previous == nullptr);
+	CHECK( previous == nullptr );
 }
 
 TEST_CASE(
@@ -142,8 +144,8 @@ TEST_CASE(
 	auto previous =
 		set.set_allocator(memory_resource_affinity::host, nullptr);
 
-	CHECK(previous == allocator);
-	CHECK(set.get_allocator(memory_resource_affinity::host) == nullptr);
+	CHECK( previous == allocator );
+	CHECK( set.get_allocator(memory_resource_affinity::host) == nullptr );
 }
 
 TEST_CASE(
@@ -157,7 +159,7 @@ TEST_CASE(
 	auto host_allocator = std::make_shared<mock_memory_allocator>();
 	set.set_allocator(memory_resource_affinity::host, host_allocator);
 
-	CHECK(set.get_allocator(memory_resource_affinity::device) == nullptr);
+	CHECK( set.get_allocator(memory_resource_affinity::device) == nullptr );
 }
 
 TEST_CASE(

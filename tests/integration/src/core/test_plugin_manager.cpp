@@ -103,9 +103,9 @@ TEST_CASE( "load good plugin in the plugin manager", "[plugin_manager]" )
 		get_mock_plugin_path("dummy-plugin")
 	);
 	REQUIRE( plugin->get_name() == "dummy-plugin" );
-	REQUIRE( plugin->get_version() == version(1, 2, 3) );
-	REQUIRE( manager.get_plugin_count() == 1 );
-	REQUIRE( &(manager.get_plugin(0)) == plugin );
+	CHECK( plugin->get_version() == version(1, 2, 3) );
+	CHECK( manager.get_plugin_count() == 1 );
+	CHECK( &(manager.get_plugin(0)) == plugin );
 }
 
 TEST_CASE(
@@ -120,7 +120,7 @@ TEST_CASE(
 		loaded = manager.load_plugin(get_mock_plugin_path("dummy-plugin"));
 	}
 
-	REQUIRE( loaded->get_name() == "dummy-plugin" );
+	CHECK( loaded->get_name() == "dummy-plugin" );
 }
 
 TEST_CASE(
@@ -130,19 +130,19 @@ TEST_CASE(
 {
 	plugin_manager manager;
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		manager.load_plugin("path_to_nowhere"),
 		dynamic_library_error
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		manager.load_plugin(get_text_file_path()),
 		dynamic_library_error
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		manager.load_plugin(get_mock_plugin_path("plugin-returning-null")),
 		plugin_load_error,
 		Catch::Matchers::Message(
@@ -150,17 +150,17 @@ TEST_CASE(
 			"when the constructor of the plugin throws."
 		)
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		manager.load_plugin(
 			get_mock_plugin_path("plugin-throwing-on-construction")
 		),
 		plugin_load_error
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		manager.load_plugin(
 			get_mock_plugin_path("plugin-without-entry-point")
 		),
@@ -169,7 +169,7 @@ TEST_CASE(
 			"rexlib_get_plugin symbol could not be found in shared object."
 		)
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 }
 
 TEST_CASE(
@@ -179,7 +179,7 @@ TEST_CASE(
 {
 	plugin_manager manager;
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		manager.load_plugin(
 			get_mock_plugin_path("plugin-without-compatibility")
 		),
@@ -189,7 +189,7 @@ TEST_CASE(
 			"shared object; a plugin defines it with REXLIB_DEFINE_PLUGIN."
 		)
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 }
 
 TEST_CASE(
@@ -199,15 +199,15 @@ TEST_CASE(
 {
 	plugin_manager manager;
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		manager.load_plugin(get_mock_plugin_path("plugin-for-another-minor")),
 		plugin_load_error
 	);
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_WITH(
 		manager.load_plugin(get_mock_plugin_path("plugin-for-another-minor")),
 		Catch::Matchers::ContainsSubstring("The plugin was built against")
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 }
 
 TEST_CASE(
@@ -217,15 +217,15 @@ TEST_CASE(
 {
 	plugin_manager manager;
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		manager.load_plugin(get_mock_plugin_path("plugin-for-another-abi")),
 		plugin_load_error
 	);
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_WITH(
 		manager.load_plugin(get_mock_plugin_path("plugin-for-another-abi")),
 		Catch::Matchers::ContainsSubstring("but rexlib was built for")
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 }
 
 TEST_CASE(
@@ -238,15 +238,15 @@ TEST_CASE(
 		get_mock_plugin_path("dummy-plugin")
 	);
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		manager.load_plugin(get_mock_plugin_path("dummy-plugin")),
 		plugin_load_error,
 		Catch::Matchers::Message(
 			"A plugin named \"dummy-plugin\" is already in this manager."
 		)
 	);
-	REQUIRE( manager.get_plugin_count() == 1 );
-	REQUIRE( &(manager.get_plugin(0)) == plugin );
+	CHECK( manager.get_plugin_count() == 1 );
+	CHECK( &(manager.get_plugin(0)) == plugin );
 }
 
 TEST_CASE(
@@ -259,8 +259,8 @@ TEST_CASE(
 		get_mock_plugin_path("dummy-plugin")
 	);
 
-	REQUIRE_THROWS_AS( manager.add_plugin(*plugin), std::invalid_argument );
-	REQUIRE( manager.get_plugin_count() == 1 );
+	CHECK_THROWS_AS( manager.add_plugin(*plugin), std::invalid_argument );
+	CHECK( manager.get_plugin_count() == 1 );
 }
 
 TEST_CASE(
@@ -270,8 +270,8 @@ TEST_CASE(
 {
 	plugin_manager manager;
 	manager.load_plugin(get_mock_plugin_path("dummy-plugin"));
-	REQUIRE_THROWS_AS( manager.get_plugin(1), std::out_of_range );
-	REQUIRE_THROWS_AS( manager.get_plugin(10), std::out_of_range );
+	CHECK_THROWS_AS( manager.get_plugin(1), std::out_of_range );
+	CHECK_THROWS_AS( manager.get_plugin(10), std::out_of_range );
 }
 
 TEST_CASE(
@@ -284,8 +284,8 @@ TEST_CASE(
 	REQUIRE( manager.get_plugin_count() == 1 );
 
 	const plugin& plugin = manager.get_plugin(0);
-	REQUIRE( plugin.get_name() == "dummy-plugin" );
-	REQUIRE( plugin.get_version() == version(1, 2, 3) );
+	CHECK( plugin.get_name() == "dummy-plugin" );
+	CHECK( plugin.get_version() == version(1, 2, 3) );
 }
 
 TEST_CASE(
@@ -295,11 +295,11 @@ TEST_CASE(
 )
 {
 	plugin_manager manager;
-	REQUIRE_NOTHROW(
+	CHECK_NOTHROW(
 		discover_plugins(get_non_ascii_test_plugin_directory(), manager)
 	);
-	REQUIRE( manager.get_plugin_count() == 1 );
-	REQUIRE( manager.get_plugin(0).get_name() == "dummy-plugin" );
+	CHECK( manager.get_plugin_count() == 1 );
+	CHECK( manager.get_plugin(0).get_name() == "dummy-plugin" );
 }
 
 TEST_CASE(
@@ -308,10 +308,10 @@ TEST_CASE(
 )
 {
 	plugin_manager manager;
-	REQUIRE_NOTHROW(
+	CHECK_NOTHROW(
 		discover_plugins("/path/to/nowhere/dshfjbfnmxbcusdfj", manager)
 	);
-	REQUIRE( manager.get_plugin_count() == 0 );
+	CHECK( manager.get_plugin_count() == 0 );
 }
 
 TEST_CASE(
@@ -323,7 +323,7 @@ TEST_CASE(
 
 	const auto path = get_plugin_search_path();
 	REQUIRE( path.size() == 1 );
-	REQUIRE( path.back() == get_default_plugin_directory() );
+	CHECK( path.back() == get_default_plugin_directory() );
 }
 
 TEST_CASE(
@@ -339,7 +339,7 @@ TEST_CASE(
 	REQUIRE( path.size() == 3 );
 	REQUIRE( path[0] == "/first" );
 	REQUIRE( path[1] == "/second" );
-	REQUIRE( path[2] == get_default_plugin_directory() );
+	CHECK( path[2] == get_default_plugin_directory() );
 }
 
 TEST_CASE(
@@ -355,7 +355,7 @@ TEST_CASE(
 	const auto path = get_plugin_search_path();
 	REQUIRE( path.size() == 2 );
 	REQUIRE( path[0] == "/only" );
-	REQUIRE( path[1] == get_default_plugin_directory() );
+	CHECK( path[1] == get_default_plugin_directory() );
 }
 
 TEST_CASE(
@@ -371,7 +371,7 @@ TEST_CASE(
 	const auto path = get_plugin_search_path();
 	REQUIRE( path.size() == 2 );
 	REQUIRE( path[0] == "/twice" );
-	REQUIRE( path[1] == get_default_plugin_directory() );
+	CHECK( path[1] == get_default_plugin_directory() );
 }
 
 TEST_CASE(
@@ -382,7 +382,7 @@ TEST_CASE(
 	const scoped_plugins_path guard(get_test_plugin_directory());
 
 	plugin_manager manager;
-	REQUIRE_NOTHROW( discover_plugins(manager) );
-	REQUIRE( manager.get_plugin_count() == 1 );
-	REQUIRE( manager.get_plugin(0).get_name() == "dummy-plugin" );
+	CHECK_NOTHROW( discover_plugins(manager) );
+	CHECK( manager.get_plugin_count() == 1 );
+	CHECK( manager.get_plugin(0).get_name() == "dummy-plugin" );
 }

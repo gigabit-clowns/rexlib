@@ -36,7 +36,7 @@ TEST_CASE(
 {
 	const plugin_compatibility compatibility = REXLIB_PLUGIN_COMPATIBILITY;
 
-	REQUIRE_NOTHROW(
+	CHECK_NOTHROW(
 		check_plugin_compatibility(compatibility, compatibility)
 	);
 }
@@ -48,7 +48,7 @@ TEST_CASE(
 {
 	const auto major = GENERATE(0u, 1u);
 
-	REQUIRE_NOTHROW(
+	CHECK_NOTHROW(
 		check_plugin_compatibility(
 			make_compatibility(major, 3, 1),
 			make_compatibility(major, 3, 0)
@@ -66,11 +66,11 @@ TEST_CASE(
 	const auto plugin = make_compatibility(0, plugin_minor, 0);
 	const auto library = make_compatibility(0, 3, 0);
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		check_plugin_compatibility(plugin, library),
 		plugin_load_error
 	);
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_WITH(
 		check_plugin_compatibility(plugin, library),
 		ContainsSubstring("rexlib 0." + std::to_string(plugin_minor)) &&
 		ContainsSubstring("rexlib 0.3.0 is running") &&
@@ -84,7 +84,7 @@ TEST_CASE(
 	"[plugin_compatibility_check]"
 )
 {
-	REQUIRE_NOTHROW(
+	CHECK_NOTHROW(
 		check_plugin_compatibility(
 			make_compatibility(1, 2, 7),
 			make_compatibility(1, 3, 0)
@@ -100,7 +100,7 @@ TEST_CASE(
 	const auto plugin = make_compatibility(1, 4, 0);
 	const auto library = make_compatibility(1, 3, 0);
 
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_WITH(
 		check_plugin_compatibility(plugin, library),
 		ContainsSubstring("rexlib 1.4.0") &&
 		ContainsSubstring("rexlib 1.3.0 is running") &&
@@ -115,7 +115,7 @@ TEST_CASE(
 {
 	const auto plugin_major = GENERATE(0u, 2u);
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		check_plugin_compatibility(
 			make_compatibility(plugin_major, 0, 0),
 			make_compatibility(1, 0, 0)
@@ -141,7 +141,7 @@ TEST_CASE(
 			REXLIB_CPP_ABI_MSVC, REXLIB_CPP_MSVC_STL, 0,
 			REXLIB_CPP_MSVC_DYNAMIC_DEBUG_RUNTIME
 		};
-		REQUIRE_THROWS_WITH(
+		CHECK_THROWS_WITH(
 			check_plugin_compatibility(plugin, library),
 			ContainsSubstring(
 				"built for the MSVC C++ ABI with the MSVC standard library "
@@ -160,7 +160,7 @@ TEST_CASE(
 			sizeof(plugin_compatibility), 0, 1, 0,
 			REXLIB_CPP_ABI_ITANIUM, REXLIB_CPP_LIBCXX, 1, 0
 		};
-		REQUIRE_THROWS_WITH(
+		CHECK_THROWS_WITH(
 			check_plugin_compatibility(plugin, library),
 			ContainsSubstring("libc++ (_LIBCPP_ABI_VERSION=1)")
 		);
@@ -172,7 +172,7 @@ TEST_CASE(
 			sizeof(plugin_compatibility), 0, 1, 0,
 			REXLIB_CPP_ABI_ITANIUM, REXLIB_CPP_LIBSTDCXX, 0, 0
 		};
-		REQUIRE_THROWS_WITH(
+		CHECK_THROWS_WITH(
 			check_plugin_compatibility(plugin, library),
 			ContainsSubstring("libstdc++ (_GLIBCXX_USE_CXX11_ABI=0)")
 		);
@@ -208,7 +208,7 @@ TEST_CASE(
 		REXLIB_CPP_MSVC_DYNAMIC_RUNTIME
 	};
 
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_WITH(
 		check_plugin_compatibility(plugin, library),
 		ContainsSubstring(runtimes.second) &&
 		ContainsSubstring("the dynamic release runtime (/MD)")
@@ -225,7 +225,7 @@ TEST_CASE(
 	plugin.size = 4;
 	const plugin_compatibility library = REXLIB_PLUGIN_COMPATIBILITY;
 
-	REQUIRE_THROWS_WITH(
+	CHECK_THROWS_WITH(
 		check_plugin_compatibility(plugin, library),
 		ContainsSubstring("holds 4 bytes")
 	);

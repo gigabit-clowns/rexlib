@@ -105,7 +105,7 @@ TEST_CASE(
 	const auto resolution = resolve_inputs(numerical_type::float32);
 
 	REQUIRE( resolution );
-	REQUIRE( resolution.get_pivot_count() == 1 );
+	CHECK( resolution.get_pivot_count() == 1 );
 	CHECK( resolution.get_pivot(0) == numerical_type::float32 );
 }
 
@@ -173,7 +173,7 @@ TEST_CASE(
 	const auto resolution = resolve_free(numerical_type::int8);
 
 	REQUIRE( resolution );
-	REQUIRE( resolution.get_pivot_count() == 3 );
+	CHECK( resolution.get_pivot_count() == 3 );
 	CHECK( resolution.get_pivot(0) == numerical_type::int8 );
 	CHECK( resolution.get_pivot(1) == numerical_type::unknown );
 	CHECK( resolution.get_pivot(2) == numerical_type::int8 );

@@ -27,8 +27,8 @@ TEST_CASE(
 
 	void* pointer = reinterpret_cast<void*>(address);
 
-	REQUIRE( get_alignment(address) == expected_alignment );
-	REQUIRE( get_alignment(pointer) == expected_alignment );
+	CHECK( get_alignment(address) == expected_alignment );
+	CHECK( get_alignment(pointer) == expected_alignment );
 }
 
 TEST_CASE(
@@ -55,8 +55,8 @@ TEST_CASE(
 
 	void* pointer = reinterpret_cast<void*>(address);
 
-	REQUIRE( is_aligned(address, alignment) == expected );
-	REQUIRE( is_aligned(pointer, alignment) == expected );
+	CHECK( is_aligned(address, alignment) == expected );
+	CHECK( is_aligned(pointer, alignment) == expected );
 }
 
 TEST_CASE(
@@ -82,8 +82,8 @@ TEST_CASE(
 
 	void* pointer = reinterpret_cast<void*>(address);
 
-	REQUIRE( align_floor(address, alignment) == expected );
-	REQUIRE(
+	CHECK( align_floor(address, alignment) == expected );
+	CHECK(
 		align_floor(pointer, alignment) == reinterpret_cast<void*>(expected)
 	);
 }
@@ -111,8 +111,8 @@ TEST_CASE(
 
 	void* pointer = reinterpret_cast<void*>(address);
 
-	REQUIRE( align_ceil(address, alignment) == expected );
-	REQUIRE(
+	CHECK( align_ceil(address, alignment) == expected );
+	CHECK(
 		align_ceil(pointer, alignment) == reinterpret_cast<void*>(expected)
 	);
 }
@@ -139,5 +139,5 @@ TEST_CASE(
 
 	std::uint32_t* data = reinterpret_cast<std::uint32_t*>(base);
 	std::uint32_t* result = offset_bytes(data, offset*sizeof(std::uint32_t));
-	REQUIRE( result == data + offset );
+	CHECK( result == data + offset );
 }

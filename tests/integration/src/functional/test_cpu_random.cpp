@@ -61,7 +61,7 @@ extent_list_type extents_of(const array &value)
 TEST_CASE_METHOD(
 	cpu_execution_context_fixture,
 	"make_key holds the seed in a uint64 array without axes",
-	"[random][cpu]"
+	"[array_random][cpu]"
 )
 {
 	const auto key = make_key(0x0123456789abcdefu, context);
@@ -76,7 +76,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	cpu_execution_context_fixture,
 	"fold_in_key derives the known keys of a key and some values",
-	"[random][cpu]"
+	"[array_random][cpu]"
 )
 {
 	const auto key = make_key(42, context);
@@ -97,7 +97,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	cpu_execution_context_fixture,
 	"fold_in_key broadcasts the keys against the values",
-	"[random][cpu]"
+	"[array_random][cpu]"
 )
 {
 	const auto keys = make_keys(context, { 2, 1 }, { 42, 7 });
@@ -116,7 +116,7 @@ TEST_CASE_METHOD(
 	cpu_execution_context_fixture,
 	"split_key derives the keys fold_in_key derives from each key and the "
 	"positions along a new last axis",
-	"[random][cpu]"
+	"[array_random][cpu]"
 )
 {
 	const auto keys = make_keys(context, { 2 }, { 42, 7 });
@@ -137,7 +137,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	cpu_execution_context_fixture,
 	"split_key splits a key without axes into a sequence",
-	"[random][cpu]"
+	"[array_random][cpu]"
 )
 {
 	const auto key = make_key(42, context);
@@ -156,7 +156,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	cpu_execution_context_fixture,
 	"split_key reads strided and reversed views",
-	"[random][cpu]"
+	"[array_random][cpu]"
 )
 {
 	auto base = make_keys(context, { 2, 6 }, {

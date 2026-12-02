@@ -111,7 +111,7 @@ TEST_CASE_METHOD(
 
 	std::vector<command_token> tokens;
 
-	SECTION("when the array is returned")
+	SECTION( "when the array is returned" )
 	{
 		const auto result = empty(
 			descriptor,
@@ -121,7 +121,7 @@ TEST_CASE_METHOD(
 		result.get_access_hazard_tracker()->collect(read_only, tokens);
 	}
 
-	SECTION("when the array is written into an output without storage")
+	SECTION( "when the array is written into an output without storage" )
 	{
 		array out;
 		empty(descriptor, memory_resource_affinity::host, context, &out);

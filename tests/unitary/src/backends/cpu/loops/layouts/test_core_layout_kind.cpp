@@ -120,6 +120,6 @@ TEST_CASE(
 	CHECK( is_row_major_compatible(core_layout_kind::vector_contiguous) );
 	CHECK( is_column_major_compatible(core_layout_kind::vector_contiguous) );
 
-	CHECK( !is_row_major_compatible(core_layout_kind::generic) );
-	CHECK( !is_column_major_compatible(core_layout_kind::generic) );
+	CHECK_FALSE( is_row_major_compatible(core_layout_kind::generic) );
+	CHECK_FALSE( is_column_major_compatible(core_layout_kind::generic) );
 }

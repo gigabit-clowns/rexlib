@@ -5,8 +5,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <array>
-#include <utility>
+#include <cstddef>
+#include <stdexcept>
+#include <tuple>
 
 using namespace rexlib;
 
@@ -16,8 +17,8 @@ TEST_CASE(
 )
 {
 	const auto axis = make_contiguous_axis(1234);
-	REQUIRE( axis.get_extent() == 1234 );
-	REQUIRE( axis.get_stride() == 1 );
+	CHECK( axis.get_extent() == 1234 );
+	CHECK( axis.get_stride() == 1 );
 }
 
 TEST_CASE(
@@ -26,8 +27,8 @@ TEST_CASE(
 )
 {
 	const auto axis = make_phantom_axis(9876);
-	REQUIRE( axis.get_extent() == 9876 );
-	REQUIRE( axis.get_stride() == 0 );
+	CHECK( axis.get_extent() == 9876 );
+	CHECK( axis.get_stride() == 0 );
 }
 
 TEST_CASE(
@@ -35,10 +36,10 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( is_contiguous(strided_axis(1234, 1)) );
-	REQUIRE( !is_contiguous(strided_axis(1234, 0)) );
-	REQUIRE( !is_contiguous(strided_axis(1234, 8)) );
-	REQUIRE( !is_contiguous(strided_axis(1234, -1)) );
+	CHECK( is_contiguous(strided_axis(1234, 1)) );
+	CHECK_FALSE( is_contiguous(strided_axis(1234, 0)) );
+	CHECK_FALSE( is_contiguous(strided_axis(1234, 8)) );
+	CHECK_FALSE( is_contiguous(strided_axis(1234, -1)) );
 }
 
 TEST_CASE(
@@ -46,11 +47,11 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( is_contiguous(strided_axis(8, 2), strided_axis(1234, 16)) );
-	REQUIRE( !is_contiguous(strided_axis(8, -2), strided_axis(1234, 16)) );
-	REQUIRE( !is_contiguous(strided_axis(8, 2), strided_axis(1234, -16)) );
-	REQUIRE( !is_contiguous(strided_axis(9, 2), strided_axis(1234, 16)) );
-	REQUIRE( !is_contiguous(strided_axis(8, 2), strided_axis(1234, 31)) );
+	CHECK( is_contiguous(strided_axis(8, 2), strided_axis(1234, 16)) );
+	CHECK_FALSE( is_contiguous(strided_axis(8, -2), strided_axis(1234, 16)) );
+	CHECK_FALSE( is_contiguous(strided_axis(8, 2), strided_axis(1234, -16)) );
+	CHECK_FALSE( is_contiguous(strided_axis(9, 2), strided_axis(1234, 16)) );
+	CHECK_FALSE( is_contiguous(strided_axis(8, 2), strided_axis(1234, 31)) );
 }
 
 TEST_CASE(
@@ -58,10 +59,10 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( is_reversed(strided_axis(1234, -1)) );
-	REQUIRE( is_reversed(strided_axis(1234, -45)) );
-	REQUIRE( !is_reversed(strided_axis(1234, 0)) );
-	REQUIRE( !is_reversed(strided_axis(1234, 83)) );
+	CHECK( is_reversed(strided_axis(1234, -1)) );
+	CHECK( is_reversed(strided_axis(1234, -45)) );
+	CHECK_FALSE( is_reversed(strided_axis(1234, 0)) );
+	CHECK_FALSE( is_reversed(strided_axis(1234, 83)) );
 }
 
 TEST_CASE(
@@ -70,12 +71,12 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( is_repeating(strided_axis(2, 0)) );
-	REQUIRE( is_repeating(strided_axis(1743, 0)) );
-	REQUIRE( !is_repeating(strided_axis(1, 0)) );
-	REQUIRE( !is_repeating(strided_axis(0, 0)) );
-	REQUIRE( !is_repeating(strided_axis(1244, 8)) );
-	REQUIRE( !is_repeating(strided_axis(1244, -8)) );
+	CHECK( is_repeating(strided_axis(2, 0)) );
+	CHECK( is_repeating(strided_axis(1743, 0)) );
+	CHECK_FALSE( is_repeating(strided_axis(1, 0)) );
+	CHECK_FALSE( is_repeating(strided_axis(0, 0)) );
+	CHECK_FALSE( is_repeating(strided_axis(1244, 8)) );
+	CHECK_FALSE( is_repeating(strided_axis(1244, -8)) );
 }
 
 TEST_CASE(
@@ -83,11 +84,11 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( is_empty(strided_axis(0, 13)) );
-	REQUIRE( is_empty(strided_axis(0, 0)) );
-	REQUIRE( !is_empty(strided_axis(1, 0)) );
-	REQUIRE( !is_empty(strided_axis(14, 0)) );
-	REQUIRE( !is_empty(strided_axis(14, -18)) );
+	CHECK( is_empty(strided_axis(0, 13)) );
+	CHECK( is_empty(strided_axis(0, 0)) );
+	CHECK_FALSE( is_empty(strided_axis(1, 0)) );
+	CHECK_FALSE( is_empty(strided_axis(14, 0)) );
+	CHECK_FALSE( is_empty(strided_axis(14, -18)) );
 }
 
 TEST_CASE(
@@ -96,15 +97,15 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( is_significant(strided_axis(12, 0)) );
-	REQUIRE( is_significant(strided_axis(0, 0)) );
-	REQUIRE( is_significant(strided_axis(12, 12)) );
-	REQUIRE( is_significant(strided_axis(12, -12)) );
-	REQUIRE( is_significant(strided_axis(43, 1)) );
-	REQUIRE( is_significant(strided_axis(54, -1)) );
-	REQUIRE( !is_significant(strided_axis(1, 0)) );
-	REQUIRE( !is_significant(strided_axis(1, 18)) );
-	REQUIRE( !is_significant(strided_axis(1, -18)) );
+	CHECK( is_significant(strided_axis(12, 0)) );
+	CHECK( is_significant(strided_axis(0, 0)) );
+	CHECK( is_significant(strided_axis(12, 12)) );
+	CHECK( is_significant(strided_axis(12, -12)) );
+	CHECK( is_significant(strided_axis(43, 1)) );
+	CHECK( is_significant(strided_axis(54, -1)) );
+	CHECK_FALSE( is_significant(strided_axis(1, 0)) );
+	CHECK_FALSE( is_significant(strided_axis(1, 18)) );
+	CHECK_FALSE( is_significant(strided_axis(1, -18)) );
 }
 
 TEST_CASE(
@@ -113,17 +114,17 @@ TEST_CASE(
 )
 {
 	std::ptrdiff_t offset;
-	REQUIRE( get_axis_last_offset(strided_axis(8, 10), offset) );
-	REQUIRE( offset == 70 );
-	REQUIRE( get_axis_last_offset(strided_axis(6, -10), offset) );
-	REQUIRE( offset == -50 );
+	CHECK( get_axis_last_offset(strided_axis(8, 10), offset) );
+	CHECK( offset == 70 );
+	CHECK( get_axis_last_offset(strided_axis(6, -10), offset) );
+	CHECK( offset == -50 );
 }
 
 TEST_CASE("get_axis_last_offset should fail for empty axes", "[strided_axis]")
 {
 	std::ptrdiff_t offset = 1234567890;
-	REQUIRE( !get_axis_last_offset(strided_axis(0, 10), offset) );
-	REQUIRE( offset == 1234567890 );
+	CHECK_FALSE( get_axis_last_offset(strided_axis(0, 10), offset) );
+	CHECK( offset == 1234567890 );
 }
 
 TEST_CASE(
@@ -131,9 +132,9 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( get_axis_pivot_offset(strided_axis(1, 0)) == 0 );
-	REQUIRE( get_axis_pivot_offset(strided_axis(18, 1)) == 0 );
-	REQUIRE( get_axis_pivot_offset(strided_axis(18, 2384)) == 0 );
+	CHECK( get_axis_pivot_offset(strided_axis(1, 0)) == 0 );
+	CHECK( get_axis_pivot_offset(strided_axis(18, 1)) == 0 );
+	CHECK( get_axis_pivot_offset(strided_axis(18, 2384)) == 0 );
 }
 
 TEST_CASE(
@@ -141,9 +142,9 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( get_axis_pivot_offset(strided_axis(0, 0)) == 0 );
-	REQUIRE( get_axis_pivot_offset(strided_axis(0, 1)) == 0 );
-	REQUIRE( get_axis_pivot_offset(strided_axis(0, -1)) == 0 );
+	CHECK( get_axis_pivot_offset(strided_axis(0, 0)) == 0 );
+	CHECK( get_axis_pivot_offset(strided_axis(0, 1)) == 0 );
+	CHECK( get_axis_pivot_offset(strided_axis(0, -1)) == 0 );
 }
 
 TEST_CASE(
@@ -151,8 +152,8 @@ TEST_CASE(
 	"[strided_axis]"
 )
 {
-	REQUIRE( get_axis_pivot_offset(strided_axis(18, -1)) == 17 );
-	REQUIRE( get_axis_pivot_offset(strided_axis(11, -10)) == 100 );
+	CHECK( get_axis_pivot_offset(strided_axis(18, -1)) == 17 );
+	CHECK( get_axis_pivot_offset(strided_axis(11, -10)) == 100 );
 }
 
 TEST_CASE(
@@ -165,33 +166,39 @@ TEST_CASE(
 
 	auto axis1 = initial_axis1;
 	auto axis2 = initial_axis2;
-	REQUIRE( broadcast(axis1, axis2) );
-	REQUIRE(axis1 == initial_axis1 );
-	REQUIRE(axis2 == initial_axis2 );
+	CHECK( broadcast(axis1, axis2) );
+	CHECK( axis1 == initial_axis1 );
+	CHECK( axis2 == initial_axis2 );
 }
 
-TEST_CASE("broadcast with left axis of extent 1 should broadcast it")
+TEST_CASE(
+	"broadcast with left axis of extent 1 should broadcast it",
+	"[strided_axis]"
+)
 {
 	const strided_axis initial_axis1(1, 345);
 	const strided_axis initial_axis2(123, 654);
 
 	auto axis1 = initial_axis1;
 	auto axis2 = initial_axis2;
-	REQUIRE( broadcast(axis1, axis2) );
-	REQUIRE(axis1 == make_phantom_axis(axis2.get_extent()) );
-	REQUIRE(axis2 == initial_axis2 );
+	CHECK( broadcast(axis1, axis2) );
+	CHECK( axis1 == make_phantom_axis(axis2.get_extent()) );
+	CHECK( axis2 == initial_axis2 );
 }
 
-TEST_CASE("broadcast with right axis of extent 1 should broadcast it")
+TEST_CASE(
+	"broadcast with right axis of extent 1 should broadcast it",
+	"[strided_axis]"
+)
 {
 	const strided_axis initial_axis1(123, 345);
 	const strided_axis initial_axis2(1, 654);
 
 	auto axis1 = initial_axis1;
 	auto axis2 = initial_axis2;
-	REQUIRE( broadcast(axis1, axis2) );
-	REQUIRE(axis1 == initial_axis1 );
-	REQUIRE(axis2 == make_phantom_axis(axis1.get_extent()) );
+	CHECK( broadcast(axis1, axis2) );
+	CHECK( axis1 == initial_axis1 );
+	CHECK( axis2 == make_phantom_axis(axis1.get_extent()) );
 }
 
 TEST_CASE(
@@ -215,9 +222,9 @@ TEST_CASE(
 
 	auto axis1 = initial_axis1;
 	auto axis2 = initial_axis2;
-	REQUIRE( !broadcast(axis1, axis2) );
-	REQUIRE(axis1 == initial_axis1 );
-	REQUIRE(axis2 == initial_axis2 );
+	CHECK_FALSE( broadcast(axis1, axis2) );
+	CHECK( axis1 == initial_axis1 );
+	CHECK( axis2 == initial_axis2 );
 }
 
 TEST_CASE(
@@ -229,17 +236,20 @@ TEST_CASE(
 	const auto initial_axis = make_contiguous_axis(extent);
 
 	auto axis = initial_axis;
-	REQUIRE( broadcast_to(axis, extent) );
-	REQUIRE( axis == initial_axis );
+	CHECK( broadcast_to(axis, extent) );
+	CHECK( axis == initial_axis );
 }
 
-TEST_CASE("broadcast_to with an axis of extent 1 should broadcast it")
+TEST_CASE(
+	"broadcast_to with an axis of extent 1 should broadcast it",
+	"[strided_axis]"
+)
 {
 	const std::size_t extent = 565;
 
 	auto axis = make_contiguous_axis();
-	REQUIRE( broadcast_to(axis, extent) );
-	REQUIRE( axis == make_phantom_axis(extent) );
+	CHECK( broadcast_to(axis, extent) );
+	CHECK( axis == make_phantom_axis(extent) );
 }
 
 TEST_CASE(
@@ -261,8 +271,8 @@ TEST_CASE(
 	const auto initial_axis = make_contiguous_axis(size1);
 
 	auto axis = initial_axis;
-	REQUIRE( !broadcast_to(axis, size2) );
-	REQUIRE( axis == initial_axis );
+	CHECK_FALSE( broadcast_to(axis, size2) );
+	CHECK( axis == initial_axis );
 }
 
 TEST_CASE(
@@ -276,7 +286,7 @@ TEST_CASE(
 
 	auto offset = initial_offset;
 	apply_index(axis, offset, index);
-	REQUIRE( offset == 9 );
+	CHECK( offset == 9 );
 }
 
 TEST_CASE(
@@ -289,7 +299,7 @@ TEST_CASE(
 	const std::size_t index = 16;
 
 	auto offset = initial_offset;
-	REQUIRE_THROWS_AS( apply_index(axis, offset, index), std::out_of_range );
+	CHECK_THROWS_AS( apply_index(axis, offset, index), std::out_of_range );
 }
 
 TEST_CASE(
@@ -304,9 +314,9 @@ TEST_CASE(
 	auto axis = initial_axis;
 	auto offset = initial_offset;
 	apply_slice(axis, offset, slice);
-	REQUIRE( offset == 14 );
-	REQUIRE( axis.get_extent() == 5 );
-	REQUIRE( axis.get_stride() == -15 );
+	CHECK( offset == 14 );
+	CHECK( axis.get_extent() == 5 );
+	CHECK( axis.get_stride() == -15 );
 }
 
 TEST_CASE(
@@ -320,7 +330,7 @@ TEST_CASE(
 
 	auto axis = initial_axis;
 	auto offset = initial_offset;
-	REQUIRE_THROWS_AS( apply_slice(axis, offset, slice), std::out_of_range );
+	CHECK_THROWS_AS( apply_slice(axis, offset, slice), std::out_of_range );
 }
 
 TEST_CASE(
