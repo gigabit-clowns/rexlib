@@ -6,8 +6,8 @@ Batches stream through three stages: one batch is being read while the
 batches before it are normalized and written.
 
 1. vitrio crops the boxes of a batch out of its micrograph, on its thread
-   pool. The arrays start out as NaN, so the part of a box that reaches
-   past the edge of the micrograph stays NaN.
+   pool, into a rexlib array that `rexlib.full` fills with NaN. The part
+   of a box that reaches past the edge of the micrograph stays NaN.
 2. `rexlib.em.standardize_background_2d` normalizes the batch. The
    background of a box is the set of pixels farther than the background
    radius from its centre. The mean of the background is subtracted from
@@ -16,6 +16,9 @@ batches before it are normalized and written.
    normal noise. Each particle's row in the output keys its noise, so
    the noise is the same whatever the batching or the number of threads.
 3. vitrio writes the batch to its stack, on the same thread pool.
+
+The pixels stay in arrays rexlib allocates, which vitrio reads into and
+writes from, so they are never copied between the stages.
 
 Inside the micrograph, the result matches RELION's extraction with
 `--norm --no_ramp`. The example subtracts the background's mean, not a

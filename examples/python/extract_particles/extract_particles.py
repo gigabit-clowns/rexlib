@@ -15,8 +15,9 @@ The particles stream through three stages, each batch of them under way
 while the batches before it are in the next stages:
 
 1. vitrio crops the boxes of a batch out of its micrograph, on its thread
-	pool. A box that reaches past the edge of the micrograph is read only as
-	far as the micrograph goes, and the rest of it stays NaN.
+	pool, into a rexlib array filled with NaN. A box that reaches past the
+	edge of the micrograph is read only as far as the micrograph goes, and
+	the rest of it stays NaN.
 2. `rexlib.em.standardize_background_2d` normalizes the batch. The mean of
 	the background of a box, the pixels farther than `--background-radius`
 	from its centre, is subtracted, and its standard deviation divides.
@@ -25,6 +26,9 @@ while the batches before it are in the next stages:
 	particle is keyed by its row in the output, so it does not depend on
 	the batches. Unlike RELION, no ramp is subtracted.
 3. vitrio writes the batch to its stack, on the same thread pool.
+
+The pixels stay in arrays rexlib allocates, which vitrio reads into and
+writes from.
 
 The coordinates are listed as RELION 4 and later list them, in a STAR file
 that pairs each micrograph with its coordinate file, or as RELION 3.1 does,
@@ -77,7 +81,7 @@ IMAGE_DIMENSIONALITY = "rlnImageDimensionality"
 COORDS_SUFFIX = "coords_suffix"
 JOB_DIRECTORY = re.compile(r"/job\d{3}[^/]*/")
 STACK_SUFFIX = ".mrcs"
-PATCH_DATA_TYPE = np.dtype(np.float32)
+PATCH_DATA_TYPE = rexlib.NumericalType.float32
 STACK_DATA_TYPES = ("float32", "float16")
 
 # How many particles of a micrograph are read in one call, and how many such
@@ -98,7 +102,7 @@ class Batch:
 
 	micrograph: vio.ImageLocation
 	centres: np.ndarray
-	noise_keys: np.ndarray
+	noise_keys: rexlib.Array
 	destinations: list[vio.ImageLocation]
 
 
@@ -372,7 +376,7 @@ def make_batches(
 			yield Batch(
 				micrograph,
 				centres[chunk],
-				chunk.astype(np.uint64),
+				rexlib.from_dlpack(chunk.astype(np.uint64)),
 				[destinations[row] for row in chunk]
 			)
 
@@ -391,15 +395,24 @@ def keep_in_flight(items: Iterable[T]) -> Iterator[T]:
 	yield from window
 
 
+def allocate_patches(count: int, box_size: int) -> rexlib.Array:
+	"""Allocate the patches of a batch, with every pixel NaN."""
+	descriptor = rexlib.make_contiguous_array_descriptor(
+		[count, box_size, box_size], PATCH_DATA_TYPE
+	)
+	return rexlib.full(
+		descriptor, rexlib.hardware.MemoryResourceAffinity.host, math.nan
+	)
+
+
 def start_reads(
 	batches: Iterable[Batch],
 	loader: vio.ImageLoader,
 	box_size: int
-) -> Iterator[tuple[Batch, np.ndarray, vio.Completion]]:
+) -> Iterator[tuple[Batch, rexlib.Array, vio.Completion]]:
 	"""Start cropping the particles of each batch into an array of its own."""
 	for batch in batches:
-		shape = (len(batch.destinations), box_size, box_size)
-		patches = np.full(shape, np.nan, PATCH_DATA_TYPE)
+		patches = allocate_patches(len(batch.destinations), box_size)
 		reading = vio.read_patches_async(
 			loader, patches, batch.micrograph, batch.centres
 		)
@@ -407,24 +420,21 @@ def start_reads(
 
 
 def standardize(
-	reads: Iterable[tuple[Batch, np.ndarray, vio.Completion]],
+	reads: Iterable[tuple[Batch, rexlib.Array, vio.Completion]],
 	background_radius: float,
 	bounds: tuple[float, float]
-) -> Iterator[tuple[Batch, np.ndarray]]:
+) -> Iterator[tuple[Batch, rexlib.Array]]:
 	"""Normalize each batch once it has been read."""
 	for batch, patches, reading in reads:
 		reading.get()
 		standardized = rexlib.em.standardize_background_2d(
-			rexlib.from_dlpack(patches),
-			rexlib.from_dlpack(batch.noise_keys),
-			background_radius,
-			bounds
+			patches, batch.noise_keys, background_radius, bounds
 		)
-		yield batch, np.asarray(standardized)
+		yield batch, standardized
 
 
 def start_writes(
-	batches: Iterable[tuple[Batch, np.ndarray]],
+	batches: Iterable[tuple[Batch, rexlib.Array]],
 	saver: vio.ImageSaver
 ) -> Iterator[tuple[Batch, vio.Completion]]:
 	"""Start storing each batch."""
