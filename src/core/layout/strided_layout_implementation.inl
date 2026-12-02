@@ -5,7 +5,11 @@
 #include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
+#include <functional>
 #include <numeric>
+#include <sstream>
+#include <stdexcept>
+#include <vector>
 
 #include <boost/functional/hash.hpp>
 
@@ -461,7 +465,7 @@ strided_layout_implementation strided_layout_implementation::matrix_diagonal(
 	const auto n = m_axes.size();
 	auto index1 = sanitize_index(axis1, n);
 	auto index2 = sanitize_index(axis2, n);
-	if (axis1 == axis2)
+	if (index1 == index2)
 	{
 		throw std::invalid_argument(
 			"axis1 and axis2 must represent different axes"
@@ -511,6 +515,161 @@ strided_layout_implementation strided_layout_implementation::squeeze() const
 	);
 
 	return strided_layout_implementation(std::move(axes), m_offset);
+}
+
+inline
+strided_layout_implementation
+strided_layout_implementation::squeeze(span<const std::ptrdiff_t> axes) const
+{
+	const auto n = m_axes.size();
+	std::vector<bool> removed(n, false);
+	for (const auto axis : axes)
+	{
+		const auto index = sanitize_index(axis, n);
+		if (removed[index])
+		{
+			std::ostringstream oss;
+			oss << "Axis " << axis << " is named more than once.";
+			throw std::invalid_argument(oss.str());
+		}
+
+		const auto extent = m_axes[index].get_extent();
+		if (extent != 1)
+		{
+			std::ostringstream oss;
+			oss << "Cannot squeeze axis " << axis << " of extent "
+				<< extent << ".";
+			throw std::invalid_argument(oss.str());
+		}
+
+		removed[index] = true;
+	}
+
+	strided_axis_vector_type result;
+	result.reserve(n - axes.size());
+	for (std::size_t i = 0; i < n; ++i)
+	{
+		if (!removed[i])
+		{
+			result.push_back(m_axes[i]);
+		}
+	}
+
+	return strided_layout_implementation(std::move(result), m_offset);
+}
+
+inline
+strided_layout_implementation
+strided_layout_implementation::expand_dims(std::ptrdiff_t axis) const
+{
+	const auto index = sanitize_index(axis, m_axes.size() + 1);
+
+	auto axes = m_axes;
+	axes.insert(
+		std::next(axes.begin(), static_cast<std::ptrdiff_t>(index)),
+		strided_axis(1, 0)
+	);
+
+	return strided_layout_implementation(std::move(axes), m_offset);
+}
+
+inline
+bool strided_layout_implementation::try_reshape(
+	span<const std::size_t> extents,
+	strided_layout_implementation &result
+) const
+{
+	const auto count = compute_element_count();
+	const auto new_count = std::accumulate(
+		extents.begin(), extents.end(),
+		std::size_t(1),
+		std::multiplies<std::size_t>()
+	);
+	if (count != new_count)
+	{
+		std::ostringstream oss;
+		oss << "Cannot reshape a layout of " << count
+			<< " elements into one of " << new_count << " elements.";
+		throw std::invalid_argument(oss.str());
+	}
+
+	const auto new_rank = extents.size();
+	strided_axis_vector_type axes;
+	axes.reserve(new_rank);
+
+	if (count == 0)
+	{
+		std::ptrdiff_t stride = 1;
+		axes.resize(new_rank);
+		for (std::size_t i = new_rank; i > 0; --i)
+		{
+			const auto extent = extents[i - 1];
+			axes[i - 1] = strided_axis(extent, stride);
+			const auto factor = std::max(extent, std::size_t(1));
+			stride *= static_cast<std::ptrdiff_t>(factor);
+		}
+		result = strided_layout_implementation(std::move(axes), m_offset);
+		return true;
+	}
+
+	strided_axis_vector_type old_axes;
+	std::copy_if(
+		m_axes.cbegin(), m_axes.cend(),
+		std::back_inserter(old_axes),
+		is_significant
+	);
+	const auto old_rank = old_axes.size();
+
+	std::vector<std::ptrdiff_t> strides(new_rank, 0);
+	std::size_t old_first = 0;
+	std::size_t old_last = 1;
+	std::size_t new_first = 0;
+	std::size_t new_last = 1;
+	while (new_first < new_rank && old_first < old_rank)
+	{
+		auto new_product = extents[new_first];
+		auto old_product = old_axes[old_first].get_extent();
+		while (new_product != old_product)
+		{
+			if (new_product < old_product)
+			{
+				new_product *= extents[new_last++];
+			}
+			else
+			{
+				old_product *= old_axes[old_last++].get_extent();
+			}
+		}
+
+		for (auto k = old_first; k + 1 < old_last; ++k)
+		{
+			const auto &outer = old_axes[k];
+			const auto &inner = old_axes[k + 1];
+			const auto chained = inner.get_stride() *
+				static_cast<std::ptrdiff_t>(inner.get_extent());
+			if (outer.get_stride() != chained)
+			{
+				return false;
+			}
+		}
+
+		strides[new_last - 1] = old_axes[old_last - 1].get_stride();
+		for (auto k = new_last - 1; k > new_first; --k)
+		{
+			strides[k - 1] = strides[k] *
+				static_cast<std::ptrdiff_t>(extents[k]);
+		}
+
+		new_first = new_last++;
+		old_first = old_last++;
+	}
+
+	for (std::size_t i = 0; i < new_rank; ++i)
+	{
+		axes.emplace_back(extents[i], strides[i]);
+	}
+	result = strided_layout_implementation(std::move(axes), m_offset);
+	return true;
 }
 
 inline
