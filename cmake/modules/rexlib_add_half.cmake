@@ -24,7 +24,7 @@ function(rexlib_add_half)
 	target_include_directories(
 		half
 		SYSTEM INTERFACE
-			"${arg_SOURCE_DIR}/include"
+			"${half_SOURCE_DIR}/include"
 	)
 	target_compile_definitions(
 		half

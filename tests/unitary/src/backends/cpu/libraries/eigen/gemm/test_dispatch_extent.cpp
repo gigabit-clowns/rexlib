@@ -60,7 +60,7 @@ TEST_CASE(
 	{
 		const auto result = dispatch_extent(extent, extent_probe{});
 
-		CHECK( !result.first );
+		CHECK_FALSE( result.first );
 		CHECK( result.second == extent );
 	}
 }

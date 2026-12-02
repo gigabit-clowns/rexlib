@@ -120,7 +120,7 @@ TEST_CASE(
 		.LR_WITH(holds(_2, inputs))
 		.LR_WITH(holds(_3, scratch));
 
-	REQUIRE_NOTHROW( queue.submit(cmd) );
+	CHECK_NOTHROW( queue.submit(cmd) );
 }
 
 TEST_CASE(

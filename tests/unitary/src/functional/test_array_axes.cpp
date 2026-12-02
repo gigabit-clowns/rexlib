@@ -63,8 +63,8 @@ TEST_CASE(
 	const std::array<std::ptrdiff_t, 1> beyond = {{ 2 }};
 	const std::array<std::ptrdiff_t, 1> before = {{ -3 }};
 
-	CHECK_THROWS_AS(resolve_axes(x, make_span(beyond)), std::out_of_range);
-	CHECK_THROWS_AS(resolve_axes(x, make_span(before)), std::out_of_range);
+	CHECK_THROWS_AS( resolve_axes(x, make_span(beyond)), std::out_of_range );
+	CHECK_THROWS_AS( resolve_axes(x, make_span(before)), std::out_of_range );
 }
 
 TEST_CASE(

@@ -141,11 +141,13 @@ int main()
 
 ## Building from source
 
-The dependencies' sources are git submodules, so clone with them:
+The dependencies' sources are git submodules, so check them out after
+cloning:
 
 ```bash
-git clone --recurse-submodules https://github.com/gigabit-clowns/rexlib.git
+git clone https://github.com/gigabit-clowns/rexlib.git
 cd rexlib
+git submodule update --init --depth 1
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build -j
 ctest --test-dir build

@@ -7,8 +7,11 @@
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <type_traits>
+#include <cstddef>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
 
 using namespace rexlib;
 
@@ -21,9 +24,9 @@ TEST_CASE(
 	const auto count = GENERATE(std::size_t(0), std::size_t(1234), end());
 	const auto s = make_slice(count);
 
-	REQUIRE( s.get_start() == 0 );
-	REQUIRE( s.get_count() == count );
-	REQUIRE( s.get_step() == 1 );
+	CHECK( s.get_start() == 0 );
+	CHECK( s.get_count() == count );
+	CHECK( s.get_step() == 1 );
 }
 
 TEST_CASE(
@@ -40,9 +43,9 @@ TEST_CASE(
 	);
 	const auto s = make_slice(start, count);
 
-	REQUIRE( s.get_start() == start );
-	REQUIRE( s.get_count() == count );
-	REQUIRE( s.get_step() == 1 );
+	CHECK( s.get_start() == start );
+	CHECK( s.get_count() == count );
+	CHECK( s.get_step() == 1 );
 }
 
 TEST_CASE(
@@ -63,9 +66,9 @@ TEST_CASE(
 	);
 	const auto s = make_slice(start, count, step);
 
-	REQUIRE( s.get_start() == start );
-	REQUIRE( s.get_count() == count );
-	REQUIRE( s.get_step() == step );
+	CHECK( s.get_start() == start );
+	CHECK( s.get_count() == count );
+	CHECK( s.get_step() == step );
 }
 
 TEST_CASE(
@@ -90,22 +93,25 @@ TEST_CASE(
 
 	std::ostringstream oss;
 	oss << s;
-	REQUIRE( oss.str() == expected_str );
+	CHECK( oss.str() == expected_str );
 }
 
-TEST_CASE( "sanitize_slice should throw with a stride of zero" )
+TEST_CASE( "sanitize_slice should throw with a stride of zero", "[slice]" )
 {
 	const slice input(2, 5, 0);
 	const std::size_t extent = GENERATE(0, 1, 10, 20);
 
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		sanitize_slice(input, extent),
 		std::invalid_argument,
 		Catch::Matchers::Message("Slice step cannot be zero.")
 	);
 }
 
-TEST_CASE( "sanitize_slice should pass correct positive start values" )
+TEST_CASE(
+	"sanitize_slice should pass correct positive start values",
+	"[slice]"
+)
 {
 	const auto extent = 16;
 	const std::ptrdiff_t count = 1;
@@ -114,14 +120,15 @@ TEST_CASE( "sanitize_slice should pass correct positive start values" )
 
 	slice input(start, count, step);
 	const auto output = sanitize_slice(input, extent);
-	REQUIRE(output.get_start() == start);
-	REQUIRE(output.get_count() == count);
-	REQUIRE(output.get_step() == step);
+	CHECK( output.get_start() == start );
+	CHECK( output.get_count() == count );
+	CHECK( output.get_step() == step );
 }
 
 TEST_CASE(
 	"sanitize_slice should tolerate past-the-end start when forwards strided "
-	"and zero-sized"
+	"and zero-sized",
+	"[slice]"
 )
 {
 	const std::ptrdiff_t start = GENERATE(0, 8, 16, 32);
@@ -134,10 +141,13 @@ TEST_CASE(
 
 	slice input(start, count, step);
 	const auto output = sanitize_slice(input, extent);
-	REQUIRE(output.get_start() == start);
+	CHECK( output.get_start() == start );
 }
 
-TEST_CASE( "sanitize_slice should replace correct negative start values" )
+TEST_CASE(
+	"sanitize_slice should replace correct negative start values",
+	"[slice]"
+)
 {
 	const auto extent = 16;
 	const std::ptrdiff_t count = 1;
@@ -154,12 +164,15 @@ TEST_CASE( "sanitize_slice should replace correct negative start values" )
 
 	slice input(start, count, step);
 	const auto output = sanitize_slice(input, extent);
-	REQUIRE(output.get_start() == expected);
-	REQUIRE(output.get_count() == count);
-	REQUIRE(output.get_step() == step);
+	CHECK( output.get_start() == expected );
+	CHECK( output.get_count() == count );
+	CHECK( output.get_step() == step );
 }
 
-TEST_CASE( "sanitize_slice should throw with out of bounds start values" )
+TEST_CASE(
+	"sanitize_slice should throw with out of bounds start values",
+	"[slice]"
+)
 {
 	const auto extent = 16;
 	const std::ptrdiff_t count = 1;
@@ -206,14 +219,14 @@ TEST_CASE( "sanitize_slice should throw with out of bounds start values" )
 	);
 
 	slice input(start, count, step);
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		sanitize_slice(input, extent),
 		std::out_of_range,
 		Catch::Matchers::Message(expected_error_msg)
 	);
 }
 
-TEST_CASE( "sanitize_slice should complete end values" )
+TEST_CASE( "sanitize_slice should complete end values", "[slice]" )
 {
 	const auto extent = 16;
 	const std::size_t count = end();
@@ -243,14 +256,15 @@ TEST_CASE( "sanitize_slice should complete end values" )
 
 	const slice input(start, count, step);
 	const auto output = sanitize_slice(input, extent);
-	REQUIRE(output.get_start() == start);
-	REQUIRE(output.get_count() == expected_count);
-	REQUIRE(output.get_step() == step);
+	CHECK( output.get_start() == start );
+	CHECK( output.get_count() == expected_count );
+	CHECK( output.get_step() == step );
 }
 
 
 TEST_CASE(
-	"sanitize_slice should throw with an out of bounds slice count value"
+	"sanitize_slice should throw with an out of bounds slice count value",
+	"[slice]"
 )
 {
 	const auto extent = 16;
@@ -309,7 +323,7 @@ TEST_CASE(
 	);
 
 	slice input(start, count, step);
-	REQUIRE_THROWS_MATCHES(
+	CHECK_THROWS_MATCHES(
 		sanitize_slice(input, extent),
 		std::out_of_range,
 		Catch::Matchers::Message(expected_error_msg)

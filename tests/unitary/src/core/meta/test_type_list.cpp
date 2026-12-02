@@ -15,10 +15,10 @@ TEST_CASE(
 	"[type_list]"
 )
 {
-	CHECK( type_list_size<type_list<float, int, float>>::value == 3);
-	CHECK( type_list_size<type_list<int, test_type>>::value == 2);
-	CHECK( type_list_size<type_list<test_type>>::value == 1);
-	CHECK( type_list_size<type_list<>>::value == 0);
+	CHECK( type_list_size<type_list<float, int, float>>::value == 3 );
+	CHECK( type_list_size<type_list<int, test_type>>::value == 2 );
+	CHECK( type_list_size<type_list<test_type>>::value == 1 );
+	CHECK( type_list_size<type_list<>>::value == 0 );
 }
 
 TEST_CASE(

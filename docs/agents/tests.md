@@ -22,6 +22,31 @@ than one per case, because a memory checker pays its start-up on every test
 CTest runs. Discovering each case makes it re-analyse the whole binary once per
 case, which took the memcheck job past six hours.
 
+### Writing a case
+
+A case's name is a sentence about the behaviour it checks, such as
+`"sanitize_slice should complete end values"`. Every case carries the tag of
+the unit it exercises, in `snake_case`: the class or function, as in
+`[strided_axis]`, `[array_<module>]` for an operation of `functional/` and
+`[em_<module>]` for one of `em/functional/`. A case of the integration suite
+adds the tag of the backend it runs on, `[cpu]`. A tag selects the cases of
+one unit: `rexlib-unitary-tests "[strided_axis]"`.
+
+An assertion is a `CHECK`, so that a failing case reports everything that is
+wrong with it. A `REQUIRE` guards what follows it: a size or a rank before an
+element is indexed, a pointer before it is dereferenced, a step of the
+arrangement the rest of the case relies on. Assertions are spaced as
+`CHECK( expr )`; one that does not fit on a line opens and closes on lines
+of their own.
+
+Cases that differ only by their inputs are one case with `GENERATE`, or
+`GENERATE(table<...>({...}))` for inputs that go together. A generator is
+identified by the line it is written on: one inside a loop yields the same
+value on every iteration, so each independent input gets a `GENERATE` of its
+own. Two generators produce the cartesian product of their values. Common
+arrangement is a fixture class and `TEST_CASE_METHOD`, or `SECTION`s that
+share the body before them.
+
 On Windows the library and the test executables are built into one
 directory, `bin/` of the build tree, unless `CMAKE_RUNTIME_OUTPUT_DIRECTORY`
 is given: Windows finds a library beside the executable that loads it, and

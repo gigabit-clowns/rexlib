@@ -49,20 +49,20 @@ option(
 # others on, on every configure.
 option(
 	REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES
-	"Find every dependency installed, rather than fetching it and building it \
-with the plugin"
+	"Find every dependency installed, rather than building it with the \
+plugin"
 	OFF
 )
 cmake_dependent_option(
 	REXLIB_CUDA_USE_SYSTEM_BOOST
-	"Find an installed Boost rather than fetching it"
+	"Find an installed Boost rather than building it"
 	OFF
 	"NOT REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
 cmake_dependent_option(
 	REXLIB_CUDA_USE_SYSTEM_SPDLOG
-	"Find an installed spdlog rather than fetching it"
+	"Find an installed spdlog rather than building it"
 	OFF
 	"NOT REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES"
 	ON

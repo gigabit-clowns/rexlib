@@ -174,7 +174,7 @@ TEST_CASE(
 {
 	const auto operation = make_operation(ops::fourier_normalization::forward);
 
-	SECTION("complex operand")
+	SECTION( "complex operand" )
 	{
 		const auto plan = make_plan(numerical_type::complex_float64, {});
 		const forward_transform transform(operation, plan);
@@ -185,7 +185,7 @@ TEST_CASE(
 		CHECK( output == ramp_spectrum );
 	}
 
-	SECTION("real operand")
+	SECTION( "real operand" )
 	{
 		const auto plan = make_plan(numerical_type::float64, {});
 		const forward_transform transform(operation, plan);

@@ -34,14 +34,13 @@ cmake_dependent_option(
 )
 option(
 	REXLIB_USE_SYSTEM_DEPENDENCIES
-	"Find every dependency installed, rather than fetching it and building it \
-with rexlib"
+	"Find every dependency installed, rather than building it with rexlib"
 	OFF
 )
 
 cmake_dependent_option(
 	REXLIB_USE_SYSTEM_DLPACK
-	"Find an installed DLPack rather than fetching it"
+	"Find an installed DLPack rather than building it"
 	OFF
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON

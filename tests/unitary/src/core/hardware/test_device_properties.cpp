@@ -84,7 +84,7 @@ TEST_CASE(
 	device_properties prop;
 	prop.set_optimal_data_alignment(64);
 
-	REQUIRE_THROWS_AS(
+	CHECK_THROWS_AS(
 		prop.set_optimal_data_alignment(alignment),
 		std::invalid_argument
 	);
