@@ -23,16 +23,21 @@ tabulated_phase<T>::tabulated_phase(std::size_t extent)
 
 template <typename T>
 inline
-std::complex<T> tabulated_phase<T>::apply(
-	std::complex<T> value,
-	std::ptrdiff_t x,
+std::complex<T> tabulated_phase<T>::get_x_factor(
+	std::ptrdiff_t x
+) const noexcept
+{
+	return m_x[static_cast<std::size_t>(x)];
+}
+
+template <typename T>
+inline
+std::complex<T> tabulated_phase<T>::get_row_factor(
 	std::ptrdiff_t stored_y,
 	std::ptrdiff_t stored_z
 ) const noexcept
 {
-	return value *
-		m_x[static_cast<std::size_t>(x)] *
-		m_full[static_cast<std::size_t>(stored_y)] *
+	return m_full[static_cast<std::size_t>(stored_y)] *
 		m_full[static_cast<std::size_t>(stored_z)];
 }
 

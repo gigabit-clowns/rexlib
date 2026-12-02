@@ -7,6 +7,8 @@
 
 #include <backends/cpu/em/skeletons/slice_insertion/frequency_bounds.hpp>
 #include <backends/cpu/em/skeletons/slice_insertion/frequency_interval.hpp>
+#include <backends/cpu/em/skeletons/slice_insertion/tap_range.hpp>
+#include <backends/cpu/em/skeletons/slice_insertion/volume_box.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
@@ -31,6 +33,11 @@ namespace cpu
  * sample lands, the weights of the voxels it reaches and the value it
  * carries; a second pass adds the values into the voxels within the box.
  *
+ * The first pass also multiplies the value and the weight of each sample
+ * by the window along x, and the value by the phase along x, per tap. The
+ * second pass multiplies them by the window and the phase of each row of
+ * voxels the sample reaches within the box.
+ *
  * @tparam T The real type of the accumulators.
  * @tparam Window The window spreading a sample over the voxels of an axis.
  * @tparam VolumePhase The phase a voxel carries.
@@ -47,6 +54,7 @@ class row_insertion_kernel
 public:
 	using complex_type = std::complex<T>;
 	using slice_state_type = typename SampleWeight::template slice_state<T>;
+	using factor_type = typename VolumePhase::factor_type;
 
 	using chunk_type = insertion_chunk<T>;
 
@@ -83,8 +91,8 @@ public:
 	/**
 	 * @brief Set the box to insert into.
 	 *
-	 * @param z The frequencies of the box along z.
-	 * @param y The frequencies of the box along y.
+	 * @param z The frequencies of the box along z, all of one sign.
+	 * @param y The frequencies of the box along y, all of one sign.
 	 */
 	void set_box(
 		const frequency_interval &z,
@@ -138,23 +146,64 @@ private:
 		chunk_type &chunk
 	) const noexcept;
 
-	void scatter(std::int32_t count, const chunk_type &chunk) noexcept;
+	void fill_x_values(std::int32_t count, const chunk_type &chunk) noexcept;
 
-	std::ptrdiff_t stored_index(std::ptrdiff_t frequency) const noexcept;
+	void scatter(std::int32_t count, const chunk_type &chunk) const noexcept;
+
+	void add_row(
+		complex_type *numerator_row,
+		T *denominator_row,
+		std::ptrdiff_t first_x,
+		const tap_range &taps,
+		std::ptrdiff_t sample,
+		T window,
+		const factor_type &factor
+	) const noexcept;
+
+	static void scale(
+		T real,
+		T imaginary,
+		T factor,
+		T &result_real,
+		T &result_imaginary
+	) noexcept;
+
+	static void scale(
+		T real,
+		T imaginary,
+		const complex_type &factor,
+		T &result_real,
+		T &result_imaginary
+	) noexcept;
+
+	static void add(
+		complex_type &voxel,
+		T real,
+		T imaginary,
+		T factor
+	) noexcept;
+
+	static void add(
+		complex_type &voxel,
+		T real,
+		T imaginary,
+		const complex_type &factor
+	) noexcept;
 
 	const Window *m_window;
 	const VolumePhase *m_phase;
 	std::ptrdiff_t m_extent;
-	std::ptrdiff_t m_half_extent;
 	std::size_t m_tap_count;
 	operand_core m_numerator_core;
 	operand_core m_denominator_core;
 	complex_type *m_numerator;
 	T *m_denominator;
-	frequency_interval m_z;
-	frequency_interval m_y;
+	volume_box m_box;
 	frequency_bounds m_reach;
 	std::array<std::vector<T>, 3> m_window_weights;
+	std::vector<T> m_x_values_real;
+	std::vector<T> m_x_values_imaginary;
+	std::vector<T> m_x_counts;
 };
 
 } // namespace cpu

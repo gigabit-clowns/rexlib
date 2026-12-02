@@ -7,6 +7,7 @@ namespace rexlib
 namespace cpu
 {
 
+inline
 frequency_bounds::frequency_bounds(
 	const volume_frequency &lower,
 	const volume_frequency &upper
@@ -16,16 +17,19 @@ frequency_bounds::frequency_bounds(
 {
 }
 
+inline
 double frequency_bounds::get_lower(std::size_t axis) const noexcept
 {
 	return m_lower[axis];
 }
 
+inline
 double frequency_bounds::get_upper(std::size_t axis) const noexcept
 {
 	return m_upper[axis];
 }
 
+inline
 frequency_bounds frequency_bounds::widened(double margin) const noexcept
 {
 	return frequency_bounds(

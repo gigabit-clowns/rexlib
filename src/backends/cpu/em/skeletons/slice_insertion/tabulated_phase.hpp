@@ -15,7 +15,8 @@ namespace cpu
  * @brief The phase a voxel of a volume carries, read from a table per axis.
  *
  * exp(-2 pi i g . C / N) with C = N / 2 rounded down is the product of one
- * factor per axis, tabulated by stored index.
+ * factor per axis, tabulated by stored index: a factor of x and a factor of
+ * the row (y, z).
  *
  * @tparam T The real type of the factors.
  */
@@ -31,17 +32,26 @@ public:
 	explicit tabulated_phase(std::size_t extent);
 
 	/**
-	 * @brief Apply the phase of a voxel to a value.
+	 * @brief The type of a factor of the phase.
+	 */
+	using factor_type = std::complex<T>;
+
+	/**
+	 * @brief Get the factor of the phase along x.
 	 *
-	 * @param value The value.
 	 * @param x The frequency along x. In [0, N / 2].
+	 * @return std::complex<T> The factor.
+	 */
+	std::complex<T> get_x_factor(std::ptrdiff_t x) const noexcept;
+
+	/**
+	 * @brief Get the factor of the phase of a row.
+	 *
 	 * @param stored_y The stored index along y.
 	 * @param stored_z The stored index along z.
-	 * @return std::complex<T> The value times the phase.
+	 * @return std::complex<T> The product of the factors along y and z.
 	 */
-	std::complex<T> apply(
-		std::complex<T> value,
-		std::ptrdiff_t x,
+	std::complex<T> get_row_factor(
 		std::ptrdiff_t stored_y,
 		std::ptrdiff_t stored_z
 	) const noexcept;

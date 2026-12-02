@@ -22,7 +22,7 @@ namespace
 using kernel_type = row_insertion_kernel<
 	double,
 	triangle_window,
-	alternating_sign,
+	alternating_sign<double>,
 	unit_weight
 >;
 using complex_type = std::complex<double>;
@@ -51,13 +51,12 @@ TEST_CASE(
 )
 {
 	const triangle_window window;
-	const alternating_sign phase;
+	const alternating_sign<double> phase;
 	kernel_type kernel(window, phase, extent, volume_core, volume_core);
 
 	std::vector<complex_type> numerator(extent * extent * half);
 	std::vector<double> denominator(numerator.size());
 	kernel.bind(numerator.data(), denominator.data());
-	kernel.set_box(frequency_interval(-4, 4), frequency_interval(-4, 4));
 
 	// One sample, k = 0, landing on (1.25, 2.5, -0.75), with value 2.
 	const std::vector<complex_type> samples = { complex_type(2, 0) };
@@ -79,7 +78,15 @@ TEST_CASE(
 	);
 	const unit_weight::slice_state<double> state;
 
-	kernel.insert(row, state, 0, 1);
+	// The footprint spans z = -1 and z = 0, in two boxes.
+	for (const auto &z : {
+		frequency_interval(-4, -1),
+		frequency_interval(0, 3)
+	})
+	{
+		kernel.set_box(z, frequency_interval(0, 4));
+		kernel.insert(row, state, 0, 1);
+	}
 
 	// z = -1 is stored at 7, z = 0 at 0; y = 2 and 3; x = 1 and 2.
 	CHECK_THAT(
@@ -116,13 +123,13 @@ TEST_CASE(
 )
 {
 	const triangle_window window;
-	const alternating_sign phase;
+	const alternating_sign<double> phase;
 	kernel_type kernel(window, phase, extent, volume_core, volume_core);
 
 	std::vector<complex_type> numerator(extent * extent * half);
 	std::vector<double> denominator(numerator.size());
 	kernel.bind(numerator.data(), denominator.data());
-	kernel.set_box(frequency_interval(0, 4), frequency_interval(-4, 4));
+	kernel.set_box(frequency_interval(0, 4), frequency_interval(0, 4));
 
 	// Straddles x = 0 and z = 0.
 	const std::vector<complex_type> samples = { complex_type(1, 0) };
@@ -163,13 +170,13 @@ TEST_CASE(
 )
 {
 	const triangle_window window;
-	const alternating_sign phase;
+	const alternating_sign<double> phase;
 	kernel_type kernel(window, phase, extent, volume_core, volume_core);
 
 	std::vector<complex_type> numerator(extent * extent * half);
 	std::vector<double> denominator(numerator.size());
 	kernel.bind(numerator.data(), denominator.data());
-	kernel.set_box(frequency_interval(-4, 4), frequency_interval(-4, 4));
+	kernel.set_box(frequency_interval(0, 4), frequency_interval(0, 4));
 
 	const auto not_a_number = std::numeric_limits<double>::quiet_NaN();
 	const std::vector<complex_type> samples = {

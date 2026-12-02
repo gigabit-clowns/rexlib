@@ -75,7 +75,14 @@ void slice_insertion_functor<T, SampleWeight>::run_with_window(
 	const auto extent = m_plan.get_volume_extent();
 	if (extent % 2 == 0)
 	{
-		run(window, alternating_sign(), numerator, denominator, inputs, pool);
+		run(
+			window,
+			alternating_sign<T>(),
+			numerator,
+			denominator,
+			inputs,
+			pool
+		);
 	}
 	else
 	{

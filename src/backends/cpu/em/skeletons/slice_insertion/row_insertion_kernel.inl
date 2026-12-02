@@ -28,15 +28,16 @@ row_insertion_kernel(
 	: m_window(&window)
 	, m_phase(&phase)
 	, m_extent(static_cast<std::ptrdiff_t>(volume_extent))
-	, m_half_extent(static_cast<std::ptrdiff_t>(volume_extent / 2))
 	, m_tap_count(window.get_tap_count())
 	, m_numerator_core(numerator_core)
 	, m_denominator_core(denominator_core)
 	, m_numerator(nullptr)
 	, m_denominator(nullptr)
-	, m_z(0, 0)
-	, m_y(0, 0)
+	, m_box(volume_extent, frequency_interval(), frequency_interval())
 	, m_reach({{ 0, 0, 0 }}, {{ 0, 0, 0 }})
+	, m_x_values_real(chunk_size * m_tap_count)
+	, m_x_values_imaginary(chunk_size * m_tap_count)
+	, m_x_counts(chunk_size * m_tap_count)
 {
 	for (auto &weights : m_window_weights)
 	{
@@ -72,22 +73,8 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::set_box(
 	const frequency_interval &y
 ) noexcept
 {
-	m_z = z;
-	m_y = y;
-
-	const auto half_width = 0.5 * static_cast<double>(m_tap_count);
-	m_reach = frequency_bounds(
-		{{
-			0.0,
-			static_cast<double>(y.get_lower()),
-			static_cast<double>(z.get_lower())
-		}},
-		{{
-			static_cast<double>(m_half_extent),
-			static_cast<double>(y.get_upper()),
-			static_cast<double>(z.get_upper())
-		}}
-	).widened(half_width);
+	m_box = volume_box(static_cast<std::size_t>(m_extent), z, y);
+	m_reach = m_box.get_reach(0.5 * static_cast<double>(m_tap_count));
 }
 
 template <
@@ -175,6 +162,7 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::prepare(
 
 	fill_radial_weights(row, begin, count, chunk);
 	fill_values(row, begin, count, chunk);
+	fill_x_values(count, chunk);
 }
 
 template <
@@ -285,76 +273,92 @@ template <
 	typename SampleWeight
 >
 inline
+void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::
+fill_x_values(std::int32_t count, const chunk_type &chunk) noexcept
+{
+	const auto *first_x = chunk.get_first_voxels(0).data();
+	const auto *values_real = chunk.get_values_real().data();
+	const auto *values_imaginary = chunk.get_values_imaginary().data();
+	const auto *counts = chunk.get_counts().data();
+
+	for (std::size_t tap = 0; tap < m_tap_count; ++tap)
+	{
+		const auto *windows = m_window_weights[0].data() + tap * chunk_size;
+		auto *real = m_x_values_real.data() + tap * chunk_size;
+		auto *imaginary = m_x_values_imaginary.data() + tap * chunk_size;
+		auto *weights = m_x_counts.data() + tap * chunk_size;
+		const auto offset = static_cast<std::ptrdiff_t>(tap);
+		for (std::int32_t i = 0; i < count; ++i)
+		{
+			const factor_type factor = windows[i] *
+				m_phase->get_x_factor(first_x[i] + offset);
+			scale(
+				values_real[i],
+				values_imaginary[i],
+				factor,
+				real[i],
+				imaginary[i]
+			);
+			weights[i] = counts[i] * windows[i];
+		}
+	}
+}
+
+template <
+	typename T,
+	typename Window,
+	typename VolumePhase,
+	typename SampleWeight
+>
+inline
 void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::scatter(
 	std::int32_t count,
 	const chunk_type &chunk
-) noexcept
+) const noexcept
 {
+	const auto taps = static_cast<std::ptrdiff_t>(m_tap_count);
 	const auto numerator_z = m_numerator_core.get_stride(0);
 	const auto numerator_y = m_numerator_core.get_stride(1);
-	const auto numerator_x = m_numerator_core.get_stride(2);
 	const auto denominator_z = m_denominator_core.get_stride(0);
 	const auto denominator_y = m_denominator_core.get_stride(1);
-	const auto denominator_x = m_denominator_core.get_stride(2);
-	const auto &first_x = chunk.get_first_voxels(0);
-	const auto &first_y = chunk.get_first_voxels(1);
-	const auto &first_z = chunk.get_first_voxels(2);
-	const auto &weights_x = m_window_weights[0];
-	const auto &weights_y = m_window_weights[1];
-	const auto &weights_z = m_window_weights[2];
+	const auto *first_x = chunk.get_first_voxels(0).data();
+	const auto *first_y = chunk.get_first_voxels(1).data();
+	const auto *first_z = chunk.get_first_voxels(2).data();
+	const auto *windows_y = m_window_weights[1].data();
+	const auto *windows_z = m_window_weights[2].data();
+	const auto *radial_weights = chunk.get_radial_weights().data();
 
-	for (std::size_t i = 0; i < static_cast<std::size_t>(count); ++i)
+	for (std::int32_t i = 0; i < count; ++i)
 	{
-		if (chunk.get_radial_weights()[i] == T(0))
+		if (radial_weights[i] == T(0))
 		{
 			continue;
 		}
 
-		const complex_type value(
-			chunk.get_values_real()[i],
-			chunk.get_values_imaginary()[i]
-		);
-		const auto weight = chunk.get_counts()[i];
-		for (std::size_t tz = 0; tz < m_tap_count; ++tz)
+		const auto sample = static_cast<std::ptrdiff_t>(i);
+		const auto taps_x = m_box.clip_x(first_x[i], taps);
+		const auto taps_y = m_box.clip_y(first_y[i], taps);
+		const auto taps_z = m_box.clip_z(first_z[i], taps);
+		for (auto tz = taps_z.get_begin(); tz < taps_z.get_end(); ++tz)
 		{
-			const auto z = static_cast<std::ptrdiff_t>(first_z[i]) +
-				static_cast<std::ptrdiff_t>(tz);
-			if (z < m_z.get_lower() || z > m_z.get_upper())
+			const auto stored_z = m_box.get_stored_z(first_z[i] + tz);
+			const auto window_z = windows_z[tz * chunk_size + sample];
+			for (auto ty = taps_y.get_begin(); ty < taps_y.get_end(); ++ty)
 			{
-				continue;
-			}
-			const auto stored_z = stored_index(z);
-			const auto weight_z = weights_z[tz * chunk_size + i];
-
-			for (std::size_t ty = 0; ty < m_tap_count; ++ty)
-			{
-				const auto y = static_cast<std::ptrdiff_t>(first_y[i]) +
-					static_cast<std::ptrdiff_t>(ty);
-				if (y < m_y.get_lower() || y > m_y.get_upper())
-				{
-					continue;
-				}
-				const auto stored_y = stored_index(y);
-				const auto weight_zy =
-					weight_z * weights_y[ty * chunk_size + i];
-				const auto numerator_row = m_numerator +
-					stored_z * numerator_z + stored_y * numerator_y;
-				const auto denominator_row = m_denominator +
-					stored_z * denominator_z + stored_y * denominator_y;
-
-				for (std::size_t tx = 0; tx < m_tap_count; ++tx)
-				{
-					const auto x = static_cast<std::ptrdiff_t>(first_x[i]) +
-						static_cast<std::ptrdiff_t>(tx);
-					if (x < 0 || x > m_half_extent)
-					{
-						continue;
-					}
-					const auto w = weight_zy * weights_x[tx * chunk_size + i];
-					numerator_row[x * numerator_x] +=
-						m_phase->apply(value * w, x, stored_y, stored_z);
-					denominator_row[x * denominator_x] += weight * w;
-				}
+				const auto stored_y = m_box.get_stored_y(first_y[i] + ty);
+				const auto window =
+					window_z * windows_y[ty * chunk_size + sample];
+				add_row(
+					m_numerator +
+						stored_z * numerator_z + stored_y * numerator_y,
+					m_denominator +
+						stored_z * denominator_z + stored_y * denominator_y,
+					first_x[i],
+					taps_x,
+					sample,
+					window,
+					window * m_phase->get_row_factor(stored_y, stored_z)
+				);
 			}
 		}
 	}
@@ -367,12 +371,106 @@ template <
 	typename SampleWeight
 >
 inline
-std::ptrdiff_t
-row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::stored_index(
-	std::ptrdiff_t frequency
+void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::add_row(
+	complex_type *numerator_row,
+	T *denominator_row,
+	std::ptrdiff_t first_x,
+	const tap_range &taps,
+	std::ptrdiff_t sample,
+	T window,
+	const factor_type &factor
 ) const noexcept
 {
-	return frequency < 0 ? frequency + m_extent : frequency;
+	const auto numerator_x = m_numerator_core.get_stride(2);
+	const auto denominator_x = m_denominator_core.get_stride(2);
+	for (auto tx = taps.get_begin(); tx < taps.get_end(); ++tx)
+	{
+		const auto at = tx * chunk_size + sample;
+		const auto x = first_x + tx;
+		add(
+			numerator_row[x * numerator_x],
+			m_x_values_real[at],
+			m_x_values_imaginary[at],
+			factor
+		);
+		denominator_row[x * denominator_x] += window * m_x_counts[at];
+	}
+}
+
+template <
+	typename T,
+	typename Window,
+	typename VolumePhase,
+	typename SampleWeight
+>
+inline
+void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::scale(
+	T real,
+	T imaginary,
+	T factor,
+	T &result_real,
+	T &result_imaginary
+) noexcept
+{
+	result_real = real * factor;
+	result_imaginary = imaginary * factor;
+}
+
+template <
+	typename T,
+	typename Window,
+	typename VolumePhase,
+	typename SampleWeight
+>
+inline
+void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::scale(
+	T real,
+	T imaginary,
+	const complex_type &factor,
+	T &result_real,
+	T &result_imaginary
+) noexcept
+{
+	result_real = real * factor.real() - imaginary * factor.imag();
+	result_imaginary = real * factor.imag() + imaginary * factor.real();
+}
+
+template <
+	typename T,
+	typename Window,
+	typename VolumePhase,
+	typename SampleWeight
+>
+inline
+void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::add(
+	complex_type &voxel,
+	T real,
+	T imaginary,
+	T factor
+) noexcept
+{
+	auto *parts = reinterpret_cast<T*>(&voxel);
+	parts[0] += factor * real;
+	parts[1] += factor * imaginary;
+}
+
+template <
+	typename T,
+	typename Window,
+	typename VolumePhase,
+	typename SampleWeight
+>
+inline
+void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::add(
+	complex_type &voxel,
+	T real,
+	T imaginary,
+	const complex_type &factor
+) noexcept
+{
+	auto *parts = reinterpret_cast<T*>(&voxel);
+	parts[0] += factor.real() * real - factor.imag() * imaginary;
+	parts[1] += factor.real() * imaginary + factor.imag() * real;
 }
 
 } // namespace cpu
