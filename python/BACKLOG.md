@@ -8,8 +8,9 @@ Reviewed 1 Oct 2026, against rexlib-python `ea1b87d` and rexlib `09f73158`.
 
 ## 1. Bind the rest of `functional`
 
-Four of rexlib's seventeen `functional` headers are bound — `arithmetic`,
-`cast`, `creation` and `transfer` — and two of those only partly. Thirty-one
+Six of rexlib's eighteen `functional` headers are bound — `arithmetic`,
+`cast`, `creation`, `fourier`, `reshaping` and `transfer` — and two of
+those only partly. Thirty-one
 names reach Python; roughly ninety-seven do not.
 
 This is the largest gap in the package and what most of the rest leans on. It

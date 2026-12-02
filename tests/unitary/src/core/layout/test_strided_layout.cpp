@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 
@@ -8,8 +9,12 @@
 
 #include <algorithm>
 #include <array>
+#include <stdexcept>
+#include <tuple>
+#include <vector>
 
 using namespace rexlib;
+using Catch::Generators::table;
 
 template <std::size_t N>
 static
@@ -1219,4 +1224,222 @@ TEST_CASE(
 		2
 	);
 	CHECK( layout1.hash() != layout2.hash() );
+}
+
+static std::vector<std::size_t> get_layout_extents(const strided_layout &layout)
+{
+	std::vector<std::size_t> extents;
+	layout.get_extents(extents);
+	return extents;
+}
+
+static std::vector<std::ptrdiff_t> get_layout_strides(
+	const strided_layout &layout
+)
+{
+	std::vector<std::ptrdiff_t> strides;
+	layout.get_strides(strides);
+	return strides;
+}
+
+TEST_CASE(
+	"squeeze with axes in strided_layout should remove the named axes",
+	"[strided_layout]"
+)
+{
+	const auto layout = make_custom_layout<4>(
+		{1, 3, 1, 4}, {7, 4, 9, 1}, 5
+	);
+
+	SECTION( "named once each" )
+	{
+		const std::array<std::ptrdiff_t, 2> axes = {-2, 0};
+		const auto result = layout.squeeze(make_span(axes));
+		CHECK( get_layout_extents(result) ==
+			std::vector<std::size_t>{3, 4} );
+		CHECK( get_layout_strides(result) ==
+			std::vector<std::ptrdiff_t>{4, 1} );
+		CHECK( result.get_offset() == 5 );
+	}
+
+	SECTION( "named twice" )
+	{
+		const std::array<std::ptrdiff_t, 2> axes = {2, -2};
+		CHECK_THROWS_AS(
+			layout.squeeze(make_span(axes)),
+			std::invalid_argument
+		);
+	}
+
+	SECTION( "with an extent other than one" )
+	{
+		const std::array<std::ptrdiff_t, 1> axes = {1};
+		CHECK_THROWS_AS(
+			layout.squeeze(make_span(axes)),
+			std::invalid_argument
+		);
+	}
+
+	SECTION( "out of bounds" )
+	{
+		const std::array<std::ptrdiff_t, 1> axes = {4};
+		CHECK_THROWS_AS(
+			layout.squeeze(make_span(axes)),
+			std::out_of_range
+		);
+	}
+}
+
+TEST_CASE(
+	"expand_dims in strided_layout should insert an axis of extent one",
+	"[strided_layout]"
+)
+{
+	const auto layout = make_custom_layout<2>({3, 4}, {4, 1}, 2);
+
+	SECTION( "within bounds" )
+	{
+		std::ptrdiff_t axis;
+		std::vector<std::size_t> expected;
+		std::tie(axis, expected) = GENERATE(
+			table<std::ptrdiff_t, std::vector<std::size_t>>({
+				{0, {1, 3, 4}},
+				{1, {3, 1, 4}},
+				{-1, {3, 4, 1}}
+			})
+		);
+
+		const auto result = layout.expand_dims(axis);
+		CHECK( get_layout_extents(result) == expected );
+		CHECK( result.compute_element_count() == 12 );
+		CHECK( result.get_offset() == 2 );
+	}
+
+	SECTION( "out of bounds" )
+	{
+		const auto axis = GENERATE(std::ptrdiff_t(3), std::ptrdiff_t(-4));
+
+		CHECK_THROWS_AS( layout.expand_dims(axis), std::out_of_range );
+	}
+}
+
+TEST_CASE(
+	"try_reshape in strided_layout should reshape contiguous layouts",
+	"[strided_layout]"
+)
+{
+	const std::array<std::size_t, 3> extents = {2, 3, 4};
+	const auto layout = strided_layout::make_contiguous_layout(
+		make_span(extents)
+	);
+
+	SECTION( "merging axes" )
+	{
+		const std::array<std::size_t, 2> target = {6, 4};
+		strided_layout result;
+		REQUIRE( layout.try_reshape(make_span(target), result) );
+		CHECK( get_layout_extents(result) == std::vector<std::size_t>{6, 4} );
+		CHECK( get_layout_strides(result) ==
+			std::vector<std::ptrdiff_t>{4, 1} );
+	}
+
+	SECTION( "splitting and inserting axes of extent one" )
+	{
+		const std::array<std::size_t, 5> target = {1, 4, 3, 1, 2};
+		strided_layout result;
+		REQUIRE( layout.try_reshape(make_span(target), result) );
+		CHECK( get_layout_extents(result) ==
+			std::vector<std::size_t>{1, 4, 3, 1, 2} );
+		CHECK( result.compute_element_count() == 24 );
+		CHECK( result == strided_layout::make_contiguous_layout(
+			make_span(target)
+		));
+	}
+
+	SECTION( "to a scalar" )
+	{
+		const auto one = strided_layout::make_contiguous_layout(
+			make_span(std::array<std::size_t, 2>{1, 1})
+		);
+		strided_layout result;
+		REQUIRE( one.try_reshape(span<const std::size_t>(), result) );
+		CHECK( result.get_rank() == 0 );
+	}
+
+	SECTION( "with a different element count" )
+	{
+		const std::array<std::size_t, 2> target = {5, 5};
+		strided_layout result;
+		CHECK_THROWS_AS(
+			layout.try_reshape(make_span(target), result),
+			std::invalid_argument
+		);
+	}
+}
+
+TEST_CASE(
+	"try_reshape in strided_layout should respect the strides of the layout",
+	"[strided_layout]"
+)
+{
+	SECTION( "a transposed layout cannot be flattened" )
+	{
+		const auto layout = make_custom_layout<2>({3, 2}, {1, 3}, 0);
+		const std::array<std::size_t, 1> target = {6};
+		strided_layout result;
+		CHECK_FALSE( layout.try_reshape(make_span(target), result) );
+		CHECK( result.get_rank() == 0 );
+	}
+
+	SECTION( "a transposed layout keeps axes that are not merged" )
+	{
+		const auto layout = make_custom_layout<2>({3, 2}, {1, 3}, 0);
+		const std::array<std::size_t, 3> target = {3, 1, 2};
+		strided_layout result;
+		REQUIRE( layout.try_reshape(make_span(target), result) );
+		const auto strides = get_layout_strides(result);
+		REQUIRE( strides.size() == 3 );
+		CHECK( strides[0] == 1 );
+		CHECK( strides[2] == 3 );
+	}
+
+	SECTION( "a stepped layout splits its axes" )
+	{
+		const auto layout = make_custom_layout<2>({4, 6}, {24, 2}, 7);
+		const std::array<std::size_t, 3> target = {4, 2, 3};
+		strided_layout result;
+		REQUIRE( layout.try_reshape(make_span(target), result) );
+		CHECK( get_layout_strides(result) ==
+			std::vector<std::ptrdiff_t>{24, 6, 2} );
+		CHECK( result.get_offset() == 7 );
+	}
+
+	SECTION( "a stepped layout cannot merge unchained axes" )
+	{
+		const auto layout = make_custom_layout<2>({4, 6}, {24, 2}, 0);
+		const std::array<std::size_t, 1> target = {24};
+		strided_layout result;
+		CHECK_FALSE( layout.try_reshape(make_span(target), result) );
+	}
+
+	SECTION( "reversed axes merge" )
+	{
+		const auto layout = make_custom_layout<2>({2, 3}, {-3, -1}, 5);
+		const std::array<std::size_t, 1> target = {6};
+		strided_layout result;
+		REQUIRE( layout.try_reshape(make_span(target), result) );
+		CHECK( get_layout_strides(result) ==
+			std::vector<std::ptrdiff_t>{-1} );
+		CHECK( result.get_offset() == 5 );
+	}
+
+	SECTION( "an empty layout always reshapes" )
+	{
+		const auto layout = make_custom_layout<2>({0, 3}, {1, 7}, 0);
+		const std::array<std::size_t, 3> target = {3, 0, 2};
+		strided_layout result;
+		REQUIRE( layout.try_reshape(make_span(target), result) );
+		CHECK( get_layout_extents(result) ==
+			std::vector<std::size_t>{3, 0, 2} );
+	}
 }
