@@ -17,6 +17,7 @@ target_sources(
 		power.cpp
 		random.cpp
 		reduction.cpp
+		reshaping.cpp
 		rounding.cpp
 		selection.cpp
 		transfer.cpp

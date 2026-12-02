@@ -15,6 +15,7 @@
 #include "power.hpp"
 #include "random.hpp"
 #include "reduction.hpp"
+#include "reshaping.hpp"
 #include "rounding.hpp"
 #include "selection.hpp"
 #include "transfer.hpp"
@@ -41,6 +42,7 @@ void bind_functional(nb::module_ &m)
 	bind_power(m);
 	bind_random(m);
 	bind_reduction(m);
+	bind_reshaping(m);
 	bind_rounding(m);
 	bind_selection(m);
 	bind_transfer(m);

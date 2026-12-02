@@ -1692,3 +1692,96 @@ def subarray(
 	return _raw.subarray(
 		input, _resolve_subscripts(input.shape, subscripts)
 	)
+
+# -- reshaping ------------------------------------------------------------
+
+def transpose(x: Array) -> Array:
+	"""View an array with its axes reversed."""
+	return _raw.transpose(x)
+
+def permute_axes(x: Array, order: Sequence[int]) -> Array:
+	"""View an array with its axes reordered.
+
+	Axis i of the result is axis order[i] of x.
+	"""
+	return _raw.permute_axes(x, list(order))
+
+def swap_axes(x: Array, axis1: int, axis2: int) -> Array:
+	"""View an array with two of its axes exchanged."""
+	return _raw.swap_axes(x, axis1, axis2)
+
+def matrix_transpose(x: Array) -> Array:
+	"""View an array with its last two axes exchanged."""
+	return _raw.matrix_transpose(x)
+
+def move_axis(x: Array, source: int, destination: int) -> Array:
+	"""View an array with one axis moved to another position."""
+	return _raw.move_axis(x, source, destination)
+
+def matrix_diagonal(x: Array, axis1: int = -2, axis2: int = -1) -> Array:
+	"""View the diagonal of the matrices spanned by two axes.
+
+	Both axes are removed and the diagonal is appended as the last axis.
+	"""
+	return _raw.matrix_diagonal(x, axis1, axis2)
+
+def squeeze(x: Array, axes: Sequence[int] | None = None) -> Array:
+	"""View an array without axes of extent one.
+
+	Args:
+		x: The array.
+		axes: The axes to remove, each of extent one. Negative values count
+			from the end. Defaults to every axis of extent one.
+
+	Returns:
+		A view of x.
+	"""
+	if axes is None:
+		return _raw.squeeze(x)
+	return _raw.squeeze(x, list(axes))
+
+def expand_dims(x: Array, axis: int) -> Array:
+	"""View an array with an axis of extent one inserted at axis."""
+	return _raw.expand_dims(x, axis)
+
+def broadcast_to(x: Array, extents: Sequence[int]) -> Array:
+	"""View an array as broadcast to the given extents."""
+	return _raw.broadcast_to(x, list(extents))
+
+def reshape(
+	x: Array, extents: Sequence[int],
+	context: ExecutionContext | None = None
+) -> Array:
+	"""Give an array other extents, as a view when its layout allows it.
+
+	Otherwise it behaves like reshape_copy.
+	"""
+	return _raw.reshape(x, list(extents), _resolve_context(context))
+
+def reshape_copy(
+	x: Array, extents: Sequence[int],
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Give an array other extents, returning a copy."""
+	return _raw.reshape_copy(
+		x, list(extents), _resolve_context(context), out
+	)
+
+def flatten(
+	x: Array,
+	context: ExecutionContext | None = None
+) -> Array:
+	"""Collapse an array into one axis, as a view when its layout allows it.
+
+	Otherwise it behaves like flatten_copy.
+	"""
+	return _raw.flatten(x, _resolve_context(context))
+
+def flatten_copy(
+	x: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Collapse an array into one axis, returning a copy."""
+	return _raw.flatten_copy(x, _resolve_context(context), out)
