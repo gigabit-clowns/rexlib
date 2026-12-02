@@ -6,7 +6,7 @@ written in.
 
 | Example | What it does |
 |---|---|
-| [python/reconstruct](python/reconstruct/) | Reconstructs a volume from the particles of a RELION 4 STAR file by direct Fourier inversion |
+| [python/reconstruct](python/reconstruct/) | Reconstructs a volume from the particles of a RELION STAR file by direct Fourier inversion |
 
 ## Running the Python examples
 

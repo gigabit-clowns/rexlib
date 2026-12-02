@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Reconstruct a volume from the particles of a RELION 4 STAR file.
+"""Reconstruct a volume from the particles of a RELION STAR file.
 
 Direct Fourier reconstruction with rexlib:
 
@@ -18,10 +18,10 @@ Direct Fourier reconstruction with rexlib:
 	`rexlib.irfft3`, cropped to the box of the particles and corrected for
 	the gridding window with `rexlib.em.correct_gridding_3d`.
 
-	python reconstruct.py snr0.01_rln4.star map.mrc --batch-size 256 --pad 2
+	python reconstruct.py particles.star volume.mrc
 
-Image names are relative to `--root`, the directory of the STAR file
-unless given.
+The STAR file holds an optics and a particles table. Image names are
+relative to `--root`, the directory of the STAR file unless given.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def parse_arguments() -> argparse.Namespace:
 	"""Parse the command line."""
 	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 	parser.add_argument(
-		"star", type=Path, help="RELION 4 STAR file of particles"
+		"star", type=Path, help="RELION STAR file of the particles"
 	)
 	parser.add_argument("output", type=Path, help="MRC file of the volume")
 	parser.add_argument(
@@ -96,7 +96,7 @@ def parse_arguments() -> argparse.Namespace:
 # -- STAR file ------------------------------------------------------------
 
 def read_particles(star: Path, subset: int | None, limit: int | None):
-	"""Read the particles and the optics groups of a RELION 4 STAR file."""
+	"""Read the particles and the optics groups of a RELION STAR file."""
 	data = starfile.read(star, always_dict=True)
 	particles = data["particles"]
 	optics = data["optics"].set_index("rlnOpticsGroup")

@@ -1,6 +1,6 @@
 # Reconstruct
 
-Reconstructs a volume from the particles of a RELION 4 STAR file, with
+Reconstructs a volume from the particles of a RELION STAR file, with
 their orientations, origins and CTF parameters, by direct Fourier
 inversion:
 
@@ -10,15 +10,15 @@ inversion:
    in place.
 3. The denominator is floored at a thousandth of the average of its shell
    (`rexlib.em.half_spectrum_radial_average_3d` and
-   `rexlib.em.radial_half_spectrum_3d`), as RELION does, and divides the
-   numerator.
+   `rexlib.em.radial_half_spectrum_3d`) and divides the numerator. Beyond
+   the last shell the quotient is 0, as in RELION.
 4. `rexlib.irfft3` takes the quotient back to real space. The box of the
    particles is cropped out of the padded volume and corrected for the
    gridding window with `rexlib.em.correct_gridding_3d`.
 
 ## Data
 
-A RELION 4 STAR file with a `particles` and an `optics` table. The
+A RELION STAR file with a `particles` and an `optics` table. The
 particles need `rlnImageName`, `rlnAngleRot`, `rlnAngleTilt`,
 `rlnAnglePsi`, `rlnOriginXAngst` and `rlnOriginYAngst` (or `rlnOriginX`
 and `rlnOriginY`), `rlnDefocusU`, `rlnDefocusV`, `rlnDefocusAngle` and,
@@ -32,7 +32,7 @@ The image names are relative to the directory of the STAR file, or to
 ## Running
 
 ```
-python reconstruct.py particles.star map.mrc --batch-size 256 --pad 2
+python reconstruct.py particles.star volume.mrc
 ```
 
 | Option | Default | Meaning |
