@@ -382,3 +382,150 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 		numerator_out,
 		denominator_out
 	)
+
+def correct_gridding_3d(
+	volume: Array,
+	window: GriddingWindow,
+	grid_extent: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Divide volumes by the Fourier transform of a gridding window.
+
+	The origin of each axis of extent `m` lies at `m // 2`. The element at
+	`(i, j, k)` is divided by `F(u(i)) F(u(j)) F(u(k))`, where `u(i)` is
+	`(i - m // 2) / grid_extent`, in cycles per voxel of the grid, and `F`
+	is the Fourier transform of the profile of the window, 1 at 0. Where
+	`F` is 0, the result is infinite or not a number.
+
+	Args:
+		volume: The volumes, of shape `(..., n_z, n_y, n_x)`. Of float32 or
+			float64, the type of the result.
+		window: The gridding window.
+		grid_extent: The extent of the grid the frequencies are measured
+			on, in voxels.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The corrected volumes, of the shape of `volume`.
+	"""
+	return _raw.correct_gridding_3d(
+		volume,
+		window,
+		grid_extent,
+		_resolve_context(context),
+		out
+	)
+
+# -- spectrum -------------------------------------------------------------
+
+def half_spectrum_radial_average_2d(
+	spectrum: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Average the half spectrum of square images over its shells.
+
+	The shell of a frequency is its magnitude rounded to the nearest
+	integer, the frequencies being those of `numpy.fft.fftfreq` and
+	`numpy.fft.rfftfreq` times `n`. The mean is over the full spectrum the
+	half stands for, so an element whose frequency along the last axis is
+	neither 0 nor `n / 2` counts twice.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of float32 or float64, the type of the
+			result.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The mean of each shell, of shape `(..., n // 2 + 1)`.
+	"""
+	return _raw.half_spectrum_radial_average_2d(
+		spectrum,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_average_3d(
+	spectrum: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Average the half spectrum of cubic volumes over its shells.
+
+	As `half_spectrum_radial_average_2d`, for volumes.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n, n // 2 + 1)`, as
+			`rfftn` lays them out. Of float32 or float64, the type of the
+			result.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The mean of each shell, of shape `(..., n // 2 + 1)`.
+	"""
+	return _raw.half_spectrum_radial_average_3d(
+		spectrum,
+		_resolve_context(context),
+		out
+	)
+
+def radial_half_spectrum_2d(
+	profile: Array,
+	extent: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Spread a value per shell over the half spectrum of square images.
+
+	Every element takes the value of the shell of its frequency, the
+	shells being those of `half_spectrum_radial_average_2d`, and 0 beyond
+	the last shell.
+
+	Args:
+		profile: The value of each shell, of shape `(..., n // 2 + 1)`. Of
+			float32 or float64, the type of the result.
+		extent: The number of pixels `n` along each axis of an image.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The half spectra, of shape `(..., n, n // 2 + 1)`.
+	"""
+	return _raw.radial_half_spectrum_2d(
+		profile,
+		extent,
+		_resolve_context(context),
+		out
+	)
+
+def radial_half_spectrum_3d(
+	profile: Array,
+	extent: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Spread a value per shell over the half spectrum of cubic volumes.
+
+	As `radial_half_spectrum_2d`, for volumes.
+
+	Args:
+		profile: The value of each shell, of shape `(..., n // 2 + 1)`. Of
+			float32 or float64, the type of the result.
+		extent: The number of voxels `n` along each axis of a volume.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The half spectra, of shape `(..., n, n, n // 2 + 1)`.
+	"""
+	return _raw.radial_half_spectrum_3d(
+		profile,
+		extent,
+		_resolve_context(context),
+		out
+	)

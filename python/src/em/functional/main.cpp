@@ -5,6 +5,7 @@
 #include "optics.hpp"
 #include "preprocessing.hpp"
 #include "reconstruction.hpp"
+#include "spectrum.hpp"
 
 namespace rexlib
 {
@@ -18,6 +19,7 @@ void bind_functional(nb::module_ &m)
 	bind_optics(m);
 	bind_preprocessing(m);
 	bind_reconstruction(m);
+	bind_spectrum(m);
 }
 
 } // namespace em
