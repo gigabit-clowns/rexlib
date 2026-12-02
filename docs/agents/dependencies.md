@@ -21,9 +21,13 @@ turn, `headers` included, with Boost's CMake as the submodule `tools/cmake`:
 which reads the version from Boost.Config. A Boost release that makes a library need another stops the
 configure, naming the missing `Boost::` target, until its submodule is added.
 
-A clone needs the submodules: `git clone --recurse-submodules`, or `git
-submodule update --init` in an existing clone. They are shallow
-(`shallow = true`), so only the pinned commit of each is fetched. The source
+A clone needs the submodules: `git submodule update --init --depth 1`, or
+`git submodule update --init --depth 1 -- plugins/cuda/third_party` for the
+plugin's alone. With the depth, only the pinned commit of each is fetched.
+`.gitmodules` marks them `shallow = true`, but without `--depth 1` git still
+fetches the history behind a commit that is not the tip of its repository's
+default branch, and `git clone --recurse-submodules --shallow-submodules`
+does so for some of them. `actions/checkout` passes the depth. The source
 distribution carries them, without their tests, documentation and examples,
 so it builds with nothing downloaded.
 

@@ -14,7 +14,7 @@ that causes it.
 ## Building
 
 The library and its tests, once the dependencies' submodules are checked out
-(`git submodule update --init`):
+(`git submodule update --init --depth 1`):
 
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug

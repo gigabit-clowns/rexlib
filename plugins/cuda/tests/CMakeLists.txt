@@ -4,14 +4,14 @@
 # dependencies exist only while the tests are built.
 cmake_dependent_option(
 	REXLIB_CUDA_USE_SYSTEM_CATCH2
-	"Find an installed Catch2 rather than fetching it"
+	"Find an installed Catch2 rather than building it"
 	OFF
 	"NOT REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
 cmake_dependent_option(
 	REXLIB_CUDA_USE_SYSTEM_TROMPELOEIL
-	"Find an installed trompeloeil rather than fetching it"
+	"Find an installed trompeloeil rather than building it"
 	OFF
 	"NOT REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES"
 	ON
