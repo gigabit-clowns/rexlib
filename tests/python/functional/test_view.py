@@ -55,24 +55,27 @@ def test_subarray_takes_a_slice_of_the_binding():
 
 	assert numpy.array_equal(numpy.asarray(result), x[1, 0:4:2])
 
-def test_subarray_refuses_more_subscripts_than_axes():
+@pytest.mark.parametrize(
+	"subscripts",
+	[(0, 0, 0, 0), (0, 0, 0, slice(None))],
+	ids=["indices", "slice"]
+)
+def test_subarray_refuses_more_subscripts_than_axes(subscripts):
+	x = rexlib.from_dlpack(__setup_values())
 	with pytest.raises(ValueError):
-		rexlib.subarray(rexlib.from_dlpack(__setup_values()), (0, 0, 0, 0))
-	with pytest.raises(ValueError):
-		rexlib.subarray(
-			rexlib.from_dlpack(__setup_values()), (0, 0, 0, slice(None))
-		)
+		rexlib.subarray(x, subscripts)
 
 def test_subarray_refuses_two_ellipses():
+	x = rexlib.from_dlpack(__setup_values())
 	with pytest.raises(ValueError):
-		rexlib.subarray(
-			rexlib.from_dlpack(__setup_values()), (Ellipsis, 0, Ellipsis)
-		)
+		rexlib.subarray(x, (Ellipsis, 0, Ellipsis))
 
 def test_subarray_refuses_an_index_outside_its_axis():
+	x = rexlib.from_dlpack(__setup_values())
 	with pytest.raises(IndexError):
-		rexlib.subarray(rexlib.from_dlpack(__setup_values()), 3)
+		rexlib.subarray(x, 3)
 
 def test_subarray_refuses_a_subscript_of_another_type():
+	x = rexlib.from_dlpack(__setup_values())
 	with pytest.raises(TypeError):
-		rexlib.subarray(rexlib.from_dlpack(__setup_values()), 1.5)
+		rexlib.subarray(x, 1.5)

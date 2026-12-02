@@ -19,8 +19,10 @@ def test_slice_properties_can_be_set():
 	assert s == Slice(2, 4, 3)
 
 def test_slices_compare_by_value():
-	assert Slice(1, 2, 3) == Slice(1, 2, 3)
-	assert Slice(1, 2, 3) != Slice(1, 2, 4)
+	s = Slice(1, 2, 3)
+
+	assert s == Slice(1, 2, 3)
+	assert s != Slice(1, 2, 4)
 
 def test_slice_is_unhashable():
 	with pytest.raises(TypeError):
