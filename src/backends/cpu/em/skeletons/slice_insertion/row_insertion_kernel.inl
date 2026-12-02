@@ -28,20 +28,19 @@ row_insertion_kernel(
 	: m_window(&window)
 	, m_phase(&phase)
 	, m_extent(static_cast<std::ptrdiff_t>(volume_extent))
-	, m_tap_count(window.get_tap_count())
 	, m_numerator_core(numerator_core)
 	, m_denominator_core(denominator_core)
 	, m_numerator(nullptr)
 	, m_denominator(nullptr)
 	, m_box(volume_extent, frequency_interval(), frequency_interval())
 	, m_reach({{ 0, 0, 0 }}, {{ 0, 0, 0 }})
-	, m_x_values_real(chunk_size * m_tap_count)
-	, m_x_values_imaginary(chunk_size * m_tap_count)
-	, m_x_counts(chunk_size * m_tap_count)
+	, m_x_values_real(chunk_size * window.get_tap_count())
+	, m_x_values_imaginary(chunk_size * window.get_tap_count())
+	, m_x_counts(chunk_size * window.get_tap_count())
 {
 	for (auto &weights : m_window_weights)
 	{
-		weights.resize(chunk_size * m_tap_count);
+		weights.resize(chunk_size * window.get_tap_count());
 	}
 }
 
@@ -74,7 +73,8 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::set_box(
 ) noexcept
 {
 	m_box = volume_box(static_cast<std::size_t>(m_extent), z, y);
-	m_reach = m_box.get_reach(0.5 * static_cast<double>(m_tap_count));
+	const auto taps = static_cast<double>(m_window->get_tap_count());
+	m_reach = m_box.get_reach(0.5 * taps);
 }
 
 template <
@@ -281,7 +281,8 @@ fill_x_values(std::int32_t count, const chunk_type &chunk) noexcept
 	const auto *values_imaginary = chunk.get_values_imaginary().data();
 	const auto *counts = chunk.get_counts().data();
 
-	for (std::size_t tap = 0; tap < m_tap_count; ++tap)
+	const auto taps = m_window->get_tap_count();
+	for (std::size_t tap = 0; tap < taps; ++tap)
 	{
 		const auto *windows = m_window_weights[0].data() + tap * chunk_size;
 		auto *real = m_x_values_real.data() + tap * chunk_size;
@@ -316,7 +317,7 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::scatter(
 	const chunk_type &chunk
 ) const noexcept
 {
-	const auto taps = static_cast<std::ptrdiff_t>(m_tap_count);
+	const auto taps = static_cast<std::ptrdiff_t>(m_window->get_tap_count());
 	const auto numerator_z = m_numerator_core.get_stride(0);
 	const auto numerator_y = m_numerator_core.get_stride(1);
 	const auto denominator_z = m_denominator_core.get_stride(0);

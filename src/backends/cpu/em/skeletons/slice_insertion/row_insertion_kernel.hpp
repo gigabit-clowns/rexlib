@@ -193,7 +193,6 @@ private:
 	const Window *m_window;
 	const VolumePhase *m_phase;
 	std::ptrdiff_t m_extent;
-	std::size_t m_tap_count;
 	operand_core m_numerator_core;
 	operand_core m_denominator_core;
 	complex_type *m_numerator;
