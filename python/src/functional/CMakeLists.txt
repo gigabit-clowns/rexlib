@@ -8,5 +8,6 @@ target_sources(
 		creation.cpp
 		fourier.cpp
 		main.cpp
+		reshaping.cpp
 		transfer.cpp
 )
