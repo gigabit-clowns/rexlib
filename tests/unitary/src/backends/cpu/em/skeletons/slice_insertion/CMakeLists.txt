@@ -18,6 +18,7 @@ target_sources(
 		test_slice_insertion_tuning.cpp
 		test_tabulated_phase.cpp
 		test_tap_range.cpp
+		test_tile_claim_order.cpp
 		test_virtual_row.cpp
 		test_volume_box.cpp
 		test_volume_tile.cpp

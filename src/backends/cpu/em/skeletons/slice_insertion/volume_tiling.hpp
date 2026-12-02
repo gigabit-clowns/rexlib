@@ -66,6 +66,18 @@ public:
 	 */
 	volume_tile get_tile(std::size_t index) const noexcept;
 
+	/**
+	 * @brief Find the tile that holds a stored row of the volume.
+	 *
+	 * @param stored_z The stored index along z. Below the extent.
+	 * @param stored_y The stored index along y. Below the extent.
+	 * @return std::size_t The index of the tile.
+	 */
+	std::size_t find_tile(
+		std::size_t stored_z,
+		std::size_t stored_y
+	) const noexcept;
+
 private:
 	std::size_t m_extent;
 	std::size_t m_tile_extent;

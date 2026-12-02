@@ -101,5 +101,16 @@ volume_tile volume_tiling::get_tile(std::size_t index) const noexcept
 	);
 }
 
+std::size_t volume_tiling::find_tile(
+	std::size_t stored_z,
+	std::size_t stored_y
+) const noexcept
+{
+	REXLIB_ASSERT(stored_z < m_extent && stored_y < m_extent);
+
+	return (stored_z / m_tile_extent) * m_tiles_per_axis +
+		stored_y / m_tile_extent;
+}
+
 } // namespace cpu
 } // namespace rexlib

@@ -72,3 +72,22 @@ TEST_CASE(
 	CHECK( last.get_y_begin() == 8 );
 	CHECK( last.get_y_end() == 10 );
 }
+
+TEST_CASE(
+	"volume_tiling should find the tile that holds a stored row",
+	"[volume_tiling]"
+)
+{
+	const volume_tiling tiling(10, 4);
+
+	CHECK( tiling.find_tile(0, 0) == 0 );
+	CHECK( tiling.find_tile(0, 9) == 2 );
+	CHECK( tiling.find_tile(5, 3) == 3 );
+	CHECK( tiling.find_tile(9, 9) == 8 );
+
+	const auto tile = tiling.get_tile(tiling.find_tile(6, 9));
+	CHECK( tile.get_z_begin() <= 6 );
+	CHECK( 6 < tile.get_z_end() );
+	CHECK( tile.get_y_begin() <= 9 );
+	CHECK( 9 < tile.get_y_end() );
+}

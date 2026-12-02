@@ -8,6 +8,7 @@ target_sources(
 		slice_frame.cpp
 		slice_insertion_layout_plan.cpp
 		slice_insertion_tuning.cpp
+		tile_claim_order.cpp
 		volume_tile.cpp
 		volume_tiling.cpp
 )

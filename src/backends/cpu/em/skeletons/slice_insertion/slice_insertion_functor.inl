@@ -10,6 +10,7 @@
 #include <backends/cpu/em/skeletons/slice_insertion/axis_phase.hpp>
 #include <backends/cpu/em/parameters/gridding_window/visit_gridding_window.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/slice_insertion/row_interval.hpp>
+#include <backends/cpu/em/skeletons/slice_insertion/tile_claim_order.hpp>
 #include <backends/cpu/loops/claimed_loop.hpp>
 #include <backends/cpu/em/skeletons/slice_insertion/volume_tiling.hpp>
 
@@ -129,11 +130,18 @@ void slice_insertion_functor<T, SampleWeight>::run(
 	);
 
 	const auto tile_count = tiling.get_tile_count();
+	const tile_claim_order order(
+		make_span(entries),
+		m_plan.get_kept_count(),
+		tiling,
+		extent
+	);
 	run_claimed_loop(
 		loop_schedule(pool, 1),
-		m_plan.get_kept_count() * tile_count,
-		[&](std::size_t task)
+		order.get_task_count(),
+		[&](std::size_t position)
 		{
+			const auto task = order.get_task(position);
 			insert_tile(
 				window,
 				phase,

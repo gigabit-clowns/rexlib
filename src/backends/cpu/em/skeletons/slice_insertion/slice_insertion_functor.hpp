@@ -27,9 +27,9 @@ namespace cpu
  *
  * A call first settles every slice: its frame, its phase tables and its
  * state under the sample weights. Then the tiles of every accumulator are
- * claimed by the threads of the pool, and each tile is copied from its
- * accumulator, unless the output is the accumulator itself, and receives
- * every slice.
+ * claimed by the threads of the pool, the heaviest first, and each tile is
+ * copied from its accumulator, unless the output is the accumulator
+ * itself, and receives every slice.
  *
  * A sample weight policy provides:
  * @code
