@@ -23,6 +23,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <initializer_list>
 #include <cstddef>
 #include <random>
 #include <stdexcept>
@@ -465,7 +466,8 @@ TEST_CASE_METHOD(
 		window
 	);
 
-	// The denominator, floored at a thousandth of the average of its shell.
+	// The denominator, floored at a thousandth of the average of its shell,
+	// and a quotient of 0 beyond the last shell.
 	const extent_list_type volume = { big, big, big / 2 + 1 };
 	auto numerator = make_array(context, volume, result.get_numerator());
 	const auto denominator =
@@ -483,18 +485,17 @@ TEST_CASE_METHOD(
 		big,
 		context
 	);
+	const auto inside = greater(floor, zero, context);
 	const auto weights = maximum(denominator, floor, context);
-	const auto divisor = where(
-		greater(weights, zero, context),
-		weights,
-		one,
-		context
-	);
+	const auto divisor = where(inside, weights, one, context);
 
 	auto real_part = real(numerator);
 	auto imaginary_part = imag(numerator);
-	divide(real_part, divisor, context, &real_part);
-	divide(imaginary_part, divisor, context, &imaginary_part);
+	for (auto *part : { &real_part, &imaginary_part })
+	{
+		divide(*part, divisor, context, part);
+		where(inside, *part, zero, context, part);
+	}
 
 	auto padded = irfft3(numerator, big, context);
 	const auto start = static_cast<std::ptrdiff_t>(big / 2 - n / 2);
