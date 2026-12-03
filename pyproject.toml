@@ -57,6 +57,7 @@ test = [
 examples = [
     "numpy==2.4.6; python_version == '3.11'",
     "numpy==2.5.4; python_version >= '3.12'",
+    "pandas==3.1.2",
     "starfile==0.5.13",
     "tqdm==4.70.1",
     "vitrio==0.3.1",

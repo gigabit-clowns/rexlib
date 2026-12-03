@@ -6,6 +6,7 @@ written in.
 
 | Example | What it does |
 |---|---|
+| [python/extract_particles](python/extract_particles/) | Extracts normalized particles from micrographs at RELION coordinates, into MRC stacks and a STAR file |
 | [python/reconstruct](python/reconstruct/) | Reconstructs a volume from the particles of a RELION STAR file by direct Fourier inversion |
 
 ## Running the Python examples
