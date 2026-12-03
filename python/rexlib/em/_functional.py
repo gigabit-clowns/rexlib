@@ -220,6 +220,62 @@ def standardize_background_3d(
 		out
 	)
 
+# -- projection -----------------------------------------------------------
+
+def extract_slices(
+	volume: Array,
+	transforms: Array,
+	radial_weights: Array,
+	extent: int,
+	window: GriddingWindow,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Extract the spectra of projections from the spectrum of a volume.
+
+	Each slice is the half spectrum of a projection of the volume, as
+	`rfft2` gives it. It is read from the half spectrum of the volume, as
+	`rfftn` gives it, around a central plane, with the weights of `window`,
+	and weighted by its radial weight. A volume larger than the slices is
+	read as a padded volume. The elements at the frequencies
+	`insert_slices` does not insert are 0.
+
+	The transform `[A | t]` of a slice maps the point `p` of the volume,
+	`(x, y, z)` in voxels from its centre, to the point `A p + t`, whose
+	first two coordinates are the `(x, y)` of the image in pixels from its
+	centre. The centre of an extent `m` is the index `m // 2`. The
+	operation is the adjoint of `insert_slices`. See the documentation of
+	`extract_slices_operation` for the whole contract.
+
+	Args:
+		volume: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`. Of complex64 or complex128, the type
+			of the result.
+		transforms: The 3x4 transforms, of shape `(..., 3, 4)`. Of the real
+			type of `volume`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. A frequency whose shell weighs 0 is 0 in
+			the slice.
+		extent: The number of pixels `n` along each axis of a slice.
+		window: The window weighing the voxels around a sample.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The half spectra of the projections, of shape
+		`(..., n, n // 2 + 1)` after the batch axes of the arguments
+		broadcast.
+	"""
+	return _raw.extract_slices(
+		volume,
+		transforms,
+		radial_weights,
+		extent,
+		window,
+		_resolve_context(context),
+		out
+	)
+
 # -- reconstruction -------------------------------------------------------
 
 def insert_slices(  # noqa: PLR0913, PLR0917

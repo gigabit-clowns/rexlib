@@ -4,6 +4,7 @@
 
 #include "optics.hpp"
 #include "preprocessing.hpp"
+#include "projection.hpp"
 #include "reconstruction.hpp"
 #include "spectrum.hpp"
 
@@ -18,6 +19,7 @@ void bind_functional(nb::module_ &m)
 {
 	bind_optics(m);
 	bind_preprocessing(m);
+	bind_projection(m);
 	bind_reconstruction(m);
 	bind_spectrum(m);
 }
