@@ -8,6 +8,8 @@
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
 
+#include <nanobind/stl/pair.h>
+
 namespace rexlib
 {
 
@@ -49,6 +51,22 @@ void bind_arithmetic(nb::module_ &m)
 		"modulo", &rexlib::modulo,
 		nb::arg("x"), nb::arg("y"), nb::arg("context"),
 		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"floor_divide", &rexlib::floor_divide,
+		nb::arg("x"), nb::arg("y"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"sign", &rexlib::sign,
+		nb::arg("x"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"divmod", &rexlib::divmod,
+		nb::arg("x"), nb::arg("y"), nb::arg("context"),
+		nb::arg("quotient").none() = nb::none(),
+		nb::arg("remainder").none() = nb::none()
 	);
 }
 

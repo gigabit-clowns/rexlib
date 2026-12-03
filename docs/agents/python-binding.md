@@ -88,9 +88,11 @@ reference into its owner. Getting this wrong does not fail a test, it crashes
 a user.
 
 A rexlib type with no Python counterpart gets a `type_caster`, not a bound
-class — see `float16_caster.hpp`, which converts `float16_t` through `float`,
-and `array_ref_caster.hpp`, which loads a reference to an array from an
-`Array` and gives it `Array`'s name in the stubs.
+class — see `float16_caster.hpp`, which converts `float16_t` through `float`;
+`array_ref_caster.hpp`, which loads a reference to an array from an
+`Array` and gives it `Array`'s name in the stubs; and
+`dynamic_subscript_caster.hpp`, which loads a subscript from an int, a
+`Slice`, `...` or `None`.
 
 `PyX` trampolines, declared with `NB_TRAMPOLINE`, live in the header, not the
 source, because they are part of the `class_` alias callers see.
