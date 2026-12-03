@@ -42,6 +42,9 @@ with rexlib.device("cuda"):
 
 The default catalog loads every installed plugin wheel on first use.
 
+Whole programs, such as a reconstruction from the particles of a RELION
+STAR file, are in [examples](examples/).
+
 ## Highlights
 
 - **Cryo-EM and Cryo-ET operations** in `rexlib::em` and `rexlib.em`, beside

@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "spectrum.hpp"
+
+#include "../../core/ndarray/array_ref_caster.hpp"
+
+#include <rexlib/em/functional/spectrum.hpp>
+#include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/dispatch/execution_context.hpp>
+
+namespace rexlib
+{
+namespace em
+{
+
+namespace nb = nanobind;
+
+void bind_spectrum(nb::module_ &m)
+{
+	m.def(
+		"half_spectrum_radial_average_2d", &half_spectrum_radial_average_2d,
+		nb::arg("spectrum"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"half_spectrum_radial_average_3d", &half_spectrum_radial_average_3d,
+		nb::arg("spectrum"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"radial_half_spectrum_2d", &radial_half_spectrum_2d,
+		nb::arg("profile"), nb::arg("extent"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"radial_half_spectrum_3d", &radial_half_spectrum_3d,
+		nb::arg("profile"), nb::arg("extent"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+}
+
+} // namespace em
+} // namespace rexlib

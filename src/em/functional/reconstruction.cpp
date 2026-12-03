@@ -4,6 +4,7 @@
 
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/em/ops/reconstruction/correct_gridding_3d_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_ctf_slices_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_slices_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_weighted_slices_operation.hpp>
@@ -133,6 +134,22 @@ std::pair<array, array> insert_ctf_slices(
 		context,
 		numerator_out,
 		denominator_out
+	);
+}
+
+array correct_gridding_3d(
+	const_array_ref volume,
+	const gridding_window &window,
+	std::size_t grid_extent,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		correct_gridding_3d_operation(window, grid_extent),
+		volume,
+		context,
+		out
 	);
 }
 

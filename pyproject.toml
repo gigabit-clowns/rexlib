@@ -53,6 +53,14 @@ test = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
 ]
+# What the examples import beyond rexlib.
+examples = [
+    "numpy==2.4.6; python_version == '3.11'",
+    "numpy==2.5.4; python_version >= '3.12'",
+    "starfile==0.5.13",
+    "tqdm==4.70.1",
+    "vitrio==0.3.1",
+]
 # What the lint preset runs.
 lint = [
     "clang-tidy==23.1.4",

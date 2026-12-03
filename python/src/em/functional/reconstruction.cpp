@@ -48,6 +48,12 @@ void bind_reconstruction(nb::module_ &m)
 		nb::arg("numerator_out").none() = nb::none(),
 		nb::arg("denominator_out").none() = nb::none()
 	);
+	m.def(
+		"correct_gridding_3d", &correct_gridding_3d,
+		nb::arg("volume"), nb::arg("window"), nb::arg("grid_extent"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
 }
 
 } // namespace em
