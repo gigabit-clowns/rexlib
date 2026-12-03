@@ -110,6 +110,94 @@ def test_insert_ctf_slices_weights_by_the_ctf(__setup_context):
 	assert numpy.asarray(denominator)[0, 0, 0] == pytest.approx(0.01)
 	assert numpy.asarray(numerator)[0, 0, 0] == pytest.approx(0.1)
 
+@pytest.mark.parametrize(
+	"window",
+	[
+		rexlib.em.GriddingWindow.nearest(),
+		rexlib.em.GriddingWindow.linear(),
+		rexlib.em.GriddingWindow.kaiser_bessel(half_width=2.0, shape=9.0),
+	],
+	ids=["nearest", "linear", "kaiser_bessel"]
+)
+@pytest.mark.parametrize("dtype", [numpy.float32, numpy.float64])
+def test_correct_gridding_3d_matches_a_reference(
+	window, dtype, __setup_context
+):
+	volume = numpy.random.default_rng(9).uniform(
+		1, 2, size=(2, 4, 5, 6)
+	).astype(dtype)
+
+	result = rexlib.em.correct_gridding_3d(
+		rexlib.from_dlpack(volume), window, 16, __setup_context
+	)
+
+	values = numpy.asarray(result)
+	assert values.dtype == dtype
+	factors = [
+		__window_transform(window, (numpy.arange(m) - m // 2) / 16)
+		for m in volume.shape[1:]
+	]
+	expected = volume.astype(numpy.float64) / (
+		factors[0][:, None, None] * factors[1][None, :, None]
+		* factors[2][None, None, :]
+	)
+	tolerance = 1e-6 if dtype == numpy.float32 else 1e-12
+	assert numpy.allclose(values, expected, rtol=tolerance, atol=0)
+
+def test_correct_gridding_3d_corrects_a_view_and_writes_into_out(
+	__setup_context
+):
+	padded = numpy.random.default_rng(11).uniform(1, 2, size=(12, 12, 12))
+	memory = numpy.zeros((6, 6, 6))
+	window = rexlib.em.GriddingWindow.linear()
+	crop = rexlib.from_dlpack(padded[3:9, 3:9, 3:9])
+
+	rexlib.em.correct_gridding_3d(
+		crop, window, 12, __setup_context, out=rexlib.from_dlpack(memory)
+	)
+
+	factor = __window_transform(window, (numpy.arange(6) - 3) / 12)
+	expected = padded[3:9, 3:9, 3:9] / (
+		factor[:, None, None] * factor[None, :, None] * factor[None, None, :]
+	)
+	assert numpy.allclose(memory, expected, rtol=1e-12, atol=0)
+
+def test_correct_gridding_3d_uses_the_active_context():
+	with rexlib.device("cpu"):
+		result = rexlib.em.correct_gridding_3d(
+			rexlib.from_dlpack(numpy.ones((3, 3, 3))),
+			rexlib.em.GriddingWindow.nearest(),
+			grid_extent=8
+		)
+
+	assert numpy.asarray(result)[1, 1, 1] == 1
+
+@pytest.mark.parametrize(
+	("shape", "grid_extent"), [((4, 4), 8), ((4, 4, 4), 0)]
+)
+def test_correct_gridding_3d_rejects_what_the_operation_does(
+	shape, grid_extent, __setup_context
+):
+	volume = rexlib.from_dlpack(numpy.ones(shape))
+	window = rexlib.em.GriddingWindow.linear()
+
+	with pytest.raises(ValueError):
+		rexlib.em.correct_gridding_3d(
+			volume, window, grid_extent, __setup_context
+		)
+
+def __window_transform(window, u):
+	profile = window.profile
+	if profile == rexlib.em.GriddingProfile.box:
+		return numpy.sinc(u)
+	if profile == rexlib.em.GriddingProfile.triangle:
+		return numpy.sinc(u) ** 2
+	beta = window.shape
+	argument = beta**2 - (2 * numpy.pi * window.half_width * u) ** 2
+	root = numpy.sqrt(numpy.abs(argument))
+	value = numpy.where(argument > 0, numpy.sinh(root), numpy.sin(root)) / root
+	return value / (numpy.sinh(beta) / beta)
+
 def __setup_accumulators(n):
 	shape = (n, n, n // 2 + 1)
 	return (

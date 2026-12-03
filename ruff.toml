@@ -1,6 +1,7 @@
 target-version = "py311"
 
 include = [
+    "examples/**/*.py",
     "python/**/*.py",
     "tests/**/*.py",
 ]

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+#include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_radial_average_kernel_factory.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
+
+namespace rexlib
+{
+namespace cpu
+{
+
+/**
+ * @brief Program builder for the operations that average a half spectrum
+ * over its frequency shells.
+ *
+ * @tparam Op The operation. Its input is a half spectrum of two or three
+ * core axes, and its output has one element per shell.
+ */
+template <typename Op>
+using half_spectrum_radial_average_program_builder =
+	batched_core_program_builder<
+		Op,
+		half_spectrum_radial_average_kernel_factory
+	>;
+
+} // namespace cpu
+} // namespace rexlib

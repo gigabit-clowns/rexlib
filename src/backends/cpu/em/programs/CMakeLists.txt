@@ -3,3 +3,4 @@
 add_subdirectory(optics)
 add_subdirectory(preprocessing)
 add_subdirectory(reconstruction)
+add_subdirectory(spectrum)

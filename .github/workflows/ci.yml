@@ -1138,7 +1138,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh extension install github/gh-actions-lock --pin v0.4.1
+          gh extension install github/gh-actions-lock --pin v0.5.0
           gh actions-lock --verify
 
       - name: Set up uv, Python and a virtual environment

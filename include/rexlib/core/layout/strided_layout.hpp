@@ -168,6 +168,53 @@ public:
 	strided_layout squeeze() const;
 
 	/**
+	 * @brief Remove the named axes of the layout.
+	 *
+	 * @param axes The axes to remove. Each must be in [-rank, rank), have an
+	 * extent of one and be named once.
+	 * @return strided_layout The resulting layout.
+	 * @throws std::out_of_range If an axis exceeds bounds.
+	 * @throws std::invalid_argument If an axis is named more than once or
+	 * its extent is not one.
+	 */
+	REXLIB_NODISCARD REXLIB_API
+	strided_layout squeeze(span<const std::ptrdiff_t> axes) const;
+
+	/**
+	 * @brief Insert an axis of extent one.
+	 *
+	 * @param axis The position of the new axis in the resulting layout.
+	 * Must be in [-(rank + 1), rank]; negative values count from the end of
+	 * the resulting layout.
+	 * @return strided_layout The resulting layout.
+	 * @throws std::out_of_range If the axis exceeds bounds.
+	 */
+	REXLIB_NODISCARD REXLIB_API
+	strided_layout expand_dims(std::ptrdiff_t axis) const;
+
+	/**
+	 * @brief Describe the same elements with other extents without moving
+	 * them.
+	 *
+	 * The elements are traversed in row-major order in both layouts. This
+	 * succeeds when every group of axes merged or split by the new extents
+	 * is evenly strided, as is always the case for a contiguous layout.
+	 *
+	 * @param extents The extents of the resulting layout.
+	 * @param result Output parameter where the resulting layout is written
+	 * on success. Untouched otherwise.
+	 * @return true If the layout could be reshaped.
+	 * @return false If the elements would need to be moved.
+	 * @throws std::invalid_argument If @p extents do not describe the same
+	 * number of elements as the layout.
+	 */
+	REXLIB_API
+	bool try_reshape(
+		span<const std::size_t> extents,
+		strided_layout &result
+	) const;
+
+	/**
 	 * @brief Perform a broadcast of the layout to match the provided extents.
 	 *
 	 * This function modifies the layout to match the provided extents by
