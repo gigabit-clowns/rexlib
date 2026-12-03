@@ -2,8 +2,9 @@
 
 #include "row_insertion_kernel.hpp"
 
+#include <backends/cpu/em/skeletons/central_slice/shell_weights.hpp>
+
 #include <algorithm>
-#include <cmath>
 
 namespace rexlib
 {
@@ -160,51 +161,17 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::prepare(
 		);
 	}
 
-	fill_radial_weights(row, begin, count, chunk);
+	fill_shell_weights(
+		row.get_radial_weights(),
+		row.get_radial_stride(),
+		row.get_last_shell(),
+		static_cast<std::ptrdiff_t>(row.get_k_y()),
+		begin,
+		count,
+		chunk.get_radial_weights().data()
+	);
 	fill_values(row, begin, count, chunk);
 	fill_x_values(count, chunk);
-}
-
-template <
-	typename T,
-	typename Window,
-	typename VolumePhase,
-	typename SampleWeight
->
-inline
-void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::
-fill_radial_weights(
-	const virtual_row<T> &row,
-	std::ptrdiff_t begin,
-	std::int32_t count,
-	chunk_type &chunk
-) const noexcept
-{
-	// The shell round(|k|) of the samples of a row never decreases along
-	// it, and is found without a square root: (s + 1/2)^2 <= |k|^2 moves to
-	// the next shell, that is 4 s^2 + 4 s + 1 <= 4 |k|^2 in integers.
-	const auto k_y = static_cast<std::int64_t>(row.get_k_y());
-	const auto last_shell = static_cast<std::int64_t>(row.get_last_shell());
-	const auto *radial = row.get_radial_weights();
-	const auto radial_stride = row.get_radial_stride();
-	auto &radial_weights = chunk.get_radial_weights();
-
-	const auto first = static_cast<std::int64_t>(begin);
-	auto shell = static_cast<std::int64_t>(std::floor(
-		std::sqrt(static_cast<double>(first * first + k_y * k_y)) + 0.5
-	));
-	for (std::int32_t i = 0; i < count; ++i)
-	{
-		const auto k_x = first + i;
-		const auto quadruple_norm = 4 * (k_x * k_x + k_y * k_y);
-		while (4 * shell * shell + 4 * shell + 1 <= quadruple_norm)
-		{
-			++shell;
-		}
-		radial_weights[static_cast<std::size_t>(i)] = shell <= last_shell
-			? radial[static_cast<std::ptrdiff_t>(shell) * radial_stride]
-			: T(0);
-	}
 }
 
 template <

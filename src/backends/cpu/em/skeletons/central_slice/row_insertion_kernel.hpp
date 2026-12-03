@@ -132,13 +132,6 @@ private:
 		chunk_type &chunk
 	);
 
-	void fill_radial_weights(
-		const virtual_row<T> &row,
-		std::ptrdiff_t begin,
-		std::int32_t count,
-		chunk_type &chunk
-	) const noexcept;
-
 	void fill_values(
 		const virtual_row<T> &row,
 		std::ptrdiff_t begin,

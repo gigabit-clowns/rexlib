@@ -9,6 +9,7 @@ target_sources(
 		test_insertion_chunk.cpp
 		test_row_insertion_kernel.cpp
 		test_row_interval.cpp
+		test_shell_weights.cpp
 		test_slice_entry.cpp
 		test_slice_frame.cpp
 		test_slice_insertion_functor.cpp
