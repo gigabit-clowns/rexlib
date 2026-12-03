@@ -12,10 +12,14 @@
 #include <rexlib/core/layout/slice.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/functional/creation.hpp>
+#include <rexlib/functional/fourier.hpp>
 #include <rexlib/functional/view.hpp>
+
+#include <boost/math/constants/constants.hpp>
 
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <stdexcept>
 #include <vector>
@@ -26,6 +30,7 @@ namespace
 {
 
 using extent_list_type = std::vector<std::size_t>;
+using complex_list_type = std::vector<std::complex<double>>;
 
 std::size_t count_of(const extent_list_type &extents)
 {
@@ -122,6 +127,53 @@ std::vector<double> make_values(std::size_t count)
 	return values;
 }
 
+complex_list_type make_complex_values(std::size_t count)
+{
+	const auto parts = make_values(2 * count);
+	complex_list_type values(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		values[i] = std::complex<double>(parts[2 * i], -parts[2 * i + 1]);
+	}
+	return values;
+}
+
+/**
+ * @brief The frequency of an index along a full axis of n samples.
+ */
+double frequency_of(std::size_t index, std::size_t n)
+{
+	return index < (n + 1) / 2
+		? static_cast<double>(index)
+		: static_cast<double>(index) - static_cast<double>(n);
+}
+
+/**
+ * @brief The half spectrum of an image of n by n pixels, moved by a shift.
+ */
+complex_list_type reference_translation(
+	const complex_list_type &spectrum,
+	std::size_t n,
+	double shift_x,
+	double shift_y
+)
+{
+	using boost::math::double_constants::pi;
+
+	const auto columns = n / 2 + 1;
+	complex_list_type translated(spectrum.size());
+	for (std::size_t position = 0; position < spectrum.size(); ++position)
+	{
+		const auto k_x = static_cast<double>(position % columns);
+		const auto k_y = frequency_of(position / columns, n);
+		const auto angle =
+			-2.0 * pi * (k_x * shift_x + k_y * shift_y) /
+			static_cast<double>(n);
+		translated[position] = spectrum[position] * std::polar(1.0, angle);
+	}
+	return translated;
+}
+
 class spectrum_fixture
 	: public cpu_execution_context_fixture
 {
@@ -165,6 +217,40 @@ protected:
 		values.get_descriptor().get_layout().get_extents(extents);
 		const auto host = read_host<T>(values, count_of(extents));
 		return std::vector<double>(host.begin(), host.end());
+	}
+
+	template <typename T>
+	array make_complex_array(
+		const extent_list_type &extents,
+		const complex_list_type &values
+	) const
+	{
+		auto result = empty(
+			make_descriptor(
+				extents,
+				numerical_type_of<std::complex<T>>::value
+			),
+			memory_resource_affinity::device,
+			context
+		);
+		auto *data = static_cast<std::complex<T>*>(
+			result.get_storage()->get_host_ptr()
+		);
+		for (std::size_t i = 0; i < values.size(); ++i)
+		{
+			data[i] = std::complex<T>(values[i]);
+		}
+		return result;
+	}
+
+	template <typename T>
+	complex_list_type read_complex(const array &values) const
+	{
+		extent_list_type extents;
+		values.get_descriptor().get_layout().get_extents(extents);
+		const auto host =
+			read_host<std::complex<T>>(values, count_of(extents));
+		return complex_list_type(host.begin(), host.end());
 	}
 
 	static average_function average_of(std::size_t rank)
@@ -456,4 +542,297 @@ TEST_CASE_METHOD(
 	{
 		CHECK( std::abs(average[shell] - profile[shell]) < 1e-12 );
 	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should multiply every element by the phase "
+	"of its frequency",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 1, 8, 7);
+	const auto extents = half_spectrum_extents(2, n);
+	const auto values = make_complex_values(count_of(extents));
+
+	const auto translated = em::translate_half_spectrum_2d(
+		make_complex_array<double>(extents, values),
+		make_array<double>({ 2 }, { 1.25, -2.5 }),
+		context
+	);
+
+	extent_list_type translated_extents;
+	translated.get_descriptor().get_layout().get_extents(translated_extents);
+	REQUIRE( translated_extents == extents );
+	CHECK(
+		translated.get_descriptor().get_data_type() ==
+		numerical_type::complex_float64
+	);
+
+	const auto result = read_complex<double>(translated);
+	const auto expected = reference_translation(values, n, 1.25, -2.5);
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		INFO( "n " << n << ", element " << i );
+		CHECK( std::abs(result[i] - expected[i]) < 1e-11 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should move the pixels of the image by a "
+	"shift of whole pixels",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 8, 7);
+	const std::size_t shift_x = 3;
+	const std::size_t shift_y = n - 2;
+	const auto image = make_values(n * n);
+	std::vector<double> moved(n * n);
+	for (std::size_t y = 0; y < n; ++y)
+	{
+		for (std::size_t x = 0; x < n; ++x)
+		{
+			const auto row = (y + shift_y) % n;
+			const auto column = (x + shift_x) % n;
+			moved[row * n + column] = image[y * n + x];
+		}
+	}
+
+	const auto translated = em::translate_half_spectrum_2d(
+		rfft2(make_array<double>({ n, n }, image), context),
+		make_array<double>({ 2 }, { 3.0, -2.0 }),
+		context
+	);
+
+	const auto result = read_complex<double>(translated);
+	const auto expected = read_complex<double>(
+		rfft2(make_array<double>({ n, n }, moved), context)
+	);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		INFO( "n " << n << ", element " << i );
+		CHECK( std::abs(result[i] - expected[i]) < 1e-9 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should translate every spectrum of a batch "
+	"by every shift of another",
+	"[em_spectrum][cpu]"
+)
+{
+	const std::size_t n = 6;
+	const auto core = half_spectrum_extents(2, n);
+	const auto core_count = count_of(core);
+	const auto values = make_complex_values(3 * core_count);
+	const std::vector<double> shifts = { 0.5, 1.0, -3.25, 2.0 };
+
+	const auto translated = em::translate_half_spectrum_2d(
+		make_complex_array<double>({ 3, n, n / 2 + 1 }, values),
+		make_array<double>({ 2, 1, 2 }, shifts),
+		context
+	);
+
+	extent_list_type extents;
+	translated.get_descriptor().get_layout().get_extents(extents);
+	REQUIRE( extents == extent_list_type{ 2, 3, n, n / 2 + 1 } );
+
+	const auto result = read_complex<double>(translated);
+	for (std::size_t shift = 0; shift < 2; ++shift)
+	{
+		for (std::size_t element = 0; element < 3; ++element)
+		{
+			const auto first =
+				values.begin() +
+				static_cast<std::ptrdiff_t>(element * core_count);
+			const auto expected = reference_translation(
+				complex_list_type(
+					first,
+					first + static_cast<std::ptrdiff_t>(core_count)
+				),
+				n,
+				shifts[2 * shift],
+				shifts[2 * shift + 1]
+			);
+			const auto offset = (shift * 3 + element) * core_count;
+			for (std::size_t i = 0; i < core_count; ++i)
+			{
+				INFO(
+					"shift " << shift << ", spectrum " << element <<
+					", element " << i
+				);
+				CHECK( std::abs(result[offset + i] - expected[i]) < 1e-11 );
+			}
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should translate in float32, into the "
+	"output it is given",
+	"[em_spectrum][cpu]"
+)
+{
+	const std::size_t n = 12;
+	const auto extents = half_spectrum_extents(2, n);
+	const auto values = make_complex_values(count_of(extents));
+	auto out = make_complex_array<float>(
+		extents, complex_list_type(count_of(extents), -1.0)
+	);
+
+	const auto translated = em::translate_half_spectrum_2d(
+		make_complex_array<float>(extents, values),
+		make_array<float>({ 2 }, { -0.75, 4.5 }),
+		context,
+		&out
+	);
+
+	CHECK( translated.get_storage() == out.get_storage() );
+	CHECK(
+		translated.get_descriptor().get_data_type() ==
+		numerical_type::complex_float32
+	);
+
+	const auto result = read_complex<float>(out);
+	const auto expected = reference_translation(values, n, -0.75, 4.5);
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		CHECK( std::abs(result[i] - expected[i]) < 1e-4 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should translate views of every other "
+	"element of larger arrays",
+	"[em_spectrum][cpu]"
+)
+{
+	const std::size_t n = 6;
+	const extent_list_type extents = { 6, 4 };
+	const auto values = make_complex_values(count_of(extents));
+
+	// The half spectrum takes every other row and column of the array, and
+	// the shift every other element.
+	const extent_list_type wide = { 12, 8 };
+	complex_list_type spread(count_of(wide), -100.0);
+	for (std::size_t position = 0; position < values.size(); ++position)
+	{
+		const auto y = position / 4;
+		const auto x = position % 4;
+		spread[2 * y * 8 + 2 * x] = values[position];
+	}
+	auto whole = make_complex_array<double>(wide, spread);
+	const std::array<dynamic_subscript, 2> subscripts = {{
+		slice(0, 6, 2), slice(0, 4, 2)
+	}};
+	auto shifts = make_array<double>({ 4 }, { 1.5, 100.0, -0.25, 100.0 });
+	const std::array<dynamic_subscript, 1> shift_subscripts = {{
+		slice(0, 2, 2)
+	}};
+
+	const auto translated = em::translate_half_spectrum_2d(
+		subarray(whole, make_span(subscripts)),
+		subarray(shifts, make_span(shift_subscripts)),
+		context
+	);
+
+	const auto result = read_complex<double>(translated);
+	const auto expected = reference_translation(values, n, 1.5, -0.25);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		CHECK( std::abs(result[i] - expected[i]) < 1e-11 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should translate spectra large enough to "
+	"be spread over the threads",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto batch = GENERATE(as<std::size_t>(), 1, 48);
+	const std::size_t n = batch == 1 ? 256 : 32;
+	const auto core_count = count_of(half_spectrum_extents(2, n));
+	const auto values = make_complex_values(batch * core_count);
+
+	const auto result = read_complex<double>(
+		em::translate_half_spectrum_2d(
+			make_complex_array<double>({ batch, n, n / 2 + 1 }, values),
+			make_array<double>({ 2 }, { 10.3, -7.6 }),
+			context
+		)
+	);
+
+	REQUIRE( result.size() == values.size() );
+	for (std::size_t element = 0; element < batch; ++element)
+	{
+		const auto first =
+			values.begin() + static_cast<std::ptrdiff_t>(element * core_count);
+		const auto expected = reference_translation(
+			complex_list_type(
+				first,
+				first + static_cast<std::ptrdiff_t>(core_count)
+			),
+			n,
+			10.3,
+			-7.6
+		);
+		bool equal = true;
+		for (std::size_t i = 0; i < core_count; ++i)
+		{
+			const auto value = result[element * core_count + i];
+			equal = equal && std::abs(value - expected[i]) < 1e-10;
+		}
+		INFO( "batch " << batch << ", spectrum " << element );
+		CHECK( equal );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"translate_half_spectrum_2d should reject operands that are not the "
+	"half spectrum of a square image and a shift of its precision",
+	"[em_spectrum][cpu]"
+)
+{
+	CHECK_THROWS_AS(
+		em::translate_half_spectrum_2d(
+			make_complex_array<float>({ 8, 8 }, {}),
+			make_array<float>({ 2 }, {}),
+			context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::translate_half_spectrum_2d(
+			make_complex_array<float>({ 8, 5 }, {}),
+			make_array<float>({ 3 }, {}),
+			context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::translate_half_spectrum_2d(
+			make_complex_array<float>({ 8, 5 }, {}),
+			make_array<double>({ 2 }, {}),
+			context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::translate_half_spectrum_2d(
+			make_array<float>({ 8, 5 }, {}),
+			make_array<float>({ 2 }, {}),
+			context
+		),
+		std::invalid_argument
+	);
 }
