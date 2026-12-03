@@ -9,14 +9,19 @@ namespace cpu
 
 template <typename T>
 inline
-std::complex<T> alternating_sign::apply(
-	std::complex<T> value,
-	std::ptrdiff_t x,
+T alternating_sign<T>::get_x_factor(std::ptrdiff_t x) const noexcept
+{
+	return (x % 2 == 0) ? T(1) : T(-1);
+}
+
+template <typename T>
+inline
+T alternating_sign<T>::get_row_factor(
 	std::ptrdiff_t stored_y,
 	std::ptrdiff_t stored_z
 ) const noexcept
 {
-	return ((x + stored_y + stored_z) % 2 == 0) ? value : -value;
+	return ((stored_y + stored_z) % 2 == 0) ? T(1) : T(-1);
 }
 
 } // namespace cpu

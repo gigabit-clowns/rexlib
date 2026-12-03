@@ -66,3 +66,5 @@ private:
 
 } // namespace cpu
 } // namespace rexlib
+
+#include "frequency_interval.inl"
