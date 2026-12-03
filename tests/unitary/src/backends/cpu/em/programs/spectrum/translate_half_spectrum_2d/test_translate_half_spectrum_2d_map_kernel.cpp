@@ -21,8 +21,8 @@ using namespace rexlib::cpu;
 namespace
 {
 
-const double shift_x = 1.25;
-const double shift_y = -0.5;
+const double shift_along_x = 1.25;
+const double shift_along_y = -0.5;
 
 template <typename T>
 const T* as_input(const std::vector<T> &values)
@@ -60,7 +60,7 @@ std::complex<double> expected_at(
 	const auto k_x = static_cast<double>(column);
 	const auto k_y = row_frequency(row, extent);
 	const auto angle =
-		-2.0 * pi * (k_x * shift_x + k_y * shift_y) /
+		-2.0 * pi * (k_x * shift_along_x + k_y * shift_along_y) /
 		static_cast<double>(extent);
 	return value_at(row, column) * std::polar(1.0, angle);
 }
@@ -77,7 +77,7 @@ TEST_CASE(
 	const auto inner_axis = GENERATE(as<std::size_t>(), 0, 1);
 	const std::array<std::size_t, 2> extents = {{ extent, extent / 2 + 1 }};
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, shift_x, shift_y
+		extent, shift_along_x, shift_along_y
 	);
 	std::array<std::ptrdiff_t, 2> position = {{ 5, 3 }};
 	position[inner_axis] = 0;
@@ -118,7 +118,7 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, shift_x, shift_y
+		extent, shift_along_x, shift_along_y
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 6, 2 }};
 	const std::vector<std::complex<double>> spectrum = {
@@ -147,7 +147,7 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, shift_x, shift_y
+		extent, shift_along_x, shift_along_y
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 3, 4 }};
 	const auto value = value_at(3, 4);
@@ -171,7 +171,7 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<float> kernel(
-		extent, shift_x, shift_y
+		extent, shift_along_x, shift_along_y
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 1, 0 }};
 	std::vector<std::complex<float>> spectrum(15, -9.0F);
