@@ -74,10 +74,11 @@ src/backends/cpu/
                   trigonometric/
   em/
     parameters/   ctf_optics/  gridding_window/
-    skeletons/    half_spectrum_radial/  slice_insertion/
+    skeletons/    half_spectrum_radial/  central_slice/
     programs/     optics/ctf_1d/
                   optics/ctf_2d/
                   preprocessing/standardize_background/
+                  projection/
                   reconstruction/correct_gridding_3d/
                   reconstruction/insert_slices/
                   reconstruction/insert_weighted_slices/
