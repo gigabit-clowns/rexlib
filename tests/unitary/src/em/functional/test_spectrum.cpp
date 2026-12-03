@@ -8,6 +8,7 @@
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp> // editorconfig-checker-disable-line
 
 #include "../../functional/fixtures/verb_dispatch_fixture.hpp"
 
@@ -168,5 +169,17 @@ TEST_CASE_METHOD(
 	CHECK_THROWS_AS(
 		radial_half_spectrum_3d(profile, 0, context),
 		std::invalid_argument
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"translate_half_spectrum_2d dispatches a "
+	"translate_half_spectrum_2d_operation",
+	"[em_spectrum]"
+)
+{
+	check_binary_verb<translate_half_spectrum_2d_operation>(
+		&translate_half_spectrum_2d
 	);
 }
