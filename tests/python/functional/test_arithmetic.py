@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+import numpy
 import pytest
 
 import rexlib
@@ -12,6 +13,7 @@ import rexlib
 		rexlib.multiply,
 		rexlib.divide,
 		rexlib.modulo,
+		rexlib.floor_divide,
 	]
 )
 def test_binary_operation_returns_array(__setup_context, operation):
@@ -25,6 +27,7 @@ def test_binary_operation_returns_array(__setup_context, operation):
 	[
 		rexlib.negate,
 		rexlib.abs,
+		rexlib.sign,
 	]
 )
 def test_unary_operation_returns_array(__setup_context, operation):
@@ -53,6 +56,49 @@ def test_operation_refuses_an_operand_that_is_not_an_array(
 		rexlib.add(x, operand, __setup_context)
 	with pytest.raises(TypeError):
 		rexlib.negate(operand, __setup_context)
+
+def test_floor_divide_rounds_down(__setup_context):
+	x = numpy.array([7.0, -7.0, 7.5, -0.5])
+	y = numpy.array([2.0, 2.0, -2.0, 3.0])
+
+	result = rexlib.floor_divide(
+		rexlib.from_dlpack(x), rexlib.from_dlpack(y), __setup_context
+	)
+
+	assert numpy.array_equal(numpy.asarray(result), numpy.floor_divide(x, y))
+
+def test_sign_matches_numpy(__setup_context):
+	x = numpy.array([-3.5, 0.0, 2.0], dtype=numpy.float32)
+
+	result = rexlib.sign(rexlib.from_dlpack(x), __setup_context)
+
+	assert numpy.array_equal(numpy.asarray(result), numpy.sign(x))
+
+def test_divmod_matches_numpy(__setup_context):
+	x = numpy.array([7, -7, 9, -1], dtype=numpy.int32)
+	y = numpy.array([2, 2, -4, 3], dtype=numpy.int32)
+
+	quotient, remainder = rexlib.divmod(
+		rexlib.from_dlpack(x), rexlib.from_dlpack(y), __setup_context
+	)
+
+	expected_quotient, expected_remainder = numpy.divmod(x, y)
+	assert numpy.array_equal(numpy.asarray(quotient), expected_quotient)
+	assert numpy.array_equal(numpy.asarray(remainder), expected_remainder)
+
+def test_divmod_writes_into_quotient_and_remainder(__setup_context):
+	x = numpy.array([7.0, -7.0])
+	y = numpy.array([2.0, 2.0])
+	quotient = rexlib.from_dlpack(numpy.zeros(2))
+	remainder = rexlib.from_dlpack(numpy.zeros(2))
+
+	rexlib.divmod(
+		rexlib.from_dlpack(x), rexlib.from_dlpack(y), __setup_context,
+		quotient=quotient, remainder=remainder
+	)
+
+	assert numpy.array_equal(numpy.asarray(quotient), [3.0, -4.0])
+	assert numpy.array_equal(numpy.asarray(remainder), [1.0, 1.0])
 
 def __setup_array(context):
 	descriptor = rexlib.make_contiguous_array_descriptor(

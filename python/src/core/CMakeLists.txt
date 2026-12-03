@@ -10,5 +10,6 @@ target_sources(
 )
 add_subdirectory(dispatch)
 add_subdirectory(hardware)
+add_subdirectory(layout)
 add_subdirectory(ndarray)
 add_subdirectory(numerical)
