@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+import numpy
 import pytest
 
 import rexlib
@@ -65,6 +66,83 @@ def test_fill_does_not_raise(__setup_context):
 		__setup_context
 	)
 	rexlib.fill(target, 7.0, __setup_context)
+
+@pytest.mark.parametrize(
+	("bounds", "data_type", "expected"),
+	[
+		((5,), rexlib.NumericalType.int32, numpy.arange(5)),
+		((2, 7), rexlib.NumericalType.int64, numpy.arange(2, 7)),
+		((10, 0, -3), rexlib.NumericalType.int16, numpy.arange(10, 0, -3)),
+		(
+			(0.0, 1.0, 0.25), rexlib.NumericalType.float64,
+			numpy.arange(0.0, 1.0, 0.25)
+		),
+		((3, 3), rexlib.NumericalType.float32, numpy.arange(3, 3)),
+	],
+	ids=str
+)
+def test_arange_matches_numpy(bounds, data_type, expected, __setup_context):
+	result = rexlib.arange(
+		*bounds,
+		data_type=data_type,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host,
+		context=__setup_context
+	)
+
+	assert result.data_type == data_type
+	assert numpy.array_equal(numpy.asarray(result), expected)
+
+def test_arange_counts_from_zero_given_a_step_alone(__setup_context):
+	result = rexlib.arange(
+		7, step=3,
+		data_type=rexlib.NumericalType.int32,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host,
+		context=__setup_context
+	)
+
+	assert numpy.array_equal(numpy.asarray(result), [0, 3, 6])
+
+def test_arange_refuses_a_zero_step(__setup_context):
+	with pytest.raises(ValueError):
+		rexlib.arange(
+			0, 5, 0,
+			data_type=rexlib.NumericalType.int32,
+			affinity=rexlib.hardware.MemoryResourceAffinity.host,
+			context=__setup_context
+		)
+
+def test_arange_refuses_a_bound_its_data_type_cannot_hold(__setup_context):
+	with pytest.raises(TypeError, match="int32"):
+		rexlib.arange(
+			0.5, 5,
+			data_type=rexlib.NumericalType.int32,
+			affinity=rexlib.hardware.MemoryResourceAffinity.host,
+			context=__setup_context
+		)
+
+@pytest.mark.parametrize("endpoint", [True, False])
+def test_linspace_matches_numpy(endpoint, __setup_context):
+	result = rexlib.linspace(
+		-1.0, 2.0, 7, endpoint,
+		data_type=rexlib.NumericalType.float64,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host,
+		context=__setup_context
+	)
+
+	assert numpy.allclose(
+		numpy.asarray(result),
+		numpy.linspace(-1.0, 2.0, 7, endpoint=endpoint)
+	)
+
+def test_linspace_includes_the_stop_by_default(__setup_context):
+	result = rexlib.linspace(
+		0, 1, 5,
+		data_type=rexlib.NumericalType.float32,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host,
+		context=__setup_context
+	)
+
+	assert numpy.asarray(result)[-1] == 1.0
 
 def __setup_descriptor():
 	return rexlib.make_contiguous_array_descriptor(

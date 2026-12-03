@@ -7,7 +7,7 @@ holds.
 
 The submodules follow rexlib's directories, not its namespaces. rexlib has
 four namespaces — `rexlib`, `ops`, `em` and `backends::cpu` — and none of
-`hardware`, `dispatch`, `ndarray`, `numerical` or `functional` is one of
+`hardware`, `dispatch`, `layout`, `ndarray`, `numerical` or `functional` is one of
 them: everything under those directories is flat in `namespace rexlib`,
 `rexlib::device` and `rexlib::array` and `rexlib::add` alike. The paths are
 the only place rexlib separates these areas, so the paths are what the
@@ -27,6 +27,7 @@ them. See #143.
 | `_binding` | `python/src/core/*.cpp` | `Version`, `Plugin`, `PluginManager`, `ServiceCatalog`, `rexlib_version` |
 | `_binding.numerical` | `python/src/core/numerical/` | `NumericalType`, and the `float16_t` type caster |
 | `_binding.ndarray` | `python/src/core/ndarray/` | `Array` and its buffer protocol, `ArrayDescriptor`, the functions that put an array's memory in a DLPack capsule and take one out, and the type caster that loads `const_array_ref` and `array_ref` from an `Array` |
+| `_binding.layout` | `python/src/core/layout/` | `Slice`, and the type caster that loads a `dynamic_subscript` from an int, a `Slice`, `...` or `None` |
 | `_binding.hardware` | `python/src/core/hardware/` | Devices, sessions, queues, memory resources |
 | `_binding.dispatch` | `python/src/core/dispatch/` | `ExecutionContext`, `Dispatcher`, `ProgramService` |
 | `_binding.ops.fourier` | `python/src/ops/fourier/` | `FourierNormalization`, the convention of the Fourier transforms |
