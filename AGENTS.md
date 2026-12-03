@@ -69,6 +69,7 @@ installed rexlib, as a third party's does; see
 | [test-doubles.md](docs/agents/test-doubles.md) | Writing a test that stands in for an interface, or touching a `mock/` directory |
 | [code-style.md](docs/agents/code-style.md) | Writing any code or comment |
 | [naming.md](docs/agents/naming.md) | Naming a class that implements an interface, or a function of a fixed number of axes |
+| [operations.md](docs/agents/operations.md) | Adding an operation, or deciding what one computes and how much goes into it |
 | [random-numbers.md](docs/agents/random-numbers.md) | Writing or changing an operation that draws random numbers, or a function on keys |
 | [operators-and-exports.md](docs/agents/operators-and-exports.md) | Overloading an operator, marking something `REXLIB_API` or changing how the library links |
 | [arrays-and-commands.md](docs/agents/arrays-and-commands.md) | Touching the memory of an array, a dispatcher, an allocator or a view over another array |
