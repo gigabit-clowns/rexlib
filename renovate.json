@@ -12,7 +12,7 @@
   "automerge": true,
   "ignorePresets": [":ignoreModulesAndTests"],
   "constraints": {
-    "ghActionsLock": "v0.5.0"
+    "ghActionsLock": "v0.5.1"
   },
   "lockFileMaintenance": {
     "description": "Moves what uv.lock pins beyond the groups' own pins, those they pull in, to their newest releases, once a month",
