@@ -101,6 +101,7 @@ Tests for what `_binding` exposes at its top level stay at the root.
 | `tests/python/numerical/` | `NumericalType` |
 | `tests/python/ndarray/` | `ArrayDescriptor`, the operators installed onto `Array`, the buffer protocol and DLPack |
 | `tests/python/hardware/` | Devices, sessions, memory resources, the session pool |
+| `tests/python/layout/` | `Slice` |
 | `tests/python/dispatch/` | `ExecutionContext`, the active context, `rexlib.device(...)` |
 | `tests/python/ops/fourier/` | `FourierNormalization` |
 | `tests/python/em/functional/` | The operations of `rexlib.em` |
