@@ -2,7 +2,7 @@
 
 #include "translate_half_spectrum_2d_map_kernel.hpp"
 
-#include <backends/cpu/em/skeletons/slice_insertion/axis_phase.hpp>
+#include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 

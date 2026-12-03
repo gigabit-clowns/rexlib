@@ -1,3 +1,3 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
-add_subdirectory(slice_insertion)
+add_subdirectory(central_slice)
