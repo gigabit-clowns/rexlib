@@ -41,6 +41,12 @@ void bind_spectrum(nb::module_ &m)
 		nb::arg("context"),
 		nb::arg("out").none() = nb::none()
 	);
+	m.def(
+		"translate_half_spectrum_2d", &translate_half_spectrum_2d,
+		nb::arg("spectrum"), nb::arg("shift"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
 }
 
 } // namespace em

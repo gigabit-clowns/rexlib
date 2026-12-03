@@ -127,6 +127,92 @@ def test_radial_half_spectrum_rejects_a_mismatched_profile(
 	with pytest.raises(ValueError):
 		rexlib.em.radial_half_spectrum_3d(profile, extent, __setup_context)
 
+@pytest.mark.parametrize("n", [1, 8, 9])
+@pytest.mark.parametrize("dtype", [numpy.complex64, numpy.complex128])
+def test_translate_half_spectrum_2d_matches_a_reference(
+	n, dtype, __setup_context
+):
+	rng = numpy.random.default_rng(11)
+	shape = (3, n, n // 2 + 1)
+	spectrum = (rng.uniform(size=shape) + 1j * rng.uniform(size=shape)).astype(
+		dtype
+	)
+	shift = rng.uniform(-4, 4, size=(2, 1, 2)).astype(spectrum.real.dtype)
+
+	result = rexlib.em.translate_half_spectrum_2d(
+		rexlib.from_dlpack(spectrum), rexlib.from_dlpack(shift), __setup_context
+	)
+
+	assert isinstance(result, rexlib.Array)
+	values = numpy.asarray(result)
+	assert values.dtype == dtype
+	assert values.shape == (2, 3, n, n // 2 + 1)
+	expected = spectrum * __translation_phase(n, shift)
+	tolerance = 1e-5 if dtype == numpy.complex64 else 1e-12
+	assert numpy.allclose(values, expected, rtol=tolerance, atol=tolerance)
+
+@pytest.mark.parametrize("n", [8, 9])
+def test_translate_half_spectrum_2d_rolls_the_image(n, __setup_context):
+	image = numpy.random.default_rng(13).uniform(size=(n, n))
+	shift = numpy.array([3.0, -2.0])
+
+	result = rexlib.em.translate_half_spectrum_2d(
+		rexlib.from_dlpack(numpy.fft.rfft2(image)),
+		rexlib.from_dlpack(shift),
+		__setup_context
+	)
+
+	moved = numpy.fft.irfft2(numpy.asarray(result), s=(n, n))
+	assert numpy.allclose(moved, numpy.roll(image, (-2, 3), axis=(0, 1)))
+
+def test_translate_half_spectrum_2d_writes_into_out(__setup_context):
+	image = numpy.random.default_rng(17).uniform(size=(8, 8))
+	spectrum = numpy.fft.rfft2(image)
+	shift = numpy.array([0.5, 1.5])
+	memory = numpy.zeros_like(spectrum)
+
+	rexlib.em.translate_half_spectrum_2d(
+		rexlib.from_dlpack(spectrum),
+		rexlib.from_dlpack(shift),
+		__setup_context,
+		out=rexlib.from_dlpack(memory)
+	)
+
+	assert numpy.allclose(memory, spectrum * __translation_phase(8, shift))
+
+def test_translate_half_spectrum_2d_uses_the_active_context():
+	spectrum = numpy.ones((4, 3), dtype=numpy.complex128)
+
+	with rexlib.device("cpu"):
+		result = rexlib.em.translate_half_spectrum_2d(
+			spectrum=rexlib.from_dlpack(spectrum),
+			shift=rexlib.from_dlpack(numpy.zeros(2))
+		)
+
+	assert numpy.array_equal(numpy.asarray(result), spectrum)
+
+@pytest.mark.parametrize(
+	("spectrum", "shift"),
+	[
+		(numpy.zeros((8, 8), dtype=numpy.complex128), numpy.zeros(2)),
+		(numpy.zeros((8, 5), dtype=numpy.complex128), numpy.zeros(3)),
+		(numpy.zeros((8, 5)), numpy.zeros(2)),
+		(
+			numpy.zeros((8, 5), dtype=numpy.complex128),
+			numpy.zeros(2, dtype=numpy.float32),
+		),
+	]
+)
+def test_translate_half_spectrum_2d_rejects_mismatched_arguments(
+	spectrum, shift, __setup_context
+):
+	with pytest.raises(ValueError):
+		rexlib.em.translate_half_spectrum_2d(
+			rexlib.from_dlpack(spectrum),
+			rexlib.from_dlpack(shift),
+			__setup_context
+		)
+
 def __average(rank):
 	return {
 		2: rexlib.em.half_spectrum_radial_average_2d,
@@ -141,6 +227,13 @@ def __spread(rank):
 
 def __half_spectrum_shape(rank, n):
 	return (n,) * (rank - 1) + (n // 2 + 1,)
+
+def __translation_phase(n, shift):
+	k_y = (numpy.fft.fftfreq(n) * n)[:, None]
+	k_x = numpy.fft.rfftfreq(n) * n
+	s_x = shift[..., 0, None, None]
+	s_y = shift[..., 1, None, None]
+	return numpy.exp(-2j * numpy.pi * (k_x * s_x + k_y * s_y) / n)
 
 def __shells(rank, n):
 	axes = [numpy.fft.fftfreq(n) * n] * (rank - 1)
