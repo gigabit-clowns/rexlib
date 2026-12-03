@@ -26,7 +26,9 @@ namespace cpu
  * A sample reads the voxels of the full spectrum of the volume its window
  * reaches. The volume stores the voxels whose frequency along x is 0 or
  * above. A voxel g below that is read as the conjugate of the voxel at -g.
- * A voxel beyond half the extent along any axis adds nothing.
+ * A voxel beyond half the extent along any axis adds nothing. With an even
+ * extent, the frequencies at half the extent and at minus that are the
+ * same stored element along every axis.
  *
  * A run of samples is processed in chunks. For a chunk, the kernel first
  * computes where each sample lands and the weights of the voxels it
@@ -124,6 +126,7 @@ private:
 	const VolumePhase *m_phase;
 	std::ptrdiff_t m_extent;
 	std::ptrdiff_t m_half_extent;
+	std::ptrdiff_t m_lowest_mirrored;
 	operand_core m_volume_core;
 	const complex_type *m_volume;
 	std::array<std::vector<T>, 3> m_window_weights;

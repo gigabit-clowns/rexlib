@@ -84,7 +84,7 @@ TEST_CASE(
 		frequency_interval(0, 3)
 	})
 	{
-		kernel.set_box(z, frequency_interval(0, 4));
+		kernel.set_box(z, frequency_interval(0, 4), frequency_interval(0, 4));
 		kernel.insert(row, state, 0, 1);
 	}
 
@@ -129,7 +129,11 @@ TEST_CASE(
 	std::vector<complex_type> numerator(extent * extent * half);
 	std::vector<double> denominator(numerator.size());
 	kernel.bind(numerator.data(), denominator.data());
-	kernel.set_box(frequency_interval(0, 4), frequency_interval(0, 4));
+	kernel.set_box(
+		frequency_interval(0, 4),
+		frequency_interval(0, 4),
+		frequency_interval(0, 4)
+	);
 
 	// Straddles x = 0 and z = 0.
 	const std::vector<complex_type> samples = { complex_type(1, 0) };
@@ -164,6 +168,62 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"row_insertion_kernel should add the taps at the lowest frequency of an "
+	"even extent along x to the voxels of the highest",
+	"[row_insertion_kernel]"
+)
+{
+	const triangle_window window;
+	const alternating_sign<double> phase;
+	kernel_type kernel(window, phase, extent, volume_core, volume_core);
+
+	std::vector<complex_type> numerator(extent * extent * half);
+	std::vector<double> denominator(numerator.size());
+	kernel.bind(numerator.data(), denominator.data());
+
+	// One sample, k = 0, landing on (-3.75, 1, 2), with value 2 + i.
+	const std::vector<complex_type> samples = { complex_type(2, 1) };
+	const std::vector<complex_type> phases = { complex_type(1, 0) };
+	const std::vector<double> radial = { 1.0 };
+	const virtual_row<double> row(
+		false,
+		0,
+		0.0,
+		{{ -3.75, 1.0, 2.0 }},
+		{{ 0, 0, 0 }},
+		samples.data(),
+		1,
+		phases.data(),
+		complex_type(1, 0),
+		radial.data(),
+		1,
+		0
+	);
+	const unit_weight::slice_state<double> state;
+
+	for (const auto &x : {
+		frequency_interval(-4, -4),
+		frequency_interval(0, 4)
+	})
+	{
+		kernel.set_box(frequency_interval(0, 4), frequency_interval(0, 4), x);
+		kernel.insert(row, state, 0, 1);
+	}
+
+	// The tap at x = -4 weighs 3/4 and is stored at x = 4. The one at
+	// x = -3 is not stored. (x + y + z) = -4 + 1 + 2 is odd.
+	double total = 0.0;
+	for (const auto weight : denominator)
+	{
+		total += weight;
+	}
+	CHECK_THAT( total, WithinAbs(0.75, 1e-12) );
+	CHECK_THAT( denominator[index(2, 1, 4)], WithinAbs(0.75, 1e-12) );
+	CHECK_THAT( numerator[index(2, 1, 4)].real(), WithinAbs(-1.5, 1e-12) );
+	CHECK_THAT( numerator[index(2, 1, 4)].imag(), WithinAbs(-0.75, 1e-12) );
+}
+
+TEST_CASE(
 	"row_insertion_kernel should skip a sample beyond the last shell or with "
 	"a radial weight of 0",
 	"[row_insertion_kernel]"
@@ -176,7 +236,11 @@ TEST_CASE(
 	std::vector<complex_type> numerator(extent * extent * half);
 	std::vector<double> denominator(numerator.size());
 	kernel.bind(numerator.data(), denominator.data());
-	kernel.set_box(frequency_interval(0, 4), frequency_interval(0, 4));
+	kernel.set_box(
+		frequency_interval(0, 4),
+		frequency_interval(0, 4),
+		frequency_interval(0, 4)
+	);
 
 	const auto not_a_number = std::numeric_limits<double>::quiet_NaN();
 	const std::vector<complex_type> samples = {

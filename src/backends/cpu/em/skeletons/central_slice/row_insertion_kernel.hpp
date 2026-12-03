@@ -27,8 +27,7 @@ namespace cpu
 /**
  * @brief Inserts the samples of a row of a slice into a box of a volume.
  *
- * The box is a range of frequencies along z and along y, with every
- * frequency along x from 0 to half the extent. A run of samples is
+ * The box is a range of frequencies along each axis. A run of samples is
  * processed in chunks: a first pass over a chunk computes where each
  * sample lands, the weights of the voxels it reaches and the value it
  * carries; a second pass adds the values into the voxels within the box.
@@ -93,10 +92,12 @@ public:
 	 *
 	 * @param z The frequencies of the box along z, all of one sign.
 	 * @param y The frequencies of the box along y, all of one sign.
+	 * @param x The frequencies of the box along x, all of one sign.
 	 */
 	void set_box(
 		const frequency_interval &z,
-		const frequency_interval &y
+		const frequency_interval &y,
+		const frequency_interval &x
 	) noexcept;
 
 	/**

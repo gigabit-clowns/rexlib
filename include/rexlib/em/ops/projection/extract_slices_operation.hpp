@@ -81,10 +81,10 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  * The sum runs over the voxels g of the full spectrum of the volume.
  * `volume` holds the voxels with g_x >= 0; one with g_x < 0 is the
  * conjugate of the voxel at -g. A voxel beyond N / 2 in magnitude along
- * any axis adds nothing. Along y and z of an even N, the frequencies N / 2
- * and -N / 2 are the same element. So the volume is the plain spectrum of
- * a volume with its origin at C, and the slices are the plain spectra of
- * images with their origin at c.
+ * any axis adds nothing. Along each axis of an even N, x included, the
+ * frequencies N / 2 and -N / 2 are the same element. So the volume is the
+ * plain spectrum of a volume with its origin at C, and the slices are the
+ * plain spectra of images with their origin at c.
  *
  * @par Extracted frequencies
  * An element of the slice is 0 when insert_slices_operation would not
@@ -105,10 +105,8 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  *
  * The first sum runs over the elements of the volume and the second over
  * those of every slice. m is the multiplicity of an element of a half
- * spectrum: 1 when its x frequency is 0, and 2 otherwise, since the
- * element then also stands for the opposite frequency. That includes the
- * x frequency N / 2 of an even N, which insert_slices_operation holds
- * apart from -N / 2.
+ * spectrum: 2 when the element also stands for its opposite frequency, and
+ * 1 when its x frequency is 0 or half an even extent.
  *
  * @see insert_slices_operation
  * @see gridding_window

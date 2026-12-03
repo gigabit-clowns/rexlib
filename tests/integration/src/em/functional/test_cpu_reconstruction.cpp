@@ -428,6 +428,67 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	reconstruction_fixture,
+	"insert_slices should accumulate the half spectrum of a real volume",
+	"[em_reconstruction][cpu]"
+)
+{
+	// A voxel whose x frequency is 0, or half an even extent, is the
+	// conjugate of the voxel at the opposite y and z.
+	const std::size_t n = GENERATE(7, 8);
+	INFO( "n = " << n );
+	const auto h = n / 2 + 1;
+	// A turn of 30 degrees about z, then one about x.
+	const auto c = std::sqrt(0.75);
+	const std::array<double, 9> tilted = {{
+		c, 0.5 * c, 0.25, -0.5, c * c, 0.5 * c, 0, -0.5, c
+	}};
+
+	const auto result = insert(
+		project_along_z(make_volume(n, 14), n),
+		{ n, n },
+		make_transform(tilted, 0.75, -1.5),
+		{ 3, 4 },
+		n,
+		em::gridding_window::linear()
+	);
+
+	std::vector<std::size_t> own_opposites = { 0 };
+	if (n % 2 == 0)
+	{
+		own_opposites.push_back(n / 2);
+	}
+	for (const auto x : own_opposites)
+	{
+		std::size_t received = 0;
+		for (std::size_t z = 0; z < n; ++z)
+		for (std::size_t y = 0; y < n; ++y)
+		{
+			const auto index = (z * n + y) * h + x;
+			const auto opposite = (((n - z) % n) * n + (n - y) % n) * h + x;
+			INFO( "voxel (" << z << ", " << y << ", " << x << ")" );
+			CHECK(
+				std::abs(
+					result.get_numerator()[index] -
+					std::conj(result.get_numerator()[opposite])
+				) <= 1e-9
+			);
+			CHECK(
+				std::abs(
+					result.get_denominator()[index] -
+					result.get_denominator()[opposite]
+				) <= 1e-12
+			);
+			if (result.get_denominator()[index] != 0.0)
+			{
+				++received;
+			}
+		}
+		CHECK( received > n );
+	}
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
 	"insert_slices and the finishing operations should reconstruct a "
 	"Gaussian blob from its projections",
 	"[em_reconstruction][cpu]"

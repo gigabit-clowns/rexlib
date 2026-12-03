@@ -33,7 +33,12 @@ row_insertion_kernel(
 	, m_denominator_core(denominator_core)
 	, m_numerator(nullptr)
 	, m_denominator(nullptr)
-	, m_box(volume_extent, frequency_interval(), frequency_interval())
+	, m_box(
+		volume_extent,
+		frequency_interval(),
+		frequency_interval(),
+		frequency_interval()
+	)
 	, m_reach({{ 0, 0, 0 }}, {{ 0, 0, 0 }})
 	, m_x_values_real(chunk_size * window.get_tap_count())
 	, m_x_values_imaginary(chunk_size * window.get_tap_count())
@@ -70,10 +75,11 @@ template <
 inline
 void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::set_box(
 	const frequency_interval &z,
-	const frequency_interval &y
+	const frequency_interval &y,
+	const frequency_interval &x
 ) noexcept
 {
-	m_box = volume_box(static_cast<std::size_t>(m_extent), z, y);
+	m_box = volume_box(static_cast<std::size_t>(m_extent), z, y, x);
 	const auto taps = static_cast<double>(m_window->get_tap_count());
 	m_reach = m_box.get_reach(0.5 * taps);
 }
@@ -354,7 +360,7 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::add_row(
 	for (auto tx = taps.get_begin(); tx < taps.get_end(); ++tx)
 	{
 		const auto at = tx * chunk_size + sample;
-		const auto x = first_x + tx;
+		const auto x = m_box.get_stored_x(first_x + tx);
 		add(
 			numerator_row[x * numerator_x],
 			m_x_values_real[at],

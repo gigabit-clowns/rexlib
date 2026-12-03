@@ -234,6 +234,27 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"row_extraction_kernel should read the same voxel at both ends of the x "
+	"axis of an even extent",
+	"[row_extraction_kernel]"
+)
+{
+	std::vector<complex_type> volume(cube_extent * cube_extent * cube_half);
+	volume[index(2, 1, 4)] = complex_type(2, 1);
+	volume[index(6, 7, 4)] = complex_type(100, 100);
+
+	// x = -4 is stored where x = 4 is, with a negative sign at y = 1 and
+	// z = 2. It is not the conjugate of the voxel (4, -1, -2).
+	const auto upper = extract_at(volume, {{ 3.75, 1.0, 2.0 }});
+	const auto lower = extract_at(volume, {{ -3.75, 1.0, 2.0 }});
+
+	CHECK_THAT( upper.real(), WithinAbs(-1.5, 1e-12) );
+	CHECK_THAT( upper.imag(), WithinAbs(-0.75, 1e-12) );
+	CHECK_THAT( lower.real(), WithinAbs(-1.5, 1e-12) );
+	CHECK_THAT( lower.imag(), WithinAbs(-0.75, 1e-12) );
+}
+
+TEST_CASE(
 	"row_extraction_kernel should multiply a sample by its radial weight "
 	"and its phases, and write 0 where the weight is 0 or the shell lies "
 	"beyond the last",

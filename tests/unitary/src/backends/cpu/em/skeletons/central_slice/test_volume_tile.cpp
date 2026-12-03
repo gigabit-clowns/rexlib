@@ -109,3 +109,20 @@ TEST_CASE(
 	CHECK( tile.list_y_frequencies(intervals) == 1 );
 	CHECK( intervals[0] == frequency_interval(-3, -1) );
 }
+
+TEST_CASE(
+	"volume_tile should list the frequencies of the stored half along x",
+	"[volume_tile]"
+)
+{
+	interval_list_type intervals;
+
+	const volume_tile even(8, 2, 6, 5, 8);
+	CHECK( even.list_x_frequencies(intervals) == 2 );
+	CHECK( intervals[0] == frequency_interval(-4, -4) );
+	CHECK( intervals[1] == frequency_interval(0, 4) );
+
+	const volume_tile odd(7, 2, 6, 5, 7);
+	CHECK( odd.list_x_frequencies(intervals) == 1 );
+	CHECK( intervals[0] == frequency_interval(0, 3) );
+}

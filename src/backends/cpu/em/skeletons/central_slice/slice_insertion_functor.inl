@@ -353,8 +353,10 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 
 	volume_tile::interval_list_type z_intervals;
 	volume_tile::interval_list_type y_intervals;
+	volume_tile::interval_list_type x_intervals;
 	const auto z_count = tile.list_z_frequencies(z_intervals);
 	const auto y_count = tile.list_y_frequencies(y_intervals);
+	const auto x_count = tile.list_x_frequencies(x_intervals);
 
 	const auto n = m_plan.get_slice_extent();
 	const auto h = n / 2 + 1;
@@ -409,76 +411,78 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 				signed_scale * y_frame[2]
 			}};
 
-			for (std::size_t zi = 0; zi < z_count; ++zi)
+			const auto box_count = z_count * y_count * x_count;
+			for (std::size_t box = 0; box < box_count; ++box)
 			{
-				for (std::size_t yi = 0; yi < y_count; ++yi)
+				kernel.set_box(
+					z_intervals[box / (y_count * x_count)],
+					y_intervals[box / x_count % y_count],
+					x_intervals[box % x_count]
+				);
+				const auto rows = bound_rows(
+					step,
+					y_step,
+					kernel.get_reach(),
+					first,
+					widest,
+					first_row,
+					last_row
+				);
+
+				for (auto k_y = rows.get_begin();
+					k_y < rows.get_end();
+					++k_y)
 				{
-					kernel.set_box(z_intervals[zi], y_intervals[yi]);
-					const auto rows = bound_rows(
-						step,
-						y_step,
-						kernel.get_reach(),
-						first,
-						widest,
-						first_row,
-						last_row
-					);
-
-					for (auto k_y = rows.get_begin();
-						k_y < rows.get_end();
-						++k_y)
+					const auto k_y_value = static_cast<double>(k_y);
+					const auto reach =
+						radius * radius - k_y_value * k_y_value;
+					if (reach < 0.0)
 					{
-						const auto k_y_value = static_cast<double>(k_y);
-						const auto reach =
-							radius * radius - k_y_value * k_y_value;
-						if (reach < 0.0)
-						{
-							continue;
-						}
-						const auto last = std::min(
-							widest,
-							static_cast<std::ptrdiff_t>(std::sqrt(reach))
-						);
-						if (first > last)
-						{
-							continue;
-						}
-
-						const volume_frequency base = {{
-							k_y_value * y_step[0],
-							k_y_value * y_step[1],
-							k_y_value * y_step[2]
-						}};
-						const auto interval = clip_row(
-							base, step, kernel.get_reach(), first, last
-						);
-						if (interval.is_empty())
-						{
-							continue;
-						}
-
-						const auto stored_row = k_y < 0 ? k_y + signed_n : k_y;
-						const virtual_row<T> row(
-							negated,
-							stored_row,
-							k_y_value,
-							base,
-							step,
-							slice + stored_row * slice_core.get_stride(0),
-							slice_core.get_stride(1),
-							x_phases,
-							y_phases[stored_row],
-							radial,
-							radial_core.get_stride(0),
-							last_shell
-						);
-						kernel.insert(
-							row,
-							states[index],
-							interval.get_begin(),
-							interval.get_end()
-						);
+						continue;
 					}
+					const auto last = std::min(
+						widest,
+						static_cast<std::ptrdiff_t>(std::sqrt(reach))
+					);
+					if (first > last)
+					{
+						continue;
+					}
+
+					const volume_frequency base = {{
+						k_y_value * y_step[0],
+						k_y_value * y_step[1],
+						k_y_value * y_step[2]
+					}};
+					const auto interval = clip_row(
+						base, step, kernel.get_reach(), first, last
+					);
+					if (interval.is_empty())
+					{
+						continue;
+					}
+
+					const auto stored_row = k_y < 0 ? k_y + signed_n : k_y;
+					const virtual_row<T> row(
+						negated,
+						stored_row,
+						k_y_value,
+						base,
+						step,
+						slice + stored_row * slice_core.get_stride(0),
+						slice_core.get_stride(1),
+						x_phases,
+						y_phases[stored_row],
+						radial,
+						radial_core.get_stride(0),
+						last_shell
+					);
+					kernel.insert(
+						row,
+						states[index],
+						interval.get_begin(),
+						interval.get_end()
+					);
 				}
 			}
 		}
