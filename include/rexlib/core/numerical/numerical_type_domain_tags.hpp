@@ -237,6 +237,12 @@ using real_arithmetic_type_domain = domain_union<
 	floating_point_type_domain
 >;
 
+/// Single and double precision floating point types.
+using single_or_double_type_domain = domain_union<
+	single_type_domain<numerical_type::float32>,
+	single_type_domain<numerical_type::float64>
+>;
+
 /// Every type arithmetic operations are defined on.
 using arithmetic_type_domain = domain_union<
 	integral_type_domain,

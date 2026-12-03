@@ -16,6 +16,8 @@ from .._binding.em.ops.parameters import (
 	GriddingWindow as GriddingWindow,
 )
 from ._functional import (
+	ctf_1d as ctf_1d,
+	ctf_2d as ctf_2d,
 	insert_ctf_slices as insert_ctf_slices,
 	insert_slices as insert_slices,
 	insert_weighted_slices as insert_weighted_slices,
@@ -28,6 +30,8 @@ __all__ = [
 	"CtfOptics",
 	"GriddingProfile",
 	"GriddingWindow",
+	"ctf_1d",
+	"ctf_2d",
 	"insert_ctf_slices",
 	"insert_slices",
 	"insert_weighted_slices",

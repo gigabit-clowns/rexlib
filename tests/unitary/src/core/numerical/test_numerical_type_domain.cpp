@@ -171,6 +171,14 @@ TEST_CASE(
 		)
 	);
 
+	CHECK(
+		single_or_double_type_domain::get() ==
+		numerical_type_domain({
+			numerical_type::float32,
+			numerical_type::float64
+		})
+	);
+
 	// Nesting a union inside another must flatten to the same set.
 	CHECK(
 		arithmetic_type_domain::get() ==

@@ -33,9 +33,13 @@ namespace cpu
  *
  * A sample weight policy provides:
  * @code
- * // The parameters the operation carries, and how to read them.
+ * // The parameters of the operation over slices of an extent, and how to
+ * // make them.
  * class parameters_type;
- * static parameters_type make_parameters(const Op &operation);
+ * static parameters_type make_parameters(
+ *     const Op &operation,
+ *     std::size_t extent
+ * );
  *
  * // The positions, among the inputs, of the transforms and of the radial
  * // weights, and of the inputs the state of a slice reads.
@@ -43,9 +47,9 @@ namespace cpu
  * static const std::size_t radial_index;
  * using state_input_indices_type = std::index_sequence<...>;
  *
- * // The state of one slice, built from the parameters, the extent of a
- * // slice, a pointer to each state input placed at the slice and then the
- * // operand_core of each state input.
+ * // The state of one slice, built from the parameters, a pointer to each
+ * // state input placed at the slice and then the operand_core of each state
+ * // input.
  * template <typename T> class slice_state;
  *
  * // Fill the weights of a run of samples of one row of a slice.
@@ -133,7 +137,6 @@ private:
 
 	template <typename OffsetOf, typename... Ins, std::size_t... Is>
 	slice_state_type make_slice_state(
-		std::size_t extent,
 		const OffsetOf &offset_of,
 		const std::tuple<const Ins*...> &inputs,
 		std::index_sequence<Is...>

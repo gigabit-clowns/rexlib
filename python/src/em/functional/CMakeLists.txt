@@ -4,6 +4,7 @@ target_sources(
 	_binding
 	PRIVATE
 		main.cpp
+		optics.cpp
 		preprocessing.cpp
 		reconstruction.cpp
 )

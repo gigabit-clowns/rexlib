@@ -75,7 +75,9 @@ src/backends/cpu/
   em/
     parameters/   ctf_optics/  gridding_window/
     skeletons/    slice_insertion/
-    programs/     preprocessing/standardize_background/
+    programs/     optics/ctf_1d/
+                  optics/ctf_2d/
+                  preprocessing/standardize_background/
                   reconstruction/insert_slices/
                   reconstruction/insert_weighted_slices/
                   reconstruction/insert_ctf_slices/

@@ -17,6 +17,80 @@ from .._binding.em.ops.parameters import CtfOptics, GriddingWindow
 from .._binding.ndarray import Array
 from .._functional import _resolve_context
 
+# -- optics ---------------------------------------------------------------
+
+def ctf_1d(
+	parameters: Array,
+	extent: int,
+	optics: CtfOptics,
+	pixel_size: float,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Evaluate the contrast transfer function of 1D signals.
+
+	The CTF is that of `ctf_2d` without astigmatism, along the x axis.
+
+	Args:
+		parameters: The defocus, in angstroms, and the phase shift, in
+			radians, of each signal, of shape `(..., 2)`. Of float32 or
+			float64, the type of the result.
+		extent: The number of samples `n` of a signal.
+		optics: The optics of the microscope.
+		pixel_size: The size of a sample, in angstroms.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The CTF, of shape `(..., n // 2 + 1)`: the half spectrum of a
+		signal, as `rfft` lays it out.
+	"""
+	return _raw.ctf_1d(
+		parameters,
+		extent,
+		optics,
+		pixel_size,
+		_resolve_context(context),
+		out
+	)
+
+def ctf_2d(
+	parameters: Array,
+	extent: int,
+	optics: CtfOptics,
+	pixel_size: float,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Evaluate the contrast transfer function of square images.
+
+	The CTF is the one `insert_ctf_slices` weights by, that of RELION:
+	positive at low frequency, with a positive defocus for underfocus.
+
+	Args:
+		parameters: The defocus along and across the astigmatism, in
+			angstroms, the angle of the astigmatism from the x axis and
+			the phase shift, in radians, of shape `(..., 4)`. Of float32
+			or float64, the type of the result.
+		extent: The number of pixels `n` along each axis of an image.
+		optics: The optics of the microscope.
+		pixel_size: The size of a pixel, in angstroms.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The CTF, of shape `(..., n, n // 2 + 1)`: the half spectrum of an
+		image, as `rfft2` lays it out.
+	"""
+	return _raw.ctf_2d(
+		parameters,
+		extent,
+		optics,
+		pixel_size,
+		_resolve_context(context),
+		out
+	)
+
 # -- preprocessing --------------------------------------------------------
 
 def _resolve_bounds(

@@ -9,16 +9,14 @@ namespace cpu
 
 template <typename T>
 inline
-unit_weight::slice_state<T>::slice_state(
-	const parameters_type&,
-	std::size_t
-) noexcept
+unit_weight::slice_state<T>::slice_state(const parameters_type&) noexcept
 {
 }
 
 inline
 unit_weight::parameters_type unit_weight::make_parameters(
-	const em::insert_slices_operation&
+	const em::insert_slices_operation&,
+	std::size_t
 ) noexcept
 {
 	return parameters_type();

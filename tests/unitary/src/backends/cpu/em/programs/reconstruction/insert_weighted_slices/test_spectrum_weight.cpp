@@ -43,9 +43,9 @@ TEST_CASE(
 		spectrum_weight::make_parameters(
 			em::insert_weighted_slices_operation(
 				em::gridding_window::linear()
-			)
+			),
+			4
 		),
-		4,
 		weights.data(),
 		operand_core(2, { 4, 3, 0 }, { 3, 1, 0 })
 	);

@@ -244,7 +244,6 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 					phase_offset
 				);
 				states[index] = make_slice_state(
-					n,
 					offset_of,
 					inputs,
 					typename SampleWeight::state_input_indices_type()
@@ -259,7 +258,6 @@ template <typename OffsetOf, typename... Ins, std::size_t... Is>
 inline
 typename slice_insertion_functor<T, SampleWeight>::slice_state_type
 slice_insertion_functor<T, SampleWeight>::make_slice_state(
-	std::size_t extent,
 	const OffsetOf &offset_of,
 	const std::tuple<const Ins*...> &inputs,
 	std::index_sequence<Is...>
@@ -271,7 +269,6 @@ slice_insertion_functor<T, SampleWeight>::make_slice_state(
 
 	return slice_state_type(
 		m_parameters,
-		extent,
 		(std::get<Is>(inputs) + offset_of(Is))...,
 		m_plan.get_input_core(Is)...
 	);

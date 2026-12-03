@@ -56,10 +56,12 @@ slice_insertion_program_builder<Op, SampleWeight>::make_loop_functor(
 ) const
 {
 	using real_type = typename type_list_element<1, type_list<Outs...>>::type;
+	const auto parameters =
+		SampleWeight::make_parameters(operation, plan.get_slice_extent());
 	return slice_insertion_functor<real_type, SampleWeight>(
 		std::move(plan),
 		operation.get_window(),
-		SampleWeight::make_parameters(operation),
+		parameters,
 		slice_insertion_tuning()
 	);
 }
