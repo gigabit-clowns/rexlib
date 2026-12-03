@@ -1,0 +1,38 @@
+# Operations
+
+How to decide what an operation computes and how much goes into one.
+
+## The interface
+
+The interface of an operation is what it computes, its operands and how
+their batch axes combine. It is not biased towards one implementation: no
+operand, parameter or rule is there because of how one backend would write
+the program.
+
+An operation has to be viable and efficient on every supported platform.
+That may shape its interface a little, as long as the shape serves all of
+them.
+
+## How much one operation does
+
+Fuse the steps of a hot path into one operation when that saves work.
+`insert_ctf_slices` evaluates the CTF while it inserts, so no CTF image is
+stored. When in doubt, fuse more: fusing too much is better than fusing too
+little.
+
+A fused operation has a name that says what it does. A combination that
+only one caller could want, and that nothing names, is not an operation.
+
+The steps a fused operation is made of are operations too, so that a caller
+who needs one of them alone has it. What they share with the fused
+operation is up to the implementation.
+
+An operation takes no mode flag and returns no list of outputs shaped by
+one caller. Where fusing would need either, it stops.
+
+## Hot paths stay in the library
+
+Every step of a hot path is an operation, the small ones included. A step
+done outside the library moves its data off the device and back, and the
+time goes into the transfer. When a hot path needs a step the library
+lacks, the step is added as an operation.
