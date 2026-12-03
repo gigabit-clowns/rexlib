@@ -7,4 +7,5 @@ target_sources(
 		test_half_spectrum_radial_average_3d_operation.cpp
 		test_radial_half_spectrum_2d_operation.cpp
 		test_radial_half_spectrum_3d_operation.cpp
+		test_translate_half_spectrum_2d_operation.cpp
 )
