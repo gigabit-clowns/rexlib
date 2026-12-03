@@ -15,8 +15,6 @@
 #include <rexlib/functional/fourier.hpp>
 #include <rexlib/functional/view.hpp>
 
-#include <boost/math/constants/constants.hpp>
-
 #include <array>
 #include <cmath>
 #include <complex>
@@ -158,7 +156,7 @@ complex_list_type reference_translation(
 	double shift_y
 )
 {
-	using boost::math::double_constants::pi;
+	const double pi = 3.141592653589793;
 
 	const auto columns = n / 2 + 1;
 	complex_list_type translated(spectrum.size());
