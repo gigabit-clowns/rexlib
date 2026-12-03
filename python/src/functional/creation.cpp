@@ -17,6 +17,7 @@
 #include <nanobind/stl/complex.h>
 #include <nanobind/stl/string.h>
 
+#include <cstddef>
 #include <string>
 
 namespace rexlib
@@ -121,6 +122,107 @@ static void py_fill(
 	rexlib::fill(out, scalar, context);
 }
 
+static array py_arange(
+	const nb::object &start,
+	const nb::object &stop,
+	const nb::object &step,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
+	const execution_context &context,
+	array *out
+)
+{
+	return rexlib::arange(
+		make_scalar_value(data_type, start),
+		make_scalar_value(data_type, stop),
+		make_scalar_value(data_type, step),
+		data_type,
+		affinity,
+		context,
+		out
+	);
+}
+
+static array py_arange(
+	const nb::object &start,
+	const nb::object &stop,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
+	const execution_context &context,
+	array *out
+)
+{
+	return rexlib::arange(
+		make_scalar_value(data_type, start),
+		make_scalar_value(data_type, stop),
+		data_type,
+		affinity,
+		context,
+		out
+	);
+}
+
+static array py_arange(
+	const nb::object &stop,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
+	const execution_context &context,
+	array *out
+)
+{
+	return rexlib::arange(
+		make_scalar_value(data_type, stop),
+		data_type,
+		affinity,
+		context,
+		out
+	);
+}
+
+static array py_linspace(
+	const nb::object &start,
+	const nb::object &stop,
+	std::size_t count,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
+	const execution_context &context,
+	array *out
+)
+{
+	return rexlib::linspace(
+		make_scalar_value(data_type, start),
+		make_scalar_value(data_type, stop),
+		count,
+		data_type,
+		affinity,
+		context,
+		out
+	);
+}
+
+static array py_linspace(
+	const nb::object &start,
+	const nb::object &stop,
+	std::size_t count,
+	bool endpoint,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
+	const execution_context &context,
+	array *out
+)
+{
+	return rexlib::linspace(
+		make_scalar_value(data_type, start),
+		make_scalar_value(data_type, stop),
+		count,
+		endpoint,
+		data_type,
+		affinity,
+		context,
+		out
+	);
+}
+
 void bind_creation(nb::module_ &m)
 {
 	m.def(
@@ -142,6 +244,80 @@ void bind_creation(nb::module_ &m)
 		"full", &py_full,
 		nb::arg("descriptor"), nb::arg("affinity"), nb::arg("fill_value"),
 		nb::arg("context"), nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"arange",
+		nb::overload_cast<
+			const nb::object&,
+			const nb::object&,
+			const nb::object&,
+			numerical_type,
+			memory_resource_affinity,
+			const execution_context&,
+			array*
+		>(&py_arange),
+		nb::arg("start"), nb::arg("stop"), nb::arg("step"),
+		nb::arg("data_type"), nb::arg("affinity"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"arange",
+		nb::overload_cast<
+			const nb::object&,
+			const nb::object&,
+			numerical_type,
+			memory_resource_affinity,
+			const execution_context&,
+			array*
+		>(&py_arange),
+		nb::arg("start"), nb::arg("stop"),
+		nb::arg("data_type"), nb::arg("affinity"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"arange",
+		nb::overload_cast<
+			const nb::object&,
+			numerical_type,
+			memory_resource_affinity,
+			const execution_context&,
+			array*
+		>(&py_arange),
+		nb::arg("stop"),
+		nb::arg("data_type"), nb::arg("affinity"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"linspace",
+		nb::overload_cast<
+			const nb::object&,
+			const nb::object&,
+			std::size_t,
+			numerical_type,
+			memory_resource_affinity,
+			const execution_context&,
+			array*
+		>(&py_linspace),
+		nb::arg("start"), nb::arg("stop"), nb::arg("count"),
+		nb::arg("data_type"), nb::arg("affinity"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"linspace",
+		nb::overload_cast<
+			const nb::object&,
+			const nb::object&,
+			std::size_t,
+			bool,
+			numerical_type,
+			memory_resource_affinity,
+			const execution_context&,
+			array*
+		>(&py_linspace),
+		nb::arg("start"), nb::arg("stop"), nb::arg("count"),
+		nb::arg("endpoint"),
+		nb::arg("data_type"), nb::arg("affinity"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
 	);
 	m.def(
 		"copy", &rexlib::copy,
