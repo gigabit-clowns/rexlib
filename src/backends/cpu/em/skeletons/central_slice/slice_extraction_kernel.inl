@@ -72,7 +72,8 @@ void slice_extraction_kernel<T>::operator()(
 			static_cast<double>(n)
 	);
 
-	const auto centre = static_cast<double>(n / 2);
+	const auto half_extent = n / 2;
+	const auto centre = static_cast<double>(half_extent);
 	std::vector<complex_type> phases(h + n);
 	fill_axis_phase(phases.data(), h, n, -(centre + at(0, 3)));
 	fill_axis_phase(phases.data() + h, n, n, -(centre + at(1, 3)));

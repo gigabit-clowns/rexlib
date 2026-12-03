@@ -41,9 +41,9 @@ void row_extraction_kernel<T, Window, VolumePhase>::extract(
 	std::ptrdiff_t end
 )
 {
-	std::array<coordinate_array_type, 3> coordinates;
-	std::array<index_array_type, 3> first_voxels;
-	coordinate_array_type radial_weights;
+	std::array<coordinate_array_type, 3> coordinates{};
+	std::array<index_array_type, 3> first_voxels{};
+	coordinate_array_type radial_weights{};
 
 	const auto y_phase = row.get_y_phase();
 	const auto *x_phases = row.get_x_phases();
