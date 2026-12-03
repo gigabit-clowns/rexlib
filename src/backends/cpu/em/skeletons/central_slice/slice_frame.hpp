@@ -61,6 +61,16 @@ public:
 	 */
 	volume_frequency map(double k_x, double k_y) const noexcept;
 
+	/**
+	 * @brief Get how far the frequencies of a disc of the slice land from
+	 * the origin of the volume.
+	 *
+	 * @param radius The radius of the disc, in samples.
+	 * @return volume_frequency The largest magnitude along each axis of
+	 * the volume that a slice frequency within the disc lands on.
+	 */
+	volume_frequency get_span(double radius) const noexcept;
+
 private:
 	volume_frequency m_x_step;
 	volume_frequency m_y_step;

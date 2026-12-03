@@ -419,6 +419,10 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 					y_intervals[box / x_count % y_count],
 					x_intervals[box % x_count]
 				);
+				if (!kernel.get_reach().overlaps(entry.get_span()))
+				{
+					continue;
+				}
 				const auto rows = bound_rows(
 					step,
 					y_step,

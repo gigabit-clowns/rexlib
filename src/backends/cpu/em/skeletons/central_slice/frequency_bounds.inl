@@ -38,5 +38,14 @@ frequency_bounds frequency_bounds::widened(double margin) const noexcept
 	);
 }
 
+inline
+bool frequency_bounds::overlaps(const volume_frequency &span) const noexcept
+{
+	return
+		m_lower[0] <= span[0] && -span[0] <= m_upper[0] &&
+		m_lower[1] <= span[1] && -span[1] <= m_upper[1] &&
+		m_lower[2] <= span[2] && -span[2] <= m_upper[2];
+}
+
 } // namespace cpu
 } // namespace rexlib
