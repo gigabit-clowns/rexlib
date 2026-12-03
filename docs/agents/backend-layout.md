@@ -83,6 +83,7 @@ src/backends/cpu/
                   reconstruction/insert_weighted_slices/
                   reconstruction/insert_ctf_slices/
                   spectrum/
+                  spectrum/translate_half_spectrum_2d/
 ```
 
 The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and

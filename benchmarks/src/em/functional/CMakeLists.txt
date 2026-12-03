@@ -6,4 +6,5 @@ target_sources(
 		bench_optics.cpp
 		bench_preprocessing.cpp
 		bench_reconstruction.cpp
+		bench_spectrum.cpp
 )
