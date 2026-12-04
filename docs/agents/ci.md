@@ -56,6 +56,15 @@ Ubuntu 26.04 the coverage job's. The clang of Ubuntu 26.04 also builds the
 sanitizer jobs and Lint. CUDA 12 builds on Ubuntu 24.04, and CUDA 13 on
 Ubuntu 26.04 x86_64 and Ubuntu 24.04 aarch64.
 
+The Ubuntu 22.04 aarch64 gcc row builds with
+`CXXFLAGS=-mno-outline-atomics`, from the row's `cxxflags`. By default gcc on
+aarch64 Linux calls a helper in `libgcc.a` for every atomic operation, with a
+`bl`, which reaches 128 MiB. The `.text` of the debug unitary suite is larger
+than that, so ld fails with `relocation truncated to fit: R_AARCH64_CALL26
+against symbol '__aarch64_ldadd4_acq_rel'`; with the flag the atomics are
+inlined and there is no such call. A debug build of the suites with gcc on
+aarch64 Linux needs the same flag, which a `CMakeUserPresets.json` can set.
+
 Every job with warnings as errors, and Lint, builds against installed
 dependencies, whose headers count as system headers, so that only rexlib's
 warnings and findings fail it. vcpkg installs them into `.vcpkg/installed` of
