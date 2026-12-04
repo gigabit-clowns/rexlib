@@ -60,10 +60,12 @@ The Ubuntu 22.04 aarch64 gcc row builds with
 `CXXFLAGS=-mno-outline-atomics`, from the row's `cxxflags`. By default gcc on
 aarch64 Linux calls a helper in `libgcc.a` for every atomic operation, with a
 `bl`, which reaches 128 MiB. The `.text` of the debug unitary suite is larger
-than that, so ld fails with `relocation truncated to fit: R_AARCH64_CALL26
-against symbol '__aarch64_ldadd4_acq_rel'`; with the flag the atomics are
-inlined and there is no such call. A debug build of the suites with gcc on
-aarch64 Linux needs the same flag, which a `CMakeUserPresets.json` can set.
+than that, and the ld of Ubuntu 22.04 fails on those calls with `relocation
+truncated to fit: R_AARCH64_CALL26 against symbol '__aarch64_ldadd4_acq_rel'`
+rather than reach the helper through a veneer, as the ld of Ubuntu 24.04
+does. With the flag the atomics are inlined and there is no such call. A
+debug build of the suites with that toolchain needs the same flag, which a
+`CMakeUserPresets.json` can set.
 
 Every job with warnings as errors, and Lint, builds against installed
 dependencies, whose headers count as system headers, so that only rexlib's
