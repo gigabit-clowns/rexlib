@@ -166,7 +166,7 @@ jobs:
 
       - name: Set up uv, Python and a virtual environment
         if: matrix.python
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: ${{ matrix.python }}
           activate-environment: true
@@ -272,7 +272,7 @@ jobs:
           key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
 
       - name: Set up uv, Python and a virtual environment
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: '3.15'
           activate-environment: true
@@ -473,7 +473,7 @@ jobs:
           key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
 
       - name: Set up uv, Python and a virtual environment
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: '3.11'
           activate-environment: true
@@ -804,7 +804,7 @@ jobs:
           submodules: true
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           save-cache: ${{ env.SAVE_CACHES }}
 
@@ -933,7 +933,7 @@ jobs:
       # abi3 wheel just built, as a third party builds one, and loaded
       # through the default catalog.
       - name: Set up uv, Python and a virtual environment
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: '3.15'
           activate-environment: true
@@ -1145,7 +1145,7 @@ jobs:
           gh actions-lock --verify
 
       - name: Set up uv, Python and a virtual environment
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: '3.15'
           activate-environment: true
