@@ -12,9 +12,11 @@ target_sources(
 		test_row_insertion_kernel.cpp
 		test_row_interval.cpp
 		test_shell_weights.cpp
+		test_slice_disc.cpp
 		test_slice_entry.cpp
 		test_slice_extraction_kernel.cpp
 		test_slice_extraction_kernel_factory.cpp
+		test_slice_extractor.cpp
 		test_slice_frame.cpp
 		test_slice_insertion_functor.cpp
 		test_slice_insertion_layout_plan.cpp

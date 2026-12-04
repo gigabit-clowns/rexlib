@@ -2,17 +2,12 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/gridding_window/gridding_window_evaluator.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/skeletons/central_slice/alternating_sign.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_frame.hpp>
-#include <backends/cpu/em/skeletons/central_slice/tabulated_phase.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
-
-#include <boost/variant2/variant.hpp>
 
 #include <complex>
 #include <cstddef>
@@ -25,16 +20,16 @@ namespace cpu
 /**
  * @brief Batch element kernel extracting a slice from a volume.
  *
- * A call settles the slice: its frame, the last shell with a weight and
- * its phase tables. Then it extracts the rows of the slice, which the
- * threads it is handed share out. A row is written by one thread and reads
- * the volume alone, so the result does not depend on the split.
+ * A call extracts the slice up to the last shell with a weight. The
+ * threads it is handed share out the rows of the slice, and the result
+ * does not depend on the split.
  *
  * The elements of a frequency that is not extracted are written as 0.
  *
  * @tparam T The real type of the operands.
  *
  * @see em::extract_slices_operation
+ * @see slice_extractor
  */
 template <typename T>
 class slice_extraction_kernel
@@ -95,35 +90,10 @@ public:
 	std::size_t get_inner_count() const noexcept;
 
 private:
-	using phase_type = boost::variant2::variant<
-		alternating_sign<T>,
-		tabulated_phase<T>
-	>;
-
-	static phase_type make_phase(std::size_t volume_extent);
-
-	std::ptrdiff_t find_last_shell(const T *radial_weights) const noexcept;
-
-	template <typename Window, typename VolumePhase>
-	void extract_rows(
-		const Window &window,
-		const VolumePhase &phase,
-		const loop_schedule &inner,
-		complex_type *slice,
-		const complex_type *volume,
-		const slice_frame &frame,
-		const complex_type *phases,
-		const T *radial_weights,
-		std::ptrdiff_t last_shell
-	) const;
-
-	gridding_window_evaluator<T> m_window;
-	phase_type m_phase;
-	operand_core m_slice_core;
-	operand_core m_volume_core;
-	operand_core m_transform_core;
+	slice_extractor<T> m_extractor;
+	std::size_t m_extent;
+	std::size_t m_shell_count;
 	std::ptrdiff_t m_radial_stride;
-	std::size_t m_row_cost;
 };
 
 } // namespace cpu

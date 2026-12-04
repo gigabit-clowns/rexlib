@@ -10,6 +10,7 @@
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 #include <backends/cpu/em/parameters/gridding_window/visit_gridding_window.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/row_interval.hpp>
+#include <backends/cpu/em/skeletons/central_slice/shell_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/tile_claim_order.hpp>
 #include <backends/cpu/loops/claimed_loop.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_tiling.hpp>
@@ -230,18 +231,8 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 				const auto radial_offset =
 					offset_of(SampleWeight::radial_index);
 				const auto *radial = radials + radial_offset;
-				std::ptrdiff_t last_shell = -1;
-				for (std::size_t shell = 0; shell < h; ++shell)
-				{
-					const auto weight = radial[
-						static_cast<std::ptrdiff_t>(shell) *
-						radial_core.get_stride(0)
-					];
-					if (weight != T(0))
-					{
-						last_shell = static_cast<std::ptrdiff_t>(shell);
-					}
-				}
+				const auto last_shell =
+					find_last_shell(radial, radial_core.get_stride(0), h);
 
 				const auto phase_offset = index * table_size;
 				fill_axis_phase(
