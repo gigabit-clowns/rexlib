@@ -5,6 +5,7 @@ target_sources(
 	PRIVATE
 		test_cpu_optics.cpp
 		test_cpu_preprocessing.cpp
+		test_cpu_projection.cpp
 		test_cpu_reconstruction.cpp
 		test_cpu_spectrum.cpp
 )

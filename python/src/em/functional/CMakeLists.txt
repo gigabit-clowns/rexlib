@@ -6,6 +6,7 @@ target_sources(
 		main.cpp
 		optics.cpp
 		preprocessing.cpp
+		projection.cpp
 		reconstruction.cpp
 		spectrum.cpp
 )

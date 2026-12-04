@@ -5,6 +5,7 @@ target_sources(
 	PRIVATE
 		bench_optics.cpp
 		bench_preprocessing.cpp
+		bench_projection.cpp
 		bench_reconstruction.cpp
 		bench_spectrum.cpp
 )

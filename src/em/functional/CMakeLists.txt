@@ -5,6 +5,7 @@ target_sources(
 	PRIVATE
 		optics.cpp
 		preprocessing.cpp
+		projection.cpp
 		reconstruction.cpp
 		spectrum.cpp
 )
