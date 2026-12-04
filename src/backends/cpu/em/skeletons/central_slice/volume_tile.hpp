@@ -78,6 +78,16 @@ public:
 		interval_list_type &intervals
 	) const noexcept;
 
+	/**
+	 * @brief List the frequencies the stored indices along x hold.
+	 *
+	 * @param intervals Receives the intervals, disjoint and ascending.
+	 * @return std::size_t The number of intervals, 1 or 2.
+	 */
+	std::size_t list_x_frequencies(
+		interval_list_type &intervals
+	) const noexcept;
+
 private:
 	std::size_t m_extent;
 	std::size_t m_z_begin;

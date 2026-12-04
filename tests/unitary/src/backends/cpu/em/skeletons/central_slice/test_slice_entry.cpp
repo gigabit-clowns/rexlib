@@ -22,6 +22,18 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"slice_entry should span the disc one sample beyond its last shell",
+	"[slice_entry]"
+)
+{
+	const slice_frame frame({{ 3, 0, 1 }}, {{ 4, 0, 0 }}, 0.5);
+	const slice_entry entry(frame, 3, 0, 0, 0);
+
+	// The steps are (1.5, 0, 0.5) and (2, 0, 0), and the radius is 4.5.
+	CHECK( entry.get_span() == volume_frequency{{ 11.25, 0, 2.25 }} );
+}
+
+TEST_CASE(
 	"slice_entry should default to a slice without a shell to insert",
 	"[slice_entry]"
 )

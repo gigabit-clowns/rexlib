@@ -24,6 +24,9 @@ row_extraction_kernel<T, Window, VolumePhase>::row_extraction_kernel(
 	, m_phase(&phase)
 	, m_extent(static_cast<std::ptrdiff_t>(volume_extent))
 	, m_half_extent(static_cast<std::ptrdiff_t>(volume_extent / 2))
+	, m_lowest_mirrored(
+		volume_extent % 2 == 0 ? 1 - m_half_extent : -m_half_extent
+	)
 	, m_volume_core(volume_core)
 	, m_volume(volume)
 {
@@ -138,8 +141,11 @@ row_extraction_kernel<T, Window, VolumePhase>::gather(
 	const auto taps = static_cast<std::ptrdiff_t>(m_window->get_tap_count());
 	const auto stored_x =
 		tap_range::clip(first_x, taps, 0, m_half_extent);
+	const auto folded_x = tap_range::clip(
+		first_x, taps, -m_half_extent, m_lowest_mirrored - 1
+	);
 	const auto conjugate_x =
-		tap_range::clip(first_x, taps, -m_half_extent, -1);
+		tap_range::clip(first_x, taps, m_lowest_mirrored, -1);
 	const auto taps_y =
 		tap_range::clip(first_y, taps, -m_half_extent, m_half_extent);
 	const auto taps_z =
@@ -162,6 +168,10 @@ row_extraction_kernel<T, Window, VolumePhase>::gather(
 			const auto window = window_z * windows_y[ty * stride + sample];
 			add_row(
 				y, z, first_x, 1, stored_x, sample, window,
+				stored_real, stored_imaginary
+			);
+			add_row(
+				y, z, first_x, -1, folded_x, sample, window,
 				stored_real, stored_imaginary
 			);
 			add_row(

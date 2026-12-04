@@ -46,8 +46,18 @@ public:
 	std::ptrdiff_t get_radial_offset() const noexcept;
 	std::size_t get_phase_offset() const noexcept;
 
+	/**
+	 * @brief Get how far the samples of the slice land from the origin of
+	 * the volume.
+	 *
+	 * @return const volume_frequency& A bound of the magnitude along each
+	 * axis of the volume, which holds one sample beyond the last shell.
+	 */
+	const volume_frequency& get_span() const noexcept;
+
 private:
 	slice_frame m_frame;
+	volume_frequency m_span;
 	std::ptrdiff_t m_last_shell;
 	std::ptrdiff_t m_slice_offset;
 	std::ptrdiff_t m_radial_offset;

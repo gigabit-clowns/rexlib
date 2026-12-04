@@ -104,8 +104,10 @@ def test_extract_slices_is_the_adjoint_of_insert_slices(
 		__setup_context
 	)
 
-	inserted = __full_spectrum_product(volume, numpy.asarray(numerator))
-	extracted = __full_spectrum_product(numpy.asarray(slices), images)
+	inserted = __full_spectrum_product(
+		volume, numpy.asarray(numerator), volume_extent
+	)
+	extracted = __full_spectrum_product(numpy.asarray(slices), images, n)
 	assert abs(inserted) > 1
 	assert abs(inserted - extracted) < 1e-9 * abs(inserted)
 
@@ -228,13 +230,14 @@ def __extracted(n):
 		extracted &= (numpy.abs(k_y) != n // 2) & (k_x != n // 2)
 	return extracted
 
-def __full_spectrum_product(a, b):
+def __full_spectrum_product(a, b, extent):
 	"""Sum Re(conj(a) b) over the full spectra the half spectra stand for.
 
-	The column 0 counts once and any other twice.
+	An element counts twice, unless its x frequency is 0 or half an even
+	`extent`, the extent of the signals along x.
 	"""
-	multiplicity = numpy.full(a.shape[-1], 2.0)
-	multiplicity[0] = 1.0
+	columns = numpy.arange(a.shape[-1])
+	multiplicity = numpy.where((columns == 0) | (2 * columns == extent), 1, 2)
 	return numpy.sum(multiplicity * (numpy.conj(a) * b).real)
 
 @pytest.fixture

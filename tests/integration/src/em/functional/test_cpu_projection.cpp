@@ -140,6 +140,10 @@ complex_type make_phase(double turns)
  * @brief The voxel at a signed frequency of the full spectrum of a volume
  * of extent n, times exp(2 pi i g . C / n).
  *
+ * A voxel with a negative x frequency is the conjugate of the stored voxel
+ * at -g, unless its x frequency is minus half an even n, which is stored
+ * where half of n is.
+ *
  * @param spectrum The half spectrum, (n, n, n / 2 + 1) row-major.
  */
 complex_type centred_voxel(
@@ -161,8 +165,9 @@ complex_type centred_voxel(
 		return spectrum[index];
 	};
 
-	const auto voxel = g[0] >= 0
-		? read(g[0], g[1], g[2])
+	const auto stored_x = static_cast<std::ptrdiff_t>(index_of(g[0], n));
+	const auto voxel = stored_x < static_cast<std::ptrdiff_t>(h)
+		? read(stored_x, g[1], g[2])
 		: std::conj(read(-g[0], -g[1], -g[2]));
 	const auto centre = static_cast<double>(n / 2);
 	const auto turns =
@@ -249,22 +254,26 @@ complex_list_type reference_slice(
 
 /**
  * @brief The sum of Re(conj(a) b) over the full spectra two sets of half
- * spectra stand for: an element of the column 0 counts once, and any other
- * twice.
+ * spectra stand for. An element counts twice, unless its x frequency is 0
+ * or half an even extent, which are their own opposites.
  *
- * @param column_count The extent of the last axis of the half spectra.
+ * @param signal_extent The extent of the signals along x.
  */
 double full_spectrum_product(
 	const complex_list_type &a,
 	const complex_list_type &b,
-	std::size_t column_count
+	std::size_t signal_extent
 )
 {
+	const auto column_count = signal_extent / 2 + 1;
 	double result = 0.0;
 	for (std::size_t i = 0; i < a.size(); ++i)
 	{
-		const auto multiplicity = i % column_count == 0 ? 1.0 : 2.0;
-		result += multiplicity * std::real(std::conj(a[i]) * b[i]);
+		const auto column = i % column_count;
+		const bool own_opposite =
+			column == 0 || 2 * column == signal_extent;
+		result +=
+			(own_opposite ? 1.0 : 2.0) * std::real(std::conj(a[i]) * b[i]);
 	}
 	return result;
 }
@@ -446,16 +455,18 @@ protected:
 
 		const auto volume_values = read_complex<T>(volume);
 		const auto numerator_values = read_complex<T>(numerator);
-		const auto volume_h = volume_extent / 2 + 1;
-		const auto inserted =
-			full_spectrum_product(volume_values, numerator_values, volume_h);
+		const auto inserted = full_spectrum_product(
+			volume_values, numerator_values, volume_extent
+		);
 		const auto extracted = full_spectrum_product(
-			read_complex<T>(slices), read_complex<T>(images), h
+			read_complex<T>(slices), read_complex<T>(images), n
 		);
 		const auto scale = std::sqrt(
-			full_spectrum_product(volume_values, volume_values, volume_h) *
 			full_spectrum_product(
-				numerator_values, numerator_values, volume_h
+				volume_values, volume_values, volume_extent
+			) *
+			full_spectrum_product(
+				numerator_values, numerator_values, volume_extent
 			)
 		);
 		REQUIRE( scale > 1.0 );

@@ -85,7 +85,8 @@ std::vector<std::complex<double>> make_half_spectrum(
  * half spectrum stands for, times exp(2 pi i g . C / N).
  *
  * A voxel with a negative x frequency is the conjugate of the stored voxel
- * at -g.
+ * at -g, unless its x frequency is minus half an even @p extent, which is
+ * stored where half the extent is.
  *
  * @param volume The contiguous half spectrum of a volume of @p extent
  * samples along each axis.
@@ -115,9 +116,12 @@ std::complex<double> centred_voxel(
 		];
 	};
 
-	const auto voxel = g[0] >= 0
-		? read(g[0], g[1], g[2])
-		: std::conj(read(-g[0], -g[1], -g[2]));
+	const auto stored_x =
+		static_cast<std::ptrdiff_t>(stored_index_of(g[0], extent));
+	const auto voxel =
+		stored_x <= static_cast<std::ptrdiff_t>(extent / 2)
+			? read(stored_x, g[1], g[2])
+			: std::conj(read(-g[0], -g[1], -g[2]));
 	const auto angle =
 		2 * boost::math::constants::pi<double>() *
 		static_cast<double>(g[0] + g[1] + g[2]) *

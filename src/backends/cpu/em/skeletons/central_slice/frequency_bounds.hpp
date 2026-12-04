@@ -52,6 +52,17 @@ public:
 	 */
 	frequency_bounds widened(double margin) const noexcept;
 
+	/**
+	 * @brief Tell whether the box holds a frequency within a span of the
+	 * origin.
+	 *
+	 * @param span The largest magnitude along each axis. Not negative.
+	 * @return bool Whether the interval of every axis holds a frequency
+	 * whose magnitude is at most the span of that axis. False when a span
+	 * is not a number.
+	 */
+	bool overlaps(const volume_frequency &span) const noexcept;
+
 private:
 	volume_frequency m_lower;
 	volume_frequency m_upper;

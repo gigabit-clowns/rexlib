@@ -2,6 +2,8 @@
 
 #include "slice_frame.hpp"
 
+#include <cmath>
+
 namespace rexlib
 {
 namespace cpu
@@ -33,6 +35,15 @@ volume_frequency slice_frame::map(double k_x, double k_y) const noexcept
 		k_x * m_x_step[0] + k_y * m_y_step[0],
 		k_x * m_x_step[1] + k_y * m_y_step[1],
 		k_x * m_x_step[2] + k_y * m_y_step[2]
+	}};
+}
+
+volume_frequency slice_frame::get_span(double radius) const noexcept
+{
+	return {{
+		radius * std::hypot(m_x_step[0], m_y_step[0]),
+		radius * std::hypot(m_x_step[1], m_y_step[1]),
+		radius * std::hypot(m_x_step[2], m_y_step[2])
 	}};
 }
 

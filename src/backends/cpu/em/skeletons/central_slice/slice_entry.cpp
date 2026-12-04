@@ -9,6 +9,7 @@ namespace cpu
 
 slice_entry::slice_entry() noexcept
 	: m_frame({{ 0, 0, 0 }}, {{ 0, 0, 0 }}, 0.0)
+	, m_span{{ 0, 0, 0 }}
 	, m_last_shell(-1)
 	, m_slice_offset(0)
 	, m_radial_offset(0)
@@ -24,6 +25,7 @@ slice_entry::slice_entry(
 	std::size_t phase_offset
 ) noexcept
 	: m_frame(frame)
+	, m_span(frame.get_span(static_cast<double>(last_shell) + 1.5))
 	, m_last_shell(last_shell)
 	, m_slice_offset(slice_offset)
 	, m_radial_offset(radial_offset)
@@ -54,6 +56,11 @@ std::ptrdiff_t slice_entry::get_radial_offset() const noexcept
 std::size_t slice_entry::get_phase_offset() const noexcept
 {
 	return m_phase_offset;
+}
+
+const volume_frequency& slice_entry::get_span() const noexcept
+{
+	return m_span;
 }
 
 } // namespace cpu

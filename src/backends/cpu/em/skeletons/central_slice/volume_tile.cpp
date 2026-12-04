@@ -65,6 +65,13 @@ std::size_t volume_tile::list_y_frequencies(
 	return list_stored_frequencies(m_extent, m_y_begin, m_y_end, intervals);
 }
 
+std::size_t volume_tile::list_x_frequencies(
+	interval_list_type &intervals
+) const noexcept
+{
+	return list_stored_frequencies(m_extent, 0, m_extent / 2 + 1, intervals);
+}
+
 std::size_t list_stored_frequencies(
 	std::size_t extent,
 	std::size_t begin,

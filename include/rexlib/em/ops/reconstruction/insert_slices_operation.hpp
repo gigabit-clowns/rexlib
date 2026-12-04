@@ -104,9 +104,9 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * every voxel g of the full spectrum of the volume. The accumulators hold
  * the sums at the voxels with g_x >= 0; those at g_x < 0 are their
  * conjugates, and are not stored. A voxel beyond N / 2 in magnitude along
- * any axis receives nothing. Along y and z of an even N, the frequencies
- * N / 2 and -N / 2 are the same element. The order of the sums is
- * unspecified.
+ * any axis receives nothing. Along each axis of an even N, x included, the
+ * frequencies N / 2 and -N / 2 are the same element, which holds the sums
+ * at both. The order of the sums is unspecified.
  *
  * @see gridding_window
  */

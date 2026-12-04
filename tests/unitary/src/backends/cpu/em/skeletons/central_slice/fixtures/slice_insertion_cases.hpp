@@ -517,8 +517,10 @@ insertion_result<T> reference(
 				for (const auto gy : reached_voxels(window, big_k[1]))
 				for (const auto gx : reached_voxels(window, big_k[0]))
 				{
+					const auto sx = gx < 0 ? gx + signed_big : gx;
 					if (
-						gx < 0 || gx > signed_big / 2 ||
+						std::abs(gx) > signed_big / 2 ||
+						sx > signed_big / 2 ||
 						std::abs(gy) > signed_big / 2 ||
 						std::abs(gz) > signed_big / 2
 					)
@@ -539,7 +541,7 @@ insertion_result<T> reference(
 					const auto index =
 						(sz * signed_big + sy) *
 							static_cast<std::ptrdiff_t>(half) +
-						gx;
+						sx;
 					num[index] += kappa * r * alpha * value * phase;
 					den[index] += kappa * r * beta;
 				}
