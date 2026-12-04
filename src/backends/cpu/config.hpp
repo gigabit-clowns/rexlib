@@ -143,3 +143,10 @@
 #ifndef REXLIB_SLICE_INSERTION_TILES_PER_THREAD
 	#define REXLIB_SLICE_INSERTION_TILES_PER_THREAD 8UL
 #endif
+
+// The bytes the transfer images of a slice matching may take when they are
+// computed once for the whole call. Beyond it every thread computes the
+// image it is matching against.
+#ifndef REXLIB_SLICE_MATCHING_TRANSFER_BYTE_BUDGET
+	#define REXLIB_SLICE_MATCHING_TRANSFER_BYTE_BUDGET 67108864UL
+#endif

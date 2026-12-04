@@ -25,6 +25,8 @@ target_sources(
 		test_slice_insertion_tuning.cpp
 		test_slice_match_kernel.cpp
 		test_slice_match_weights.cpp
+		test_slice_matching_layout_plan.cpp
+		test_slice_matching_tuning.cpp
 		test_tabulated_phase.cpp
 		test_tap_range.cpp
 		test_tile_claim_order.cpp
