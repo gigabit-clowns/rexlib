@@ -17,6 +17,7 @@
 #include <rexlib/functional/complex.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/fourier.hpp>
+#include <rexlib/functional/reshaping.hpp>
 #include <rexlib/functional/selection.hpp>
 #include <rexlib/functional/view.hpp>
 
@@ -689,6 +690,107 @@ TEST_CASE_METHOD(
 		read_array<std::complex<float>>(whole.first)
 	);
 	CHECK( read_array<float>(split.second) == read_array<float>(whole.second) );
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"insert_slices should give every element of accumulators that repeat "
+	"one volume the bits of its own call",
+	"[em_reconstruction][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const std::size_t big = 12;
+	const std::size_t count = 2;
+	const auto h = n / 2 + 1;
+	const extent_list_type volume = { big, big, big / 2 + 1 };
+	const extent_list_type repeated = { count, big, big, big / 2 + 1 };
+	const auto voxel_count = count_of(volume);
+
+	std::mt19937 engine(23);
+	std::uniform_real_distribution<double> unit(-1.0, 1.0);
+	std::vector<complex_type> numerator_values(voxel_count);
+	std::vector<double> denominator_values(voxel_count);
+	for (std::size_t i = 0; i < voxel_count; ++i)
+	{
+		numerator_values[i] = complex_type(unit(engine), unit(engine));
+		denominator_values[i] = unit(engine);
+	}
+	std::vector<double> images(count * n * n);
+	for (auto &value : images)
+	{
+		value = unit(engine);
+	}
+	std::vector<double> transforms;
+	for (std::size_t b = 0; b < count; ++b)
+	{
+		for (const auto value : make_transform(random_rotation(engine), 0, 0))
+		{
+			transforms.push_back(value);
+		}
+	}
+
+	const auto numerator = make_array(context, volume, numerator_values);
+	const auto denominator = make_array(context, volume, denominator_values);
+	const auto slices =
+		rfft2(make_array(context, { count, n, n }, images), context);
+	const auto radial =
+		make_array(context, { h }, std::vector<double>(h, 1.0));
+	const auto window = em::gridding_window::linear();
+
+	const auto together = em::insert_slices(
+		broadcast_to(numerator, make_span(repeated)),
+		broadcast_to(denominator, make_span(repeated)),
+		slices,
+		make_array(context, { count, 3, 4 }, transforms),
+		radial,
+		window,
+		context
+	);
+	const auto together_numerator = read_array<complex_type>(together.first);
+	const auto together_denominator = read_array<double>(together.second);
+	REQUIRE( together_numerator.size() == count * voxel_count );
+	REQUIRE( together_denominator.size() == count * voxel_count );
+
+	const auto slice_values = read_array<complex_type>(slices);
+	for (std::size_t b = 0; b < count; ++b)
+	{
+		INFO( "element " << b );
+		const std::vector<complex_type> own_slice(
+			slice_values.begin() + b * n * h,
+			slice_values.begin() + (b + 1) * n * h
+		);
+		const std::vector<double> own_transform(
+			transforms.begin() + b * 12,
+			transforms.begin() + (b + 1) * 12
+		);
+		const auto alone = em::insert_slices(
+			numerator,
+			denominator,
+			make_array(context, { n, h }, own_slice),
+			make_array(context, { 3, 4 }, own_transform),
+			radial,
+			window,
+			context
+		);
+		const auto alone_numerator = read_array<complex_type>(alone.first);
+		const auto alone_denominator = read_array<double>(alone.second);
+
+		CHECK(
+			std::equal(
+				alone_numerator.begin(),
+				alone_numerator.end(),
+				together_numerator.begin() + b * voxel_count
+			)
+		);
+		CHECK(
+			std::equal(
+				alone_denominator.begin(),
+				alone_denominator.end(),
+				together_denominator.begin() + b * voxel_count
+			)
+		);
+	}
 }
 
 namespace

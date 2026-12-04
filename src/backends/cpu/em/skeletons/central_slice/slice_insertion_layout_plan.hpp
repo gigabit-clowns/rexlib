@@ -47,7 +47,9 @@ public:
 	 * input.
 	 *
 	 * @throws std::invalid_argument When an operand has fewer axes than its
-	 * core, or the batch prefixes do not broadcast together.
+	 * core.
+	 * @throws broadcast_error When the batch prefixes do not broadcast
+	 * together.
 	 */
 	slice_insertion_layout_plan(
 		span<const operand_descriptor> output_descriptors,
