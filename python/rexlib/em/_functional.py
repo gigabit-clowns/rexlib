@@ -529,3 +529,38 @@ def radial_half_spectrum_3d(
 		_resolve_context(context),
 		out
 	)
+
+def translate_half_spectrum_2d(
+	spectrum: Array,
+	shift: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Translate square images through their half spectra.
+
+	The element at the frequency `(k_y, k_x)` is multiplied by
+	`exp(-2j * pi * (k_x * s_x + k_y * s_y) / n)`, the frequencies being
+	those of `numpy.fft.fftfreq` and `numpy.fft.rfftfreq` times `n`. The
+	image is periodic, so a shift of whole pixels rolls it: the pixel at
+	`[y, x]` moves to `[y + s_y, x + s_x]`.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of complex64 or complex128, the type
+			of the result.
+		shift: The translation `(s_x, s_y)` of each image, in pixels, of
+			shape `(..., 2)`. Of the real type of `spectrum`.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The half spectra of the moved images, of shape
+		`(..., n, n // 2 + 1)` after the batch axes of both arguments
+		broadcast.
+	"""
+	return _raw.translate_half_spectrum_2d(
+		spectrum,
+		shift,
+		_resolve_context(context),
+		out
+	)

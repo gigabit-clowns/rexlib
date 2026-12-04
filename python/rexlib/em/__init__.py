@@ -29,6 +29,7 @@ from ._functional import (
 	standardize_background as standardize_background,
 	standardize_background_2d as standardize_background_2d,
 	standardize_background_3d as standardize_background_3d,
+	translate_half_spectrum_2d as translate_half_spectrum_2d,
 )
 
 __all__ = [
@@ -48,4 +49,5 @@ __all__ = [
 	"standardize_background",
 	"standardize_background_2d",
 	"standardize_background_3d",
+	"translate_half_spectrum_2d",
 ]

@@ -7,6 +7,7 @@
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 
 namespace rexlib
 {
@@ -66,6 +67,22 @@ array radial_half_spectrum_3d(
 	return execute_unary(
 		radial_half_spectrum_3d_operation(extent),
 		profile,
+		context,
+		out
+	);
+}
+
+array translate_half_spectrum_2d(
+	const_array_ref spectrum,
+	const_array_ref shift,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_binary(
+		translate_half_spectrum_2d_operation(),
+		spectrum,
+		shift,
 		context,
 		out
 	);

@@ -100,5 +100,27 @@ array radial_half_spectrum_3d(
 	array *out = nullptr
 );
 
+/**
+ * @brief Translate square images through their half spectra.
+ *
+ * @param spectrum The half spectra of the images, with the core axes
+ * (n, n / 2 + 1).
+ * @param shift The translation (x, y) of each image, in pixels, with the
+ * core axis (2).
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The half spectra of the images moved by @p shift, with the
+ * core axes of @p spectrum after the broadcast batch axes of both inputs.
+ *
+ * @see translate_half_spectrum_2d_operation
+ */
+REXLIB_API
+array translate_half_spectrum_2d(
+	const_array_ref spectrum,
+	const_array_ref shift,
+	const execution_context &context,
+	array *out = nullptr
+);
+
 } // namespace em
 } // namespace rexlib
