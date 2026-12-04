@@ -12,6 +12,7 @@ target_sources(
 		test_row_insertion_kernel.cpp
 		test_row_interval.cpp
 		test_shell_weights.cpp
+		test_shift_phases.cpp
 		test_slice_disc.cpp
 		test_slice_entry.cpp
 		test_slice_extraction_kernel.cpp
@@ -22,6 +23,8 @@ target_sources(
 		test_slice_insertion_layout_plan.cpp
 		test_slice_insertion_program_builder.cpp
 		test_slice_insertion_tuning.cpp
+		test_slice_match_kernel.cpp
+		test_slice_match_weights.cpp
 		test_tabulated_phase.cpp
 		test_tap_range.cpp
 		test_tile_claim_order.cpp
