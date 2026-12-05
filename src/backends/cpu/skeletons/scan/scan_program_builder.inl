@@ -10,6 +10,8 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <utility>
 
 namespace rexlib
@@ -57,10 +59,13 @@ scan_program_builder<Op, Fold, Support>::make_program(
 	program_cache* /*cache*/
 ) const
 {
+	const auto minimum_block_count =
+		std::max<std::size_t>(REXLIB_MINIMUM_SCAN_BLOCK_BYTES / sizeof(Out), 1);
 	return make_functor_program(
 		scan_loop_functor<Fold, Out, In>(
 			scan_kernel<Fold>(),
-			std::move(plan)
+			std::move(plan),
+			minimum_block_count
 		),
 		output_element_types,
 		input_element_types

@@ -106,15 +106,43 @@
 	#define REXLIB_REDUCTION_STRIP_PASS_BUDGET 262144UL
 #endif
 
-// The smallest slab of a scan that is computed with a loop of its own.
+// The fewest elements a slab of a scan holds for the scan to go slab by
+// slab.
 //
 // A scan along an axis that is not the most local one computes a slab, the
-// elements at one position along the axis, from the slab before it. A slab
-// that is a stream of memory is worth a loop: it is read in order and it
-// vectorizes. Starting that loop has a fixed cost, so below this number of
-// elements every line along the axis is scanned on its own instead.
+// elements at one position along the axis, from the slab before it. The
+// operand is then read once and in order, and the elements of a slab do not
+// wait for one another. The other way is line by line: every element of a
+// line waits for the one before it, and the operand is read once per element
+// of a slab.
+//
+// A step from a slab to the next has a fixed cost, which a slab of very few
+// elements does not repay. The value is a guess of where that is. It is not
+// tuned to any machine.
 #ifndef REXLIB_MINIMUM_SCAN_SLAB_SIZE
-	#define REXLIB_MINIMUM_SCAN_SLAB_SIZE 64UL
+	#define REXLIB_MINIMUM_SCAN_SLAB_SIZE 4UL
+#endif
+
+// The fewest bytes of a slab one thread takes when the threads share the
+// slabs of a scan.
+//
+// Each thread scans its own part of every slab, from the first slab to the
+// last. At every slab the two ends of a part share a cache line with the
+// part of another thread, so a part should hold many more lines than
+// those. The value is a guess, sixteen cache lines of 64 bytes. It is not
+// tuned to any machine.
+#ifndef REXLIB_MINIMUM_SCAN_BLOCK_BYTES
+	#define REXLIB_MINIMUM_SCAN_BLOCK_BYTES 1024UL
+#endif
+
+// The runs of a slab that are scanned together, from the first slab to the
+// last, before the next ones are.
+//
+// A slab that is one stretch of memory is one run. A slab of a view may be
+// many, and their places are kept on the stack while they are scanned. The
+// value is a guess.
+#ifndef REXLIB_MAXIMUM_SCAN_BLOCK_RUNS
+	#define REXLIB_MAXIMUM_SCAN_BLOCK_RUNS 64UL
 #endif
 
 // pocketfft re-derives the twiddle factors of a transform every time it is

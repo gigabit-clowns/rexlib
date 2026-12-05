@@ -30,6 +30,43 @@ namespace
 
 using sum_scan_functor = scan_loop_functor<sum_fold, float, float>;
 
+operand_descriptor describe(const strided_layout &layout)
+{
+	return operand_descriptor(layout, numerical_type::float32, nullptr);
+}
+
+// Add the elements of an operand along an axis, into a given place. The
+// threads take blocks of at least two positions of a slab.
+void accumulate(
+	const operand_descriptor &result_operand,
+	const operand_descriptor &value_operand,
+	std::size_t axis,
+	std::size_t minimum_slab_count,
+	float *result,
+	const float *values,
+	thread_pool &pool
+)
+{
+	scan_layout_plan plan(
+		result_operand,
+		value_operand,
+		axis,
+		minimum_slab_count
+	);
+
+	const sum_scan_functor functor(
+		scan_kernel<sum_fold>(),
+		std::move(plan),
+		2
+	);
+	functor(
+		std::make_tuple(result),
+		std::make_tuple(values),
+		std::make_tuple(),
+		pool
+	);
+}
+
 // Add the elements of a contiguous operand along an axis, into a given
 // place.
 void accumulate(
@@ -41,18 +78,15 @@ void accumulate(
 	thread_pool &pool
 )
 {
-	const operand_descriptor operand(
-		strided_layout::make_contiguous_layout(make_span(extents)),
-		numerical_type::float32,
-		nullptr
-	);
-	scan_layout_plan plan(operand, operand, axis, minimum_slab_count);
-
-	const sum_scan_functor functor(scan_kernel<sum_fold>(), std::move(plan));
-	functor(
-		std::make_tuple(result),
-		std::make_tuple(values),
-		std::make_tuple(),
+	const auto operand =
+		describe(strided_layout::make_contiguous_layout(make_span(extents)));
+	accumulate(
+		operand,
+		operand,
+		axis,
+		minimum_slab_count,
+		result,
+		values,
 		pool
 	);
 }
@@ -155,6 +189,65 @@ TEST_CASE(
 	const auto expected = accumulate_serially(extents, axis, values);
 	CHECK( by_lines == expected );
 	CHECK( by_slabs == expected );
+}
+
+TEST_CASE(
+	"scan_loop_functor should give the same elements when the threads share "
+	"the slabs of one batch element",
+	"[scan_loop_functor]"
+)
+{
+	// One batch element of 64 slabs of 4096 elements, which is several
+	// grains of work for every thread.
+	const std::vector<std::size_t> extents = { 64, 64, 64 };
+	const auto values = make_values(64 * 64 * 64);
+	thread_pool threads(4);
+
+	std::vector<float> result(values.size(), -1.0F);
+	accumulate(extents, 0, 2, result.data(), values.data(), threads);
+
+	CHECK( result == accumulate_serially(extents, 0, values) );
+}
+
+TEST_CASE(
+	"scan_loop_functor should scan a slab of more runs than it keeps at a "
+	"time",
+	"[scan_loop_functor]"
+)
+{
+	// The value is the first three columns of 6 x 150 x 4 elements, so a
+	// slab of the two last axes is 150 runs of three elements.
+	const std::vector<std::size_t> extents = { 6, 150, 3 };
+	const std::vector<std::ptrdiff_t> value_strides = { 600, 4, 1 };
+	const auto padded = make_values(6 * 150 * 4);
+	const auto result_operand =
+		describe(strided_layout::make_contiguous_layout(make_span(extents)));
+	const auto value_operand = describe(
+		strided_layout::make_custom_layout(
+			make_span(extents),
+			make_span(value_strides)
+		)
+	);
+	thread_pool threads(3);
+	auto &pool = GENERATE(0, 1) == 0 ? *get_serial_pool() : threads;
+
+	std::vector<float> result(6 * 150 * 3, -1.0F);
+	accumulate(
+		result_operand,
+		value_operand,
+		0,
+		2,
+		result.data(),
+		padded.data(),
+		pool
+	);
+
+	std::vector<float> values(result.size());
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		values[i] = padded[4 * (i / 3) + i % 3];
+	}
+	CHECK( result == accumulate_serially(extents, 0, values) );
 }
 
 TEST_CASE(
