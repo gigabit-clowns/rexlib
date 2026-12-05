@@ -5,6 +5,8 @@
 #include <backends/cpu/em/skeletons/central_slice/alternating_sign.hpp>
 #include "row_insertion_kernel.hpp"
 #include <backends/cpu/em/skeletons/central_slice/tabulated_phase.hpp>
+#include "make_slice_state.hpp"
+#include "summed_slice_weight.hpp"
 #include "tile_insertion_kernel.hpp"
 
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
@@ -18,6 +20,7 @@
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace rexlib
@@ -108,11 +111,6 @@ void slice_insertion_functor<T, SampleWeight>::run(
 	thread_pool &pool
 ) const
 {
-	std::vector<slice_entry> entries;
-	std::vector<slice_state_type> states;
-	std::vector<complex_type> phases;
-	settle_slices(inputs, entries, states, phases, pool);
-
 	const auto extent = m_plan.get_volume_extent();
 	const auto half_extent = extent / 2 + 1;
 	const auto row_bytes = half_extent * (sizeof(complex_type) + sizeof(T));
@@ -127,12 +125,44 @@ void slice_insertion_functor<T, SampleWeight>::run(
 		)
 	);
 
+	if (m_plan.get_image_count() * m_plan.get_shift_count() == 1)
+	{
+		run_direct(
+			window, phase, tiling, numerator, denominator, inputs, pool
+		);
+	}
+	else
+	{
+		run_summed(
+			window, phase, tiling, numerator, denominator, inputs, pool
+		);
+	}
+}
+
+template <typename T, typename SampleWeight>
+template <typename Window, typename VolumePhase, typename... Ins>
+inline
+void slice_insertion_functor<T, SampleWeight>::run_direct(
+	const Window &window,
+	const VolumePhase &phase,
+	const volume_tiling &tiling,
+	complex_type *numerator,
+	T *denominator,
+	const std::tuple<const Ins*...> &inputs,
+	thread_pool &pool
+) const
+{
+	std::vector<slice_entry> entries;
+	std::vector<slice_state_type> states;
+	std::vector<complex_type> phases;
+	settle_slices(inputs, entries, states, phases, pool);
+
 	const auto tile_count = tiling.get_tile_count();
 	const tile_claim_order order(
 		make_span(entries),
 		m_plan.get_kept_count(),
 		tiling,
-		extent
+		m_plan.get_volume_extent()
 	);
 	run_claimed_loop(
 		loop_schedule(pool, 1),
@@ -157,6 +187,97 @@ void slice_insertion_functor<T, SampleWeight>::run(
 }
 
 template <typename T, typename SampleWeight>
+template <typename Window, typename VolumePhase, typename... Ins>
+inline
+void slice_insertion_functor<T, SampleWeight>::run_summed(
+	const Window &window,
+	const VolumePhase &phase,
+	const volume_tiling &tiling,
+	complex_type *numerator,
+	T *denominator,
+	const std::tuple<const Ins*...> &inputs,
+	thread_pool &pool
+) const
+{
+	using summer_type = slice_image_summer<T, SampleWeight>;
+
+	const auto n = m_plan.get_slice_extent();
+	const auto h = n / 2 + 1;
+	const auto kept_count = m_plan.get_kept_count();
+	const auto slice_count = m_plan.get_slice_count();
+	const auto sum_bytes = n * h * (sizeof(complex_type) + sizeof(T)) +
+		h * sizeof(T) + (h + n) * sizeof(complex_type);
+	const auto run_size = std::max<std::size_t>(
+		1,
+		std::min(
+			slice_count,
+			m_tuning.get_sum_byte_budget() /
+				(std::max<std::size_t>(1, kept_count) * sum_bytes)
+		)
+	);
+	const auto run_count =
+		std::max<std::size_t>(1, (slice_count + run_size - 1) / run_size);
+
+	summed_slice_run<T> sums(n, kept_count * run_size);
+	const loop_schedule schedule(pool, 1);
+	std::vector<summer_type> summers(
+		schedule.get_concurrency(),
+		summer_type(m_plan, m_parameters)
+	);
+
+	const auto tile_count = tiling.get_tile_count();
+	for (std::size_t run = 0; run < run_count; ++run)
+	{
+		const auto begin = run * run_size;
+		const auto count = std::min(run_size, slice_count - begin);
+		run_claimed_loop(
+			schedule,
+			kept_count * count,
+			make_span(summers),
+			[&](summer_type &summer, std::size_t index)
+			{
+				sum_slice(
+					inputs,
+					index / count,
+					begin + index % count,
+					summer,
+					sums,
+					index
+				);
+			}
+		);
+
+		const tile_claim_order order(
+			sums.get_entries(kept_count * count),
+			kept_count,
+			tiling,
+			m_plan.get_volume_extent()
+		);
+		const bool is_first = run == 0;
+		run_claimed_loop(
+			schedule,
+			order.get_task_count(),
+			[&](std::size_t position)
+			{
+				const auto task = order.get_task(position);
+				insert_summed_tile(
+					window,
+					phase,
+					numerator,
+					denominator,
+					inputs,
+					sums,
+					count,
+					task / tile_count,
+					tiling.get_tile(task % tile_count),
+					is_first
+				);
+			}
+		);
+	}
+}
+
+template <typename T, typename SampleWeight>
 template <typename... Ins>
 inline
 void slice_insertion_functor<T, SampleWeight>::settle_slices(
@@ -170,15 +291,9 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 	const auto n = m_plan.get_slice_extent();
 	const auto h = n / 2 + 1;
 	const auto table_size = h + n;
-	const auto image_count = m_plan.get_image_count();
-	const auto shift_count = m_plan.get_shift_count();
-	const auto reduced_count =
-		m_plan.get_slice_count() * image_count * shift_count;
-	const auto count = m_plan.get_kept_count() * reduced_count;
-	const auto scale = static_cast<double>(m_plan.get_volume_extent()) /
-		static_cast<double>(n);
-	const auto half = n / 2;
-	const auto centre = static_cast<double>(half);
+	const auto input_count = sizeof...(Ins);
+	const auto slice_count = m_plan.get_slice_count();
+	const auto count = m_plan.get_kept_count() * slice_count;
 
 	entries.resize(count);
 	states.resize(count);
@@ -186,10 +301,6 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 
 	const auto &kept_layout = m_plan.get_kept_layout();
 	const auto &slice_layout = m_plan.get_slice_layout();
-	const auto &image_layout = m_plan.get_image_layout();
-	const auto &shift_layout = m_plan.get_shift_layout();
-	const auto &transform_core =
-		m_plan.get_input_core(SampleWeight::transform_index);
 	const auto &radial_core = m_plan.get_input_core(SampleWeight::radial_index);
 	const auto *transforms = std::get<SampleWeight::transform_index>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
@@ -202,71 +313,39 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 		{
 			joint_cursor kept_cursor;
 			joint_cursor slice_cursor;
-			joint_cursor image_cursor;
-			joint_cursor shift_cursor;
+			std::vector<std::ptrdiff_t> offsets(input_count);
 			for (auto index = begin; index < end; ++index)
 			{
-				const auto reduced = index % reduced_count;
-				kept_layout.seek(kept_cursor, index / reduced_count);
-				slice_layout.seek(
-					slice_cursor, reduced / (image_count * shift_count)
-				);
-				image_layout.seek(
-					image_cursor, reduced / shift_count % image_count
-				);
-				shift_layout.seek(shift_cursor, reduced % shift_count);
+				kept_layout.seek(kept_cursor, index / slice_count);
+				slice_layout.seek(slice_cursor, index % slice_count);
 				const auto kept_offsets = kept_cursor.get_offsets();
 				const auto slice_offsets = slice_cursor.get_offsets();
-				const auto image_offsets = image_cursor.get_offsets();
-				const auto shift_offsets = shift_cursor.get_offsets();
-				const auto offset_of = [&](std::size_t input)
+				for (std::size_t input = 0; input < input_count; ++input)
 				{
-					return kept_offsets[input] + slice_offsets[input] +
-						image_offsets[input] + shift_offsets[input];
-				};
-
-				const auto *transform =
-					transforms + offset_of(SampleWeight::transform_index);
-				const auto row_stride = transform_core.get_stride(0);
-				const auto column_stride = transform_core.get_stride(1);
-				const auto at = [&](std::size_t row, std::size_t column)
-				{
-					return static_cast<double>(transform[
-						static_cast<std::ptrdiff_t>(row) * row_stride +
-						static_cast<std::ptrdiff_t>(column) * column_stride
-					]);
-				};
-				const slice_frame frame(
-					{{ at(0, 0), at(0, 1), at(0, 2) }},
-					{{ at(1, 0), at(1, 1), at(1, 2) }},
-					scale
-				);
+					offsets[input] =
+						kept_offsets[input] + slice_offsets[input];
+				}
 
 				const auto radial_offset =
-					offset_of(SampleWeight::radial_index);
-				const auto *radial = radials + radial_offset;
-				const auto last_shell =
-					find_last_shell(radial, radial_core.get_stride(0), h);
-
+					offsets[SampleWeight::radial_index];
 				const auto phase_offset = index * table_size;
-				fill_axis_phase(
-					&phases[phase_offset], h, n, centre + at(0, 3)
-				);
-				fill_axis_phase(
-					&phases[phase_offset + h], n, n, centre + at(1, 3)
-				);
-
-				entries[index] = slice_entry(
-					frame,
-					last_shell,
-					offset_of(2),
+				entries[index] = make_entry(
+					transforms + offsets[SampleWeight::transform_index],
+					find_last_shell(
+						radials + radial_offset,
+						radial_core.get_stride(0),
+						h
+					),
+					offsets[2],
 					radial_offset,
-					phase_offset
+					phase_offset,
+					&phases[phase_offset]
 				);
-				states[index] = make_slice_state(
-					offset_of,
+				states[index] = make_slice_state<T, SampleWeight>(
+					m_parameters,
+					m_plan,
 					inputs,
-					typename SampleWeight::state_input_indices_type()
+					make_span(offsets)
 				);
 			}
 		}
@@ -274,23 +353,90 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 }
 
 template <typename T, typename SampleWeight>
-template <typename OffsetOf, typename... Ins, std::size_t... Is>
+template <typename... Ins>
 inline
-typename slice_insertion_functor<T, SampleWeight>::slice_state_type
-slice_insertion_functor<T, SampleWeight>::make_slice_state(
-	const OffsetOf &offset_of,
+void slice_insertion_functor<T, SampleWeight>::sum_slice(
 	const std::tuple<const Ins*...> &inputs,
-	std::index_sequence<Is...>
+	std::size_t kept,
+	std::size_t slice,
+	slice_image_summer<T, SampleWeight> &summer,
+	summed_slice_run<T> &sums,
+	std::size_t index
 ) const
 {
-	// Unused when the state of a slice reads no input.
-	(void) offset_of;
-	(void) inputs;
+	const auto input_count = sizeof...(Ins);
+	joint_cursor kept_cursor;
+	joint_cursor slice_cursor;
+	m_plan.get_kept_layout().seek(kept_cursor, kept);
+	m_plan.get_slice_layout().seek(slice_cursor, slice);
+	const auto kept_offsets = kept_cursor.get_offsets();
+	const auto slice_offsets = slice_cursor.get_offsets();
+	std::vector<std::ptrdiff_t> offsets(input_count);
+	for (std::size_t input = 0; input < input_count; ++input)
+	{
+		offsets[input] = kept_offsets[input] + slice_offsets[input];
+	}
 
-	return slice_state_type(
-		m_parameters,
-		(std::get<Is>(inputs) + offset_of(Is))...,
-		m_plan.get_input_core(Is)...
+	auto &sum = sums.get_sum(index);
+	summer.sum(make_span(offsets), inputs, sum);
+
+	const auto *transforms = std::get<SampleWeight::transform_index>(inputs);
+	sums.set_entry(
+		index,
+		make_entry(
+			transforms + offsets[SampleWeight::transform_index],
+			sum.get_last_shell(),
+			0,
+			0,
+			0,
+			sums.get_phases(index)
+		)
+	);
+}
+
+template <typename T, typename SampleWeight>
+template <typename U>
+inline
+slice_entry slice_insertion_functor<T, SampleWeight>::make_entry(
+	const U *transform,
+	std::ptrdiff_t last_shell,
+	std::ptrdiff_t slice_offset,
+	std::ptrdiff_t radial_offset,
+	std::size_t phase_offset,
+	complex_type *phases
+) const
+{
+	const auto n = m_plan.get_slice_extent();
+	const auto h = n / 2 + 1;
+	const auto scale = static_cast<double>(m_plan.get_volume_extent()) /
+		static_cast<double>(n);
+	const auto half = n / 2;
+	const auto centre = static_cast<double>(half);
+	const auto &transform_core =
+		m_plan.get_input_core(SampleWeight::transform_index);
+	const auto row_stride = transform_core.get_stride(0);
+	const auto column_stride = transform_core.get_stride(1);
+	const auto at = [&](std::size_t row, std::size_t column)
+	{
+		return static_cast<double>(transform[
+			static_cast<std::ptrdiff_t>(row) * row_stride +
+			static_cast<std::ptrdiff_t>(column) * column_stride
+		]);
+	};
+
+	fill_axis_phase(phases, h, n, centre + at(0, 3));
+	fill_axis_phase(phases + h, n, n, centre + at(1, 3));
+
+	return slice_entry(
+		slice_frame(
+			{{ at(0, 0), at(0, 1), at(0, 2) }},
+			{{ at(1, 0), at(1, 1), at(1, 2) }},
+			scale
+		),
+		last_shell,
+		slice_offset,
+		radial_offset,
+		phase_offset
 	);
 }
 
@@ -311,13 +457,117 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 ) const
 {
 	const auto input_count = sizeof...(Ins);
-	const auto &kept_layout = m_plan.get_kept_layout();
 	joint_cursor cursor;
-	kept_layout.seek(cursor, kept);
+	m_plan.get_kept_layout().seek(cursor, kept);
 	const auto offsets = cursor.get_offsets();
-
 	auto *numerator_tile = numerator + offsets[input_count];
 	auto *denominator_tile = denominator + offsets[input_count + 1];
+	copy_accumulators(
+		numerator_tile, denominator_tile, inputs, offsets, tile
+	);
+
+	tile_insertion_kernel<T, Window, VolumePhase, SampleWeight> kernel(
+		row_insertion_kernel<T, Window, VolumePhase, SampleWeight>(
+			window,
+			phase,
+			m_plan.get_volume_extent(),
+			m_plan.get_output_core(0),
+			m_plan.get_output_core(1)
+		),
+		m_plan.get_slice_extent(),
+		m_plan.get_input_core(2),
+		m_plan.get_input_core(SampleWeight::radial_index)
+	);
+	kernel.set_tile(numerator_tile, denominator_tile, tile);
+
+	const auto *slices = std::get<2>(inputs);
+	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
+	const auto slice_count = m_plan.get_slice_count();
+	for (std::size_t slice = 0; slice < slice_count; ++slice)
+	{
+		const auto index = kept * slice_count + slice;
+		const auto &entry = entries[index];
+		kernel.insert(
+			entry,
+			states[index],
+			slices + entry.get_slice_offset(),
+			radials + entry.get_radial_offset(),
+			&phases[entry.get_phase_offset()]
+		);
+	}
+}
+
+template <typename T, typename SampleWeight>
+template <typename Window, typename VolumePhase, typename... Ins>
+inline
+void slice_insertion_functor<T, SampleWeight>::insert_summed_tile(
+	const Window &window,
+	const VolumePhase &phase,
+	complex_type *numerator,
+	T *denominator,
+	const std::tuple<const Ins*...> &inputs,
+	const summed_slice_run<T> &sums,
+	std::size_t slice_count,
+	std::size_t kept,
+	const volume_tile &tile,
+	bool copies_accumulators
+) const
+{
+	const auto input_count = sizeof...(Ins);
+	joint_cursor cursor;
+	m_plan.get_kept_layout().seek(cursor, kept);
+	const auto offsets = cursor.get_offsets();
+	auto *numerator_tile = numerator + offsets[input_count];
+	auto *denominator_tile = denominator + offsets[input_count + 1];
+	if (copies_accumulators)
+	{
+		copy_accumulators(
+			numerator_tile, denominator_tile, inputs, offsets, tile
+		);
+	}
+
+	const auto n = m_plan.get_slice_extent();
+	const auto h = n / 2 + 1;
+	const auto row_stride = static_cast<std::ptrdiff_t>(h);
+	tile_insertion_kernel<T, Window, VolumePhase, summed_slice_weight> kernel(
+		row_insertion_kernel<T, Window, VolumePhase, summed_slice_weight>(
+			window,
+			phase,
+			m_plan.get_volume_extent(),
+			m_plan.get_output_core(0),
+			m_plan.get_output_core(1)
+		),
+		n,
+		operand_core(2, {{ n, h, 0 }}, {{ row_stride, 1, 0 }}),
+		operand_core(1, {{ h, 0, 0 }}, {{ 1, 0, 0 }})
+	);
+	kernel.set_tile(numerator_tile, denominator_tile, tile);
+
+	for (std::size_t slice = 0; slice < slice_count; ++slice)
+	{
+		const auto index = kept * slice_count + slice;
+		const auto &sum = sums.get_sum(index);
+		kernel.insert(
+			sums.get_entry(index),
+			sums.get_state(index),
+			sum.get_numerator(),
+			sum.get_shells(),
+			sums.get_phases(index)
+		);
+	}
+}
+
+template <typename T, typename SampleWeight>
+template <typename... Ins>
+inline
+void slice_insertion_functor<T, SampleWeight>::copy_accumulators(
+	complex_type *numerator_tile,
+	T *denominator_tile,
+	const std::tuple<const Ins*...> &inputs,
+	span<const std::ptrdiff_t> offsets,
+	const volume_tile &tile
+) const noexcept
+{
 	const auto *numerator_accumulator = std::get<0>(inputs) + offsets[0];
 	const auto *denominator_accumulator = std::get<1>(inputs) + offsets[1];
 	if (
@@ -344,37 +594,6 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 			denominator_accumulator,
 			m_plan.get_input_core(1),
 			tile
-		);
-	}
-
-	tile_insertion_kernel<T, Window, VolumePhase, SampleWeight> kernel(
-		row_insertion_kernel<T, Window, VolumePhase, SampleWeight>(
-			window,
-			phase,
-			m_plan.get_volume_extent(),
-			m_plan.get_output_core(0),
-			m_plan.get_output_core(1)
-		),
-		m_plan.get_slice_extent(),
-		m_plan.get_input_core(2),
-		m_plan.get_input_core(SampleWeight::radial_index)
-	);
-	kernel.set_tile(numerator_tile, denominator_tile, tile);
-
-	const auto *slices = std::get<2>(inputs);
-	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
-	const auto reduced_count = m_plan.get_slice_count() *
-		m_plan.get_image_count() * m_plan.get_shift_count();
-	for (std::size_t reduced = 0; reduced < reduced_count; ++reduced)
-	{
-		const auto index = kept * reduced_count + reduced;
-		const auto &entry = entries[index];
-		kernel.insert(
-			entry,
-			states[index],
-			slices + entry.get_slice_offset(),
-			radials + entry.get_radial_offset(),
-			&phases[entry.get_phase_offset()]
 		);
 	}
 }

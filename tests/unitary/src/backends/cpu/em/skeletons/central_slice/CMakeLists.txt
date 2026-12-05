@@ -8,6 +8,7 @@ target_sources(
 		test_frequency_bounds.cpp
 		test_frequency_interval.cpp
 		test_insertion_chunk.cpp
+		test_make_slice_state.cpp
 		test_row_extraction_kernel.cpp
 		test_row_insertion_kernel.cpp
 		test_row_interval.cpp
@@ -21,6 +22,7 @@ target_sources(
 		test_slice_extractor.cpp
 		test_slice_frame.cpp
 		test_slice_image_matcher.cpp
+		test_slice_image_summer.cpp
 		test_slice_insertion_functor.cpp
 		test_slice_insertion_layout_plan.cpp
 		test_slice_insertion_program_builder.cpp
@@ -34,6 +36,8 @@ target_sources(
 		test_slice_matching_tuning.cpp
 		test_slice_sum_kernel.cpp
 		test_summed_slice.cpp
+		test_summed_slice_run.cpp
+		test_summed_slice_weight.cpp
 		test_tabulated_phase.cpp
 		test_tap_range.cpp
 		test_tile_claim_order.cpp
