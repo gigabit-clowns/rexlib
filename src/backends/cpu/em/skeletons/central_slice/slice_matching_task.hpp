@@ -4,10 +4,9 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_match_kernel.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_image_matcher.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_shifts.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
 
@@ -22,8 +21,7 @@ namespace cpu
 {
 
 /**
- * @brief Matches the slices of a call for one thread, a kept slice at a
- * time.
+ * @brief Matches the slices of a call, a kept slice at a time.
  *
  * A run adds, to every score of a kept slice whose value is not minus
  * infinity, the sum of 2 cross - power over the reduced slices, the images
@@ -33,10 +31,10 @@ namespace cpu
  *
  * The sums of a score are added in double precision, in the order of the
  * reduced slices, then of the images, then of the shifts. That order
- * depends on the plan alone.
+ * depends on the plan alone, whatever the threads of a run.
  *
- * The task holds the scratch of its thread: a slice, the match weights of
- * the radial weights it read last and the shifts it matched last.
+ * A task may spread the inside of a run over threads: the rows of each
+ * extraction and, when no two images add to one score, the images.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
@@ -47,10 +45,9 @@ class slice_matching_task
 public:
 	using complex_type = std::complex<T>;
 	using table_type = typename Transfer::template table_type<T>;
-	using reader_type = typename Transfer::template reader_type<T>;
 
 	/**
-	 * @brief Construct the task of a thread.
+	 * @brief Construct a task.
 	 *
 	 * The plan, the extractor and the table are read for as long as the
 	 * task is used.
@@ -60,12 +57,14 @@ public:
 	 * of n / 2 + 1 samples.
 	 * @param disc The samples of a slice the call reads.
 	 * @param table The transfer images of the call.
+	 * @param inner The threads to spread the inside of a run over.
 	 */
 	slice_matching_task(
 		const slice_matching_layout_plan &plan,
 		const slice_extractor<T> &extractor,
 		const slice_disc &disc,
-		const table_type &table
+		const table_type &table,
+		const loop_schedule &inner
 	);
 
 	/**
@@ -85,32 +84,23 @@ public:
 	);
 
 private:
+	using matcher_type = slice_image_matcher<T, Transfer>;
+
 	bool has_live_score(const T *scores);
-
-	template <typename... Ins>
-	void match_image(
-		const T *scores,
-		const std::tuple<const Ins*...> &inputs
-	);
-
 	void write_scores(T *results, const T *scores);
 
 	const slice_matching_layout_plan *m_plan;
 	const slice_extractor<T> *m_extractor;
 	slice_disc m_disc;
-	reader_type m_reader;
-	slice_match_kernel<T> m_kernel;
-	slice_match_weights<T> m_weights;
-	slice_matching_shifts<T> m_shifts;
+	loop_schedule m_inner;
+	std::vector<matcher_type> m_matchers;
 	std::size_t m_reduced_count;
 	std::size_t m_image_count;
 	std::vector<complex_type> m_slice;
 	std::vector<double> m_sums;
-	std::vector<double> m_cross;
-	const T *m_radial;
+	std::vector<std::ptrdiff_t> m_offsets;
 	joint_cursor m_kept_cursor;
 	joint_cursor m_reduced_cursor;
-	joint_cursor m_image_cursor;
 	joint_cursor m_element_cursor;
 };
 

@@ -10,9 +10,11 @@
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
+#include <rexlib/core/span.hpp>
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace rexlib
 {
@@ -78,13 +80,29 @@ void slice_matching_functor<T, Transfer>::operator()(
 	);
 
 	auto *output = std::get<0>(outputs);
+	const auto kept_count =
+		m_plan.get_kept_slice_layout().compute_element_count();
+	const auto thread_count = schedule.get_concurrency();
+	if (kept_count < 2 * thread_count)
+	{
+		task_type task(m_plan, m_extractor, disc, table, schedule);
+		for (std::size_t kept_slice = 0; kept_slice < kept_count; ++kept_slice)
+		{
+			task.run(kept_slice, output, inputs);
+		}
+		return;
+	}
+
+	std::vector<task_type> tasks;
+	tasks.reserve(thread_count);
+	for (std::size_t thread = 0; thread < thread_count; ++thread)
+	{
+		tasks.emplace_back(m_plan, m_extractor, disc, table, schedule.serial());
+	}
 	run_claimed_loop(
 		schedule,
-		m_plan.get_kept_slice_layout().compute_element_count(),
-		[&]
-		{
-			return task_type(m_plan, m_extractor, disc, table);
-		},
+		kept_count,
+		make_span(tasks),
 		[&] (task_type &task, std::size_t kept_slice)
 		{
 			task.run(kept_slice, output, inputs);

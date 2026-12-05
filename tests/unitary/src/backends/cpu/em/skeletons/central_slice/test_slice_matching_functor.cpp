@@ -121,7 +121,10 @@ TEST_CASE(
 )
 {
 	const auto gridding = em::gridding_window::linear();
-	thread_pool threads(3);
+	const auto thread_count = GENERATE(std::size_t(2), std::size_t(3));
+	const auto budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
+	thread_pool threads(thread_count);
+	INFO( thread_count << " threads, a budget of " << budget << " bytes" );
 
 	SECTION( "over reduced volumes" )
 	{
@@ -130,7 +133,6 @@ TEST_CASE(
 			data, gridding, slice_matching_tuning(), *get_serial_pool()
 		);
 
-		const auto budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
 		const auto result = run_matching_functor(
 			data, gridding, slice_matching_tuning(budget), threads
 		);
@@ -146,12 +148,69 @@ TEST_CASE(
 			data, gridding, slice_matching_tuning(), *get_serial_pool()
 		);
 
-		const auto budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
 		const auto result = run_matching_functor(
 			data, gridding, slice_matching_tuning(budget), threads
 		);
 
 		CHECK( identical_scores(result, expected) );
+	}
+
+	SECTION( "over seven kept slices" )
+	{
+		// The batch axes are (image, transform, shift).
+		const matching_case<float> data(
+			6,
+			12,
+			{{
+				{ 2, 7, 2 },
+				{ 2, 1, 1 },
+				{},
+				{ 7, 1 },
+				{ 2 },
+				{ 2, 1, 1 },
+				{}
+			}},
+			47
+		);
+		const auto expected = run_matching_functor(
+			data, gridding, slice_matching_tuning(), *get_serial_pool()
+		);
+
+		const auto result = run_matching_functor(
+			data, gridding, slice_matching_tuning(budget), threads
+		);
+
+		CHECK( identical_scores(result, expected) );
+		check_scores_close(result, reference_scores(data, gridding), 1e-4);
+	}
+
+	SECTION( "over images that add to one score" )
+	{
+		// The batch axes are (transform, image, shift), the images summed.
+		const matching_case<float> data(
+			6,
+			12,
+			{{
+				{ 3, 1, 2 },
+				{ 4, 1 },
+				{},
+				{ 3, 1, 1 },
+				{ 2 },
+				{ 4, 1 },
+				{}
+			}},
+			48
+		);
+		const auto expected = run_matching_functor(
+			data, gridding, slice_matching_tuning(), *get_serial_pool()
+		);
+
+		const auto result = run_matching_functor(
+			data, gridding, slice_matching_tuning(budget), threads
+		);
+
+		CHECK( identical_scores(result, expected) );
+		check_scores_close(result, reference_scores(data, gridding), 1e-4);
 	}
 }
 
