@@ -13,6 +13,7 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
@@ -57,6 +58,7 @@ slice_matching_layout_plan make_matching_plan(
  *
  * @param last_shell The last shell of the disc of the call.
  * @param order The kept slices to run, in the order to run them.
+ * @param inner The threads the task spreads the inside of a run over.
  * @return std::vector<T> The scores.
  */
 template <typename T>
@@ -64,7 +66,8 @@ std::vector<T> run_task(
 	const matching_case<T> &data,
 	const em::gridding_window &gridding,
 	std::ptrdiff_t last_shell,
-	const std::vector<std::size_t> &order
+	const std::vector<std::size_t> &order,
+	const loop_schedule &inner
 )
 {
 	const auto plan = make_matching_plan(make_matching_descriptors(data));
@@ -96,7 +99,7 @@ std::vector<T> run_task(
 		data.get_radial().data()
 	);
 	slice_matching_task<T, ctf_transfer> task(
-		plan, extractor, call_disc, transfers
+		plan, extractor, call_disc, transfers, inner
 	);
 	for (const auto kept : order)
 	{
@@ -112,7 +115,8 @@ template <typename T>
 std::vector<T> run_task(
 	const matching_case<T> &data,
 	const em::gridding_window &gridding,
-	std::ptrdiff_t last_shell
+	std::ptrdiff_t last_shell,
+	const loop_schedule &inner
 )
 {
 	const auto plan = make_matching_plan(make_matching_descriptors(data));
@@ -120,16 +124,20 @@ std::vector<T> run_task(
 		plan.get_kept_slice_layout().compute_element_count()
 	);
 	std::iota(order.begin(), order.end(), std::size_t(0));
-	return run_task(data, gridding, last_shell, order);
+	return run_task(data, gridding, last_shell, order, inner);
 }
 
+/**
+ * @brief Run one task over every kept slice of a case on the calling
+ * thread.
+ */
 template <typename T>
 std::vector<T> run_task(
 	const matching_case<T> &data,
 	const em::gridding_window &gridding
 )
 {
-	return run_task(data, gridding, widest_shell_of(data));
+	return run_task(data, gridding, widest_shell_of(data), loop_schedule());
 }
 
 } // anonymous namespace
@@ -288,7 +296,9 @@ TEST_CASE(
 	std::fill(data.get_radial().begin(), data.get_radial().end(), 0.0f);
 	data.get_scores()[4] = -std::numeric_limits<float>::infinity();
 
-	const auto result = run_task(data, em::gridding_window::linear(), -1);
+	const auto result = run_task(
+		data, em::gridding_window::linear(), -1, loop_schedule()
+	);
 
 	CHECK( identical_scores(result, data.get_scores()) );
 }
@@ -303,8 +313,72 @@ TEST_CASE(
 	const auto data = make_local_case<float>(7, 14, 38);
 
 	const auto result = run_task(
-		data, gridding, widest_shell_of(data), { 2, 0, 2, 1, 0 }
+		data,
+		gridding,
+		widest_shell_of(data),
+		{ 2, 0, 2, 1, 0 },
+		loop_schedule()
 	);
 
 	CHECK( identical_scores(result, run_task(data, gridding)) );
+}
+
+TEST_CASE(
+	"slice_matching_task should give the same scores whatever threads its "
+	"inside is spread over",
+	"[slice_matching_task]"
+)
+{
+	const auto gridding = em::gridding_window::linear();
+	const auto thread_count = GENERATE(std::size_t(2), std::size_t(5));
+	thread_pool threads(thread_count);
+	const loop_schedule inner(threads, 1);
+
+	SECTION( "with a score per image" )
+	{
+		auto data = make_local_case<float>(8, 16, 39);
+		data.get_scores()[7] = -std::numeric_limits<float>::infinity();
+
+		const auto result = run_task(
+			data, gridding, widest_shell_of(data), inner
+		);
+
+		CHECK( identical_scores(result, run_task(data, gridding)) );
+	}
+
+	SECTION( "over reduced volumes, with a score per image" )
+	{
+		const auto data = make_search_case<float>(7, 14, 40);
+
+		const auto result = run_task(
+			data, gridding, widest_shell_of(data), inner
+		);
+
+		CHECK( identical_scores(result, run_task(data, gridding)) );
+	}
+
+	SECTION( "with images that add to one score" )
+	{
+		// The batch axes are (transform, image, shift), the images summed.
+		const matching_case<float> data(
+			8,
+			16,
+			{{
+				{ 3, 1, 2 },
+				{ 4, 1 },
+				{},
+				{ 3, 1, 1 },
+				{ 2 },
+				{ 4, 1 },
+				{}
+			}},
+			47
+		);
+
+		const auto result = run_task(
+			data, gridding, widest_shell_of(data), inner
+		);
+
+		CHECK( identical_scores(result, run_task(data, gridding)) );
+	}
 }

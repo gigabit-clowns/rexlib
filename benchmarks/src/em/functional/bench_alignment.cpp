@@ -360,6 +360,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"slice matching of many images against few orientations",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	const global_search search(context.get(), 64, 1024, 8, 16, 0.0);
+
+	benchmark_matching(
+		context.get(),
+		"match_ctf_slices, n = 64, N = 128, 1024 images, 8 orientations, "
+		"16 shifts",
+		search.get_operands()
+	);
+}
+
+TEST_CASE(
 	"slice matching of tilt series, the tilts of a particle summed",
 	"[alignment]"
 )

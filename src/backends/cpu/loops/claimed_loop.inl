@@ -2,6 +2,9 @@
 
 #include "claimed_loop.hpp"
 
+#include <rexlib/core/platform/assert.hpp>
+
+#include <algorithm>
 #include <atomic>
 
 namespace rexlib
@@ -40,12 +43,12 @@ void run_claimed_loop(
 	);
 }
 
-template <typename MakeState, typename Body>
+template <typename State, typename Body>
 inline
 void run_claimed_loop(
 	const loop_schedule &schedule,
 	std::size_t count,
-	const MakeState &make_state,
+	span<State> states,
 	const Body &body
 )
 {
@@ -53,23 +56,22 @@ void run_claimed_loop(
 	{
 		return;
 	}
+	REXLIB_ASSERT(!states.empty());
 
 	std::atomic<std::size_t> next(0);
 	schedule.with_grain(1).run(
-		schedule.get_concurrency(),
-		[&](std::size_t, std::size_t)
+		std::min(schedule.get_concurrency(), states.size()),
+		[&](std::size_t thread, std::size_t)
 		{
-			auto index = next.fetch_add(1, std::memory_order_relaxed);
-			if (index >= count)
+			auto &state = states[thread];
+			for (;;)
 			{
-				return;
-			}
-
-			auto state = make_state();
-			while (index < count)
-			{
+				const auto index = next.fetch_add(1, std::memory_order_relaxed);
+				if (index >= count)
+				{
+					return;
+				}
 				body(state, index);
-				index = next.fetch_add(1, std::memory_order_relaxed);
 			}
 		}
 	);

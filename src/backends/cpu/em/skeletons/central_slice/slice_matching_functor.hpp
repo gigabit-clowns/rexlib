@@ -22,8 +22,10 @@ namespace cpu
  *
  * A call finds the last shell any radial weight reaches and makes the
  * transfer images. Then its threads claim the kept slices, each thread
- * with a task of its own. A score is summed by one thread, in an order
- * the plan fixes, so the result does not depend on the number of threads.
+ * with a task of its own. With fewer kept slices than twice the threads,
+ * one task runs them in turn and spreads its inside over the threads
+ * instead. A score is summed in an order the plan fixes, so the result
+ * does not depend on the number of threads.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
@@ -59,7 +61,7 @@ public:
 	 * @tparam Ins Element types of the inputs.
 	 * @param outputs The scores.
 	 * @param inputs The inputs.
-	 * @param pool The pool to spread the kept slices over.
+	 * @param pool The pool to spread the call over.
 	 */
 	template <typename... Outs, typename... Ins>
 	void operator()(

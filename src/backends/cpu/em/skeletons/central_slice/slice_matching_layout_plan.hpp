@@ -181,6 +181,14 @@ public:
 	const joint_layout& get_input_layout(std::size_t input) const noexcept;
 
 	/**
+	 * @brief Tell whether several images add to one score.
+	 *
+	 * @return bool True when the scores lack an axis of the images, or
+	 * hold it with one element.
+	 */
+	bool reduces_images() const noexcept;
+
+	/**
 	 * @brief Get the position of the output in the group layouts.
 	 *
 	 * @return std::size_t The operand.
@@ -211,6 +219,7 @@ private:
 	joint_layout m_shift_layout;
 	joint_layout m_element_layout;
 	std::vector<joint_layout> m_input_layouts;
+	bool m_reduces_images;
 };
 
 } // namespace cpu

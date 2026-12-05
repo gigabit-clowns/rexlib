@@ -4,6 +4,8 @@
 
 #include "loop_schedule.hpp"
 
+#include <rexlib/core/span.hpp>
+
 #include <cstddef>
 
 namespace rexlib
@@ -37,32 +39,29 @@ void run_claimed_loop(
 );
 
 /**
- * @brief Run a claimed loop whose threads each hold a state.
+ * @brief Run a claimed loop whose threads each use a state.
  *
- * A thread makes its state before the first iteration it runs and hands it
- * to every iteration it runs. A thread that claims no iteration makes no
- * state.
+ * A thread that runs the loop takes one of the states and hands it to
+ * every iteration it runs. No two threads take the same state, so the loop
+ * runs on as many threads as there are states at most.
  *
- * @tparam MakeState Functor invoked as `make_state()`. It returns the
- * state of a thread.
+ * @tparam State The type of a state.
  * @tparam Body Functor invoked as `body(state, index)` for every index in
  * `[0, count)`, with the state of the thread that runs it.
  * @param schedule The threads to spread the loop over. Its grain is not
  * read: an iteration is always worth a thread.
  * @param count Number of iterations.
- * @param make_state The maker of the states. Invoked concurrently on one
- * and the same object.
+ * @param states The states. Not empty unless @p count is 0.
  * @param body The loop body. Invoked concurrently on one and the same
  * object.
  *
- * @throws Whatever @p make_state or @p body throws. See
- * @ref thread_pool::run.
+ * @throws Whatever @p body throws. See @ref thread_pool::run.
  */
-template <typename MakeState, typename Body>
+template <typename State, typename Body>
 void run_claimed_loop(
 	const loop_schedule &schedule,
 	std::size_t count,
-	const MakeState &make_state,
+	span<State> states,
 	const Body &body
 );
 

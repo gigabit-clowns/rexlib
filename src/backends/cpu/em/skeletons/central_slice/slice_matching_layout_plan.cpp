@@ -102,6 +102,7 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	span<const operand_descriptor> input_descriptors,
 	span<const std::size_t> input_core_ranks
 )
+	: m_reduces_images(false)
 {
 	REXLIB_ASSERT(output_descriptors.size() == 1);
 	REXLIB_ASSERT(input_descriptors.size() == input_core_ranks.size());
@@ -157,6 +158,10 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 		if (kept)
 		{
 			element_axes.push_back(axis);
+		}
+		else if (of_image)
+		{
+			m_reduces_images = true;
 		}
 	}
 
@@ -269,6 +274,11 @@ const joint_layout& slice_matching_layout_plan::get_input_layout(
 ) const noexcept
 {
 	return m_input_layouts[input];
+}
+
+bool slice_matching_layout_plan::reduces_images() const noexcept
+{
+	return m_reduces_images;
 }
 
 std::size_t slice_matching_layout_plan::get_output_operand() const noexcept

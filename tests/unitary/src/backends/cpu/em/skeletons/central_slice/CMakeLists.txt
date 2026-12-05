@@ -19,6 +19,7 @@ target_sources(
 		test_slice_extraction_kernel_factory.cpp
 		test_slice_extractor.cpp
 		test_slice_frame.cpp
+		test_slice_image_matcher.cpp
 		test_slice_insertion_functor.cpp
 		test_slice_insertion_layout_plan.cpp
 		test_slice_insertion_program_builder.cpp

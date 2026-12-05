@@ -437,3 +437,36 @@ TEST_CASE(
 
 	CHECK_THROWS_AS( make_plan(inputs), std::invalid_argument );
 }
+
+TEST_CASE(
+	"slice_matching_layout_plan should tell whether several images add to "
+	"one score",
+	"[slice_matching_layout_plan]"
+)
+{
+	SECTION( "a score per image" )
+	{
+		CHECK_FALSE( make_plan(make_search_inputs()).reduces_images() );
+	}
+
+	SECTION( "images that vary along slice axes alone" )
+	{
+		CHECK_FALSE( make_plan(make_tilt_inputs()).reduces_images() );
+	}
+
+	SECTION( "scores without the axis of the images" )
+	{
+		auto inputs = make_search_inputs();
+		inputs[0] = make_descriptor({ 3, 2 });
+
+		CHECK( make_plan(inputs).reduces_images() );
+	}
+
+	SECTION( "scores with one element along the axis of the images" )
+	{
+		auto inputs = make_search_inputs();
+		inputs[0] = make_descriptor({ 1, 3, 2 });
+
+		CHECK( make_plan(inputs).reduces_images() );
+	}
+}
