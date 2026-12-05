@@ -17,6 +17,87 @@ from .._binding.em.ops.parameters import CtfOptics, GriddingWindow
 from .._binding.ndarray import Array
 from .._functional import _resolve_context
 
+# -- alignment ------------------------------------------------------------
+
+def match_ctf_slices(  # noqa: PLR0913, PLR0917
+	log_prior: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	ctf: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	optics: CtfOptics,
+	pixel_size: float,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Score images against the slices of volumes, seen through their CTF.
+
+	An image, a volume, a transform, a shift and the parameters of a CTF
+	make a hypothesis: the image is the projection of the volume that the
+	transform and the shift give, seen through the CTF. Every combination
+	of the batch elements of the arguments is a hypothesis, and its score
+	is added to its prior. The score grows as the image and the projection
+	agree.
+
+	With `S` the slice `extract_slices` gives for the transform with
+	`shift` added to its translation and radial weights of 1, `c` the CTF
+	`ctf_2d` gives, `X` the image, `r` the radial weight of the shell of a
+	frequency and `P = c S`, the score is the sum over the half spectrum of
+	`m r (2 Re(conj(P) X) - |P|^2)`. `m` is 1 where the x frequency is 0
+	and 2 elsewhere, so the sum covers the full spectrum. It is
+	`-sum(m r |P - X|^2)` without the term `sum(m r |X|^2)`, which no
+	hypothesis changes. See the documentation of
+	`match_ctf_slices_operation` for the whole contract.
+
+	The scores along a batch axis that `log_prior` lacks, or holds with one
+	element, are summed. A hypothesis whose prior is `-inf` is not scored
+	and stays `-inf`. Pass `log_prior` as `out` to update it in place.
+
+	Args:
+		log_prior: The prior of each hypothesis, of shape `(...)`. Of
+			float32 or float64, the type of the result.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `log_prior`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`. Keep the shifts to search here
+			and not in `transforms`: a slice is then extracted once for all
+			of them.
+		ctf: The defocus along and across the astigmatism, in angstroms,
+			the angle of the astigmatism from the x axis and the phase
+			shift, in radians, of shape `(..., 4)`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. A shell that weighs 0 adds nothing.
+		window: The window weighing the voxels around a sample.
+		optics: The optics of the microscope.
+		pixel_size: The size of a pixel of the images, in angstroms.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The prior plus the scores, of the shape of `log_prior`.
+	"""
+	return _raw.match_ctf_slices(
+		log_prior,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		radial_weights,
+		window,
+		optics,
+		pixel_size,
+		_resolve_context(context),
+		out
+	)
+
 # -- optics ---------------------------------------------------------------
 
 def ctf_1d(
