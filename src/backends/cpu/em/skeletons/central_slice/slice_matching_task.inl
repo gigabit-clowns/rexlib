@@ -31,19 +31,14 @@ slice_matching_task<T, Transfer>::slice_matching_task(
 		plan.get_input_core(slice_matching_layout_plan::image_input)
 	)
 	, m_weights(plan.get_slice_extent())
-	, m_phases(plan.get_slice_extent())
+	, m_shifts(plan)
 	, m_reduced_count(plan.get_reduced_slice_layout().compute_element_count())
 	, m_image_count(plan.get_image_layout().compute_element_count())
 	, m_slice(plan.get_slice_extent() * (plan.get_slice_extent() / 2 + 1))
 	, m_sums(plan.get_element_layout().compute_element_count())
-	, m_has_phases(plan.get_shift_layout().compute_element_count())
-	, m_cross(m_has_phases.size())
+	, m_cross(m_shifts.get_run_size())
 	, m_radial(nullptr)
-	, m_shifts(nullptr)
 {
-	m_phases.resize(m_has_phases.size());
-	m_live_shifts.reserve(m_has_phases.size());
-	m_live_elements.reserve(m_has_phases.size());
 }
 
 template <typename T, typename Transfer>
@@ -134,50 +129,14 @@ void slice_matching_task<T, Transfer>::match_image(
 		return kept[operand] + reduced[operand] + image[operand];
 	};
 
-	const auto *shifts =
+	m_shifts.select(
 		std::get<plan_type::shift_input>(inputs) +
-		offset_of(plan_type::shift_input);
-	if (shifts != m_shifts)
-	{
-		m_shifts = shifts;
-		std::fill(m_has_phases.begin(), m_has_phases.end(), 0);
-	}
-
-	const auto &shift_layout = m_plan->get_shift_layout();
-	const auto shift_stride =
-		m_plan->get_input_core(plan_type::shift_input).get_stride(0);
-	const auto element_operand = m_plan->get_element_operand();
-	const auto *image_scores = scores + image[plan_type::score_input];
-	m_live_shifts.clear();
-	m_live_elements.clear();
-	for (std::size_t shift = 0; shift < m_has_phases.size(); ++shift)
-	{
-		shift_layout.seek(m_shift_cursor, shift);
-		const auto offsets = m_shift_cursor.get_offsets();
-		const auto score = image_scores[offsets[plan_type::score_input]];
-		if (score == -std::numeric_limits<T>::infinity())
-		{
-			continue;
-		}
-
-		m_live_shifts.push_back(shift);
-		m_live_elements.push_back(
-			static_cast<std::size_t>(
-				image[element_operand] + offsets[element_operand]
-			)
-		);
-		if (!m_has_phases[shift])
-		{
-			const auto *value = shifts + offsets[plan_type::shift_input];
-			m_phases.set_shift(
-				shift,
-				static_cast<double>(value[0]),
-				static_cast<double>(value[shift_stride])
-			);
-			m_has_phases[shift] = 1;
-		}
-	}
-	if (m_live_shifts.empty())
+			offset_of(plan_type::shift_input),
+		scores + image[plan_type::score_input],
+		image[m_plan->get_element_operand()]
+	);
+	const auto shifts = m_shifts.get_indices();
+	if (shifts.empty())
 	{
 		return;
 	}
@@ -207,13 +166,14 @@ void slice_matching_task<T, Transfer>::match_image(
 			offset_of(plan_type::image_input),
 		transfer,
 		m_weights,
-		m_phases,
-		make_span(m_live_shifts),
+		m_shifts.get_phases(),
+		shifts,
 		m_cross.data()
 	);
-	for (std::size_t i = 0; i < m_live_shifts.size(); ++i)
+	const auto elements = m_shifts.get_elements();
+	for (std::size_t i = 0; i < elements.size(); ++i)
 	{
-		m_sums[m_live_elements[i]] += 2.0 * m_cross[i] - power;
+		m_sums[elements[i]] += 2.0 * m_cross[i] - power;
 	}
 }
 

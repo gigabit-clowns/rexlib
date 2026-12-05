@@ -2,12 +2,12 @@
 
 #pragma once
 
-#include <backends/cpu/em/skeletons/central_slice/shift_phases.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_kernel.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_shifts.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
 
@@ -36,8 +36,7 @@ namespace cpu
  * depends on the plan alone.
  *
  * The task holds the scratch of its thread: a slice, the match weights of
- * the radial weights it read last and the phase factors of the run of
- * shifts it read last.
+ * the radial weights it read last and the shifts it matched last.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
@@ -102,21 +101,16 @@ private:
 	reader_type m_reader;
 	slice_match_kernel<T> m_kernel;
 	slice_match_weights<T> m_weights;
-	shift_phases<T> m_phases;
+	slice_matching_shifts<T> m_shifts;
 	std::size_t m_reduced_count;
 	std::size_t m_image_count;
 	std::vector<complex_type> m_slice;
 	std::vector<double> m_sums;
-	std::vector<unsigned char> m_has_phases;
-	std::vector<std::size_t> m_live_shifts;
-	std::vector<std::size_t> m_live_elements;
 	std::vector<double> m_cross;
 	const T *m_radial;
-	const T *m_shifts;
 	joint_cursor m_kept_cursor;
 	joint_cursor m_reduced_cursor;
 	joint_cursor m_image_cursor;
-	joint_cursor m_shift_cursor;
 	joint_cursor m_element_cursor;
 };
 
