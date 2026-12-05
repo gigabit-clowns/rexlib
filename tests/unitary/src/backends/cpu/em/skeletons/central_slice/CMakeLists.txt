@@ -28,6 +28,7 @@ target_sources(
 		test_slice_matching_functor.cpp
 		test_slice_matching_layout_plan.cpp
 		test_slice_matching_program_builder.cpp
+		test_slice_matching_shifts.cpp
 		test_slice_matching_task.cpp
 		test_slice_matching_tuning.cpp
 		test_tabulated_phase.cpp
