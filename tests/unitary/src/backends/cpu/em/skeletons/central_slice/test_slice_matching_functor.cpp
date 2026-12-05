@@ -184,6 +184,64 @@ TEST_CASE(
 		check_scores_close(result, reference_scores(data, gridding), 1e-4);
 	}
 
+	SECTION( "over two kept slices of five images" )
+	{
+		// The batch axes are (image, transform, shift).
+		const matching_case<float> data(
+			6,
+			12,
+			{{
+				{ 5, 2, 2 },
+				{ 5, 1, 1 },
+				{},
+				{ 2, 1 },
+				{ 2 },
+				{ 5, 1, 1 },
+				{}
+			}},
+			49
+		);
+		const auto expected = run_matching_functor(
+			data, gridding, slice_matching_tuning(), *get_serial_pool()
+		);
+
+		const auto result = run_matching_functor(
+			data, gridding, slice_matching_tuning(budget), threads
+		);
+
+		CHECK( identical_scores(result, expected) );
+		check_scores_close(result, reference_scores(data, gridding), 1e-4);
+	}
+
+	SECTION( "over one kept slice of images that add to one score" )
+	{
+		// The batch axes are (image, shift), the images summed.
+		const matching_case<float> data(
+			6,
+			12,
+			{{
+				{ 1, 2 },
+				{ 4, 1 },
+				{},
+				{},
+				{ 2 },
+				{ 4, 1 },
+				{}
+			}},
+			50
+		);
+		const auto expected = run_matching_functor(
+			data, gridding, slice_matching_tuning(), *get_serial_pool()
+		);
+
+		const auto result = run_matching_functor(
+			data, gridding, slice_matching_tuning(budget), threads
+		);
+
+		CHECK( identical_scores(result, expected) );
+		check_scores_close(result, reference_scores(data, gridding), 1e-4);
+	}
+
 	SECTION( "over images that add to one score" )
 	{
 		// The batch axes are (transform, image, shift), the images summed.
