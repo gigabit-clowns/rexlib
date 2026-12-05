@@ -694,6 +694,81 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	reconstruction_fixture,
+	"insert_slices should insert every image at every transform it "
+	"broadcasts with",
+	"[em_reconstruction][cpu]"
+)
+{
+	const std::size_t n = GENERATE(7, 8);
+	const std::size_t big = 2 * n;
+	const std::size_t image_count = 3;
+	const std::size_t transform_count = 2;
+	const auto window = em::gridding_window::linear();
+	INFO( "n = " << n );
+
+	std::mt19937 engine(29);
+	std::uniform_real_distribution<double> unit(-1.0, 1.0);
+	std::vector<double> images(image_count * n * n);
+	for (auto &value : images)
+	{
+		value = unit(engine);
+	}
+	std::vector<double> transforms;
+	for (std::size_t r = 0; r < transform_count; ++r)
+	{
+		const auto transform = make_transform(
+			random_rotation(engine), unit(engine), unit(engine)
+		);
+		transforms.insert(
+			transforms.end(), transform.begin(), transform.end()
+		);
+	}
+
+	const auto together = insert(
+		images,
+		{ image_count, 1, n, n },
+		transforms,
+		{ transform_count, 3, 4 },
+		big,
+		window
+	);
+
+	std::vector<complex_type> numerator(together.get_numerator().size());
+	std::vector<double> denominator(together.get_denominator().size());
+	for (std::size_t i = 0; i < image_count; ++i)
+	for (std::size_t r = 0; r < transform_count; ++r)
+	{
+		const auto one = insert(
+			std::vector<double>(
+				images.begin() + i * n * n, images.begin() + (i + 1) * n * n
+			),
+			{ n, n },
+			std::vector<double>(
+				transforms.begin() + r * 12, transforms.begin() + (r + 1) * 12
+			),
+			{ 3, 4 },
+			big,
+			window
+		);
+		for (std::size_t v = 0; v < numerator.size(); ++v)
+		{
+			numerator[v] += one.get_numerator()[v];
+			denominator[v] += one.get_denominator()[v];
+		}
+	}
+
+	for (std::size_t v = 0; v < numerator.size(); ++v)
+	{
+		INFO( "element " << v );
+		CHECK( std::abs(together.get_numerator()[v] - numerator[v]) <= 1e-9 );
+		CHECK(
+			std::abs(together.get_denominator()[v] - denominator[v]) <= 1e-12
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
 	"insert_slices should give every element of accumulators that repeat "
 	"one volume the bits of its own call",
 	"[em_reconstruction][cpu]"

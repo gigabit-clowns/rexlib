@@ -173,7 +173,10 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 	const auto n = m_plan.get_slice_extent();
 	const auto h = n / 2 + 1;
 	const auto table_size = h + n;
-	const auto reduced_count = m_plan.get_reduced_count();
+	const auto image_count = m_plan.get_image_count();
+	const auto shift_count = m_plan.get_shift_count();
+	const auto reduced_count =
+		m_plan.get_slice_count() * image_count * shift_count;
 	const auto count = m_plan.get_kept_count() * reduced_count;
 	const auto scale = static_cast<double>(m_plan.get_volume_extent()) /
 		static_cast<double>(n);
@@ -185,7 +188,9 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 	phases.resize(count * table_size);
 
 	const auto &kept_layout = m_plan.get_kept_layout();
-	const auto &reduced_layout = m_plan.get_reduced_layout();
+	const auto &slice_layout = m_plan.get_slice_layout();
+	const auto &image_layout = m_plan.get_image_layout();
+	const auto &shift_layout = m_plan.get_shift_layout();
 	const auto &transform_core =
 		m_plan.get_input_core(SampleWeight::transform_index);
 	const auto &radial_core = m_plan.get_input_core(SampleWeight::radial_index);
@@ -199,16 +204,28 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 		[&](std::size_t begin, std::size_t end)
 		{
 			joint_cursor kept_cursor;
-			joint_cursor reduced_cursor;
+			joint_cursor slice_cursor;
+			joint_cursor image_cursor;
+			joint_cursor shift_cursor;
 			for (auto index = begin; index < end; ++index)
 			{
+				const auto reduced = index % reduced_count;
 				kept_layout.seek(kept_cursor, index / reduced_count);
-				reduced_layout.seek(reduced_cursor, index % reduced_count);
+				slice_layout.seek(
+					slice_cursor, reduced / (image_count * shift_count)
+				);
+				image_layout.seek(
+					image_cursor, reduced / shift_count % image_count
+				);
+				shift_layout.seek(shift_cursor, reduced % shift_count);
 				const auto kept_offsets = kept_cursor.get_offsets();
-				const auto reduced_offsets = reduced_cursor.get_offsets();
+				const auto slice_offsets = slice_cursor.get_offsets();
+				const auto image_offsets = image_cursor.get_offsets();
+				const auto shift_offsets = shift_cursor.get_offsets();
 				const auto offset_of = [&](std::size_t input)
 				{
-					return kept_offsets[input] + reduced_offsets[input];
+					return kept_offsets[input] + slice_offsets[input] +
+						image_offsets[input] + shift_offsets[input];
 				};
 
 				const auto *transform =
@@ -358,7 +375,8 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 	const auto &radial_core = m_plan.get_input_core(SampleWeight::radial_index);
 	const auto *slices = std::get<2>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
-	const auto reduced_count = m_plan.get_reduced_count();
+	const auto reduced_count = m_plan.get_slice_count() *
+		m_plan.get_image_count() * m_plan.get_shift_count();
 
 	for (std::size_t reduced = 0; reduced < reduced_count; ++reduced)
 	{

@@ -99,7 +99,9 @@ void benchmark_tuning(
 	slice_insertion_layout_plan plan(
 		make_span(operands.get_output_descriptors()),
 		make_span(operands.get_input_descriptors()),
-		make_span(ranks)
+		make_span(ranks),
+		unit_weight::transform_index,
+		span<const std::size_t>()
 	);
 	const auto program = make_functor_program(
 		slice_insertion_functor<float, unit_weight>(

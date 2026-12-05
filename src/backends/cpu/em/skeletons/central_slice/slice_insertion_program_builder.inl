@@ -37,7 +37,9 @@ slice_insertion_program_builder<Op, SampleWeight>::make_plan(
 	return slice_insertion_layout_plan(
 		output_descriptors,
 		input_descriptors,
-		make_span(core_ranks)
+		make_span(core_ranks),
+		SampleWeight::transform_index,
+		span<const std::size_t>()
 	);
 }
 
