@@ -68,6 +68,7 @@ batched_core_layout_plan make_keyed_plan()
 		make_span(inputs),
 		shape_rule_descriptor_of<ops::keyed_axiswise_shape_rule>::get()
 			.get_input_cores(),
+		core_placement::named,
 		make_span(core_images),
 		no_index_tag()
 	);
