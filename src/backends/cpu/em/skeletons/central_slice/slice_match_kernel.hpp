@@ -6,8 +6,10 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
+#include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <array>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +20,14 @@ namespace rexlib
 namespace cpu
 {
 
+namespace detail
+{
+
+// Number of samples of a row weighed at a time.
+REXLIB_CONST_CONSTEXPR std::size_t slice_match_chunk_size = 64;
+
+} // namespace detail
+
 /**
  * @brief Matches a slice against an image under a run of shifts.
  *
@@ -27,9 +37,10 @@ namespace cpu
  * shift is the sum of w c Re(conj(S) X p), where p is the phase factor of
  * the shift at the sample.
  *
- * The sums of a row are taken in the type T, over a fixed number of
- * partial sums. The rows are added in double precision, in the order the
- * half spectrum stores them. No sample outside the disc is read.
+ * The cross term of a shift is summed along each column first, in the type
+ * T and in the order the half spectrum stores the rows. The columns are
+ * then added in double precision, as the power is. No sample outside the
+ * disc is read.
  *
  * @tparam T The real type of the operands.
  */
@@ -73,32 +84,48 @@ public:
 	);
 
 private:
+	using chunk_type = std::array<T, detail::slice_match_chunk_size>;
+
 	const complex_type* read_row(
 		const complex_type *image,
 		std::size_t row,
 		std::int32_t count
 	);
 
-	double weigh_row(
+	static double weigh_chunk(
 		const complex_type *slice,
 		const complex_type *image,
 		const T *transfer,
 		const T *weights,
-		std::int32_t count
+		std::int32_t count,
+		chunk_type &real,
+		chunk_type &imaginary
 	) noexcept;
 
-	std::complex<double> fold_row(
+	static void add_chunk(
+		const chunk_type &real,
+		const chunk_type &imaginary,
+		std::int32_t count,
+		T y_real,
+		T y_imaginary,
+		T *sums_real,
+		T *sums_imaginary
+	) noexcept;
+
+	static double fold_columns(
 		const T *x_real,
 		const T *x_imaginary,
+		const T *sums_real,
+		const T *sums_imaginary,
 		std::int32_t count
-	) const noexcept;
+	) noexcept;
 
 	std::size_t m_extent;
 	std::ptrdiff_t m_row_stride;
 	std::ptrdiff_t m_column_stride;
 	std::vector<complex_type> m_row;
-	std::vector<T> m_real;
-	std::vector<T> m_imaginary;
+	std::vector<T> m_sums_real;
+	std::vector<T> m_sums_imaginary;
 };
 
 } // namespace cpu

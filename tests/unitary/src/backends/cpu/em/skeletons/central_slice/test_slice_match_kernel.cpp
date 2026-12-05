@@ -313,6 +313,23 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"slice_match_kernel should match rows wider than the chunk it weighs "
+	"at a time",
+	"[slice_match_kernel]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 140, 141, 270);
+	REQUIRE( n / 2 > cpu::detail::slice_match_chunk_size );
+	const match_case operands(n, make_radial(n), 27);
+
+	const auto result = run_match<double>(operands, { 2, 0 });
+
+	CHECK_THAT( result[0], WithinAbs(operands.get_reference_power(), 1e-8) );
+	CHECK_THAT( result[1], WithinAbs(operands.get_reference_cross(2), 1e-8) );
+	CHECK_THAT( result[2], WithinAbs(operands.get_reference_cross(0), 1e-8) );
+}
+
+TEST_CASE(
 	"slice_match_kernel should match in single precision",
 	"[slice_match_kernel]"
 )
