@@ -121,14 +121,13 @@ def test_match_ctf_slices_rejects_mismatched_arguments(
 	}
 	arguments[name] = value
 	pixel_size = arguments.pop("pixel_size")
+	operands = [rexlib.from_dlpack(array) for array in arguments.values()]
+	window = rexlib.em.GriddingWindow.linear()
+	optics = __setup_optics()
 
 	with pytest.raises(ValueError):
 		rexlib.em.match_ctf_slices(
-			*(rexlib.from_dlpack(array) for array in arguments.values()),
-			rexlib.em.GriddingWindow.linear(),
-			__setup_optics(),
-			pixel_size,
-			__setup_context
+			*operands, window, optics, pixel_size, __setup_context
 		)
 
 def __setup_operands(n, dtype):
