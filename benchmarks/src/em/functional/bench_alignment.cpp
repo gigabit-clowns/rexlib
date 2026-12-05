@@ -331,6 +331,46 @@ private:
 	array m_radial;
 };
 
+/**
+ * @brief Benchmark the matching of particles of eight tilts each under 16
+ * shifts, the tilts of a particle summed.
+ */
+void benchmark_tilt_series(
+	std::size_t particle_count,
+	std::size_t orientation_count,
+	const char *name
+)
+{
+	const cpu_context context;
+	const std::size_t n = 64;
+	const std::size_t tilt_count = 8;
+	const std::size_t shift_count = 16;
+	const auto priors = make_priors(
+		context.get(),
+		{ particle_count, 1, orientation_count, shift_count },
+		0.0
+	);
+	const auto images = make_spectra(
+		context.get(), { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
+	);
+	const auto volume =
+		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+	const auto transforms = make_transforms(
+		context.get(), { particle_count, tilt_count, orientation_count, 1 }
+	);
+	const auto shifts =
+		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
+	const auto ctf =
+		make_ctf(context.get(), { particle_count, tilt_count, 1, 1 });
+	const auto radial = make_unit_radial(context.get(), n);
+
+	benchmark_matching(
+		context.get(),
+		name,
+		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
+	);
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -380,36 +420,17 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
-	const std::size_t n = 64;
-	const std::size_t particle_count = 4;
-	const std::size_t tilt_count = 8;
-	const std::size_t orientation_count = 64;
-	const std::size_t shift_count = 16;
-	const auto priors = make_priors(
-		context.get(),
-		{ particle_count, 1, orientation_count, shift_count },
-		0.0
-	);
-	const auto images = make_spectra(
-		context.get(), { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
-	);
-	const auto volume =
-		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
-	const auto transforms = make_transforms(
-		context.get(), { particle_count, tilt_count, orientation_count, 1 }
-	);
-	const auto shifts =
-		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
-	const auto ctf =
-		make_ctf(context.get(), { particle_count, tilt_count, 1, 1 });
-	const auto radial = make_unit_radial(context.get(), n);
-
-	benchmark_matching(
-		context.get(),
+	benchmark_tilt_series(
+		4,
+		64,
 		"match_ctf_slices, n = 64, N = 128, 4 particles of 8 tilts, "
-		"64 orientations, 16 shifts",
-		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
+		"64 orientations, 16 shifts"
+	);
+	benchmark_tilt_series(
+		1,
+		16,
+		"match_ctf_slices, n = 64, N = 128, 1 particle of 8 tilts, "
+		"16 orientations, 16 shifts"
 	);
 }
 
