@@ -1,0 +1,453 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include <catch2/benchmark/catch_benchmark.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <rexlib/em/functional/alignment.hpp>
+
+#include <rexlib/core/dispatch/dispatcher.hpp>
+#include <rexlib/core/dispatch/execution_context.hpp>
+#include <rexlib/core/dispatch/program_service.hpp>
+#include <rexlib/core/hardware/buffer.hpp>
+#include <rexlib/core/hardware/device_context.hpp>
+#include <rexlib/core/hardware/device_index.hpp>
+#include <rexlib/core/hardware/device_service.hpp>
+#include <rexlib/core/hardware/memory_resource_affinity.hpp>
+#include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/ndarray/array_descriptor.hpp>
+#include <rexlib/core/numerical/numerical_type_traits.hpp>
+#include <rexlib/core/service_catalog.hpp>
+#include <rexlib/em/ops/parameters/ctf_optics.hpp>
+#include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/functional/creation.hpp>
+
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstddef>
+#include <limits>
+#include <random>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace rexlib;
+
+namespace
+{
+
+using extent_list_type = std::vector<std::size_t>;
+
+const double matching_pixel_size = 1.5;
+
+/**
+ * @brief An execution context on the CPU.
+ */
+class cpu_context
+{
+public:
+	cpu_context()
+	{
+		const auto devices = m_catalog.get_service<device_service>();
+		const auto programs = m_catalog.get_service<program_service>();
+		const auto session =
+			devices->create_device_session(device_index("cpu", 0));
+		m_context = execution_context(
+			device_context(session),
+			make_eager_dispatcher(programs)
+		);
+	}
+
+	const execution_context& get() const noexcept
+	{
+		return m_context;
+	}
+
+private:
+	service_catalog m_catalog;
+	execution_context m_context;
+};
+
+std::size_t count_values(const extent_list_type &extents)
+{
+	std::size_t result = 1;
+	for (const auto extent : extents)
+	{
+		result *= extent;
+	}
+	return result;
+}
+
+template <typename T>
+array make_array(
+	const execution_context &context,
+	const extent_list_type &extents,
+	const std::vector<T> &values
+)
+{
+	auto result = empty(
+		array_descriptor(
+			strided_layout::make_contiguous_layout(make_span(extents)),
+			numerical_type_of<T>::value
+		),
+		memory_resource_affinity::device,
+		context
+	);
+	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		data[i] = values[i];
+	}
+	return result;
+}
+
+/**
+ * @brief Random complex values with parts in [-1, 1).
+ */
+array make_spectra(
+	const execution_context &context,
+	const extent_list_type &extents,
+	unsigned seed
+)
+{
+	std::mt19937 engine(seed);
+	std::uniform_real_distribution<float> unit(-1.0F, 1.0F);
+	std::vector<std::complex<float>> values(count_values(extents));
+	for (auto &value : values)
+	{
+		value = std::complex<float>(unit(engine), unit(engine));
+	}
+	return make_array(context, extents, values);
+}
+
+/**
+ * @brief Random real values in [lowest, highest).
+ */
+array make_values(
+	const execution_context &context,
+	const extent_list_type &extents,
+	float lowest,
+	float highest,
+	unsigned seed
+)
+{
+	std::mt19937 engine(seed);
+	std::uniform_real_distribution<float> uniform(lowest, highest);
+	std::vector<float> values(count_values(extents));
+	for (auto &value : values)
+	{
+		value = uniform(engine);
+	}
+	return make_array(context, extents, values);
+}
+
+/**
+ * @brief Transforms with uniformly drawn rotations and no translation.
+ *
+ * @param batch The batch extents of the transforms.
+ */
+array make_transforms(
+	const execution_context &context,
+	extent_list_type batch
+)
+{
+	std::mt19937 engine(67);
+	std::normal_distribution<double> normal;
+	const auto transform_count = count_values(batch);
+	std::vector<float> transforms;
+	for (std::size_t b = 0; b < transform_count; ++b)
+	{
+		double w = normal(engine);
+		double x = normal(engine);
+		double y = normal(engine);
+		double z = normal(engine);
+		const auto norm = std::sqrt(w * w + x * x + y * y + z * z);
+		w /= norm;
+		x /= norm;
+		y /= norm;
+		z /= norm;
+		const std::array<double, 12> rows = {{
+			1 - 2 * (y * y + z * z), 2 * (x * y - w * z),
+			2 * (x * z + w * y), 0,
+			2 * (x * y + w * z), 1 - 2 * (x * x + z * z),
+			2 * (y * z - w * x), 0,
+			2 * (x * z - w * y), 2 * (y * z + w * x),
+			1 - 2 * (x * x + y * y), 0
+		}};
+		for (const auto value : rows)
+		{
+			transforms.push_back(static_cast<float>(value));
+		}
+	}
+	batch.push_back(3);
+	batch.push_back(4);
+	return make_array(context, batch, transforms);
+}
+
+/**
+ * @brief CTF parameters with a defocus between 1 and 2.5 micrometres.
+ *
+ * @param batch The batch extents of the parameters.
+ */
+array make_ctf(const execution_context &context, extent_list_type batch)
+{
+	std::mt19937 engine(71);
+	std::uniform_real_distribution<float> defocus(10000.0F, 25000.0F);
+	std::uniform_real_distribution<float> angle(0.0F, 3.0F);
+	std::vector<float> values;
+	const auto element_count = count_values(batch);
+	for (std::size_t b = 0; b < element_count; ++b)
+	{
+		values.push_back(defocus(engine));
+		values.push_back(defocus(engine));
+		values.push_back(angle(engine));
+		values.push_back(0.0F);
+	}
+	batch.push_back(4);
+	return make_array(context, batch, values);
+}
+
+/**
+ * @brief Priors of 0, apart from a fraction of them at minus infinity.
+ */
+array make_priors(
+	const execution_context &context,
+	const extent_list_type &extents,
+	double masked_fraction
+)
+{
+	std::mt19937 engine(73);
+	std::bernoulli_distribution is_masked(masked_fraction);
+	std::vector<float> values(count_values(extents));
+	for (auto &value : values)
+	{
+		value = is_masked(engine)
+			? -std::numeric_limits<float>::infinity()
+			: 0.0F;
+	}
+	return make_array(context, extents, values);
+}
+
+array make_unit_radial(const execution_context &context, std::size_t n)
+{
+	const auto h = n / 2 + 1;
+	return make_array(context, { h }, std::vector<float>(h, 1.0F));
+}
+
+/**
+ * @brief Match with a linear window, into a given output or a new one.
+ */
+array match_once(
+	const execution_context &context,
+	const std::array<const array*, 7> &operands,
+	array *out
+)
+{
+	return em::match_ctf_slices(
+		*operands[0],
+		*operands[1],
+		*operands[2],
+		*operands[3],
+		*operands[4],
+		*operands[5],
+		*operands[6],
+		em::gridding_window::linear(),
+		em::ctf_optics(300, 2.7, 0.1),
+		matching_pixel_size,
+		context,
+		out
+	);
+}
+
+/**
+ * @brief Benchmark a matching into the same output.
+ */
+void benchmark_matching(
+	const execution_context &context,
+	const std::string &name,
+	const std::array<const array*, 7> &operands
+)
+{
+	auto scores = match_once(context, operands, nullptr);
+	BENCHMARK(std::string(name))
+	{
+		return match_once(context, operands, &scores);
+	};
+}
+
+/**
+ * @brief The operands of a global search: every image against every
+ * orientation of one volume padded twice, under every shift.
+ */
+class global_search
+{
+public:
+	global_search(
+		const execution_context &context,
+		std::size_t n,
+		std::size_t image_count,
+		std::size_t orientation_count,
+		std::size_t shift_count,
+		double masked_fraction
+	)
+		: m_priors(
+			make_priors(
+				context,
+				{ image_count, orientation_count, shift_count },
+				masked_fraction
+			)
+		)
+		, m_images(
+			make_spectra(context, { image_count, 1, 1, n, n / 2 + 1 }, 61)
+		)
+		, m_volume(make_spectra(context, { 2 * n, 2 * n, n + 1 }, 62))
+		, m_transforms(make_transforms(context, { orientation_count, 1 }))
+		, m_shifts(make_values(context, { shift_count, 2 }, -3.0F, 3.0F, 63))
+		, m_ctf(make_ctf(context, { image_count, 1, 1 }))
+		, m_radial(make_unit_radial(context, n))
+	{
+	}
+
+	std::array<const array*, 7> get_operands() const
+	{
+		return {{
+			&m_priors,
+			&m_images,
+			&m_volume,
+			&m_transforms,
+			&m_shifts,
+			&m_ctf,
+			&m_radial
+		}};
+	}
+
+private:
+	array m_priors;
+	array m_images;
+	array m_volume;
+	array m_transforms;
+	array m_shifts;
+	array m_ctf;
+	array m_radial;
+};
+
+} // anonymous namespace
+
+TEST_CASE(
+	"slice matching in a global search, with every hypothesis and with "
+	"one in twenty",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	for (const std::size_t n : { 64u, 128u })
+	{
+		for (const double masked_fraction : { 0.0, 0.95 })
+		{
+			const global_search search(
+				context.get(), n, 32, 256, 16, masked_fraction
+			);
+
+			std::ostringstream name;
+			name << "match_ctf_slices, n = " << n << ", N = " << 2 * n
+				<< ", 32 images, 256 orientations, 16 shifts, "
+				<< masked_fraction << " masked";
+			benchmark_matching(
+				context.get(), name.str(), search.get_operands()
+			);
+		}
+	}
+}
+
+TEST_CASE(
+	"slice matching of tilt series, the tilts of a particle summed",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	const std::size_t n = 64;
+	const std::size_t particle_count = 4;
+	const std::size_t tilt_count = 8;
+	const std::size_t orientation_count = 64;
+	const std::size_t shift_count = 16;
+	const auto priors = make_priors(
+		context.get(),
+		{ particle_count, 1, orientation_count, shift_count },
+		0.0
+	);
+	const auto images = make_spectra(
+		context.get(), { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
+	);
+	const auto volume =
+		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+	const auto transforms = make_transforms(
+		context.get(), { particle_count, tilt_count, orientation_count, 1 }
+	);
+	const auto shifts =
+		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
+	const auto ctf =
+		make_ctf(context.get(), { particle_count, tilt_count, 1, 1 });
+	const auto radial = make_unit_radial(context.get(), n);
+
+	benchmark_matching(
+		context.get(),
+		"match_ctf_slices, n = 64, N = 128, 4 particles of 8 tilts, "
+		"64 orientations, 16 shifts",
+		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
+	);
+}
+
+TEST_CASE(
+	"slice matching with one shift per hypothesis",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	const std::size_t n = 64;
+	const std::size_t image_count = 32;
+	const std::size_t orientation_count = 256;
+	const auto priors = make_priors(
+		context.get(), { image_count, orientation_count }, 0.0
+	);
+	const auto images = make_spectra(
+		context.get(), { image_count, 1, n, n / 2 + 1 }, 61
+	);
+	const auto volume =
+		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+	const auto transforms =
+		make_transforms(context.get(), { orientation_count });
+	const auto shifts = make_values(
+		context.get(), { image_count, orientation_count, 2 }, -3.0F, 3.0F, 63
+	);
+	const auto ctf = make_ctf(context.get(), { image_count, 1 });
+	const auto radial = make_unit_radial(context.get(), n);
+
+	benchmark_matching(
+		context.get(),
+		"match_ctf_slices, n = 64, N = 128, 32 images, 256 orientations, "
+		"a shift each",
+		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
+	);
+}
+
+TEST_CASE(
+	"slice matching of a fixed amount of work, one call per section",
+	"[.slice_matching_fixed_work]"
+)
+{
+	// One matching per section, which -c selects.
+	const cpu_context context;
+	for (const double masked_fraction : { 0.0, 0.95 })
+	{
+		DYNAMIC_SECTION(
+			"match_ctf_slices, n = 64, 8 images, 32 orientations, "
+			"16 shifts, " << masked_fraction << " masked"
+		)
+		{
+			const global_search search(
+				context.get(), 64, 8, 32, 16, masked_fraction
+			);
+			match_once(context.get(), search.get_operands(), nullptr);
+		}
+	}
+}
