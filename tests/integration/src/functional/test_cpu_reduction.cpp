@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <rexlib/functional/reduction.hpp>
 
@@ -16,10 +17,12 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -28,8 +31,10 @@
 
 using namespace rexlib;
 using namespace rexlib::ops;
+using rexlib::test::comparison_mode;
 using rexlib::test::element_value;
 using rexlib::test::reduction_verb_fixture;
+using Catch::Matchers::WithinULP;
 
 namespace
 {
@@ -49,6 +54,48 @@ T repeated(T value, std::size_t count) noexcept
 bool repeated(bool value, std::size_t count) noexcept
 {
 	return value && count != 0;
+}
+
+// The largest element plus the log1p of the exponentials of the others
+// relative to it, in extended precision.
+template <typename T>
+long double stable_logsumexp(const std::vector<T> &elements)
+{
+	const auto top = std::max_element(elements.begin(), elements.end());
+	long double others = 0.0L;
+	for (auto it = elements.begin(); it != elements.end(); ++it)
+	{
+		if (it != top)
+		{
+			others += std::exp(
+				static_cast<long double>(*it) -
+				static_cast<long double>(*top)
+			);
+		}
+	}
+	return static_cast<long double>(*top) + std::log1p(others);
+}
+
+// Elements that grow by a small step.
+std::vector<float> make_ramp(std::size_t length)
+{
+	std::vector<float> ramp(length);
+	for (std::size_t i = 0; i < length; ++i)
+	{
+		ramp[i] = static_cast<float>(i) * 1.0e-4F;
+	}
+	return ramp;
+}
+
+std::vector<element_value> as_element_values(const std::vector<float> &stored)
+{
+	std::vector<element_value> result;
+	result.reserve(stored.size());
+	for (const auto element : stored)
+	{
+		result.emplace_back(static_cast<double>(element));
+	}
+	return result;
 }
 
 } // anonymous namespace
@@ -807,4 +854,364 @@ TEST_CASE_METHOD(
 		{},
 		{ 3 }
 	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp of equal elements adds the logarithm of their count",
+	"[array_reduction][cpu]"
+)
+{
+	const auto reference = [](auto x, std::size_t count)
+	{
+		return static_cast<decltype(x)>(
+			static_cast<double>(x) + std::log(static_cast<double>(count))
+		);
+	};
+
+	check_reduction<logsumexp_operation>(
+		rexlib::logsumexp,
+		{ 2 },
+		false,
+		element_value(2),
+		reference,
+		comparison_mode::approximate
+	);
+	check_reduction<logsumexp_operation>(
+		rexlib::logsumexp,
+		{ 0, 2 },
+		true,
+		element_value(-3),
+		reference,
+		comparison_mode::approximate
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp agrees with the stable form along each axis",
+	"[array_reduction][cpu]"
+)
+{
+	const std::vector<std::size_t> extents = { 2, 3 };
+	const std::vector<element_value> values =
+		{ 1.0, -2.0, 3.5, 0.25, 3.5, -7.0 };
+	auto operand = make_sequence_operand<float32_t>(extents, values);
+	const const_array_ref operand_ref = operand;
+
+	const std::vector<std::ptrdiff_t> outer = { 0 };
+	const auto columns = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(outer), false, context),
+		3
+	);
+	CHECK_THAT(
+		columns[0],
+		WithinULP(
+			static_cast<float>(stable_logsumexp<float>({ 1.0F, 0.25F })),
+			1
+		)
+	);
+	CHECK_THAT(
+		columns[1],
+		WithinULP(
+			static_cast<float>(stable_logsumexp<float>({ -2.0F, 3.5F })),
+			1
+		)
+	);
+	CHECK_THAT(
+		columns[2],
+		WithinULP(
+			static_cast<float>(stable_logsumexp<float>({ 3.5F, -7.0F })),
+			1
+		)
+	);
+
+	const std::vector<std::ptrdiff_t> inner = { 1 };
+	const auto rows = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(inner), false, context),
+		2
+	);
+	CHECK_THAT(
+		rows[0],
+		WithinULP(
+			static_cast<float>(
+				stable_logsumexp<float>({ 1.0F, -2.0F, 3.5F })
+			),
+			1
+		)
+	);
+	CHECK_THAT(
+		rows[1],
+		WithinULP(
+			static_cast<float>(
+				stable_logsumexp<float>({ 0.25F, 3.5F, -7.0F })
+			),
+			1
+		)
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp reduces every axis, keeps the reduced ones and writes into "
+	"an output",
+	"[array_reduction][cpu]"
+)
+{
+	const std::vector<std::size_t> extents = { 2, 3 };
+	const std::vector<element_value> values =
+		{ 1.0, -2.0, 3.5, 0.25, 3.5, -7.0 };
+	auto operand = make_sequence_operand<float64_t>(extents, values);
+	const const_array_ref operand_ref = operand;
+	const auto expected = static_cast<double>(
+		stable_logsumexp<double>({ 1.0, -2.0, 3.5, 0.25, 3.5, -7.0 })
+	);
+
+	const auto whole = rexlib::logsumexp(operand_ref, context);
+	CHECK(
+		whole.get_descriptor() ==
+		make_descriptor({}, numerical_type::float64)
+	);
+	CHECK_THAT( read_host<float64_t>(whole, 1)[0], WithinULP(expected, 4) );
+
+	const std::vector<std::ptrdiff_t> axes = { -2, -1 };
+	const auto kept =
+		rexlib::logsumexp(operand_ref, make_span(axes), true, context);
+	CHECK(
+		kept.get_descriptor() ==
+		make_descriptor({ 1, 1 }, numerical_type::float64)
+	);
+	CHECK_THAT( read_host<float64_t>(kept, 1)[0], WithinULP(expected, 4) );
+
+	auto output = make_operand<float64_t>({}, element_value(0));
+	rexlib::logsumexp(operand_ref, context, &output);
+	CHECK_THAT( read_host<float64_t>(output, 1)[0], WithinULP(expected, 4) );
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp reduces a transposed view",
+	"[array_reduction][cpu]"
+)
+{
+	const std::vector<element_value> values =
+		{ 1.0, -2.0, 3.5, 0.25, 3.5, -7.0 };
+	auto operand = make_sequence_operand<float32_t>({ 2, 3 }, values);
+	const array transposed(
+		operand.share_storage(),
+		array_descriptor(
+			operand.get_descriptor().get_layout().transpose(),
+			operand.get_descriptor().get_data_type()
+		)
+	);
+	const const_array_ref operand_ref = transposed;
+
+	const std::vector<std::ptrdiff_t> axes = { 0 };
+	const auto rows = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context),
+		2
+	);
+
+	CHECK_THAT(
+		rows[0],
+		WithinULP(
+			static_cast<float>(
+				stable_logsumexp<float>({ 1.0F, -2.0F, 3.5F })
+			),
+			1
+		)
+	);
+	CHECK_THAT(
+		rows[1],
+		WithinULP(
+			static_cast<float>(
+				stable_logsumexp<float>({ 0.25F, 3.5F, -7.0F })
+			),
+			1
+		)
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp does not overflow where the exponentials do",
+	"[array_reduction][cpu]"
+)
+{
+	const auto largest = static_cast<double>(
+		std::numeric_limits<float>::max()
+	);
+	const std::vector<element_value> values = {
+		99998.0, 100000.0, 99999.0,
+		-100001.0, -100000.0, -100002.0,
+		largest, largest, -largest,
+		-largest, -largest, -largest
+	};
+	auto operand = make_sequence_operand<float32_t>({ 4, 3 }, values);
+	const const_array_ref operand_ref = operand;
+
+	const std::vector<std::ptrdiff_t> axes = { 1 };
+	const auto rows = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context),
+		4
+	);
+
+	CHECK_THAT(
+		rows[0],
+		WithinULP(
+			static_cast<float>(
+				stable_logsumexp<float>({ 99998.0F, 100000.0F, 99999.0F })
+			),
+			1
+		)
+	);
+	CHECK_THAT(
+		rows[1],
+		WithinULP(
+			static_cast<float>(
+				stable_logsumexp<float>(
+					{ -100001.0F, -100000.0F, -100002.0F }
+				)
+			),
+			1
+		)
+	);
+	CHECK( rows[2] == std::numeric_limits<float>::max() );
+	CHECK( rows[3] == -std::numeric_limits<float>::max() );
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp handles elements that are infinite or not a number",
+	"[array_reduction][cpu]"
+)
+{
+	const auto highest = std::numeric_limits<double>::infinity();
+	const std::vector<element_value> values = {
+		-highest, 1.0, 2.0,
+		-highest, -highest, -highest,
+		highest, 1.0, -highest,
+		highest, highest, 1.0,
+		not_a_number, 1.0, 2.0,
+		1.0, highest, not_a_number
+	};
+	auto operand = make_sequence_operand<float32_t>({ 6, 3 }, values);
+	const const_array_ref operand_ref = operand;
+
+	const std::vector<std::ptrdiff_t> axes = { 1 };
+	const auto rows = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context),
+		6
+	);
+
+	CHECK_THAT(
+		rows[0],
+		WithinULP(
+			static_cast<float>(stable_logsumexp<float>({ 1.0F, 2.0F })),
+			1
+		)
+	);
+	CHECK( rows[1] == -std::numeric_limits<float>::infinity() );
+	CHECK( rows[2] == std::numeric_limits<float>::infinity() );
+	CHECK( rows[3] == std::numeric_limits<float>::infinity() );
+	CHECK( std::isnan(rows[4]) );
+	CHECK( std::isnan(rows[5]) );
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp answers a reduction over no elements with -inf",
+	"[array_reduction][cpu]"
+)
+{
+	auto operand = make_sequence_operand<float32_t>({ 0, 3 }, {});
+	const const_array_ref operand_ref = operand;
+	const std::vector<std::ptrdiff_t> axes = { 0 };
+
+	const auto result =
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context);
+
+	for (const auto value : read_host<float32_t>(result, 3))
+	{
+		CHECK( value == -std::numeric_limits<float>::infinity() );
+	}
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp counts equal elements beyond the precision of their type",
+	"[array_reduction][cpu]"
+)
+{
+	// A sum of ones in float16 stops growing at 2^11.
+	auto operand = make_operand<float16_t>({ 5000 }, element_value(1.5));
+	const const_array_ref operand_ref = operand;
+
+	const auto result = rexlib::logsumexp(operand_ref, context);
+
+	const auto expected = float16_t(
+		static_cast<float>(1.5 + std::log(5000.0))
+	);
+	CHECK( read_host<float16_t>(result, 1)[0] == expected );
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"logsumexp stays accurate over many elements along either axis",
+	"[array_reduction][cpu]"
+)
+{
+	// The elements ascend in memory order, so a fold along the rows rescales
+	// its sum at every element.
+	const std::size_t row_count = 400;
+	const std::size_t column_count = 250;
+	const auto ramp = make_ramp(row_count * column_count);
+	auto operand = make_sequence_operand<float32_t>(
+		{ row_count, column_count },
+		as_element_values(ramp)
+	);
+	const const_array_ref operand_ref = operand;
+
+	const auto whole = rexlib::logsumexp(operand_ref, context);
+	CHECK_THAT(
+		read_host<float32_t>(whole, 1)[0],
+		WithinULP(static_cast<float>(stable_logsumexp(ramp)), 1)
+	);
+
+	const std::vector<std::ptrdiff_t> inner = { 1 };
+	const auto rows = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(inner), false, context),
+		row_count
+	);
+	for (std::size_t i = 0; i < row_count; ++i)
+	{
+		const std::vector<float> row(
+			ramp.begin() + i * column_count,
+			ramp.begin() + (i + 1) * column_count
+		);
+		INFO( "row " << i );
+		CHECK_THAT(
+			rows[i],
+			WithinULP(static_cast<float>(stable_logsumexp(row)), 1)
+		);
+	}
+
+	const std::vector<std::ptrdiff_t> outer = { 0 };
+	const auto columns = read_host<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(outer), false, context),
+		column_count
+	);
+	for (std::size_t j = 0; j < column_count; ++j)
+	{
+		std::vector<float> column(row_count);
+		for (std::size_t i = 0; i < row_count; ++i)
+		{
+			column[i] = ramp[i * column_count + j];
+		}
+		INFO( "column " << j );
+		CHECK_THAT(
+			columns[j],
+			WithinULP(static_cast<float>(stable_logsumexp(column)), 1)
+		);
+	}
 }
