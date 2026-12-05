@@ -4,4 +4,5 @@ target_sources(
 	rexlib-benchmarks
 	PRIVATE
 		bench_linalg.cpp
+		bench_reduction.cpp
 )
