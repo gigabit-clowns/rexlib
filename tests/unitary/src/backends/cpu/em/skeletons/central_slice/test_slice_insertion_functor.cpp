@@ -11,6 +11,7 @@
 #include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp>
 #include <backends/cpu/hardware/functor_program.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/loops/parallel_grain.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/meta/type_list.hpp>
@@ -410,6 +411,54 @@ TEST_CASE(
 	// A budget of one byte sums one transform at a time.
 	const auto sum_budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
 	const auto result = run_functor<spectrum_weight>(
+		data,
+		window,
+		parameters,
+		slice_insertion_tuning(
+			defaults.get_tile_byte_budget(),
+			defaults.get_tiles_per_thread(),
+			sum_budget
+		),
+		threads
+	);
+
+	CHECK( identical(result, expected) );
+}
+
+TEST_CASE(
+	"slice_insertion_functor should give the same bits when it spreads the "
+	"rows of a summed slice over the threads",
+	"[slice_insertion_functor]"
+)
+{
+	const std::size_t n = 16;
+	const std::size_t h = n / 2 + 1;
+	const std::size_t image_count = 4;
+	// A row of the sum of a transform costs more than a quarter of a grain.
+	const std::size_t shift_count =
+		get_parallel_grain_size() / (4 * image_count * h) + 1;
+	const auto transform_count = GENERATE(std::size_t(1), std::size_t(5));
+	const auto data = make_hypothesis_table<float>(
+		insertion_variant::ctf,
+		n,
+		2 * n,
+		image_count,
+		transform_count,
+		shift_count,
+		47
+	);
+	const auto window = em::gridding_window::linear();
+	const auto parameters = parameters_of<ctf_weight>(n);
+	const slice_insertion_tuning defaults;
+	thread_pool threads(3);
+
+	const auto expected = run_functor<ctf_weight>(
+		data, window, parameters, defaults, *get_serial_pool()
+	);
+
+	// A budget of one byte sums one transform at a time.
+	const auto sum_budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
+	const auto result = run_functor<ctf_weight>(
 		data,
 		window,
 		parameters,

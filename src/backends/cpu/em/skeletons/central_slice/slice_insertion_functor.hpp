@@ -10,6 +10,7 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/volume_tile.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_tiling.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/span.hpp>
@@ -40,9 +41,12 @@ namespace cpu
  * shifts and weights, into one slice, and then inserts the summed slices
  * the same way. The transforms are taken in runs, in their order: as many
  * as the sum byte budget of the tuning holds, and one per accumulator at
- * least. A summed slice is added by one thread, in the order of its images
- * and then of their shifts, so neither the threads nor the budget change
- * the result.
+ * least. The threads claim the slices of a run to sum. When the slices of
+ * a run would occupy a quarter of the threads at most and a slice has work
+ * for more, the slices are summed in turn and the rows of each are spread
+ * over the threads instead. Either way a row of a summed slice is added by
+ * one thread, in the order of its images and then of their shifts, so
+ * neither the threads nor the budget change the result.
  *
  * A slice whose weight is 0 is not read on either path.
  *
@@ -176,12 +180,18 @@ private:
 		thread_pool &pool
 	) const;
 
+	std::size_t count_row_parts(
+		std::size_t entry_count,
+		std::size_t thread_count
+	) const noexcept;
+
 	template <typename... Ins>
 	void sum_slice(
 		const std::tuple<const Ins*...> &inputs,
 		std::size_t kept,
 		std::size_t slice,
-		slice_image_summer<T, SampleWeight> &summer,
+		const loop_schedule &schedule,
+		span<slice_image_summer<T, SampleWeight>> summers,
 		summed_slice_run<T> &sums,
 		std::size_t index
 	) const;

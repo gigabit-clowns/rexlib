@@ -29,6 +29,10 @@ namespace cpu
  * then of the shifts. A shift whose weight is 0 adds nothing, and an image
  * without another shift is not read.
  *
+ * A sum is started once and then receives its rows. A row takes nothing
+ * from the other rows, so the summers of several threads may add different
+ * rows to one sum.
+ *
  * The summer holds the scratch of its thread: the shifts it summed last
  * and their phase factors.
  *
@@ -57,22 +61,50 @@ public:
 	);
 
 	/**
-	 * @brief Sum the images of a slice.
+	 * @brief Start the sum of the images of a slice.
 	 *
 	 * @tparam Ins Element types of the inputs.
 	 * @param slice_offsets The offset of each input at the kept element
 	 * and the transform of the slice.
 	 * @param inputs The inputs.
-	 * @param sum Receives the sum. What it held is discarded.
+	 * @param sum Receives the shells of the images that have a shift to
+	 * add, and no sample. What it held is discarded.
 	 */
 	template <typename... Ins>
-	void sum(
+	void start(
 		span<const std::ptrdiff_t> slice_offsets,
 		const std::tuple<const Ins*...> &inputs,
 		summed_slice<T> &sum
 	);
 
+	/**
+	 * @brief Add rows of the images of a slice to their sum.
+	 *
+	 * @tparam Ins Element types of the inputs.
+	 * @param slice_offsets The offset of each input at the kept element
+	 * and the transform of the slice.
+	 * @param inputs The inputs.
+	 * @param first_row The first row to add.
+	 * @param last_row The row after the last row to add.
+	 * @param sum The sum, started for the slice.
+	 */
+	template <typename... Ins>
+	void add_rows(
+		span<const std::ptrdiff_t> slice_offsets,
+		const std::tuple<const Ins*...> &inputs,
+		std::size_t first_row,
+		std::size_t last_row,
+		summed_slice<T> &sum
+	);
+
 private:
+	template <typename... Ins>
+	bool select_image(
+		span<const std::ptrdiff_t> slice_offsets,
+		const std::tuple<const Ins*...> &inputs,
+		std::size_t image
+	);
+
 	const slice_insertion_layout_plan *m_plan;
 	parameters_type m_parameters;
 	slice_sum_kernel<T, SampleWeight> m_kernel;

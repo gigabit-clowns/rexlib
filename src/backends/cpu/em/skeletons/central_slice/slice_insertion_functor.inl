@@ -14,6 +14,7 @@
 #include <backends/cpu/em/skeletons/central_slice/shell_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/tile_claim_order.hpp>
 #include <backends/cpu/loops/claimed_loop.hpp>
+#include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_tiling.hpp>
 
 #include <rexlib/backends/cpu/hardware/parallel_for.hpp>
@@ -230,25 +231,47 @@ void slice_insertion_functor<T, SampleWeight>::run_summed(
 	{
 		const auto begin = run * run_size;
 		const auto count = std::min(run_size, slice_count - begin);
-		run_claimed_loop(
-			schedule,
-			kept_count * count,
-			make_span(summers),
-			[&](summer_type &summer, std::size_t index)
+		const auto entry_count = kept_count * count;
+		const auto part_count =
+			count_row_parts(entry_count, schedule.get_concurrency());
+		if (part_count > 1)
+		{
+			for (std::size_t index = 0; index < entry_count; ++index)
 			{
 				sum_slice(
 					inputs,
 					index / count,
 					begin + index % count,
-					summer,
+					schedule,
+					make_span(summers.data(), part_count),
 					sums,
 					index
 				);
 			}
-		);
+		}
+		else
+		{
+			run_claimed_loop(
+				schedule,
+				entry_count,
+				make_span(summers),
+				[&](summer_type &summer, std::size_t index)
+				{
+					sum_slice(
+						inputs,
+						index / count,
+						begin + index % count,
+						schedule.serial(),
+						make_span(&summer, 1),
+						sums,
+						index
+					);
+				}
+			);
+		}
 
 		const tile_claim_order order(
-			sums.get_entries(kept_count * count),
+			sums.get_entries(entry_count),
 			kept_count,
 			tiling,
 			m_plan.get_volume_extent()
@@ -375,17 +398,41 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 }
 
 template <typename T, typename SampleWeight>
+inline
+std::size_t slice_insertion_functor<T, SampleWeight>::count_row_parts(
+	std::size_t entry_count,
+	std::size_t thread_count
+) const noexcept
+{
+	const auto row_count = m_plan.get_slice_extent();
+	const auto row_cost =
+		m_plan.get_image_count() * m_plan.get_shift_count() *
+		(row_count / 2 + 1);
+	const auto part_count = std::max<std::size_t>(
+		1,
+		std::min(thread_count, row_count / grain_for_cost(row_cost))
+	);
+
+	// The rows are spread when the slices would occupy a quarter of the
+	// threads at most.
+	return 4 * entry_count <= part_count ? part_count : 1;
+}
+
+template <typename T, typename SampleWeight>
 template <typename... Ins>
 inline
 void slice_insertion_functor<T, SampleWeight>::sum_slice(
 	const std::tuple<const Ins*...> &inputs,
 	std::size_t kept,
 	std::size_t slice,
-	slice_image_summer<T, SampleWeight> &summer,
+	const loop_schedule &schedule,
+	span<slice_image_summer<T, SampleWeight>> summers,
 	summed_slice_run<T> &sums,
 	std::size_t index
 ) const
 {
+	using summer_type = slice_image_summer<T, SampleWeight>;
+
 	const auto input_count = sizeof...(Ins);
 	joint_cursor kept_cursor;
 	joint_cursor slice_cursor;
@@ -400,7 +447,25 @@ void slice_insertion_functor<T, SampleWeight>::sum_slice(
 	}
 
 	auto &sum = sums.get_sum(index);
-	summer.sum(make_span(offsets), inputs, sum);
+	summers[0].start(make_span(offsets), inputs, sum);
+
+	const auto row_count = m_plan.get_slice_extent();
+	const auto part_count = summers.size();
+	run_claimed_loop(
+		schedule,
+		part_count,
+		summers,
+		[&](summer_type &summer, std::size_t part)
+		{
+			summer.add_rows(
+				make_span(offsets),
+				inputs,
+				part * row_count / part_count,
+				(part + 1) * row_count / part_count,
+				sum
+			);
+		}
+	);
 
 	const auto *transform =
 		std::get<SampleWeight::transform_index>(inputs) +
