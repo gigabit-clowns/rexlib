@@ -22,10 +22,11 @@ namespace cpu
  *
  * A call finds the last shell any radial weight reaches and makes the
  * transfer images. Then its threads claim the kept slices, each thread
- * with a task of its own. With fewer kept slices than twice the threads,
- * one task runs them in turn and spreads its inside over the threads
- * instead. A score is summed in an order the plan fixes, so the result
- * does not depend on the number of threads.
+ * with a task of its own. When the images of a kept slice would occupy
+ * more threads than the kept slices do, one task runs the kept slices in
+ * turn and spreads its inside over the threads instead. So does a call
+ * with one kept slice. A score is summed in an order the plan fixes, so
+ * the result does not depend on the number of threads.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
@@ -72,6 +73,11 @@ public:
 	) const;
 
 private:
+	bool spreads_inside(
+		std::size_t kept_count,
+		std::size_t thread_count
+	) const noexcept;
+
 	std::ptrdiff_t find_widest_shell(const T *radial) const;
 
 	slice_matching_layout_plan m_plan;

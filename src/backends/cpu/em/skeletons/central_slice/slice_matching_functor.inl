@@ -83,7 +83,7 @@ void slice_matching_functor<T, Transfer>::operator()(
 	const auto kept_count =
 		m_plan.get_kept_slice_layout().compute_element_count();
 	const auto thread_count = schedule.get_concurrency();
-	if (kept_count < 2 * thread_count)
+	if (spreads_inside(kept_count, thread_count))
 	{
 		task_type task(m_plan, m_extractor, disc, table, schedule);
 		for (std::size_t kept_slice = 0; kept_slice < kept_count; ++kept_slice)
@@ -108,6 +108,24 @@ void slice_matching_functor<T, Transfer>::operator()(
 			task.run(kept_slice, output, inputs);
 		}
 	);
+}
+
+template <typename T, typename Transfer>
+inline
+bool slice_matching_functor<T, Transfer>::spreads_inside(
+	std::size_t kept_count,
+	std::size_t thread_count
+) const noexcept
+{
+	if (kept_count == 1)
+	{
+		return true;
+	}
+
+	const auto spread_count = m_plan.reduces_images()
+		? 1
+		: m_plan.get_image_layout().compute_element_count();
+	return kept_count < thread_count && spread_count > kept_count;
 }
 
 template <typename T, typename Transfer>
