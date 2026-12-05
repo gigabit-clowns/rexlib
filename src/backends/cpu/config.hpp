@@ -144,6 +144,13 @@
 	#define REXLIB_SLICE_INSERTION_TILES_PER_THREAD 8UL
 #endif
 
+// The bytes the summed slices of a slice insertion may take at a time. The
+// slices that share a transform are summed before they are inserted; the
+// sums of as many transforms as fit are made, and then inserted, in turn.
+#ifndef REXLIB_SLICE_INSERTION_SUM_BYTE_BUDGET
+	#define REXLIB_SLICE_INSERTION_SUM_BYTE_BUDGET 67108864UL
+#endif
+
 // The bytes the transfer images of a slice matching may take when they are
 // computed once for the whole call. Beyond it every thread computes the
 // image it is matching against.

@@ -221,9 +221,12 @@ public:
 	const std::vector<T>& get_transforms() const { return m_transforms; }
 	const std::vector<T>& get_radial() const { return m_radial; }
 	const std::vector<T>& get_extra() const { return m_extra; }
+	complex_vector<T>& get_numerator() { return m_numerator; }
+	std::vector<T>& get_denominator() { return m_denominator; }
 	complex_vector<T>& get_slices() { return m_slices; }
 	std::vector<T>& get_transforms() { return m_transforms; }
 	std::vector<T>& get_radial() { return m_radial; }
+	std::vector<T>& get_extra() { return m_extra; }
 
 private:
 	insertion_variant m_variant;
@@ -602,6 +605,37 @@ bool identical(const insertion_result<T> &a, const insertion_result<T> &b)
 	return
 		a.get_numerator() == b.get_numerator() &&
 		a.get_denominator() == b.get_denominator();
+}
+
+/**
+ * @brief Two images, each with its radial weights and its extra operand,
+ * at each of three transforms, into one volume of extent big.
+ *
+ * The frame of the batch is (2, 3): the images vary along its first axis
+ * and the transforms along its second.
+ */
+template <typename T>
+insertion_case<T> make_table(
+	insertion_variant variant,
+	std::size_t n,
+	std::size_t big,
+	unsigned seed
+)
+{
+	const auto h = n / 2 + 1;
+	return insertion_case<T>(
+		variant,
+		case_extents(
+			{ big, big, big / 2 + 1 },
+			{ 2, 1, n, h },
+			{ 3, 3, 4 },
+			{ 2, 1, h },
+			variant == insertion_variant::ctf
+				? std::vector<std::size_t>{ 2, 1, 4 }
+				: std::vector<std::size_t>{ 2, 1, n, h }
+		),
+		seed
+	);
 }
 
 /**
