@@ -41,7 +41,7 @@ std::vector<T> scan(const std::vector<T> &values)
 template <typename T>
 std::vector<T> scan_by_steps(const std::vector<T> &values)
 {
-	const sum_scan kernel;
+	const sum_scan kernel{};
 	std::vector<T> result(values.size());
 	kernel.seed(&result[0], &values[0]);
 	for (std::size_t i = 1; i < values.size(); ++i)
