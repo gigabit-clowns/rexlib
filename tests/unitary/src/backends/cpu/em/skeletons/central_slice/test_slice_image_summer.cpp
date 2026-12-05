@@ -128,6 +128,20 @@ bool identical_sums(
 		a.get_last_shell() == b.get_last_shell();
 }
 
+/**
+ * @brief Start the sum of a slice and add every row to it.
+ */
+void sum_slice(
+	slice_image_summer<double, spectrum_weight> &summer,
+	const std::vector<std::ptrdiff_t> &offsets,
+	const input_tuple &inputs,
+	summed_slice<double> &sum
+)
+{
+	summer.start(make_span(offsets), inputs, sum);
+	summer.add_rows(make_span(offsets), inputs, 0, sum.get_extent(), sum);
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -170,14 +184,16 @@ TEST_CASE(
 			phases,
 			make_span(shifts),
 			weights,
+			0,
+			n,
 			expected
 		);
+		expected.add_shells(data.get_radial().data() + image * h, 1);
 	}
 
 	slice_image_summer<double, spectrum_weight> summer(plan, parameters);
 	summed_slice<double> sum(n);
-	const auto offsets = offsets_at(1);
-	summer.sum(make_span(offsets), inputs, sum);
+	sum_slice(summer, offsets_at(1), inputs, sum);
 
 	CHECK( identical_sums(sum, expected) );
 	CHECK( sum.get_last_shell() == static_cast<std::ptrdiff_t>(h) - 1 );
@@ -232,13 +248,15 @@ TEST_CASE(
 		phases,
 		make_span(shifts),
 		make_span(weights),
+		0,
+		n,
 		expected
 	);
+	expected.add_shells(data.get_radial().data() + h, 1);
 
 	slice_image_summer<double, spectrum_weight> summer(plan, parameters);
 	summed_slice<double> sum(n);
-	const auto offsets = offsets_at(0);
-	summer.sum(make_span(offsets), inputs, sum);
+	sum_slice(summer, offsets_at(0), inputs, sum);
 
 	CHECK( identical_sums(sum, expected) );
 }
@@ -259,11 +277,106 @@ TEST_CASE(
 	);
 	const auto offsets = offsets_at(0);
 	summed_slice<double> expected(n);
-	summer.sum(make_span(offsets), inputs, expected);
+	sum_slice(summer, offsets, inputs, expected);
 
 	summed_slice<double> sum(n);
-	summer.sum(make_span(offsets), inputs, sum);
-	summer.sum(make_span(offsets), inputs, sum);
+	sum_slice(summer, offsets, inputs, sum);
+	sum_slice(summer, offsets, inputs, sum);
+
+	CHECK( identical_sums(sum, expected) );
+}
+
+TEST_CASE(
+	"slice_image_summer should start a sum with the shells of the images "
+	"that have a shift to add, and no sample",
+	"[slice_image_summer]"
+)
+{
+	const std::size_t n = 6;
+	const std::size_t h = n / 2 + 1;
+	auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 12, 23
+	);
+	// At the first transform the second image has no shift to add. The
+	// first image has no sample in the shells 1 and 3.
+	data.get_weights()[6] = 0.0;
+	data.get_weights()[7] = 0.0;
+	data.get_radial()[1] = 0.0;
+	data.get_radial()[3] = 0.0;
+	const auto plan = plan_of(data);
+	const auto inputs = inputs_of(data);
+	slice_image_summer<double, spectrum_weight> summer(
+		plan, spectrum_weight::parameters_type()
+	);
+	const auto offsets = offsets_at(0);
+	summed_slice<double> sum(n);
+	sum_slice(summer, offsets, inputs, sum);
+
+	summer.start(make_span(offsets), inputs, sum);
+
+	summed_slice<double> expected(n);
+	expected.add_shells(data.get_radial().data(), 1);
+	CHECK( identical_sums(sum, expected) );
+	CHECK(
+		std::vector<double>(sum.get_shells(), sum.get_shells() + h) ==
+		std::vector<double>{ 1, 0, 1, 0 }
+	);
+	CHECK( sum.get_last_shell() == 2 );
+}
+
+TEST_CASE(
+	"slice_image_summer should add the rows of a sum from several summers "
+	"with the bits of one",
+	"[slice_image_summer]"
+)
+{
+	const auto n = GENERATE(std::size_t(6), std::size_t(7));
+	const auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 2 * n, 29
+	);
+	const auto plan = plan_of(data);
+	const auto inputs = inputs_of(data);
+	const spectrum_weight::parameters_type parameters;
+	const auto offsets = offsets_at(2);
+	slice_image_summer<double, spectrum_weight> first(plan, parameters);
+	summed_slice<double> expected(n);
+	sum_slice(first, offsets, inputs, expected);
+
+	slice_image_summer<double, spectrum_weight> second(plan, parameters);
+	slice_image_summer<double, spectrum_weight> third(plan, parameters);
+	summed_slice<double> sum(n);
+	first.start(make_span(offsets), inputs, sum);
+	third.add_rows(make_span(offsets), inputs, 5, n, sum);
+	first.add_rows(make_span(offsets), inputs, 0, 2, sum);
+	second.add_rows(make_span(offsets), inputs, 2, 5, sum);
+
+	CHECK( identical_sums(sum, expected) );
+}
+
+TEST_CASE(
+	"slice_image_summer should add nothing to the rows it is not given",
+	"[slice_image_summer]"
+)
+{
+	const std::size_t n = 6;
+	const std::size_t h = n / 2 + 1;
+	const auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 12, 31
+	);
+	const auto plan = plan_of(data);
+	const auto inputs = inputs_of(data);
+	slice_image_summer<double, spectrum_weight> summer(
+		plan, spectrum_weight::parameters_type()
+	);
+	const auto offsets = offsets_at(1);
+	summed_slice<double> expected(n);
+	sum_slice(summer, offsets, inputs, expected);
+	std::fill_n(expected.get_numerator(), 2 * h, std::complex<double>());
+	std::fill_n(expected.get_denominator(), 2 * h, 0.0);
+
+	summed_slice<double> sum(n);
+	summer.start(make_span(offsets), inputs, sum);
+	summer.add_rows(make_span(offsets), inputs, 2, n, sum);
 
 	CHECK( identical_sums(sum, expected) );
 }
@@ -290,7 +403,7 @@ TEST_CASE(
 	const auto offsets = offsets_at(2);
 
 	summed_slice<double> sum(n);
-	summer.sum(make_span(offsets), inputs, sum);
+	sum_slice(summer, offsets, inputs, sum);
 
 	CHECK( identical_sums(sum, summed_slice<double>(n)) );
 }

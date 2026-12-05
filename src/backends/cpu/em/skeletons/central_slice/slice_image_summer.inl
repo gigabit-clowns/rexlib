@@ -37,43 +37,56 @@ slice_image_summer<T, SampleWeight>::slice_image_summer(
 template <typename T, typename SampleWeight>
 template <typename... Ins>
 inline
-void slice_image_summer<T, SampleWeight>::sum(
+void slice_image_summer<T, SampleWeight>::start(
 	span<const std::ptrdiff_t> slice_offsets,
 	const std::tuple<const Ins*...> &inputs,
 	summed_slice<T> &sum
 )
 {
-	const auto input_count = sizeof...(Ins);
-	const auto &image_layout = m_plan->get_image_layout();
+	const auto image_count = m_plan->get_image_count();
+	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
+	const auto radial_stride =
+		m_plan->get_input_core(SampleWeight::radial_index).get_stride(0);
+
+	sum.clear();
+	for (std::size_t image = 0; image < image_count; ++image)
+	{
+		if (select_image(slice_offsets, inputs, image))
+		{
+			sum.add_shells(
+				radials + m_offsets[SampleWeight::radial_index],
+				radial_stride
+			);
+		}
+	}
+}
+
+template <typename T, typename SampleWeight>
+template <typename... Ins>
+inline
+void slice_image_summer<T, SampleWeight>::add_rows(
+	span<const std::ptrdiff_t> slice_offsets,
+	const std::tuple<const Ins*...> &inputs,
+	std::size_t first_row,
+	std::size_t last_row,
+	summed_slice<T> &sum
+)
+{
 	const auto image_count = m_plan->get_image_count();
 	const auto *images = std::get<2>(inputs);
-	const auto *shifts = std::get<SampleWeight::shift_index>(inputs);
 	const auto *weights = std::get<SampleWeight::weight_index>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
 
-	sum.clear();
-	m_offsets.resize(input_count);
 	for (std::size_t image = 0; image < image_count; ++image)
 	{
-		image_layout.seek(m_cursor, image);
-		const auto image_offsets = m_cursor.get_offsets();
-		for (std::size_t input = 0; input < input_count; ++input)
-		{
-			m_offsets[input] = slice_offsets[input] + image_offsets[input];
-		}
-
-		const auto *image_weights =
-			weights + m_offsets[SampleWeight::weight_index];
-		m_shifts.select(
-			shifts + m_offsets[SampleWeight::shift_index],
-			image_weights
-		);
-		const auto live_shifts = m_shifts.get_indices();
-		if (live_shifts.empty())
+		if (!select_image(slice_offsets, inputs, image))
 		{
 			continue;
 		}
 
+		const auto live_shifts = m_shifts.get_indices();
+		const auto *image_weights =
+			weights + m_offsets[SampleWeight::weight_index];
 		m_weights.clear();
 		for (const auto shift : live_shifts)
 		{
@@ -97,9 +110,38 @@ void slice_image_summer<T, SampleWeight>::sum(
 			m_shifts.get_phases(),
 			live_shifts,
 			make_span(m_weights),
+			first_row,
+			last_row,
 			sum
 		);
 	}
+}
+
+template <typename T, typename SampleWeight>
+template <typename... Ins>
+inline
+bool slice_image_summer<T, SampleWeight>::select_image(
+	span<const std::ptrdiff_t> slice_offsets,
+	const std::tuple<const Ins*...> &inputs,
+	std::size_t image
+)
+{
+	const auto input_count = sizeof...(Ins);
+	m_plan->get_image_layout().seek(m_cursor, image);
+	const auto image_offsets = m_cursor.get_offsets();
+	m_offsets.resize(input_count);
+	for (std::size_t input = 0; input < input_count; ++input)
+	{
+		m_offsets[input] = slice_offsets[input] + image_offsets[input];
+	}
+
+	m_shifts.select(
+		std::get<SampleWeight::shift_index>(inputs) +
+			m_offsets[SampleWeight::shift_index],
+		std::get<SampleWeight::weight_index>(inputs) +
+			m_offsets[SampleWeight::weight_index]
+	);
+	return !m_shifts.get_indices().empty();
 }
 
 } // namespace cpu

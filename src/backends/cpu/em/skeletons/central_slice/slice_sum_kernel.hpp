@@ -37,6 +37,10 @@ namespace cpu
  * sample whose radial weight is 0 adds nothing, whatever it holds. Nothing
  * past that last shell is read.
  *
+ * A row of a summed slice takes nothing from the other rows. Kernels on
+ * several threads may add different rows of the images to one summed
+ * slice.
+ *
  * @tparam T The real type of the operands.
  * @tparam SampleWeight The sample weight policy. See
  * slice_insertion_functor.
@@ -67,7 +71,7 @@ public:
 	);
 
 	/**
-	 * @brief Add an image, under some shifts, to a summed slice.
+	 * @brief Add rows of an image, under some shifts, to a summed slice.
 	 *
 	 * @param image The image, at its first sample.
 	 * @param state The state of the image under the sample weights.
@@ -76,7 +80,10 @@ public:
 	 * @param shifts The shifts to add the image under, as positions in
 	 * the run.
 	 * @param weights The weight of each of those shifts.
-	 * @param sum The summed slice.
+	 * @param first_row The first row to add.
+	 * @param last_row The row after the last row to add.
+	 * @param sum The summed slice. Its samples change and the marks of
+	 * its shells do not.
 	 */
 	void add(
 		const complex_type *image,
@@ -85,6 +92,8 @@ public:
 		const shift_phases<T> &phases,
 		span<const std::size_t> shifts,
 		span<const T> weights,
+		std::size_t first_row,
+		std::size_t last_row,
 		summed_slice<T> &sum
 	);
 
