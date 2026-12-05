@@ -5,11 +5,10 @@
 #include <backends/cpu/em/skeletons/central_slice/alternating_sign.hpp>
 #include "row_insertion_kernel.hpp"
 #include <backends/cpu/em/skeletons/central_slice/tabulated_phase.hpp>
-#include "virtual_row.hpp"
+#include "tile_insertion_kernel.hpp"
 
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 #include <backends/cpu/em/parameters/gridding_window/visit_gridding_window.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/skeletons/central_slice/row_interval.hpp>
 #include <backends/cpu/em/skeletons/central_slice/shell_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/tile_claim_order.hpp>
 #include <backends/cpu/loops/claimed_loop.hpp>
@@ -19,8 +18,6 @@
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
-#include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace rexlib
@@ -350,155 +347,35 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 		);
 	}
 
-	row_insertion_kernel<T, Window, VolumePhase, SampleWeight> kernel(
-		window,
-		phase,
-		m_plan.get_volume_extent(),
-		m_plan.get_output_core(0),
-		m_plan.get_output_core(1)
+	tile_insertion_kernel<T, Window, VolumePhase, SampleWeight> kernel(
+		row_insertion_kernel<T, Window, VolumePhase, SampleWeight>(
+			window,
+			phase,
+			m_plan.get_volume_extent(),
+			m_plan.get_output_core(0),
+			m_plan.get_output_core(1)
+		),
+		m_plan.get_slice_extent(),
+		m_plan.get_input_core(2),
+		m_plan.get_input_core(SampleWeight::radial_index)
 	);
-	kernel.bind(numerator_tile, denominator_tile);
+	kernel.set_tile(numerator_tile, denominator_tile, tile);
 
-	volume_tile::interval_list_type z_intervals;
-	volume_tile::interval_list_type y_intervals;
-	volume_tile::interval_list_type x_intervals;
-	const auto z_count = tile.list_z_frequencies(z_intervals);
-	const auto y_count = tile.list_y_frequencies(y_intervals);
-	const auto x_count = tile.list_x_frequencies(x_intervals);
-
-	const auto n = m_plan.get_slice_extent();
-	const auto h = n / 2 + 1;
-	const auto signed_n = static_cast<std::ptrdiff_t>(n);
-	const auto last_column =
-		static_cast<std::ptrdiff_t>(h) - (n % 2 == 0 ? 2 : 1);
-	const auto &slice_core = m_plan.get_input_core(2);
-	const auto &radial_core = m_plan.get_input_core(SampleWeight::radial_index);
 	const auto *slices = std::get<2>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
 	const auto reduced_count = m_plan.get_slice_count() *
 		m_plan.get_image_count() * m_plan.get_shift_count();
-
 	for (std::size_t reduced = 0; reduced < reduced_count; ++reduced)
 	{
 		const auto index = kept * reduced_count + reduced;
 		const auto &entry = entries[index];
-		const auto last_shell = entry.get_last_shell();
-		if (last_shell < 0)
-		{
-			continue;
-		}
-
-		const auto &frame = entry.get_frame();
-		const auto *slice = slices + entry.get_slice_offset();
-		const auto *radial = radials + entry.get_radial_offset();
-		const auto *x_phases = &phases[entry.get_phase_offset()];
-		const auto *y_phases = x_phases + h;
-		const auto radius = static_cast<double>(last_shell) + 0.5;
-		const auto widest =
-			std::min(last_column, static_cast<std::ptrdiff_t>(radius));
-
-		// The rows of an even extent stop short of its Nyquist frequency.
-		const auto highest_row = n % 2 == 0 ? signed_n / 2 - 1 : signed_n / 2;
-		const auto first_row = std::max(-highest_row, -widest);
-		const auto last_row = std::min(highest_row, widest);
-
-		for (int sign = 1; sign >= -1; sign -= 2)
-		{
-			const bool negated = sign < 0;
-			const std::ptrdiff_t first = negated ? 1 : 0;
-			const auto signed_scale = static_cast<double>(sign);
-			const auto &x_frame = frame.get_x_step();
-			const auto &y_frame = frame.get_y_step();
-			const volume_frequency step = {{
-				signed_scale * x_frame[0],
-				signed_scale * x_frame[1],
-				signed_scale * x_frame[2]
-			}};
-			const volume_frequency y_step = {{
-				signed_scale * y_frame[0],
-				signed_scale * y_frame[1],
-				signed_scale * y_frame[2]
-			}};
-
-			const auto box_count = z_count * y_count * x_count;
-			for (std::size_t box = 0; box < box_count; ++box)
-			{
-				kernel.set_box(
-					z_intervals[box / (y_count * x_count)],
-					y_intervals[box / x_count % y_count],
-					x_intervals[box % x_count]
-				);
-				if (!kernel.get_reach().overlaps(entry.get_span()))
-				{
-					continue;
-				}
-				const auto rows = bound_rows(
-					step,
-					y_step,
-					kernel.get_reach(),
-					first,
-					widest,
-					first_row,
-					last_row
-				);
-
-				for (auto k_y = rows.get_begin();
-					k_y < rows.get_end();
-					++k_y)
-				{
-					const auto k_y_value = static_cast<double>(k_y);
-					const auto reach =
-						radius * radius - k_y_value * k_y_value;
-					if (reach < 0.0)
-					{
-						continue;
-					}
-					const auto last = std::min(
-						widest,
-						static_cast<std::ptrdiff_t>(std::sqrt(reach))
-					);
-					if (first > last)
-					{
-						continue;
-					}
-
-					const volume_frequency base = {{
-						k_y_value * y_step[0],
-						k_y_value * y_step[1],
-						k_y_value * y_step[2]
-					}};
-					const auto interval = clip_row(
-						base, step, kernel.get_reach(), first, last
-					);
-					if (interval.is_empty())
-					{
-						continue;
-					}
-
-					const auto stored_row = k_y < 0 ? k_y + signed_n : k_y;
-					const virtual_row<T> row(
-						negated,
-						stored_row,
-						k_y_value,
-						base,
-						step,
-						slice + stored_row * slice_core.get_stride(0),
-						slice_core.get_stride(1),
-						x_phases,
-						y_phases[stored_row],
-						radial,
-						radial_core.get_stride(0),
-						last_shell
-					);
-					kernel.insert(
-						row,
-						states[index],
-						interval.get_begin(),
-						interval.get_end()
-					);
-				}
-			}
-		}
+		kernel.insert(
+			entry,
+			states[index],
+			slices + entry.get_slice_offset(),
+			radials + entry.get_radial_offset(),
+			&phases[entry.get_phase_offset()]
+		);
 	}
 }
 

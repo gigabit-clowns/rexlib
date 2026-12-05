@@ -37,6 +37,7 @@ target_sources(
 		test_tabulated_phase.cpp
 		test_tap_range.cpp
 		test_tile_claim_order.cpp
+		test_tile_insertion_kernel.cpp
 		test_virtual_row.cpp
 		test_volume_box.cpp
 		test_volume_tile.cpp
