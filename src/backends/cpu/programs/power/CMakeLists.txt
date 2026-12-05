@@ -16,3 +16,5 @@ target_sources(
 		sqrt_program.cpp
 		square_program.cpp
 )
+
+add_subdirectory(softmax)
