@@ -65,8 +65,8 @@ src/backends/cpu/
   hardware/
   dispatch/
   loops/          strides/  indices/  layouts/
-  skeletons/      elementwise/  reduction/  batched_core/  fourier/
-                  matrix_product/  roll/
+  skeletons/      elementwise/  reduction/  reduce_map/  batched_core/
+                  fourier/  matrix_product/  roll/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
                   creation/  floating_point/  fourier/  linalg/  logical/
