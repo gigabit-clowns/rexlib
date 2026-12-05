@@ -29,8 +29,16 @@ row_insertion_kernel(
 	: m_window(&window)
 	, m_phase(&phase)
 	, m_extent(static_cast<std::ptrdiff_t>(volume_extent))
-	, m_numerator_core(numerator_core)
-	, m_denominator_core(denominator_core)
+	, m_numerator_strides({{
+		numerator_core.get_stride(0),
+		numerator_core.get_stride(1),
+		numerator_core.get_stride(2)
+	}})
+	, m_denominator_strides({{
+		denominator_core.get_stride(0),
+		denominator_core.get_stride(1),
+		denominator_core.get_stride(2)
+	}})
 	, m_numerator(nullptr)
 	, m_denominator(nullptr)
 	, m_box(
@@ -291,10 +299,10 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::scatter(
 ) const noexcept
 {
 	const auto taps = static_cast<std::ptrdiff_t>(m_window->get_tap_count());
-	const auto numerator_z = m_numerator_core.get_stride(0);
-	const auto numerator_y = m_numerator_core.get_stride(1);
-	const auto denominator_z = m_denominator_core.get_stride(0);
-	const auto denominator_y = m_denominator_core.get_stride(1);
+	const auto numerator_z = m_numerator_strides[0];
+	const auto numerator_y = m_numerator_strides[1];
+	const auto denominator_z = m_denominator_strides[0];
+	const auto denominator_y = m_denominator_strides[1];
 	const auto *first_x = chunk.get_first_voxels(0).data();
 	const auto *first_y = chunk.get_first_voxels(1).data();
 	const auto *first_z = chunk.get_first_voxels(2).data();
@@ -355,8 +363,8 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::add_row(
 	const factor_type &factor
 ) const noexcept
 {
-	const auto numerator_x = m_numerator_core.get_stride(2);
-	const auto denominator_x = m_denominator_core.get_stride(2);
+	const auto numerator_x = m_numerator_strides[2];
+	const auto denominator_x = m_denominator_strides[2];
 	for (auto tx = taps.get_begin(); tx < taps.get_end(); ++tx)
 	{
 		const auto at = tx * chunk_size + sample;
