@@ -106,6 +106,17 @@
 	#define REXLIB_REDUCTION_STRIP_PASS_BUDGET 262144UL
 #endif
 
+// The smallest slab of a scan that is computed with a loop of its own.
+//
+// A scan along an axis that is not the most local one computes a slab, the
+// elements at one position along the axis, from the slab before it. A slab
+// that is a stream of memory is worth a loop: it is read in order and it
+// vectorizes. Starting that loop has a fixed cost, so below this number of
+// elements every line along the axis is scanned on its own instead.
+#ifndef REXLIB_MINIMUM_SCAN_SLAB_SIZE
+	#define REXLIB_MINIMUM_SCAN_SLAB_SIZE 64UL
+#endif
+
 // pocketfft re-derives the twiddle factors of a transform every time it is
 // asked for one unless it is allowed to remember them. A program is built
 // once and run many times, so without this every run would pay for a plan it
