@@ -32,6 +32,8 @@ target_sources(
 		test_slice_matching_program_builder.cpp
 		test_slice_matching_task.cpp
 		test_slice_matching_tuning.cpp
+		test_slice_sum_kernel.cpp
+		test_summed_slice.cpp
 		test_tabulated_phase.cpp
 		test_tap_range.cpp
 		test_tile_claim_order.cpp
