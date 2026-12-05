@@ -5,6 +5,9 @@ import pytest
 
 import rexlib
 
+def __logsumexp(x, axis=None, keepdims=False):
+	return numpy.log(numpy.sum(numpy.exp(x), axis=axis, keepdims=keepdims))
+
 REDUCTIONS = [
 	(rexlib.sum, numpy.sum),
 	(rexlib.product, numpy.prod),
@@ -12,6 +15,7 @@ REDUCTIONS = [
 	(rexlib.amax, numpy.amax),
 	(rexlib.mean, numpy.mean),
 	(rexlib.count_nonzero, numpy.count_nonzero),
+	(rexlib.logsumexp, __logsumexp),
 ]
 
 def __setup_values():
@@ -101,6 +105,31 @@ def test_reduction_takes_axes_from_any_sequence(__setup_context):
 	)
 
 	assert numpy.allclose(numpy.asarray(result), numpy.sum(x, axis=(0, 1)))
+
+def test_logsumexp_does_not_overflow(__setup_context):
+	x = numpy.array(
+		[[1000.0, 1000.0, 999.0], [-1000.0, -numpy.inf, -1001.0]],
+		dtype=numpy.float32
+	)
+
+	result = rexlib.logsumexp(
+		rexlib.from_dlpack(x), [1], context=__setup_context
+	)
+
+	reference = numpy.logaddexp.reduce(x.astype(numpy.float64), axis=1)
+	assert numpy.asarray(result).dtype == numpy.float32
+	assert numpy.allclose(numpy.asarray(result), reference, rtol=1e-6)
+
+def test_logsumexp_writes_into_an_output(__setup_context):
+	x = __setup_values()
+	out = rexlib.from_dlpack(numpy.zeros((2, 3)))
+
+	result = rexlib.logsumexp(
+		rexlib.from_dlpack(x), [1], context=__setup_context, out=out
+	)
+
+	assert numpy.allclose(numpy.asarray(out), __logsumexp(x, axis=1))
+	assert numpy.allclose(numpy.asarray(result), __logsumexp(x, axis=1))
 
 @pytest.fixture
 def __setup_context():
