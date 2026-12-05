@@ -34,13 +34,13 @@ namespace
 using complex_type = std::complex<double>;
 
 /**
- * @brief One slice of extent n to insert into a volume of extent big, with
- * what a tile kernel takes of it.
+ * @brief One slice of extent n to insert into a volume of extent big under
+ * a weight, with what a tile kernel takes of it.
  */
 class tile_case
 {
 public:
-	tile_case(std::size_t n, std::size_t big, unsigned seed)
+	tile_case(std::size_t n, std::size_t big, double weight, unsigned seed)
 		: m_data(
 			insertion_variant::plain,
 			case_extents(
@@ -54,6 +54,7 @@ public:
 		)
 		, m_phases(n / 2 + 1 + n)
 	{
+		m_data.get_weights()[0] = weight;
 		const auto h = n / 2 + 1;
 		const auto &transform = m_data.get_transforms();
 		const auto centre = static_cast<double>(n / 2);
@@ -79,6 +80,7 @@ public:
 					static_cast<double>(m_data.get_slice_extent())
 			),
 			last_shell,
+			m_data.get_weights()[0],
 			0,
 			0,
 			0
@@ -183,7 +185,7 @@ TEST_CASE(
 {
 	SECTION( "an even volume" )
 	{
-		const tile_case single(6, 12, 31);
+		const tile_case single(6, 12, 1.0, 31);
 
 		const auto result =
 			insert_by_tiles(single, alternating_sign<double>(), { 12 });
@@ -197,7 +199,7 @@ TEST_CASE(
 
 	SECTION( "an odd volume" )
 	{
-		const tile_case single(5, 7, 32);
+		const tile_case single(5, 7, 1.0, 32);
 
 		const auto result =
 			insert_by_tiles(single, tabulated_phase<double>(7), { 7 });
@@ -211,12 +213,29 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"tile_insertion_kernel should scale a slice by its weight",
+	"[tile_insertion_kernel]"
+)
+{
+	const tile_case single(6, 12, -1.5, 35);
+
+	const auto result =
+		insert_by_tiles(single, alternating_sign<double>(), { 12 });
+
+	check_close(
+		result,
+		reference(single.get_data(), em::gridding_window::linear()),
+		1e-9
+	);
+}
+
+TEST_CASE(
 	"tile_insertion_kernel should give the tiles of a volume the bits of "
 	"one tile that spans it",
 	"[tile_insertion_kernel]"
 )
 {
-	const tile_case single(6, 12, 33);
+	const tile_case single(6, 12, 1.0, 33);
 	const alternating_sign<double> volume_phase;
 
 	const auto whole = insert_by_tiles(single, volume_phase, { 12 });
@@ -227,14 +246,16 @@ TEST_CASE(
 
 TEST_CASE(
 	"tile_insertion_kernel should neither read nor add a slice without a "
-	"shell to insert",
+	"shell to insert or whose weight is 0",
 	"[tile_insertion_kernel]"
 )
 {
 	using kernel_type = tile_insertion_kernel<
 		double, triangle_window, alternating_sign<double>, unit_weight
 	>;
-	const tile_case single(6, 12, 34);
+	// The last shell and the weight of the slice.
+	const auto last_shell = GENERATE(std::ptrdiff_t(-1), std::ptrdiff_t(3));
+	const tile_case single(6, 12, last_shell < 0 ? 1.0 : 0.0, 34);
 	const auto &data = single.get_data();
 	const triangle_window window;
 	const alternating_sign<double> volume_phase;
@@ -257,7 +278,7 @@ TEST_CASE(
 	);
 
 	kernel.insert(
-		single.make_entry(-1),
+		single.make_entry(last_shell),
 		unit_weight::slice_state<double>(),
 		nullptr,
 		nullptr,

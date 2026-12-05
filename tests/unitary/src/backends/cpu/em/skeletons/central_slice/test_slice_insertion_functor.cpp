@@ -22,6 +22,7 @@
 #include <array>
 #include <complex>
 #include <cstddef>
+#include <limits>
 #include <type_traits>
 #include <vector>
 
@@ -40,13 +41,13 @@ std::vector<std::size_t> core_ranks_of(insertion_variant variant)
 	switch (variant)
 	{
 	case insertion_variant::weighted:
-		return { 3, 3, 2, 2, 2, 1 };
+		return { 3, 3, 2, 2, 2, 1, 0, 1 };
 	case insertion_variant::ctf:
-		return { 3, 3, 2, 2, 1, 1 };
+		return { 3, 3, 2, 2, 1, 1, 0, 1 };
 	case insertion_variant::plain:
 		break;
 	}
-	return { 3, 3, 2, 2, 1 };
+	return { 3, 3, 2, 2, 1, 0, 1 };
 }
 
 /**
@@ -63,12 +64,15 @@ insertion_result<T> run_functor(
 {
 	const insertion_operands<T> operands(data, false);
 	const auto ranks = core_ranks_of(data.get_variant());
+	const std::array<std::size_t, 2> shift_inputs = {{
+		SampleWeight::shift_index, SampleWeight::weight_index
+	}};
 	slice_insertion_layout_plan plan(
 		make_span(operands.get_output_descriptors()),
 		make_span(operands.get_input_descriptors()),
 		make_span(ranks),
 		SampleWeight::transform_index,
-		span<const std::size_t>()
+		make_span(shift_inputs)
 	);
 	using functor_type = slice_insertion_functor<T, SampleWeight>;
 	functor_type functor(std::move(plan), window, parameters, tuning);
@@ -103,13 +107,13 @@ ctf_weight::parameters_type parameters_of<ctf_weight>(std::size_t extent)
 }
 
 /**
- * @brief Insert the images of a table one after another, each at every
- * transform.
+ * @brief Insert the hypotheses of a table one image and one shift after
+ * another, each at every transform.
  *
- * Every image has one slice per transform, so no slices are summed.
+ * Every call has one slice per transform, so no slices are summed.
  */
 template <typename SampleWeight, typename T>
-insertion_result<T> insert_by_image(
+insertion_result<T> insert_by_hypothesis(
 	const insertion_case<T> &table,
 	const em::gridding_window &window
 )
@@ -120,16 +124,22 @@ insertion_result<T> insert_by_image(
 	const auto variant = table.get_variant();
 	const auto extra_size = variant == insertion_variant::ctf ? 4 : n * h;
 	const auto image_count = table.get_slices().size() / (n * h);
+	const auto transform_count = table.get_transforms().size() / 12;
+	const auto shift_count = table.get_shifts().size() / 2;
+	const auto &weights = table.get_weights();
 
 	insertion_result<T> result(table.get_numerator(), table.get_denominator());
 	for (std::size_t image = 0; image < image_count; ++image)
+	for (std::size_t shift = 0; shift < shift_count; ++shift)
 	{
 		insertion_case<T> data(
 			variant,
 			case_extents(
 				{ big, big, big / 2 + 1 },
 				{ n, h },
-				table.get_extents().get_transforms(),
+				{ transform_count, 3, 4 },
+				{ 2 },
+				{ transform_count },
 				{ h },
 				variant == insertion_variant::ctf
 					? std::vector<std::size_t>{ 4 }
@@ -140,6 +150,16 @@ insertion_result<T> insert_by_image(
 		data.get_numerator() = result.get_numerator();
 		data.get_denominator() = result.get_denominator();
 		data.get_transforms() = table.get_transforms();
+		data.get_shifts()[0] = table.get_shifts()[2 * shift];
+		data.get_shifts()[1] = table.get_shifts()[2 * shift + 1];
+		for (std::size_t transform = 0;
+			weights.size() > 1 && transform < transform_count;
+			++transform)
+		{
+			data.get_weights()[transform] = weights[
+				(image * transform_count + transform) * shift_count + shift
+			];
+		}
 		const auto first_sample =
 			static_cast<std::ptrdiff_t>(image * n * h);
 		const auto first_shell = static_cast<std::ptrdiff_t>(image * h);
@@ -173,6 +193,21 @@ insertion_result<T> insert_by_image(
 		);
 	}
 	return result;
+}
+
+/**
+ * @brief The variant a policy inserts.
+ */
+template <typename SampleWeight>
+insertion_variant variant_of()
+{
+	if (std::is_same<SampleWeight, unit_weight>::value)
+	{
+		return insertion_variant::plain;
+	}
+	return std::is_same<SampleWeight, spectrum_weight>::value
+		? insertion_variant::weighted
+		: insertion_variant::ctf;
 }
 
 } // anonymous namespace
@@ -209,6 +244,81 @@ TEST_CASE(
 	);
 }
 
+TEMPLATE_TEST_CASE(
+	"slice_insertion_functor should move every slice by its shift and scale "
+	"it by its weight",
+	"[slice_insertion_functor]",
+	unit_weight,
+	spectrum_weight,
+	ctf_weight
+)
+{
+	const auto sizes = GENERATE(size_pair(6, 12), size_pair(5, 7));
+	const auto window = em::gridding_window::linear();
+	INFO( "n = " << sizes.get_slice() << ", N = " << sizes.get_volume() );
+	auto data = make_batch<double>(
+		variant_of<TestType>(), sizes.get_slice(), sizes.get_volume(), 22
+	);
+	draw_shifts_and_weights(data, 23);
+	data.get_weights()[1] = -0.75;
+
+	check_close(
+		run_functor<TestType>(
+			data,
+			window,
+			parameters_of<TestType>(sizes.get_slice()),
+			slice_insertion_tuning(),
+			*get_serial_pool()
+		),
+		reference(data, window),
+		tolerance_for(window)
+	);
+}
+
+TEST_CASE(
+	"slice_insertion_functor should not read a slice whose weight is 0",
+	"[slice_insertion_functor]"
+)
+{
+	const std::size_t n = 6;
+	const std::size_t h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	const unit_weight::parameters_type parameters;
+	const auto nan = std::numeric_limits<double>::quiet_NaN();
+	auto data = make_batch<double>(insertion_variant::plain, n, 12, 25);
+	draw_shifts_and_weights(data, 26);
+	const auto expected_data = [&data]
+	{
+		auto result = data;
+		result.get_weights()[1] = 0;
+		return result;
+	}();
+
+	data.get_weights()[1] = 0;
+	std::fill_n(
+		data.get_slices().begin() + static_cast<std::ptrdiff_t>(n * h),
+		n * h,
+		std::complex<double>(nan, nan)
+	);
+	std::fill_n(
+		data.get_radial().begin() + static_cast<std::ptrdiff_t>(h), h, nan
+	);
+	data.get_shifts()[2] = nan;
+
+	const auto result = run_functor<unit_weight>(
+		data, window, parameters, slice_insertion_tuning(), *get_serial_pool()
+	);
+	const auto expected = run_functor<unit_weight>(
+		expected_data,
+		window,
+		parameters,
+		slice_insertion_tuning(),
+		*get_serial_pool()
+	);
+
+	CHECK( identical(result, expected) );
+}
+
 TEST_CASE(
 	"slice_insertion_functor should give the same bits whatever the tiles",
 	"[slice_insertion_functor]"
@@ -238,8 +348,8 @@ TEST_CASE(
 }
 
 TEMPLATE_TEST_CASE(
-	"slice_insertion_functor should insert the images that share a "
-	"transform as it inserts them one by one",
+	"slice_insertion_functor should insert the images and the shifts that "
+	"share a transform as it inserts them one by one",
 	"[slice_insertion_functor]",
 	unit_weight,
 	spectrum_weight,
@@ -255,15 +365,16 @@ TEMPLATE_TEST_CASE(
 		"n = " << sizes.get_slice() << ", N = " << sizes.get_volume()
 		<< ", window " << window.get_profile()
 	);
-	const auto variant =
-		std::is_same<TestType, unit_weight>::value
-			? insertion_variant::plain
-			: std::is_same<TestType, spectrum_weight>::value
-				? insertion_variant::weighted
-				: insertion_variant::ctf;
-	const auto data = make_table<double>(
-		variant, sizes.get_slice(), sizes.get_volume(), 31
-	);
+	const auto variant = variant_of<TestType>();
+	const auto has_shifts = GENERATE(false, true);
+	INFO( "shifts and weights: " << has_shifts );
+	const auto data = has_shifts
+		? make_hypothesis_table<double>(
+			variant, sizes.get_slice(), sizes.get_volume(), 31
+		)
+		: make_table<double>(
+			variant, sizes.get_slice(), sizes.get_volume(), 31
+		);
 
 	check_close(
 		run_functor<TestType>(
@@ -273,7 +384,7 @@ TEMPLATE_TEST_CASE(
 			slice_insertion_tuning(),
 			*get_serial_pool()
 		),
-		insert_by_image<TestType>(data, window),
+		insert_by_hypothesis<TestType>(data, window),
 		1e-11
 	);
 }
@@ -284,7 +395,9 @@ TEST_CASE(
 	"[slice_insertion_functor]"
 )
 {
-	const auto data = make_table<float>(insertion_variant::weighted, 8, 16, 37);
+	const auto data = make_hypothesis_table<float>(
+		insertion_variant::weighted, 8, 16, 37
+	);
 	const auto window = em::gridding_window::linear();
 	thread_pool threads(3);
 	const spectrum_weight::parameters_type parameters;
@@ -309,6 +422,41 @@ TEST_CASE(
 	);
 
 	CHECK( identical(result, expected) );
+}
+
+TEST_CASE(
+	"slice_insertion_functor should not read the hypotheses whose weight "
+	"is 0 when it sums",
+	"[slice_insertion_functor]"
+)
+{
+	const std::size_t n = 6;
+	const std::size_t h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	const unit_weight::parameters_type parameters;
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	// The weights of the second image are 0, and so is the weight of the
+	// second shift of the first image at the first transform.
+	auto data =
+		make_hypothesis_table<float>(insertion_variant::plain, n, 12, 43);
+	std::fill_n(data.get_weights().begin() + 6, 6, 0.0f);
+	data.get_weights()[1] = 0;
+
+	const auto expected = insert_by_hypothesis<unit_weight>(data, window);
+
+	std::fill_n(
+		data.get_slices().begin() + static_cast<std::ptrdiff_t>(n * h),
+		n * h,
+		std::complex<float>(nan, nan)
+	);
+	std::fill_n(
+		data.get_radial().begin() + static_cast<std::ptrdiff_t>(h), h, nan
+	);
+	const auto result = run_functor<unit_weight>(
+		data, window, parameters, slice_insertion_tuning(), *get_serial_pool()
+	);
+
+	check_close(result, expected, 1e-4);
 }
 
 TEST_CASE(

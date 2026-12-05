@@ -15,9 +15,11 @@
 
 #include "fixtures/slice_insertion_cases.hpp"
 
+#include <algorithm>
 #include <array>
 #include <complex>
 #include <cstddef>
+#include <limits>
 #include <tuple>
 #include <vector>
 
@@ -34,13 +36,16 @@ namespace
 slice_insertion_layout_plan plan_of(const insertion_case<double> &data)
 {
 	const insertion_operands<double> operands(data, false);
-	const std::vector<std::size_t> ranks = { 3, 3, 2, 2, 2, 1 };
+	const std::vector<std::size_t> ranks = { 3, 3, 2, 2, 2, 1, 0, 1 };
+	const std::array<std::size_t, 2> shift_inputs = {{
+		spectrum_weight::shift_index, spectrum_weight::weight_index
+	}};
 	return slice_insertion_layout_plan(
 		make_span(operands.get_output_descriptors()),
 		make_span(operands.get_input_descriptors()),
 		make_span(ranks),
 		spectrum_weight::transform_index,
-		span<const std::size_t>()
+		make_span(shift_inputs)
 	);
 }
 
@@ -48,6 +53,8 @@ using input_tuple = std::tuple<
 	const std::complex<double>*,
 	const double*,
 	const std::complex<double>*,
+	const double*,
+	const double*,
 	const double*,
 	const double*,
 	const double*
@@ -64,6 +71,8 @@ input_tuple inputs_of(const insertion_case<double> &data)
 		data.get_slices().data(),
 		data.get_extra().data(),
 		data.get_transforms().data(),
+		data.get_shifts().data(),
+		data.get_weights().data(),
 		data.get_radial().data()
 	);
 }
@@ -73,7 +82,28 @@ input_tuple inputs_of(const insertion_case<double> &data)
  */
 std::vector<std::ptrdiff_t> offsets_at(std::size_t transform)
 {
-	return { 0, 0, 0, 0, static_cast<std::ptrdiff_t>(12 * transform), 0 };
+	return {
+		0,
+		0,
+		0,
+		0,
+		static_cast<std::ptrdiff_t>(12 * transform),
+		0,
+		static_cast<std::ptrdiff_t>(2 * transform),
+		0
+	};
+}
+
+/**
+ * @brief The phase factors of the two shifts of a table.
+ */
+shift_phases<double> phases_of(const insertion_case<double> &data)
+{
+	shift_phases<double> result(data.get_slice_extent());
+	result.resize(2);
+	result.set_shift(0, data.get_shifts()[0], data.get_shifts()[1]);
+	result.set_shift(1, data.get_shifts()[2], data.get_shifts()[3]);
+	return result;
 }
 
 /**
@@ -101,14 +131,16 @@ bool identical_sums(
 } // anonymous namespace
 
 TEST_CASE(
-	"slice_image_summer should add every image of a slice in their order",
+	"slice_image_summer should add every image of a slice under its shifts "
+	"and weights, in their order",
 	"[slice_image_summer]"
 )
 {
 	const auto n = GENERATE(std::size_t(6), std::size_t(7));
 	const std::size_t h = n / 2 + 1;
-	const auto data =
-		make_table<double>(insertion_variant::weighted, n, 2 * n, 11);
+	const auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 2 * n, 11
+	);
 	const auto plan = plan_of(data);
 	const auto inputs = inputs_of(data);
 	const spectrum_weight::parameters_type parameters;
@@ -119,13 +151,14 @@ TEST_CASE(
 		plan.get_input_core(2),
 		plan.get_input_core(spectrum_weight::radial_index)
 	);
-	shift_phases<double> phases(n);
-	phases.resize(1);
-	phases.set_shift(0, 0.0, 0.0);
-	const std::array<std::size_t, 1> shifts = {{ 0 }};
-	const std::array<double, 1> weights = {{ 1.0 }};
+	const auto phases = phases_of(data);
+	const std::array<std::size_t, 2> shifts = {{ 0, 1 }};
 	for (std::size_t image = 0; image < 2; ++image)
 	{
+		// The weights of the image at the second of the three transforms.
+		const span<const double> weights(
+			data.get_weights().data() + (image * 3 + 1) * 2, 2
+		);
 		kernel.add(
 			data.get_slices().data() + image * n * h,
 			spectrum_weight::slice_state<double>(
@@ -136,7 +169,7 @@ TEST_CASE(
 			data.get_radial().data() + image * h,
 			phases,
 			make_span(shifts),
-			make_span(weights),
+			weights,
 			expected
 		);
 	}
@@ -151,13 +184,74 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"slice_image_summer should not read a shift whose weight is 0, nor an "
+	"image without another shift",
+	"[slice_image_summer]"
+)
+{
+	const std::size_t n = 6;
+	const std::size_t h = n / 2 + 1;
+	const auto nan = std::numeric_limits<double>::quiet_NaN();
+	auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 12, 19
+	);
+	// At the first transform, both weights of the first image and the
+	// first weight of the second image.
+	data.get_weights()[0] = 0.0;
+	data.get_weights()[1] = 0.0;
+	data.get_weights()[6] = 0.0;
+	std::fill_n(
+		data.get_slices().begin(), n * h, std::complex<double>(nan, nan)
+	);
+	std::fill_n(data.get_radial().begin(), h, nan);
+	std::fill_n(data.get_extra().begin(), n * h, nan);
+	data.get_shifts()[0] = nan;
+	const auto plan = plan_of(data);
+	const auto inputs = inputs_of(data);
+	const spectrum_weight::parameters_type parameters;
+
+	summed_slice<double> expected(n);
+	slice_sum_kernel<double, spectrum_weight> kernel(
+		n,
+		plan.get_input_core(2),
+		plan.get_input_core(spectrum_weight::radial_index)
+	);
+	shift_phases<double> phases(n);
+	phases.resize(2);
+	phases.set_shift(1, data.get_shifts()[2], data.get_shifts()[3]);
+	const std::array<std::size_t, 1> shifts = {{ 1 }};
+	const std::array<double, 1> weights = {{ data.get_weights()[7] }};
+	kernel.add(
+		data.get_slices().data() + n * h,
+		spectrum_weight::slice_state<double>(
+			parameters,
+			data.get_extra().data() + n * h,
+			plan.get_input_core(3)
+		),
+		data.get_radial().data() + h,
+		phases,
+		make_span(shifts),
+		make_span(weights),
+		expected
+	);
+
+	slice_image_summer<double, spectrum_weight> summer(plan, parameters);
+	summed_slice<double> sum(n);
+	const auto offsets = offsets_at(0);
+	summer.sum(make_span(offsets), inputs, sum);
+
+	CHECK( identical_sums(sum, expected) );
+}
+
+TEST_CASE(
 	"slice_image_summer should discard what the sum held",
 	"[slice_image_summer]"
 )
 {
 	const std::size_t n = 6;
-	const auto data =
-		make_table<double>(insertion_variant::weighted, n, 12, 13);
+	const auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 12, 13
+	);
 	const auto plan = plan_of(data);
 	const auto inputs = inputs_of(data);
 	slice_image_summer<double, spectrum_weight> summer(
@@ -181,7 +275,9 @@ TEST_CASE(
 )
 {
 	const std::size_t n = 6;
-	auto data = make_table<double>(insertion_variant::weighted, n, 12, 17);
+	auto data = make_hypothesis_table<double>(
+		insertion_variant::weighted, n, 12, 17
+	);
 	for (auto &weight : data.get_radial())
 	{
 		weight = 0.0;

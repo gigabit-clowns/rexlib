@@ -14,8 +14,9 @@ from collections.abc import Sequence
 from .._binding.dispatch import ExecutionContext
 from .._binding.em import functional as _raw
 from .._binding.em.ops.parameters import CtfOptics, GriddingWindow
-from .._binding.ndarray import Array
-from .._functional import _resolve_context
+from .._binding.hardware import MemoryResourceAffinity
+from .._binding.ndarray import Array, make_contiguous_array_descriptor
+from .._functional import _resolve_context, ones, zeros
 
 # -- alignment ------------------------------------------------------------
 
@@ -359,6 +360,28 @@ def extract_slices(
 
 # -- reconstruction -------------------------------------------------------
 
+def _resolve_shifts(
+	shifts: Array | None, like: Array, context: ExecutionContext
+) -> Array:
+	if shifts is not None:
+		return shifts
+	return zeros(
+		make_contiguous_array_descriptor([2], like.data_type),
+		MemoryResourceAffinity.device,
+		context
+	)
+
+def _resolve_weights(
+	weights: Array | None, like: Array, context: ExecutionContext
+) -> Array:
+	if weights is not None:
+		return weights
+	return ones(
+		make_contiguous_array_descriptor([], like.data_type),
+		MemoryResourceAffinity.device,
+		context
+	)
+
 def insert_slices(  # noqa: PLR0913, PLR0917
 	numerator: Array,
 	denominator: Array,
@@ -366,6 +389,8 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 	transforms: Array,
 	radial_weights: Array,
 	window: GriddingWindow,
+	shifts: Array | None = None,
+	weights: Array | None = None,
 	context: ExecutionContext | None = None,
 	numerator_out: Array | None = None,
 	denominator_out: Array | None = None
@@ -383,8 +408,14 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 	The transform `[A | t]` of a slice maps the point `p` of the volume,
 	`(x, y, z)` in voxels from its centre, to the point `A p + t`, whose
 	first two coordinates are the `(x, y)` of the image in pixels from its
-	centre. The centre of an extent `m` is the index `m // 2`. See the
+	centre. The centre of an extent `m` is the index `m // 2`. The shift of
+	a slice is added to the first two elements of `t`. See the
 	documentation of `insert_slices_operation` for the whole contract.
+
+	The batch axes of the inputs broadcast, so images `(I, 1, 1, n, h)`,
+	transforms `(R, 1, 3, 4)`, shifts `(T, 2)` and weights `(I, R, T)`
+	insert every image at every transform and shift, each under its weight.
+	The slices that share a transform are summed before they are inserted.
 
 	Args:
 		numerator: The complex accumulator, of shape `(..., N, N, N // 2 + 1)`.
@@ -396,6 +427,10 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 			`(..., n // 2 + 1)`. A frequency whose shell weighs 0 is not
 			inserted.
 		window: The window spreading a sample over the voxels.
+		shifts: The `(x, y)` shifts of the slices, in pixels, of shape
+			`(..., 2)`. Defaults to no shift.
+		weights: The weight of each slice, of shape `(...)`. A slice whose
+			weight is 0 adds nothing and is not read. Defaults to 1.
 		context: The execution context. Defaults to the active one.
 		numerator_out: An array to write the numerator into.
 		denominator_out: An array to write the denominator into.
@@ -403,14 +438,17 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		The numerator and the denominator.
 	"""
+	context = _resolve_context(context)
 	return _raw.insert_slices(
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		_resolve_shifts(shifts, denominator, context),
+		_resolve_weights(weights, denominator, context),
 		radial_weights,
 		window,
-		_resolve_context(context),
+		context,
 		numerator_out,
 		denominator_out
 	)
@@ -419,31 +457,37 @@ def insert_weighted_slices(  # noqa: PLR0913, PLR0917
 	numerator: Array,
 	denominator: Array,
 	slices: Array,
-	weights: Array,
+	spectrum_weights: Array,
 	transforms: Array,
 	radial_weights: Array,
 	window: GriddingWindow,
+	shifts: Array | None = None,
+	weights: Array | None = None,
 	context: ExecutionContext | None = None,
 	numerator_out: Array | None = None,
 	denominator_out: Array | None = None
 ) -> tuple[Array, Array]:
 	"""Insert slices with a denominator weight per frequency.
 
-	As `insert_slices`, with the denominator receiving the weight of each
-	frequency of a slice rather than 1. A weight the numerator needs is
-	multiplied into the slices beforehand.
+	As `insert_slices`, with the denominator receiving the spectrum weight
+	of each frequency of a slice rather than 1. A weight the numerator needs
+	is multiplied into the slices beforehand.
 
 	Args:
 		numerator: The complex accumulator, of shape `(..., N, N, N // 2 + 1)`.
 		denominator: The real accumulator, of the same shape.
 		slices: The half spectra of the projections, of shape
 			`(..., n, n // 2 + 1)`.
-		weights: The real weight of each frequency of the slices, of shape
-			`(..., n, n // 2 + 1)`.
+		spectrum_weights: The real weight of each frequency of the slices,
+			of shape `(..., n, n // 2 + 1)`.
 		transforms: The 3x4 transforms, of shape `(..., 3, 4)`.
 		radial_weights: The weight of each frequency shell, of shape
 			`(..., n // 2 + 1)`.
 		window: The window spreading a sample over the voxels.
+		shifts: The `(x, y)` shifts of the slices, in pixels, of shape
+			`(..., 2)`. Defaults to no shift.
+		weights: The weight of each slice, of shape `(...)`. A slice whose
+			weight is 0 adds nothing and is not read. Defaults to 1.
 		context: The execution context. Defaults to the active one.
 		numerator_out: An array to write the numerator into.
 		denominator_out: An array to write the denominator into.
@@ -451,15 +495,18 @@ def insert_weighted_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		The numerator and the denominator.
 	"""
+	context = _resolve_context(context)
 	return _raw.insert_weighted_slices(
 		numerator,
 		denominator,
 		slices,
-		weights,
+		spectrum_weights,
 		transforms,
+		_resolve_shifts(shifts, denominator, context),
+		_resolve_weights(weights, denominator, context),
 		radial_weights,
 		window,
-		_resolve_context(context),
+		context,
 		numerator_out,
 		denominator_out
 	)
@@ -474,6 +521,8 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 	window: GriddingWindow,
 	optics: CtfOptics,
 	pixel_size: float,
+	shifts: Array | None = None,
+	weights: Array | None = None,
 	context: ExecutionContext | None = None,
 	numerator_out: Array | None = None,
 	denominator_out: Array | None = None
@@ -498,6 +547,10 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 		window: The window spreading a sample over the voxels.
 		optics: The optics of the microscope.
 		pixel_size: The size of a pixel of the images, in angstroms.
+		shifts: The `(x, y)` shifts of the slices, in pixels, of shape
+			`(..., 2)`. Defaults to no shift.
+		weights: The weight of each slice, of shape `(...)`. A slice whose
+			weight is 0 adds nothing and is not read. Defaults to 1.
 		context: The execution context. Defaults to the active one.
 		numerator_out: An array to write the numerator into.
 		denominator_out: An array to write the denominator into.
@@ -505,17 +558,20 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		The numerator and the denominator.
 	"""
+	context = _resolve_context(context)
 	return _raw.insert_ctf_slices(
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		_resolve_shifts(shifts, denominator, context),
 		ctf,
+		_resolve_weights(weights, denominator, context),
 		radial_weights,
 		window,
 		optics,
 		pixel_size,
-		_resolve_context(context),
+		context,
 		numerator_out,
 		denominator_out
 	)

@@ -301,8 +301,13 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 
 	const auto &kept_layout = m_plan.get_kept_layout();
 	const auto &slice_layout = m_plan.get_slice_layout();
-	const auto &radial_core = m_plan.get_input_core(SampleWeight::radial_index);
+	const auto radial_stride =
+		m_plan.get_input_core(SampleWeight::radial_index).get_stride(0);
+	const auto shift_stride =
+		m_plan.get_input_core(SampleWeight::shift_index).get_stride(0);
 	const auto *transforms = std::get<SampleWeight::transform_index>(inputs);
+	const auto *shifts = std::get<SampleWeight::shift_index>(inputs);
+	const auto *weights = std::get<SampleWeight::weight_index>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
 
 	parallel_for(
@@ -326,20 +331,37 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 						kept_offsets[input] + slice_offsets[input];
 				}
 
+				const auto weight = static_cast<double>(
+					weights[offsets[SampleWeight::weight_index]]
+				);
+				if (weight == 0.0)
+				{
+					entries[index] = slice_entry();
+					continue;
+				}
+
+				const auto *transform =
+					transforms + offsets[SampleWeight::transform_index];
+				const auto *shift =
+					shifts + offsets[SampleWeight::shift_index];
 				const auto radial_offset =
 					offsets[SampleWeight::radial_index];
 				const auto phase_offset = index * table_size;
-				entries[index] = make_entry(
-					transforms + offsets[SampleWeight::transform_index],
+				fill_phases(
+					transform,
+					static_cast<double>(shift[0]),
+					static_cast<double>(shift[shift_stride]),
+					&phases[phase_offset]
+				);
+				entries[index] = slice_entry(
+					make_frame(transform),
 					find_last_shell(
-						radials + radial_offset,
-						radial_core.get_stride(0),
-						h
+						radials + radial_offset, radial_stride, h
 					),
+					weight,
 					offsets[2],
 					radial_offset,
-					phase_offset,
-					&phases[phase_offset]
+					phase_offset
 				);
 				states[index] = make_slice_state<T, SampleWeight>(
 					m_parameters,
@@ -380,63 +402,75 @@ void slice_insertion_functor<T, SampleWeight>::sum_slice(
 	auto &sum = sums.get_sum(index);
 	summer.sum(make_span(offsets), inputs, sum);
 
-	const auto *transforms = std::get<SampleWeight::transform_index>(inputs);
+	const auto *transform =
+		std::get<SampleWeight::transform_index>(inputs) +
+		offsets[SampleWeight::transform_index];
+	fill_phases(transform, 0.0, 0.0, sums.get_phases(index));
 	sums.set_entry(
 		index,
-		make_entry(
-			transforms + offsets[SampleWeight::transform_index],
-			sum.get_last_shell(),
-			0,
-			0,
-			0,
-			sums.get_phases(index)
-		)
+		slice_entry(make_frame(transform), sum.get_last_shell(), 1.0, 0, 0, 0)
 	);
 }
 
 template <typename T, typename SampleWeight>
 template <typename U>
 inline
-slice_entry slice_insertion_functor<T, SampleWeight>::make_entry(
+double slice_insertion_functor<T, SampleWeight>::read_transform(
 	const U *transform,
-	std::ptrdiff_t last_shell,
-	std::ptrdiff_t slice_offset,
-	std::ptrdiff_t radial_offset,
-	std::size_t phase_offset,
+	std::size_t row,
+	std::size_t column
+) const noexcept
+{
+	const auto &core = m_plan.get_input_core(SampleWeight::transform_index);
+	return static_cast<double>(transform[
+		static_cast<std::ptrdiff_t>(row) * core.get_stride(0) +
+		static_cast<std::ptrdiff_t>(column) * core.get_stride(1)
+	]);
+}
+
+template <typename T, typename SampleWeight>
+template <typename U>
+inline
+slice_frame slice_insertion_functor<T, SampleWeight>::make_frame(
+	const U *transform
+) const noexcept
+{
+	const auto scale = static_cast<double>(m_plan.get_volume_extent()) /
+		static_cast<double>(m_plan.get_slice_extent());
+	return slice_frame(
+		{{
+			read_transform(transform, 0, 0),
+			read_transform(transform, 0, 1),
+			read_transform(transform, 0, 2)
+		}},
+		{{
+			read_transform(transform, 1, 0),
+			read_transform(transform, 1, 1),
+			read_transform(transform, 1, 2)
+		}},
+		scale
+	);
+}
+
+template <typename T, typename SampleWeight>
+template <typename U>
+inline
+void slice_insertion_functor<T, SampleWeight>::fill_phases(
+	const U *transform,
+	double shift_x,
+	double shift_y,
 	complex_type *phases
 ) const
 {
 	const auto n = m_plan.get_slice_extent();
 	const auto h = n / 2 + 1;
-	const auto scale = static_cast<double>(m_plan.get_volume_extent()) /
-		static_cast<double>(n);
 	const auto half = n / 2;
 	const auto centre = static_cast<double>(half);
-	const auto &transform_core =
-		m_plan.get_input_core(SampleWeight::transform_index);
-	const auto row_stride = transform_core.get_stride(0);
-	const auto column_stride = transform_core.get_stride(1);
-	const auto at = [&](std::size_t row, std::size_t column)
-	{
-		return static_cast<double>(transform[
-			static_cast<std::ptrdiff_t>(row) * row_stride +
-			static_cast<std::ptrdiff_t>(column) * column_stride
-		]);
-	};
-
-	fill_axis_phase(phases, h, n, centre + at(0, 3));
-	fill_axis_phase(phases + h, n, n, centre + at(1, 3));
-
-	return slice_entry(
-		slice_frame(
-			{{ at(0, 0), at(0, 1), at(0, 2) }},
-			{{ at(1, 0), at(1, 1), at(1, 2) }},
-			scale
-		),
-		last_shell,
-		slice_offset,
-		radial_offset,
-		phase_offset
+	fill_axis_phase(
+		phases, h, n, centre + read_transform(transform, 0, 3) + shift_x
+	);
+	fill_axis_phase(
+		phases + h, n, n, centre + read_transform(transform, 1, 3) + shift_y
 	);
 }
 

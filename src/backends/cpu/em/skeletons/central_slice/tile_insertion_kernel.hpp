@@ -74,9 +74,10 @@ public:
 	/**
 	 * @brief Insert a slice into the tile.
 	 *
-	 * A slice without a shell to insert adds nothing and is not read.
+	 * A slice without a shell to insert, or whose weight is 0, adds
+	 * nothing and is not read.
 	 *
-	 * @param entry The frame of the slice and its last shell.
+	 * @param entry The frame of the slice, its last shell and its weight.
 	 * @param state The state of the slice under the sample weights.
 	 * @param slice The slice, at its first sample.
 	 * @param radial The radial weights of the slice.

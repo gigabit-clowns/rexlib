@@ -21,7 +21,8 @@ virtual_row<T>::virtual_row(
 	complex_type y_phase,
 	const T *radial_weights,
 	std::ptrdiff_t radial_stride,
-	std::ptrdiff_t last_shell
+	std::ptrdiff_t last_shell,
+	T weight
 ) noexcept
 	: m_negated(negated)
 	, m_stored_row(stored_row)
@@ -35,6 +36,7 @@ virtual_row<T>::virtual_row(
 	, m_radial_weights(radial_weights)
 	, m_radial_stride(radial_stride)
 	, m_last_shell(last_shell)
+	, m_weight(weight)
 {
 }
 
@@ -123,6 +125,13 @@ inline
 std::ptrdiff_t virtual_row<T>::get_last_shell() const noexcept
 {
 	return m_last_shell;
+}
+
+template <typename T>
+inline
+T virtual_row<T>::get_weight() const noexcept
+{
+	return m_weight;
 }
 
 } // namespace cpu

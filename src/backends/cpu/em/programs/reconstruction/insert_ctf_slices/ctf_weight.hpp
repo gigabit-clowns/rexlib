@@ -73,15 +73,25 @@ public:
 	static REXLIB_CONST_CONSTEXPR std::size_t transform_index = 3;
 
 	/**
+	 * @brief Index of the shifts among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t shift_index = 4;
+
+	/**
+	 * @brief Index of the weights of the slices among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t weight_index = 6;
+
+	/**
 	 * @brief Index of the radial weights among the inputs.
 	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 5;
+	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 7;
 
 	/**
 	 * @brief Indices of the inputs the state of a slice reads: the CTF
 	 * parameters.
 	 */
-	using state_input_indices_type = std::index_sequence<4>;
+	using state_input_indices_type = std::index_sequence<5>;
 
 	/**
 	 * @brief Get the parameters of an operation.
