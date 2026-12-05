@@ -79,6 +79,21 @@ using scalar_accumulating_rule = operand_shape_rule<
 	output_batch::accumulated
 >;
 
+using selecting_rule = operand_shape_rule<
+	type_list<extent_from_inputs<>, extent_from_inputs<>>,
+	type_list<core_dimensions<axis_same_as<1>>>,
+	type_list<
+		core_dimensions<axis_same_as<0>>,
+		core_dimensions<axis_same_as<1>>
+	>,
+	named_core<test_axes>
+>;
+
+const shape_rule_descriptor& selecting() noexcept
+{
+	return shape_rule_descriptor_of<selecting_rule>::get();
+}
+
 const shape_rule_descriptor& keyed() noexcept
 {
 	return shape_rule_descriptor_of<keyed_rule>::get();
@@ -482,4 +497,54 @@ TEST_CASE(
 			0
 		).empty()
 	);
+}
+
+TEST_CASE(
+	"resolve_shape_rule should bind the extent of each input along a named "
+	"axis to its own variable",
+	"[shape_rule_engine]"
+)
+{
+	const extent_list_type axes = { 1 };
+	const auto inputs = make_shaped_operands({ { 4, 7, 2 }, { 4, 3, 2 } });
+
+	const auto resolution = resolve_shape_rule(
+		shape_rule_test_descriptor(),
+		selecting(),
+		make_span(axes),
+		span<const std::size_t>(),
+		1,
+		make_span(inputs)
+	);
+
+	CHECK( resolution.get_batch() == shape_type{ 4, 2 } );
+	CHECK( resolution.get_extent(0) == 7 );
+	CHECK( resolution.get_extent(1) == 3 );
+	CHECK(
+		make_output_shape(selecting(), resolution, make_span(axes), false, 0)
+		== shape_type{ 4, 3, 2 }
+	);
+}
+
+TEST_CASE(
+	"resolve_shape_rule should broadcast the other axes of inputs that "
+	"differ along a named axis",
+	"[shape_rule_engine]"
+)
+{
+	const extent_list_type axes = { 1 };
+	const auto inputs = make_shaped_operands({ { 7, 1 }, { 4, 3, 2 } });
+
+	const auto resolution = resolve_shape_rule(
+		shape_rule_test_descriptor(),
+		selecting(),
+		make_span(axes),
+		span<const std::size_t>(),
+		1,
+		make_span(inputs)
+	);
+
+	CHECK( resolution.get_batch() == shape_type{ 4, 2 } );
+	CHECK( resolution.get_extent(0) == 7 );
+	CHECK( resolution.get_extent(1) == 3 );
 }
