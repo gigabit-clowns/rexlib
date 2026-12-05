@@ -2,6 +2,8 @@
 
 #include <rexlib/functional/power.hpp>
 
+#include "array_axes.hpp"
+
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
@@ -13,6 +15,7 @@
 #include <rexlib/ops/power/log2_operation.hpp>
 #include <rexlib/ops/power/power_operation.hpp>
 #include <rexlib/ops/power/reciprocal_operation.hpp>
+#include <rexlib/ops/power/softmax_operation.hpp>
 #include <rexlib/ops/power/sqrt_operation.hpp>
 #include <rexlib/ops/power/square_operation.hpp>
 
@@ -126,6 +129,35 @@ array log1p(
 )
 {
 	return execute_unary(ops::log1p_operation(), x, context, out);
+}
+
+array softmax(
+	const_array_ref x,
+	span<const std::ptrdiff_t> axes,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		ops::softmax_operation(resolve_axes(x, axes)),
+		x,
+		context,
+		out
+	);
+}
+
+array softmax(
+	const_array_ref x,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		ops::softmax_operation(every_axis(x)),
+		x,
+		context,
+		out
+	);
 }
 
 } // namespace rexlib
