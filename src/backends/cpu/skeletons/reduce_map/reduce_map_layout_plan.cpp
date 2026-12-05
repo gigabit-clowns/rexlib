@@ -2,6 +2,8 @@
 
 #include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
 
+#include <backends/cpu/loops/layouts/axis_operands.hpp>
+
 #include <core/layout/axis_values.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -94,32 +96,20 @@ reduce_map_layout_plan::reduce_map_layout_plan(
 		map_builder.add_operand(descriptor.get_layout());
 	}
 
-	std::vector<std::ptrdiff_t> strides;
 	for (const auto &descriptor : input_descriptors)
 	{
 		const auto layout =
 			descriptor.get_layout().broadcast_to(make_span(extents));
-		layout.get_strides(strides);
-
-		const auto kept_strides =
-			select_axes(make_span(strides), make_span(kept_axes));
-		kept_builder.add_operand(
-			make_span(kept_extents),
-			make_span(kept_strides),
-			layout.get_offset()
+		add_operand_along(kept_builder, layout, make_span(kept_axes));
+		add_displacement_along(
+			reduced_builder,
+			layout,
+			make_span(reduced_axes)
 		);
-
-		const auto reduced_strides =
-			select_axes(make_span(strides), make_span(reduced_axes));
-		reduced_builder.add_operand(
-			make_span(reduced_extents),
-			make_span(reduced_strides),
-			0
-		);
-
 		map_builder.add_operand(layout);
 	}
 
+	std::vector<std::ptrdiff_t> strides;
 	const auto statistics_layout =
 		strided_layout::make_contiguous_layout(make_span(kept_extents));
 	statistics_layout.get_strides(strides);
