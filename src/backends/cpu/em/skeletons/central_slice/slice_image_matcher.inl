@@ -2,6 +2,8 @@
 
 #include "slice_image_matcher.hpp"
 
+#include <limits>
+
 namespace rexlib
 {
 namespace cpu
@@ -20,7 +22,15 @@ slice_image_matcher<T, Transfer>::slice_image_matcher(
 		plan.get_input_core(slice_matching_layout_plan::image_input)
 	)
 	, m_weights(plan.get_slice_extent())
-	, m_shifts(plan)
+	, m_shifts(
+		plan.get_shift_layout(),
+		plan.get_slice_extent(),
+		slice_matching_layout_plan::shift_input,
+		plan.get_input_core(slice_matching_layout_plan::shift_input)
+			.get_stride(0),
+		slice_matching_layout_plan::score_input,
+		-std::numeric_limits<T>::infinity()
+	)
 	, m_cross(m_shifts.get_run_size())
 	, m_radial(nullptr)
 {
@@ -50,8 +60,7 @@ void slice_image_matcher<T, Transfer>::match(
 		std::get<plan_type::shift_input>(inputs) +
 			offset_of(plan_type::shift_input),
 		std::get<plan_type::score_input>(inputs) +
-			offset_of(plan_type::score_input),
-		image_offsets[m_plan->get_element_operand()]
+			offset_of(plan_type::score_input)
 	);
 	const auto shifts = m_shifts.get_indices();
 	if (shifts.empty())
@@ -88,10 +97,13 @@ void slice_image_matcher<T, Transfer>::match(
 		shifts,
 		m_cross.data()
 	);
-	const auto elements = m_shifts.get_elements();
-	for (std::size_t i = 0; i < elements.size(); ++i)
+	const auto element_operand = m_plan->get_element_operand();
+	const auto first_element = image_offsets[element_operand];
+	for (std::size_t i = 0; i < shifts.size(); ++i)
 	{
-		sums[elements[i]] += 2.0 * m_cross[i] - power;
+		const auto element =
+			first_element + m_shifts.get_offset(shifts[i], element_operand);
+		sums[element] += 2.0 * m_cross[i] - power;
 	}
 }
 

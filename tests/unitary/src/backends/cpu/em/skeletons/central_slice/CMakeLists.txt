@@ -13,6 +13,7 @@ target_sources(
 		test_row_interval.cpp
 		test_shell_weights.cpp
 		test_shift_phases.cpp
+		test_shift_selection.cpp
 		test_slice_disc.cpp
 		test_slice_entry.cpp
 		test_slice_extraction_kernel.cpp
@@ -29,7 +30,6 @@ target_sources(
 		test_slice_matching_functor.cpp
 		test_slice_matching_layout_plan.cpp
 		test_slice_matching_program_builder.cpp
-		test_slice_matching_shifts.cpp
 		test_slice_matching_task.cpp
 		test_slice_matching_tuning.cpp
 		test_tabulated_phase.cpp
