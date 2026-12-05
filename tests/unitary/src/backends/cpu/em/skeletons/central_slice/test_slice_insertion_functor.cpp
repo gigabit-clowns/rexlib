@@ -63,7 +63,9 @@ insertion_result<T> run_functor(
 	slice_insertion_layout_plan plan(
 		make_span(operands.get_output_descriptors()),
 		make_span(operands.get_input_descriptors()),
-		make_span(ranks)
+		make_span(ranks),
+		SampleWeight::transform_index,
+		span<const std::size_t>()
 	);
 	using functor_type = slice_insertion_functor<T, SampleWeight>;
 	functor_type functor(std::move(plan), window, parameters, tuning);

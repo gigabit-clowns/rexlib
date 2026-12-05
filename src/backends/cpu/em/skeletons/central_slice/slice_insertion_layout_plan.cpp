@@ -4,24 +4,99 @@
 
 #include <backends/cpu/loops/layouts/batch_frame.hpp>
 
+#include <rexlib/core/layout/joint_layout_build_flags.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/platform/assert.hpp>
+
+#include <algorithm>
 
 namespace rexlib
 {
 namespace cpu
 {
 
+namespace
+{
+
+using axis_list = std::vector<std::size_t>;
+
+/**
+ * @brief Tell whether an input that belongs to an image steps along an
+ * axis of a frame.
+ *
+ * The inputs of an image are the slices and the ones after them, but for
+ * the transforms and what belongs to a shift.
+ */
+bool steps_with_images(
+	const batch_frame &frame,
+	std::size_t input_count,
+	std::size_t transform_input,
+	span<const std::size_t> shift_inputs,
+	std::size_t axis
+)
+{
+	bool result = false;
+	for (std::size_t i = 2; i < input_count; ++i)
+	{
+		const auto of_shift =
+			std::find(shift_inputs.begin(), shift_inputs.end(), i) !=
+			shift_inputs.end();
+		if (i != transform_input && !of_shift)
+		{
+			result = result || frame.get_operand(i).steps(axis);
+		}
+	}
+	return result;
+}
+
+/**
+ * @brief Build the layout of the first operands of a frame over a group of
+ * axes, traversed with the last axis fastest.
+ *
+ * A layout built without reordering traverses its first axis fastest, so
+ * it is built over the reversed list.
+ */
+joint_layout build_group_layout(
+	const batch_frame &frame,
+	const axis_list &ascending_axes,
+	std::size_t operand_count,
+	bool placed
+)
+{
+	const axis_list axes(ascending_axes.rbegin(), ascending_axes.rend());
+	const auto extents = frame.select_extents(make_span(axes));
+	joint_layout_builder builder;
+	builder.set_extents(make_span(extents));
+	for (std::size_t i = 0; i < operand_count; ++i)
+	{
+		if (placed)
+		{
+			frame.add_operand(builder, i, make_span(axes));
+		}
+		else
+		{
+			frame.add_displacement(builder, i, make_span(axes));
+		}
+	}
+
+	return builder.build(joint_layout_build_flags());
+}
+
+} // anonymous namespace
+
 slice_insertion_layout_plan::slice_insertion_layout_plan(
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
-	span<const std::size_t> input_core_ranks
+	span<const std::size_t> input_core_ranks,
+	std::size_t transform_input,
+	span<const std::size_t> shift_inputs
 )
 {
 	REXLIB_ASSERT(output_descriptors.size() == 2);
 	REXLIB_ASSERT(input_descriptors.size() == input_core_ranks.size());
 	REXLIB_ASSERT(input_descriptors.size() >= 3);
+	REXLIB_ASSERT(transform_input < input_descriptors.size());
 
 	const auto input_count = input_descriptors.size();
 	const auto output_count = output_descriptors.size();
@@ -55,44 +130,50 @@ slice_insertion_layout_plan::slice_insertion_layout_plan(
 	m_volume_extent = m_input_cores[0].get_extent(0);
 	m_slice_extent = m_input_cores[2].get_extent(0);
 
-	// An axis the accumulators lack, or hold with an extent of one, is
-	// reduced into them.
 	const auto &accumulator = frame.get_operand(0);
-	std::vector<std::size_t> kept_axes;
-	std::vector<std::size_t> reduced_axes;
+	const auto &transforms = frame.get_operand(transform_input);
+	axis_list kept_axes;
+	axis_list slice_axes;
+	axis_list image_axes;
+	axis_list shift_axes;
 	for (std::size_t axis = 0; axis < frame.get_rank(); ++axis)
 	{
-		if (frame.get_extent(axis) > 1 && !accumulator.spans(axis))
+		if (frame.get_extent(axis) < 2)
 		{
-			reduced_axes.push_back(axis);
+			continue;
 		}
-		else
+
+		if (accumulator.spans(axis))
 		{
 			kept_axes.push_back(axis);
 		}
+		else if (transforms.steps(axis))
+		{
+			slice_axes.push_back(axis);
+		}
+		else if (
+			steps_with_images(
+				frame, input_count, transform_input, shift_inputs, axis
+			)
+		)
+		{
+			image_axes.push_back(axis);
+		}
+		else
+		{
+			shift_axes.push_back(axis);
+		}
 	}
 
-	const auto kept_extents = frame.select_extents(make_span(kept_axes));
-	const auto reduced_extents = frame.select_extents(make_span(reduced_axes));
-	joint_layout_builder kept_builder;
-	joint_layout_builder reduced_builder;
-	kept_builder.set_extents(make_span(kept_extents));
-	reduced_builder.set_extents(make_span(reduced_extents));
-
-	for (std::size_t i = 0; i < input_count; ++i)
-	{
-		frame.add_operand(kept_builder, i, make_span(kept_axes));
-		frame.add_displacement(reduced_builder, i, make_span(reduced_axes));
-	}
-	for (std::size_t o = 0; o < output_count; ++o)
-	{
-		frame.add_operand(kept_builder, input_count + o, make_span(kept_axes));
-	}
-
-	m_kept_layout = kept_builder.build();
-	m_reduced_layout = reduced_builder.build();
+	m_kept_layout =
+		build_group_layout(frame, kept_axes, input_count + output_count, true);
+	m_slice_layout = build_group_layout(frame, slice_axes, input_count, false);
+	m_image_layout = build_group_layout(frame, image_axes, input_count, false);
+	m_shift_layout = build_group_layout(frame, shift_axes, input_count, false);
 	m_kept_count = m_kept_layout.compute_element_count();
-	m_reduced_count = m_reduced_layout.compute_element_count();
+	m_slice_count = m_slice_layout.compute_element_count();
+	m_image_count = m_image_layout.compute_element_count();
+	m_shift_count = m_shift_layout.compute_element_count();
 
 	for (std::size_t o = 0; o < output_count; ++o)
 	{
@@ -134,9 +215,21 @@ slice_insertion_layout_plan::get_kept_layout() const noexcept
 }
 
 const joint_layout&
-slice_insertion_layout_plan::get_reduced_layout() const noexcept
+slice_insertion_layout_plan::get_slice_layout() const noexcept
 {
-	return m_reduced_layout;
+	return m_slice_layout;
+}
+
+const joint_layout&
+slice_insertion_layout_plan::get_image_layout() const noexcept
+{
+	return m_image_layout;
+}
+
+const joint_layout&
+slice_insertion_layout_plan::get_shift_layout() const noexcept
+{
+	return m_shift_layout;
 }
 
 std::size_t slice_insertion_layout_plan::get_kept_count() const noexcept
@@ -144,9 +237,19 @@ std::size_t slice_insertion_layout_plan::get_kept_count() const noexcept
 	return m_kept_count;
 }
 
-std::size_t slice_insertion_layout_plan::get_reduced_count() const noexcept
+std::size_t slice_insertion_layout_plan::get_slice_count() const noexcept
 {
-	return m_reduced_count;
+	return m_slice_count;
+}
+
+std::size_t slice_insertion_layout_plan::get_image_count() const noexcept
+{
+	return m_image_count;
+}
+
+std::size_t slice_insertion_layout_plan::get_shift_count() const noexcept
+{
+	return m_shift_count;
 }
 
 bool slice_insertion_layout_plan::output_matches_accumulator(
