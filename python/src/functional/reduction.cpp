@@ -84,6 +84,7 @@ void bind_reduction(nb::module_ &m)
 		m, "count_nonzero"
 	);
 	def_reduction<&rexlib::mean, &rexlib::mean>(m, "mean");
+	def_reduction<&rexlib::logsumexp, &rexlib::logsumexp>(m, "logsumexp");
 }
 
 } // namespace rexlib
