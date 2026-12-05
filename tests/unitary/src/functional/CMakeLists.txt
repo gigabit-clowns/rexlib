@@ -12,6 +12,7 @@ target_sources(
 		test_creation.cpp
 		test_floating_point.cpp
 		test_fourier.cpp
+		test_indexing.cpp
 		test_linalg.cpp
 		test_logical.cpp
 		test_power.cpp
