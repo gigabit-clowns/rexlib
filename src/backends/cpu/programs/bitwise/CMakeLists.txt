@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 target_sources(
-	rexlib-cpu-obj
+	rexlib-cpu-programs-obj
 	PRIVATE
 		bitwise_and_program.cpp
 		bitwise_not_program.cpp
