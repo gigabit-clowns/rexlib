@@ -39,6 +39,49 @@ def test_unary_operation_matches_numpy(operation, expected, __setup_context):
 
 	assert numpy.allclose(numpy.asarray(result), expected(x))
 
+def __softmax(x, axis=None):
+	shifted = numpy.exp(x - numpy.amax(x, axis=axis, keepdims=True))
+	return shifted / numpy.sum(shifted, axis=axis, keepdims=True)
+
+@pytest.mark.parametrize("axes", [None, [0], [-1], [0, 2]])
+def test_softmax_matches_numpy(axes, __setup_context):
+	x = numpy.array(
+		[[[1.0, -2.0, 0.0], [4.0, 0.5, -1.0]],
+		[[3.0, 0.0, 2.5], [-6.0, 1.0, 2.0]]]
+	)
+
+	result = rexlib.softmax(
+		rexlib.from_dlpack(x), axes, context=__setup_context
+	)
+
+	axis = None if axes is None else tuple(axes)
+	assert result.shape == x.shape
+	assert numpy.allclose(numpy.asarray(result), __softmax(x, axis))
+
+def test_softmax_does_not_overflow(__setup_context):
+	x = numpy.array(
+		[[100000.0, 100001.0, 99999.0], [-100000.0, -numpy.inf, -100001.0]],
+		dtype=numpy.float32
+	)
+
+	result = rexlib.softmax(
+		rexlib.from_dlpack(x), [1], context=__setup_context
+	)
+
+	reference = __softmax(x.astype(numpy.float64), 1)
+	assert numpy.asarray(result).dtype == numpy.float32
+	assert numpy.allclose(numpy.asarray(result), reference, rtol=1e-6)
+
+def test_softmax_writes_over_its_input(__setup_context):
+	x = numpy.array([[1.0, -2.0, 0.0], [4.0, 0.5, -1.0]])
+	reference = __softmax(x, 1)
+	scores = rexlib.from_dlpack(x)
+
+	result = rexlib.softmax(scores, [1], context=__setup_context, out=scores)
+
+	assert numpy.allclose(numpy.asarray(scores), reference)
+	assert numpy.allclose(numpy.asarray(result), reference)
+
 @pytest.fixture
 def __setup_context():
 	catalog = rexlib.ServiceCatalog()

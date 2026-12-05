@@ -1086,6 +1086,33 @@ def log1p(
 	"""Compute log(1 + x) element-wise, exact for small x."""
 	return _raw.log1p(x, _resolve_context(context), out)
 
+def softmax(
+	x: Array,
+	axes: Sequence[int] | None = None,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Divide the exponentials by their sum along the given axes.
+
+	The exponentials are taken relative to the largest element along the
+	axes, so they do not overflow, and the results along the axes add up
+	to one. Where the elements along the axes hold +inf or a NaN, or are
+	all -inf, every result along them is NaN.
+
+	Args:
+		x: The array of scores, of a floating point type.
+		axes: The axes the sum is taken over. Negative values count from
+			the end. Defaults to every axis.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. It may be x.
+
+	Returns:
+		The quotients.
+	"""
+	if axes is None:
+		return _raw.softmax(x, _resolve_context(context), out)
+	return _raw.softmax(x, list(axes), _resolve_context(context), out)
+
 # -- random -------------------------------------------------------------
 
 def make_key(
