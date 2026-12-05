@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "softmax_statistics.hpp"
+
 #include <cstddef>
 #include <tuple>
 
@@ -12,7 +14,7 @@ namespace cpu
 
 /**
  * @brief Run kernel dividing the exponential of each element, relative to
- * the largest one, by a divisor.
+ * the largest one of its block, by the divisor of the block.
  *
  * The largest element and the divisor are converted to the computation
  * type of the value, where the exponential and the division are made. The
@@ -22,33 +24,26 @@ class softmax_map_kernel
 {
 public:
 	/**
-	 * @brief Construct the map of one batch element.
-	 *
-	 * @param largest The largest element.
-	 * @param divisor The sum of the exponentials of the elements relative
-	 * to the largest one.
-	 */
-	softmax_map_kernel(double largest, double divisor) noexcept;
-
-	/**
 	 * @brief Map a run.
 	 *
-	 * @param pointers The first result element and the first value of the
-	 * run.
-	 * @param strides The strides of the result and of the value, in
-	 * elements.
+	 * @param pointers The first result element, the first value and the
+	 * statistics of the first value's block.
+	 * @param strides The strides of the result, of the value and of the
+	 * statistics, in elements.
 	 * @param count The number of elements of the run.
 	 */
-	template <typename Out, typename In, typename OutStride, typename InStride>
+	template <
+		typename Out,
+		typename In,
+		typename OutStride,
+		typename InStride,
+		typename StatisticsStride
+	>
 	void operator()(
-		const std::tuple<Out*, const In*> &pointers,
-		const std::tuple<OutStride, InStride> &strides,
+		const std::tuple<Out*, const In*, const softmax_statistics*> &pointers,
+		const std::tuple<OutStride, InStride, StatisticsStride> &strides,
 		std::size_t count
 	) const noexcept;
-
-private:
-	double m_largest;
-	double m_divisor;
 };
 
 } // namespace cpu

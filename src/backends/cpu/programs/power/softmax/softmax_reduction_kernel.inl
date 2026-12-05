@@ -13,18 +13,17 @@ namespace cpu
 template <typename Accumulator>
 inline
 void softmax_reduction_kernel::finalize(
-	double *largest_result,
-	double *divisor,
+	softmax_statistics *statistics,
 	const Accumulator &largest,
 	const double &sum,
 	std::size_t /*count*/
 ) const noexcept
 {
 	const auto value = static_cast<double>(largest);
-	*largest_result = value;
-	*divisor = std::isfinite(value)
+	const auto divisor = std::isfinite(value)
 		? 1.0 + sum
 		: std::numeric_limits<double>::quiet_NaN();
+	*statistics = softmax_statistics(value, divisor);
 }
 
 } // namespace cpu
