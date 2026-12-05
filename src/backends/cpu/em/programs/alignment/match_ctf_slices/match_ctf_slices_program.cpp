@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+
+#include "ctf_transfer.hpp"
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_program_builder.hpp> // editorconfig-checker-disable-line
+
+#include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
+
+namespace rexlib
+{
+namespace cpu
+{
+
+REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
+	match_ctf_slices,
+	slice_matching_program_builder<
+		em::match_ctf_slices_operation,
+		ctf_transfer
+	>
+);
+
+} // namespace cpu
+} // namespace rexlib
