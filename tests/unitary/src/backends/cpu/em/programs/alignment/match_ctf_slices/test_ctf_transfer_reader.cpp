@@ -21,7 +21,7 @@ using namespace rexlib::cpu;
 namespace
 {
 
-const std::size_t image_size = 8 * 5;
+const std::size_t transfer_image_size = 8 * 5;
 
 const std::vector<float> element_parameters = {
 	9000, 8000, 0.1f, 0.3f,
@@ -55,7 +55,7 @@ ctf_transfer_table<float> make_table(std::size_t byte_budget)
 
 std::vector<float> evaluate(std::size_t index)
 {
-	std::vector<float> image(image_size, 0.0f);
+	std::vector<float> image(transfer_image_size, 0.0f);
 	make_evaluator().evaluate(
 		element_parameters.data() + 4 * index,
 		image.data()
@@ -70,7 +70,7 @@ TEST_CASE(
 	"[ctf_transfer_reader]"
 )
 {
-	const auto table = make_table(2 * image_size * sizeof(float));
+	const auto table = make_table(2 * transfer_image_size * sizeof(float));
 	ctf_transfer_reader<float> reader(table);
 
 	const auto *second = reader.read(element_parameters.data() + 4, 1);
@@ -90,10 +90,16 @@ TEST_CASE(
 	ctf_transfer_reader<float> reader(table);
 
 	const auto *second = reader.read(element_parameters.data() + 4, 1);
-	CHECK( std::vector<float>(second, second + image_size) == evaluate(1) );
+	CHECK(
+		std::vector<float>(second, second + transfer_image_size) ==
+		evaluate(1)
+	);
 
 	const auto *first = reader.read(element_parameters.data(), 0);
-	CHECK( std::vector<float>(first, first + image_size) == evaluate(0) );
+	CHECK(
+		std::vector<float>(first, first + transfer_image_size) ==
+		evaluate(0)
+	);
 }
 
 TEST_CASE(
@@ -110,5 +116,8 @@ TEST_CASE(
 	const auto *again = reader.read(other.data(), 0);
 
 	CHECK( again == image );
-	CHECK( std::vector<float>(again, again + image_size) == evaluate(0) );
+	CHECK(
+		std::vector<float>(again, again + transfer_image_size) ==
+		evaluate(0)
+	);
 }

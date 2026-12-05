@@ -21,7 +21,7 @@ using namespace rexlib::cpu;
 namespace
 {
 
-const std::size_t image_size = 8 * 5;
+const std::size_t transfer_image_size = 8 * 5;
 
 ctf_transfer_evaluator<float> make_evaluator()
 {
@@ -57,7 +57,7 @@ joint_layout make_elements()
 
 std::vector<float> evaluate(const std::vector<float> &parameters, int first)
 {
-	std::vector<float> image(image_size, 0.0f);
+	std::vector<float> image(transfer_image_size, 0.0f);
 	make_evaluator().evaluate(parameters.data() + first, image.data());
 	return image;
 }
@@ -77,18 +77,18 @@ TEST_CASE(
 		make_evaluator(),
 		elements,
 		parameters.data(),
-		3 * image_size * sizeof(float),
+		3 * transfer_image_size * sizeof(float),
 		loop_schedule()
 	);
 
 	REQUIRE( table.holds_images() );
-	CHECK( table.get_evaluator().get_image_size() == image_size );
+	CHECK( table.get_evaluator().get_image_size() == transfer_image_size );
 	const std::array<int, 3> firsts = {{ 10, 6, 2 }};
 	for (std::size_t index = 0; index < 3; ++index)
 	{
 		const auto *image = table.get_image(index);
 		CHECK(
-			std::vector<float>(image, image + image_size) ==
+			std::vector<float>(image, image + transfer_image_size) ==
 			evaluate(parameters, firsts[index])
 		);
 	}
@@ -106,10 +106,10 @@ TEST_CASE(
 		make_evaluator(),
 		elements,
 		parameters.data(),
-		3 * image_size * sizeof(float) - 1,
+		3 * transfer_image_size * sizeof(float) - 1,
 		loop_schedule()
 	);
 
 	CHECK_FALSE( table.holds_images() );
-	CHECK( table.get_evaluator().get_image_size() == image_size );
+	CHECK( table.get_evaluator().get_image_size() == transfer_image_size );
 }
