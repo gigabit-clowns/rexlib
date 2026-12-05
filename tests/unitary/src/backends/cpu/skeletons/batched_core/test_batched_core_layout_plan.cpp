@@ -125,6 +125,7 @@ TEST_CASE(
 		make_span(outputs),
 		make_span(inputs),
 		affine_cores(),
+		core_placement::trailing,
 		make_span(core_images),
 		linear_index_tag()
 	);
@@ -180,6 +181,7 @@ TEST_CASE(
 		make_span(outputs),
 		make_span(inputs),
 		affine_cores(),
+		core_placement::trailing,
 		make_span(core_images),
 		multidimensional_index_tag()
 	);
@@ -216,6 +218,7 @@ TEST_CASE(
 		make_span(outputs),
 		make_span(inputs),
 		cores,
+		core_placement::named,
 		make_span(mapped),
 		no_index_tag()
 	);
@@ -259,6 +262,7 @@ TEST_CASE(
 			span<const operand_descriptor>(),
 			make_span(inputs),
 			cores,
+			core_placement::named,
 			make_span(mapped),
 			no_index_tag()
 		),
@@ -270,6 +274,7 @@ TEST_CASE(
 			make_span(outputs),
 			make_span(inputs),
 			make_span(cores.data(), 1),
+			core_placement::named,
 			make_span(mapped),
 			no_index_tag()
 		),
@@ -281,6 +286,7 @@ TEST_CASE(
 			make_span(outputs),
 			make_span(inputs),
 			cores,
+			core_placement::named,
 			span<const std::size_t>(),
 			no_index_tag()
 		),
@@ -311,6 +317,7 @@ TEST_CASE(
 		make_span(outputs),
 		make_span(inputs),
 		cores,
+		core_placement::trailing,
 		span<const std::size_t>(),
 		no_index_tag()
 	);
@@ -369,6 +376,7 @@ TEST_CASE(
 		make_span(outputs),
 		make_span(inputs),
 		cores,
+		core_placement::named,
 		make_span(core_inputs),
 		no_index_tag()
 	);
@@ -425,6 +433,7 @@ TEST_CASE(
 		make_span(outputs),
 		make_span(inputs),
 		cores,
+		core_placement::named,
 		make_span(core_images),
 		linear_index_tag()
 	);
@@ -456,4 +465,137 @@ TEST_CASE(
 		}
 	}
 	CHECK( visited == 60 );
+}
+
+TEST_CASE(
+	"batched_core_layout_plan should take a core of its own from the named "
+	"axis",
+	"[batched_core_layout_plan]"
+)
+{
+	// Lines of seven values along the middle axis, three positions each.
+	const std::array<operand_descriptor, 1> outputs = {{
+		make_operand_descriptor({ 5, 3, 2 })
+	}};
+	const std::array<operand_descriptor, 2> inputs = {{
+		make_operand_descriptor({ 5, 7, 2 }),
+		make_operand_descriptor({ 5, 3, 2 }, numerical_type::int64)
+	}};
+	const auto &rule =
+		shape_rule_descriptor_of<ops::indexed_axis_shape_rule>::get();
+	const std::array<std::size_t, 1> core_positions = {{ 1 }};
+	const std::vector<std::size_t> axes = { 1 };
+
+	const batched_core_layout_plan plan(
+		core_frame({ 5, 3, 2 }, make_span(axes)),
+		make_span(outputs),
+		make_span(inputs),
+		rule.get_input_cores(),
+		rule.get_placement(),
+		make_span(core_positions),
+		no_index_tag()
+	);
+
+	CHECK( plan.get_batch_count() == 10 );
+	CHECK( plan.get_core_count() == 3 );
+
+	const auto values = plan.get_input_core(0);
+	REQUIRE( values.get_rank() == 1 );
+	CHECK( values.get_extent(0) == 7 );
+	CHECK( values.get_stride(0) == 2 );
+
+	const auto positions = plan.get_input_core(1);
+	REQUIRE( positions.get_rank() == 1 );
+	CHECK( positions.get_extent(0) == 3 );
+	CHECK( positions.get_stride(0) == 2 );
+
+	// The output, the values and the positions at each batch element: the
+	// element (i, k) of the axes that are not named.
+	const auto batch = enumerate_offsets(plan.get_batch_layout());
+	REQUIRE( batch.size() == 10 );
+	for (const auto &offsets : batch)
+	{
+		const auto i = offsets[0] / 6;
+		const auto k = offsets[0] % 6;
+		CHECK( k < 2 );
+		CHECK( offsets[1] == 14 * i + k );
+		CHECK( offsets[2] == offsets[0] );
+	}
+
+	// The output and the positions walk the core; the values do not.
+	CHECK( plan.get_core_layout().get_number_of_operands() == 2 );
+}
+
+TEST_CASE(
+	"batched_core_layout_plan should broadcast the other axes of an input "
+	"with a core of its own on the named axis",
+	"[batched_core_layout_plan]"
+)
+{
+	// One line of seven values for every batch element.
+	const std::array<operand_descriptor, 1> outputs = {{
+		make_operand_descriptor({ 5, 3, 2 })
+	}};
+	const std::array<operand_descriptor, 2> inputs = {{
+		make_operand_descriptor({ 7, 1 }),
+		make_operand_descriptor({ 5, 3, 2 }, numerical_type::int64)
+	}};
+	const auto &rule =
+		shape_rule_descriptor_of<ops::indexed_axis_shape_rule>::get();
+	const std::array<std::size_t, 1> core_positions = {{ 1 }};
+	const std::vector<std::size_t> axes = { 1 };
+
+	const batched_core_layout_plan plan(
+		core_frame({ 5, 3, 2 }, make_span(axes)),
+		make_span(outputs),
+		make_span(inputs),
+		rule.get_input_cores(),
+		rule.get_placement(),
+		make_span(core_positions),
+		no_index_tag()
+	);
+
+	const auto values = plan.get_input_core(0);
+	REQUIRE( values.get_rank() == 1 );
+	CHECK( values.get_extent(0) == 7 );
+	CHECK( values.get_stride(0) == 1 );
+
+	const auto batch = enumerate_offsets(plan.get_batch_layout());
+	REQUIRE( batch.size() == 10 );
+	for (const auto &offsets : batch)
+	{
+		CHECK( offsets[1] == 0 );
+	}
+}
+
+TEST_CASE(
+	"batched_core_layout_plan should reject an input whose core of its own "
+	"does not reach the named axis",
+	"[batched_core_layout_plan]"
+)
+{
+	const std::array<operand_descriptor, 1> outputs = {{
+		make_operand_descriptor({ 5, 3, 2 })
+	}};
+	const std::array<operand_descriptor, 2> inputs = {{
+		make_operand_descriptor({ 2 }),
+		make_operand_descriptor({ 5, 3, 2 }, numerical_type::int64)
+	}};
+	const auto &rule =
+		shape_rule_descriptor_of<ops::indexed_axis_shape_rule>::get();
+	const std::array<std::size_t, 1> core_positions = {{ 1 }};
+	const std::vector<std::size_t> axes = { 1 };
+
+	CHECK_THROWS_AS(
+		batched_core_layout_plan(
+			core_frame({ 5, 3, 2 }, make_span(axes)),
+			make_span(outputs),
+			make_span(inputs),
+			rule.get_input_cores(),
+			rule.get_placement(),
+			make_span(core_positions),
+			no_index_tag()
+		),
+		std::invalid_argument
+	);
 }

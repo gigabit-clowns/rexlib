@@ -8,6 +8,7 @@
 
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/operation/shape_rule/core_dimensions_descriptor.hpp>
+#include <rexlib/core/operation/shape_rule/core_placement.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -46,8 +47,10 @@ using batch_indexing_of = typename std::conditional<
  * a core starts at the pointer the batch layout places.
  *
  * An input either carries the core of the outputs or has a core of its own,
- * its trailing axes, possibly none. The core of an operand is kept as its
- * extents and strides. The core layout walks the core of the outputs
+ * possibly without axes. A core of its own lies where the shape rule places
+ * the cores: on its trailing axes, or on the core axes of the frame when
+ * the operation names them. The core of an operand is kept as its extents
+ * and strides. The core layout walks the core of the outputs
  * through the outputs and the inputs carrying it.
  *
  * The walk of the core may be handed an index. A linear one is the counter:
@@ -72,15 +75,17 @@ public:
 	 * @param input_descriptors Descriptors of the inputs.
 	 * @param input_cores The core of every input, as the shape rule declares
 	 * it.
+	 * @param placement Where the shape rule places the cores.
 	 * @param core_inputs The inputs carrying the core of the outputs,
 	 * ascending. An empty core marks one broadcast against the batch axes.
 	 * Every other input has a core of its own: as many trailing axes of it
-	 * as its core declares.
+	 * as its core declares, or its axes on the core axes of the frame when
+	 * the cores are placed on named axes.
 	 * @param core_indexing Selects the index within the core.
 	 * @throws std::invalid_argument When there is no output, when the cores
 	 * do not match the inputs, when an input with a core of its own leads it
-	 * with a run of axes, or when an operand does not broadcast to the
-	 * frame.
+	 * with a run of axes or does not have its axes, or when an operand does
+	 * not broadcast to the frame.
 	 */
 	template <typename CoreIndexing>
 	batched_core_layout_plan(
@@ -88,6 +93,7 @@ public:
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
 		span<const core_dimensions_descriptor> input_cores,
+		core_placement placement,
 		span<const std::size_t> core_inputs,
 		CoreIndexing core_indexing
 	);

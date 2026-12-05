@@ -221,6 +221,7 @@ cpu::batched_core_layout_plan make_extraction_plan(
 		make_span(outputs),
 		make_span(inputs),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
+		shape_rule_descriptor_of<shape_rule_type>::get().get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
 		cpu::no_index_tag()
 	);
