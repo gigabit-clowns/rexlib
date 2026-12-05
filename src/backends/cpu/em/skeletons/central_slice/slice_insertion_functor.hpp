@@ -25,11 +25,13 @@ namespace cpu
 /**
  * @brief Runs a slice insertion over its operands.
  *
- * A call first settles every slice: its frame, its phase tables and its
- * state under the sample weights. Then the tiles of every accumulator are
+ * A call first settles every slice under every one of its images and
+ * shifts: its frame, its phase tables and its state under the sample
+ * weights. Then the tiles of every accumulator are
  * claimed by the threads of the pool, the heaviest first, and each tile is
  * copied from its accumulator, unless the output is the accumulator
- * itself, and receives every slice.
+ * itself, and receives every slice, in the order of the slices, then of
+ * their images and then of their shifts.
  *
  * A sample weight policy provides:
  * @code
