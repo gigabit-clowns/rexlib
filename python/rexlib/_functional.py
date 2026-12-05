@@ -1399,6 +1399,34 @@ def mean(
 	"""
 	return _reduce(_raw.mean, x, axes, keep_dimensions, context, out)
 
+def logsumexp(
+	x: Array,
+	axes: Sequence[int] | None = None,
+	keep_dimensions: bool = False,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Take the logarithm of the sum of the exponentials along the given axes.
+
+	The result is finite whenever the elements are: the exponentials are
+	taken relative to the largest element, so they do not overflow. An
+	element that is -inf adds nothing, and a reduction over no element
+	gives -inf.
+
+	Args:
+		x: The array, of a floating point type.
+		axes: The axes to reduce over. Negative values count from the end.
+			Defaults to every axis; an empty sequence reduces over none.
+		keep_dimensions: Whether the reduced axes are kept with an extent
+			of one instead of being dropped.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The logarithms of the sums.
+	"""
+	return _reduce(_raw.logsumexp, x, axes, keep_dimensions, context, out)
+
 # -- rounding -----------------------------------------------------------
 
 def floor(
