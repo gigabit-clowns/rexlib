@@ -24,7 +24,7 @@ namespace em
  *
  * The operands of an insertion of slices into the spectrum of a volume.
  * The extent variables are, in order: the extent N of the volume, the
- * extent n of a slice, 3 and 4. A volume spectrum has the core axes
+ * extent n of a slice, 3, 4 and 2. A volume spectrum has the core axes
  * (N, N, N / 2 + 1) and a slice (n, n / 2 + 1). The outputs accumulate
  * into the first two inputs.
  *
@@ -70,13 +70,19 @@ using slice_radial_core = core_dimensions<ops::axis_half_spectrum_of<1>>;
 using slice_ctf_core = core_dimensions<axis_same_as<3>>;
 
 /**
+ * @brief Core axis of the shift of a slice, one element per axis.
+ */
+using slice_shift_core = core_dimensions<axis_same_as<4>>;
+
+/**
  * @brief Extent variables of the slice insertions.
  */
 using slice_insertion_pivots = type_list<
 	extent_from_inputs<positive_extent_domain>,
 	extent_from_inputs<positive_extent_domain>,
 	extent_fixed<3>,
-	extent_fixed<4>
+	extent_fixed<4>,
+	extent_fixed<2>
 >;
 
 /**
