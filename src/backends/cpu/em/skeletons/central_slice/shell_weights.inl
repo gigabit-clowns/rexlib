@@ -44,5 +44,25 @@ void fill_shell_weights(
 	}
 }
 
+template <typename T>
+inline
+std::ptrdiff_t find_last_shell(
+	const T *radial,
+	std::ptrdiff_t radial_stride,
+	std::size_t shell_count
+) noexcept
+{
+	std::ptrdiff_t last_shell = -1;
+	const auto count = static_cast<std::ptrdiff_t>(shell_count);
+	for (std::ptrdiff_t shell = 0; shell < count; ++shell)
+	{
+		if (radial[shell * radial_stride] != T(0))
+		{
+			last_shell = shell;
+		}
+	}
+	return last_shell;
+}
+
 } // namespace cpu
 } // namespace rexlib
