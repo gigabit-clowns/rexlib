@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+#include "shift_phases.hpp"
+#include "slice_sum_kernel.hpp"
+#include "summed_slice.hpp"
+
+#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
+
+#include <rexlib/core/layout/joint_cursor.hpp>
+#include <rexlib/core/span.hpp>
+
+#include <array>
+#include <complex>
+#include <cstddef>
+#include <tuple>
+#include <vector>
+
+namespace rexlib
+{
+namespace cpu
+{
+
+/**
+ * @brief Sums the images of the slices that share a transform.
+ *
+ * A sum holds every image and every shift under one kept element and one
+ * transform, added in the order of the images and then of the shifts.
+ *
+ * The summer holds the scratch of its thread.
+ *
+ * @tparam T The real type of the operands.
+ * @tparam SampleWeight The sample weight policy. See
+ * slice_insertion_functor.
+ */
+template <typename T, typename SampleWeight>
+class slice_image_summer
+{
+public:
+	using complex_type = std::complex<T>;
+	using parameters_type = typename SampleWeight::parameters_type;
+
+	/**
+	 * @brief Construct the summer of a thread.
+	 *
+	 * The plan is read for as long as the summer is used.
+	 *
+	 * @param plan The plan of the operands.
+	 * @param parameters The parameters of the sample weights.
+	 */
+	slice_image_summer(
+		const slice_insertion_layout_plan &plan,
+		const parameters_type &parameters
+	);
+
+	/**
+	 * @brief Sum the images of a slice.
+	 *
+	 * @tparam Ins Element types of the inputs.
+	 * @param slice_offsets The offset of each input at the kept element
+	 * and the transform of the slice.
+	 * @param inputs The inputs.
+	 * @param sum Receives the sum. What it held is discarded.
+	 */
+	template <typename... Ins>
+	void sum(
+		span<const std::ptrdiff_t> slice_offsets,
+		const std::tuple<const Ins*...> &inputs,
+		summed_slice<T> &sum
+	);
+
+private:
+	const slice_insertion_layout_plan *m_plan;
+	parameters_type m_parameters;
+	slice_sum_kernel<T, SampleWeight> m_kernel;
+	shift_phases<T> m_phases;
+	std::array<std::size_t, 1> m_shifts;
+	std::array<T, 1> m_weights;
+	std::vector<std::ptrdiff_t> m_offsets;
+	joint_cursor m_image_cursor;
+	joint_cursor m_shift_cursor;
+};
+
+} // namespace cpu
+} // namespace rexlib
+
+#include "slice_image_summer.inl"
