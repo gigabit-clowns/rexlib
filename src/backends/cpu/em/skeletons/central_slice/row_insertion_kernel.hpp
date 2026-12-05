@@ -187,8 +187,8 @@ private:
 	const Window *m_window;
 	const VolumePhase *m_phase;
 	std::ptrdiff_t m_extent;
-	operand_core m_numerator_core;
-	operand_core m_denominator_core;
+	std::array<std::ptrdiff_t, 3> m_numerator_strides;
+	std::array<std::ptrdiff_t, 3> m_denominator_strides;
 	complex_type *m_numerator;
 	T *m_denominator;
 	volume_box m_box;
