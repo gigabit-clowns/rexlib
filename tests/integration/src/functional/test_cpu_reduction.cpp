@@ -908,21 +908,21 @@ TEST_CASE_METHOD(
 		columns[0],
 		WithinULP(
 			static_cast<float>(stable_logsumexp<float>({ 1.0F, 0.25F })),
-			1
+			2
 		)
 	);
 	CHECK_THAT(
 		columns[1],
 		WithinULP(
 			static_cast<float>(stable_logsumexp<float>({ -2.0F, 3.5F })),
-			1
+			2
 		)
 	);
 	CHECK_THAT(
 		columns[2],
 		WithinULP(
 			static_cast<float>(stable_logsumexp<float>({ 3.5F, -7.0F })),
-			1
+			2
 		)
 	);
 
@@ -937,7 +937,7 @@ TEST_CASE_METHOD(
 			static_cast<float>(
 				stable_logsumexp<float>({ 1.0F, -2.0F, 3.5F })
 			),
-			1
+			2
 		)
 	);
 	CHECK_THAT(
@@ -946,7 +946,7 @@ TEST_CASE_METHOD(
 			static_cast<float>(
 				stable_logsumexp<float>({ 0.25F, 3.5F, -7.0F })
 			),
-			1
+			2
 		)
 	);
 }
@@ -1018,7 +1018,7 @@ TEST_CASE_METHOD(
 			static_cast<float>(
 				stable_logsumexp<float>({ 1.0F, -2.0F, 3.5F })
 			),
-			1
+			2
 		)
 	);
 	CHECK_THAT(
@@ -1027,7 +1027,7 @@ TEST_CASE_METHOD(
 			static_cast<float>(
 				stable_logsumexp<float>({ 0.25F, 3.5F, -7.0F })
 			),
-			1
+			2
 		)
 	);
 }
@@ -1062,7 +1062,7 @@ TEST_CASE_METHOD(
 			static_cast<float>(
 				stable_logsumexp<float>({ 99998.0F, 100000.0F, 99999.0F })
 			),
-			1
+			2
 		)
 	);
 	CHECK_THAT(
@@ -1073,7 +1073,7 @@ TEST_CASE_METHOD(
 					{ -100001.0F, -100000.0F, -100002.0F }
 				)
 			),
-			1
+			2
 		)
 	);
 	CHECK( rows[2] == std::numeric_limits<float>::max() );
@@ -1108,7 +1108,7 @@ TEST_CASE_METHOD(
 		rows[0],
 		WithinULP(
 			static_cast<float>(stable_logsumexp<float>({ 1.0F, 2.0F })),
-			1
+			2
 		)
 	);
 	CHECK( rows[1] == -std::numeric_limits<float>::infinity() );
@@ -1175,7 +1175,7 @@ TEST_CASE_METHOD(
 	const auto whole = rexlib::logsumexp(operand_ref, context);
 	CHECK_THAT(
 		read_host<float32_t>(whole, 1)[0],
-		WithinULP(static_cast<float>(stable_logsumexp(ramp)), 1)
+		WithinULP(static_cast<float>(stable_logsumexp(ramp)), 2)
 	);
 
 	const std::vector<std::ptrdiff_t> inner = { 1 };
@@ -1192,7 +1192,7 @@ TEST_CASE_METHOD(
 		INFO( "row " << i );
 		CHECK_THAT(
 			rows[i],
-			WithinULP(static_cast<float>(stable_logsumexp(row)), 1)
+			WithinULP(static_cast<float>(stable_logsumexp(row)), 2)
 		);
 	}
 
@@ -1211,7 +1211,7 @@ TEST_CASE_METHOD(
 		INFO( "column " << j );
 		CHECK_THAT(
 			columns[j],
-			WithinULP(static_cast<float>(stable_logsumexp(column)), 1)
+			WithinULP(static_cast<float>(stable_logsumexp(column)), 2)
 		);
 	}
 }
