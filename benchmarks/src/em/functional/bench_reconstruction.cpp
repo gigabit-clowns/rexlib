@@ -104,7 +104,8 @@ array make_zeros(
 
 /**
  * @brief The operands of an insertion: random slices under uniformly drawn
- * rotations, unit radial weights, and the accumulators.
+ * rotations, a zero shift, unit weights and radial weights, and the
+ * accumulators.
  *
  * @tparam T The real type of the operands.
  */
@@ -135,8 +136,8 @@ public:
 		{
 			value = std::complex<T>(unit(engine), unit(engine));
 		}
-		std::vector<T> weights(batch * n * h);
-		for (auto &value : weights)
+		std::vector<T> spectrum_weights(batch * n * h);
+		for (auto &value : spectrum_weights)
 		{
 			value = T(0.5) * (unit(engine) + T(1));
 		}
@@ -174,8 +175,11 @@ public:
 		m_denominator =
 			make_zeros(context, volume, numerical_type_of<T>::value);
 		m_slices = make_array(context, { batch, n, h }, slices);
-		m_weights = make_array(context, { batch, n, h }, weights);
+		m_spectrum_weights =
+			make_array(context, { batch, n, h }, spectrum_weights);
 		m_transforms = make_array(context, { batch, 3, 4 }, transforms);
+		m_shifts = make_array(context, { 2 }, std::vector<T>(2, T(0)));
+		m_weights = make_array(context, {}, std::vector<T>(1, T(1)));
 		m_ctf = make_array(context, { batch, 4 }, ctf);
 		m_radial = make_array(context, { h }, std::vector<T>(h, T(1)));
 	}
@@ -188,8 +192,13 @@ public:
 	array& get_numerator() noexcept { return m_numerator; }
 	array& get_denominator() noexcept { return m_denominator; }
 	const array& get_slices() const noexcept { return m_slices; }
-	const array& get_weights() const noexcept { return m_weights; }
+	const array& get_spectrum_weights() const noexcept
+	{
+		return m_spectrum_weights;
+	}
 	const array& get_transforms() const noexcept { return m_transforms; }
+	const array& get_shifts() const noexcept { return m_shifts; }
+	const array& get_weights() const noexcept { return m_weights; }
 	const array& get_ctf() const noexcept { return m_ctf; }
 	const array& get_radial() const noexcept { return m_radial; }
 
@@ -211,8 +220,10 @@ private:
 	array m_numerator;
 	array m_denominator;
 	array m_slices;
-	array m_weights;
+	array m_spectrum_weights;
 	array m_transforms;
+	array m_shifts;
+	array m_weights;
 	array m_ctf;
 	array m_radial;
 };
@@ -239,6 +250,8 @@ void benchmark_insertions(
 			operands.get_denominator(),
 			operands.get_slices(),
 			operands.get_transforms(),
+			operands.get_shifts(),
+			operands.get_weights(),
 			operands.get_radial(),
 			window,
 			context,
@@ -258,8 +271,10 @@ void benchmark_insertions(
 			operands.get_numerator(),
 			operands.get_denominator(),
 			operands.get_slices(),
-			operands.get_weights(),
+			operands.get_spectrum_weights(),
 			operands.get_transforms(),
+			operands.get_shifts(),
+			operands.get_weights(),
 			operands.get_radial(),
 			window,
 			context,
@@ -275,7 +290,9 @@ void benchmark_insertions(
 			operands.get_denominator(),
 			operands.get_slices(),
 			operands.get_transforms(),
+			operands.get_shifts(),
 			operands.get_ctf(),
+			operands.get_weights(),
 			operands.get_radial(),
 			window,
 			em::ctf_optics(300, 2.7, 0.1),
@@ -356,7 +373,9 @@ void insert_once(
 			operands.get_denominator(),
 			operands.get_slices(),
 			operands.get_transforms(),
+			operands.get_shifts(),
 			operands.get_ctf(),
+			operands.get_weights(),
 			operands.get_radial(),
 			window,
 			em::ctf_optics(300, 2.7, 0.1),
@@ -373,6 +392,8 @@ void insert_once(
 		operands.get_denominator(),
 		operands.get_slices(),
 		operands.get_transforms(),
+		operands.get_shifts(),
+		operands.get_weights(),
 		operands.get_radial(),
 		window,
 		context,

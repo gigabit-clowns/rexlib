@@ -23,7 +23,9 @@ TEST_CASE(
 		>::value
 	);
 	STATIC_CHECK( spectrum_weight::transform_index == 4 );
-	STATIC_CHECK( spectrum_weight::radial_index == 5 );
+	STATIC_CHECK( spectrum_weight::shift_index == 5 );
+	STATIC_CHECK( spectrum_weight::weight_index == 6 );
+	STATIC_CHECK( spectrum_weight::radial_index == 7 );
 }
 
 TEST_CASE(

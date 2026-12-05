@@ -75,6 +75,11 @@ using slice_ctf_core = core_dimensions<axis_same_as<3>>;
 using slice_shift_core = core_dimensions<axis_same_as<4>>;
 
 /**
+ * @brief Core axes of the weight of a slice, which has none.
+ */
+using slice_weight_core = core_dimensions<>;
+
+/**
  * @brief Extent variables of the slice insertions.
  */
 using slice_insertion_pivots = type_list<
@@ -96,6 +101,8 @@ using slice_insertion_shape_rule = operand_shape_rule<
 		volume_half_spectrum_core,
 		slice_half_spectrum_core,
 		slice_transform_core,
+		slice_shift_core,
+		slice_weight_core,
 		slice_radial_core
 	>,
 	trailing_core,
@@ -113,6 +120,8 @@ using slice_insertion_type_rule = operand_type_rule<
 		slot_same_as<0>,
 		slot_complex_of<0>,
 		slot_same_as<0>,
+		slot_same_as<0>,
+		slot_same_as<0>,
 		slot_same_as<0>
 	>
 >;
@@ -129,6 +138,8 @@ using weighted_slice_insertion_shape_rule = operand_shape_rule<
 		slice_half_spectrum_core,
 		slice_half_spectrum_core,
 		slice_transform_core,
+		slice_shift_core,
+		slice_weight_core,
 		slice_radial_core
 	>,
 	trailing_core,
@@ -147,6 +158,8 @@ using weighted_slice_insertion_type_rule = operand_type_rule<
 		slot_complex_of<0>,
 		slot_same_as<0>,
 		slot_same_as<0>,
+		slot_same_as<0>,
+		slot_same_as<0>,
 		slot_same_as<0>
 	>
 >;
@@ -162,7 +175,9 @@ using ctf_slice_insertion_shape_rule = operand_shape_rule<
 		volume_half_spectrum_core,
 		slice_half_spectrum_core,
 		slice_transform_core,
+		slice_shift_core,
 		slice_ctf_core,
+		slice_weight_core,
 		slice_radial_core
 	>,
 	trailing_core,
@@ -179,6 +194,8 @@ using ctf_slice_insertion_type_rule = operand_type_rule<
 		slot_complex_of<0>,
 		slot_same_as<0>,
 		slot_complex_of<0>,
+		slot_same_as<0>,
+		slot_same_as<0>,
 		slot_same_as<0>,
 		slot_same_as<0>,
 		slot_same_as<0>

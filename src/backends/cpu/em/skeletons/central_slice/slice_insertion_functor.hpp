@@ -29,18 +29,22 @@ namespace cpu
  * @brief Runs a slice insertion over its operands.
  *
  * A call whose transforms each have one image and one shift first settles
- * every slice: its frame, its phase tables and its state under the sample
- * weights. Then the tiles of every accumulator are claimed by the threads
- * of the pool, the heaviest first, and each tile is copied from its
- * accumulator, unless the output is the accumulator itself, and receives
- * every slice, in the order of the slices.
+ * every slice: its frame, its phase tables at its translation plus its
+ * shift, its weight and its state under the sample weights. Then the tiles
+ * of every accumulator are claimed by the threads of the pool, the heaviest
+ * first, and each tile is copied from its accumulator, unless the output
+ * is the accumulator itself, and receives every slice, in the order of the
+ * slices.
  *
- * Any other call first sums the images and the shifts of every transform
- * into one slice, and then inserts the summed slices the same way. The
- * transforms are taken in runs, in their order: as many as the sum byte
- * budget of the tuning holds, and one per accumulator at least. A summed
- * slice is added by one thread, in the order of its images and then of
- * their shifts, so neither the threads nor the budget change the result.
+ * Any other call first sums the images of every transform, under their
+ * shifts and weights, into one slice, and then inserts the summed slices
+ * the same way. The transforms are taken in runs, in their order: as many
+ * as the sum byte budget of the tuning holds, and one per accumulator at
+ * least. A summed slice is added by one thread, in the order of its images
+ * and then of their shifts, so neither the threads nor the budget change
+ * the result.
+ *
+ * A slice whose weight is 0 is not read on either path.
  *
  * A sample weight policy provides:
  * @code
@@ -52,9 +56,12 @@ namespace cpu
  *     std::size_t extent
  * );
  *
- * // The positions, among the inputs, of the transforms and of the radial
- * // weights, and of the inputs the state of a slice reads.
+ * // The positions, among the inputs, of the transforms, of the shifts, of
+ * // the weights of the slices and of the radial weights, and of the inputs
+ * // the state of a slice reads.
  * static const std::size_t transform_index;
+ * static const std::size_t shift_index;
+ * static const std::size_t weight_index;
  * static const std::size_t radial_index;
  * using state_input_indices_type = std::index_sequence<...>;
  *
@@ -180,12 +187,20 @@ private:
 	) const;
 
 	template <typename U>
-	slice_entry make_entry(
+	double read_transform(
 		const U *transform,
-		std::ptrdiff_t last_shell,
-		std::ptrdiff_t slice_offset,
-		std::ptrdiff_t radial_offset,
-		std::size_t phase_offset,
+		std::size_t row,
+		std::size_t column
+	) const noexcept;
+
+	template <typename U>
+	slice_frame make_frame(const U *transform) const noexcept;
+
+	template <typename U>
+	void fill_phases(
+		const U *transform,
+		double shift_x,
+		double shift_y,
 		complex_type *phases
 	) const;
 

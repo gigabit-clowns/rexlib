@@ -97,7 +97,7 @@ def test_extract_slices_is_the_adjoint_of_insert_slices(
 		transforms,
 		radial,
 		window,
-		__setup_context
+		context=__setup_context
 	)
 	slices = rexlib.em.extract_slices(
 		rexlib.from_dlpack(volume), transforms, radial, n, window,

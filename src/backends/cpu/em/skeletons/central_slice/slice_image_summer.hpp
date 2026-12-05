@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "shift_phases.hpp"
+#include "shift_selection.hpp"
 #include "slice_sum_kernel.hpp"
 #include "summed_slice.hpp"
 
@@ -11,7 +11,6 @@
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/span.hpp>
 
-#include <array>
 #include <complex>
 #include <cstddef>
 #include <tuple>
@@ -25,10 +24,13 @@ namespace cpu
 /**
  * @brief Sums the images of the slices that share a transform.
  *
- * A sum holds every image and every shift under one kept element and one
- * transform, added in the order of the images and then of the shifts.
+ * A sum holds every image under one kept element and one transform, each
+ * under its shifts and their weights, added in the order of the images and
+ * then of the shifts. A shift whose weight is 0 adds nothing, and an image
+ * without another shift is not read.
  *
- * The summer holds the scratch of its thread.
+ * The summer holds the scratch of its thread: the shifts it summed last
+ * and their phase factors.
  *
  * @tparam T The real type of the operands.
  * @tparam SampleWeight The sample weight policy. See
@@ -74,12 +76,10 @@ private:
 	const slice_insertion_layout_plan *m_plan;
 	parameters_type m_parameters;
 	slice_sum_kernel<T, SampleWeight> m_kernel;
-	shift_phases<T> m_phases;
-	std::array<std::size_t, 1> m_shifts;
-	std::array<T, 1> m_weights;
+	shift_selection<T> m_shifts;
+	std::vector<T> m_weights;
 	std::vector<std::ptrdiff_t> m_offsets;
-	joint_cursor m_image_cursor;
-	joint_cursor m_shift_cursor;
+	joint_cursor m_cursor;
 };
 
 } // namespace cpu

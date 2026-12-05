@@ -24,7 +24,7 @@ def test_insert_slices_places_a_projection_on_the_central_plane(
 		rexlib.from_dlpack(IDENTITY.copy()),
 		rexlib.from_dlpack(numpy.ones(n // 2 + 1)),
 		rexlib.em.GriddingWindow.nearest(),
-		__setup_context
+		context=__setup_context
 	)
 
 	weights = numpy.asarray(denominator)
@@ -52,7 +52,7 @@ def test_insert_slices_accumulates_in_place(__setup_context):
 		rexlib.from_dlpack(transforms),
 		rexlib.from_dlpack(radial),
 		window,
-		__setup_context,
+		context=__setup_context,
 		numerator_out=whole[0],
 		denominator_out=whole[1]
 	)
@@ -65,7 +65,7 @@ def test_insert_slices_accumulates_in_place(__setup_context):
 			rexlib.from_dlpack(numpy.ascontiguousarray(transforms[part])),
 			rexlib.from_dlpack(radial),
 			window,
-			__setup_context,
+			context=__setup_context,
 			numerator_out=split[0],
 			denominator_out=split[1]
 		)
@@ -84,7 +84,7 @@ def test_insert_weighted_slices_weights_the_denominator(__setup_context):
 		rexlib.from_dlpack(IDENTITY.copy()),
 		rexlib.from_dlpack(numpy.ones(n // 2 + 1)),
 		rexlib.em.GriddingWindow.nearest(),
-		__setup_context
+		context=__setup_context
 	)
 
 	inserted = numpy.asarray(denominator) > 0
@@ -103,7 +103,7 @@ def test_insert_ctf_slices_weights_by_the_ctf(__setup_context):
 		rexlib.em.GriddingWindow.nearest(),
 		rexlib.em.CtfOptics(300, 2.7, 0.1),
 		1.5,
-		__setup_context
+		context=__setup_context
 	)
 
 	# The zero frequency carries the amplitude contrast as its CTF.

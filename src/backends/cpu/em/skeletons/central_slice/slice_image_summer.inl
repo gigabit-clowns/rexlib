@@ -22,12 +22,16 @@ slice_image_summer<T, SampleWeight>::slice_image_summer(
 		plan.get_input_core(2),
 		plan.get_input_core(SampleWeight::radial_index)
 	)
-	, m_phases(plan.get_slice_extent())
-	, m_shifts({{ 0 }})
-	, m_weights({{ T(1) }})
+	, m_shifts(
+		plan.get_shift_layout(),
+		plan.get_slice_extent(),
+		SampleWeight::shift_index,
+		plan.get_input_core(SampleWeight::shift_index).get_stride(0),
+		SampleWeight::weight_index,
+		T(0)
+	)
 {
-	m_phases.resize(1);
-	m_phases.set_shift(0, 0.0, 0.0);
+	m_weights.reserve(m_shifts.get_run_size());
 }
 
 template <typename T, typename SampleWeight>
@@ -41,44 +45,60 @@ void slice_image_summer<T, SampleWeight>::sum(
 {
 	const auto input_count = sizeof...(Ins);
 	const auto &image_layout = m_plan->get_image_layout();
-	const auto &shift_layout = m_plan->get_shift_layout();
 	const auto image_count = m_plan->get_image_count();
-	const auto shift_count = m_plan->get_shift_count();
 	const auto *images = std::get<2>(inputs);
+	const auto *shifts = std::get<SampleWeight::shift_index>(inputs);
+	const auto *weights = std::get<SampleWeight::weight_index>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
 
 	sum.clear();
 	m_offsets.resize(input_count);
 	for (std::size_t image = 0; image < image_count; ++image)
 	{
-		image_layout.seek(m_image_cursor, image);
-		const auto image_offsets = m_image_cursor.get_offsets();
-		for (std::size_t shift = 0; shift < shift_count; ++shift)
+		image_layout.seek(m_cursor, image);
+		const auto image_offsets = m_cursor.get_offsets();
+		for (std::size_t input = 0; input < input_count; ++input)
 		{
-			shift_layout.seek(m_shift_cursor, shift);
-			const auto shift_offsets = m_shift_cursor.get_offsets();
-			for (std::size_t input = 0; input < input_count; ++input)
-			{
-				m_offsets[input] = slice_offsets[input] +
-					image_offsets[input] + shift_offsets[input];
-			}
+			m_offsets[input] = slice_offsets[input] + image_offsets[input];
+		}
 
-			const auto state = make_slice_state<T, SampleWeight>(
-				m_parameters,
-				*m_plan,
-				inputs,
-				make_span(m_offsets)
-			);
-			m_kernel.add(
-				images + m_offsets[2],
-				state,
-				radials + m_offsets[SampleWeight::radial_index],
-				m_phases,
-				make_span(m_shifts),
-				make_span(m_weights),
-				sum
+		const auto *image_weights =
+			weights + m_offsets[SampleWeight::weight_index];
+		m_shifts.select(
+			shifts + m_offsets[SampleWeight::shift_index],
+			image_weights
+		);
+		const auto live_shifts = m_shifts.get_indices();
+		if (live_shifts.empty())
+		{
+			continue;
+		}
+
+		m_weights.clear();
+		for (const auto shift : live_shifts)
+		{
+			m_weights.push_back(
+				image_weights[
+					m_shifts.get_offset(shift, SampleWeight::weight_index)
+				]
 			);
 		}
+
+		const auto state = make_slice_state<T, SampleWeight>(
+			m_parameters,
+			*m_plan,
+			inputs,
+			make_span(m_offsets)
+		);
+		m_kernel.add(
+			images + m_offsets[2],
+			state,
+			radials + m_offsets[SampleWeight::radial_index],
+			m_shifts.get_phases(),
+			live_shifts,
+			make_span(m_weights),
+			sum
+		);
 	}
 }
 

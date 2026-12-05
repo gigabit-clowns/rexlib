@@ -216,6 +216,7 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::fill_values(
 	const auto y_real = row.get_y_phase().real();
 	const auto y_imaginary = row.get_y_phase().imag();
 	const T sign = row.is_negated() ? T(-1) : T(1);
+	const auto weight = row.get_weight();
 	const auto *radial_weights = chunk.get_radial_weights().data();
 	const auto *numerator_weights = chunk.get_numerator_weights().data();
 	const auto *denominator_weights = chunk.get_denominator_weights().data();
@@ -240,10 +241,11 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::fill_values(
 		const auto value_imaginary =
 			shifted_real * y_imaginary + shifted_imaginary * y_real;
 
-		const auto scale = radial_weights[i] * numerator_weights[i];
+		const auto sample_weight = weight * radial_weights[i];
+		const auto scale = sample_weight * numerator_weights[i];
 		values_real[i] = value_real * scale;
 		values_imaginary[i] = sign * value_imaginary * scale;
-		counts[i] = radial_weights[i] * denominator_weights[i];
+		counts[i] = sample_weight * denominator_weights[i];
 	}
 }
 

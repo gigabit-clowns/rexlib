@@ -90,6 +90,10 @@ std::size_t count_elements(const std::vector<std::size_t> &extents)
 class case_extents
 {
 public:
+	/**
+	 * @brief Construct the extents of a case with one shift and one weight
+	 * for every slice.
+	 */
 	case_extents(
 		std::vector<std::size_t> accumulator,
 		std::vector<std::size_t> slices,
@@ -97,9 +101,32 @@ public:
 		std::vector<std::size_t> radial,
 		std::vector<std::size_t> extra
 	)
+		: case_extents(
+			std::move(accumulator),
+			std::move(slices),
+			std::move(transforms),
+			{ 2 },
+			{},
+			std::move(radial),
+			std::move(extra)
+		)
+	{
+	}
+
+	case_extents(
+		std::vector<std::size_t> accumulator,
+		std::vector<std::size_t> slices,
+		std::vector<std::size_t> transforms,
+		std::vector<std::size_t> shifts,
+		std::vector<std::size_t> weights,
+		std::vector<std::size_t> radial,
+		std::vector<std::size_t> extra
+	)
 		: m_accumulator(std::move(accumulator))
 		, m_slices(std::move(slices))
 		, m_transforms(std::move(transforms))
+		, m_shifts(std::move(shifts))
+		, m_weights(std::move(weights))
 		, m_radial(std::move(radial))
 		, m_extra(std::move(extra))
 	{
@@ -114,6 +141,8 @@ public:
 	{
 		return m_transforms;
 	}
+	const std::vector<std::size_t>& get_shifts() const { return m_shifts; }
+	const std::vector<std::size_t>& get_weights() const { return m_weights; }
 	const std::vector<std::size_t>& get_radial() const { return m_radial; }
 	const std::vector<std::size_t>& get_extra() const { return m_extra; }
 
@@ -121,6 +150,8 @@ private:
 	std::vector<std::size_t> m_accumulator;
 	std::vector<std::size_t> m_slices;
 	std::vector<std::size_t> m_transforms;
+	std::vector<std::size_t> m_shifts;
+	std::vector<std::size_t> m_weights;
 	std::vector<std::size_t> m_radial;
 	std::vector<std::size_t> m_extra;
 };
@@ -128,8 +159,9 @@ private:
 /**
  * @brief The operands of one insertion, with contiguous layouts.
  *
- * The extra operand is the weights of insert_weighted_slices or the CTF
- * parameters of insert_ctf_slices, and is empty for insert_slices.
+ * The extra operand is the spectrum weights of insert_weighted_slices or
+ * the CTF parameters of insert_ctf_slices, and is empty for insert_slices.
+ * The shifts are 0 and the weights are 1 until a test sets them.
  */
 template <typename T>
 class insertion_case
@@ -146,6 +178,8 @@ public:
 		, m_denominator(count_elements(m_extents.get_accumulator()))
 		, m_slices(count_elements(m_extents.get_slices()))
 		, m_transforms(count_elements(m_extents.get_transforms()))
+		, m_shifts(count_elements(m_extents.get_shifts()), T(0))
+		, m_weights(count_elements(m_extents.get_weights()), T(1))
 		, m_radial(count_elements(m_extents.get_radial()))
 		, m_extra(
 			variant == insertion_variant::plain
@@ -219,12 +253,16 @@ public:
 	const std::vector<T>& get_denominator() const { return m_denominator; }
 	const complex_vector<T>& get_slices() const { return m_slices; }
 	const std::vector<T>& get_transforms() const { return m_transforms; }
+	const std::vector<T>& get_shifts() const { return m_shifts; }
+	const std::vector<T>& get_weights() const { return m_weights; }
 	const std::vector<T>& get_radial() const { return m_radial; }
 	const std::vector<T>& get_extra() const { return m_extra; }
 	complex_vector<T>& get_numerator() { return m_numerator; }
 	std::vector<T>& get_denominator() { return m_denominator; }
 	complex_vector<T>& get_slices() { return m_slices; }
 	std::vector<T>& get_transforms() { return m_transforms; }
+	std::vector<T>& get_shifts() { return m_shifts; }
+	std::vector<T>& get_weights() { return m_weights; }
 	std::vector<T>& get_radial() { return m_radial; }
 	std::vector<T>& get_extra() { return m_extra; }
 
@@ -235,9 +273,31 @@ private:
 	std::vector<T> m_denominator;
 	complex_vector<T> m_slices;
 	std::vector<T> m_transforms;
+	std::vector<T> m_shifts;
+	std::vector<T> m_weights;
 	std::vector<T> m_radial;
 	std::vector<T> m_extra;
 };
+
+/**
+ * @brief Draw the shifts of a case within two pixels and its weights
+ * between a half and two.
+ */
+template <typename T>
+void draw_shifts_and_weights(insertion_case<T> &data, unsigned seed)
+{
+	std::mt19937 engine(seed);
+	std::uniform_real_distribution<double> shift(-2.0, 2.0);
+	std::uniform_real_distribution<double> weight(0.5, 2.0);
+	for (auto &value : data.get_shifts())
+	{
+		value = T(shift(engine));
+	}
+	for (auto &value : data.get_weights())
+	{
+		value = T(weight(engine));
+	}
+}
 
 template <typename T>
 std::shared_ptr<host_buffer> make_buffer(const std::vector<T> &values)
@@ -395,7 +455,7 @@ double reference_ctf(
  * with a negative x are left out, and the accumulators are the inputs plus
  * the insertions. The batches are K accumulators each receiving B slices,
  * with the transforms laid out (K, B) or (B) and every other input (B) or
- * without batch axes.
+ * without batch axes. A slice whose weight is 0 is not read.
  */
 template <typename T>
 insertion_result<T> reference(
@@ -418,6 +478,8 @@ insertion_result<T> reference(
 		data.get_numerator().size() / volume_count;
 	const auto slice_count = data.get_slices().size() / (n * h);
 	const auto transform_count = data.get_transforms().size() / 12;
+	const auto shift_count = data.get_shifts().size() / 2;
+	const auto weight_count = data.get_weights().size();
 	const auto radial_count = data.get_radial().size() / h;
 	const auto variant = data.get_variant();
 	const auto extra_size = variant == insertion_variant::ctf ? 4 : n * h;
@@ -441,6 +503,13 @@ insertion_result<T> reference(
 		const auto *transform = &data.get_transforms()[
 			(k * slices_per_accumulator + b) * 12
 		];
+		const auto *slice_shift = &data.get_shifts()[(b % shift_count) * 2];
+		const auto w =
+			static_cast<double>(data.get_weights()[b % weight_count]);
+		if (w == 0.0)
+		{
+			continue;
+		}
 		const auto *radial = &data.get_radial()[(b % radial_count) * h];
 		std::vector<double> extra(extra_size);
 		for (std::size_t i = 0;
@@ -496,8 +565,8 @@ insertion_result<T> reference(
 
 			const std::complex<double> x = slice[row * h + column];
 			const auto shift = 2.0 * pi * (
-				k_x * (centre + transform[3]) +
-				k_y * (centre + transform[7])
+				k_x * (centre + transform[3] + slice_shift[0]) +
+				k_y * (centre + transform[7] + slice_shift[1])
 			) / static_cast<double>(n);
 			const auto v = x * std::polar(1.0, shift);
 
@@ -545,8 +614,8 @@ insertion_result<T> reference(
 						(sz * signed_big + sy) *
 							static_cast<std::ptrdiff_t>(half) +
 						sx;
-					num[index] += kappa * r * alpha * value * phase;
-					den[index] += kappa * r * beta;
+					num[index] += w * kappa * r * alpha * value * phase;
+					den[index] += w * kappa * r * beta;
 				}
 			}
 		}
@@ -639,7 +708,46 @@ insertion_case<T> make_table(
 }
 
 /**
- * @brief Three slices of extent n into one volume of extent big.
+ * @brief Two images, each with its radial weights and its extra operand,
+ * at each of three transforms and under each of two shifts, into one volume
+ * of extent big.
+ *
+ * The frame of the batch is (2, 3, 2): the images vary along its first
+ * axis, the transforms along its second and the shifts along its third.
+ * Every element of the frame has a weight. The shifts and the weights are
+ * drawn.
+ */
+template <typename T>
+insertion_case<T> make_hypothesis_table(
+	insertion_variant variant,
+	std::size_t n,
+	std::size_t big,
+	unsigned seed
+)
+{
+	const auto h = n / 2 + 1;
+	insertion_case<T> result(
+		variant,
+		case_extents(
+			{ big, big, big / 2 + 1 },
+			{ 2, 1, 1, n, h },
+			{ 3, 1, 3, 4 },
+			{ 2, 2 },
+			{ 2, 3, 2 },
+			{ 2, 1, 1, h },
+			variant == insertion_variant::ctf
+				? std::vector<std::size_t>{ 2, 1, 1, 4 }
+				: std::vector<std::size_t>{ 2, 1, 1, n, h }
+		),
+		seed
+	);
+	draw_shifts_and_weights(result, seed + 1);
+	return result;
+}
+
+/**
+ * @brief Three slices of extent n, each with its shift and its weight, into
+ * one volume of extent big.
  */
 template <typename T>
 insertion_case<T> make_batch(
@@ -656,6 +764,8 @@ insertion_case<T> make_batch(
 			{ big, big, big / 2 + 1 },
 			{ 3, n, h },
 			{ 3, 3, 4 },
+			{ 3, 2 },
+			{ 3 },
 			{ 3, h },
 			variant == insertion_variant::ctf
 				? std::vector<std::size_t>{ 3, 4 }
@@ -722,16 +832,22 @@ public:
 		{
 		case insertion_variant::plain:
 			add(extents.get_transforms(), data.get_transforms());
+			add(extents.get_shifts(), data.get_shifts());
+			add(extents.get_weights(), data.get_weights());
 			add(extents.get_radial(), data.get_radial());
 			break;
 		case insertion_variant::weighted:
 			add(extents.get_extra(), data.get_extra());
 			add(extents.get_transforms(), data.get_transforms());
+			add(extents.get_shifts(), data.get_shifts());
+			add(extents.get_weights(), data.get_weights());
 			add(extents.get_radial(), data.get_radial());
 			break;
 		case insertion_variant::ctf:
 			add(extents.get_transforms(), data.get_transforms());
+			add(extents.get_shifts(), data.get_shifts());
 			add(extents.get_extra(), data.get_extra());
+			add(extents.get_weights(), data.get_weights());
 			add(extents.get_radial(), data.get_radial());
 			break;
 		}
