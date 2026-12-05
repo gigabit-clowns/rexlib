@@ -3,18 +3,22 @@
 #pragma once
 
 #include "slice_entry.hpp"
+#include "slice_image_summer.hpp"
 #include "slice_insertion_tuning.hpp"
+#include "summed_slice_run.hpp"
 
 #include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/volume_tile.hpp>
+#include <backends/cpu/em/skeletons/central_slice/volume_tiling.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include <complex>
 #include <cstddef>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 namespace rexlib
@@ -25,11 +29,26 @@ namespace cpu
 /**
  * @brief Runs a slice insertion over its operands.
  *
- * A call first settles every slice: its frame, its phase tables and its
- * state under the sample weights. Then the tiles of every accumulator are
- * claimed by the threads of the pool, the heaviest first, and each tile is
- * copied from its accumulator, unless the output is the accumulator
- * itself, and receives every slice.
+ * A call whose transforms each have one image and one shift first settles
+ * every slice: its frame, its phase tables at its translation plus its
+ * shift, its weight and its state under the sample weights. Then the tiles
+ * of every accumulator are claimed by the threads of the pool, the heaviest
+ * first, and each tile is copied from its accumulator, unless the output
+ * is the accumulator itself, and receives every slice, in the order of the
+ * slices.
+ *
+ * Any other call first sums the images of every transform, under their
+ * shifts and weights, into one slice, and then inserts the summed slices
+ * the same way. The transforms are taken in runs, in their order: as many
+ * as the sum byte budget of the tuning holds, and one per accumulator at
+ * least. The threads claim the slices of a run to sum. When the slices of
+ * a run would occupy a quarter of the threads at most and a slice has work
+ * for more, the slices are summed in turn and the rows of each are spread
+ * over the threads instead. Either way a row of a summed slice is added by
+ * one thread, in the order of its images and then of their shifts, so
+ * neither the threads nor the budget change the result.
+ *
+ * A slice whose weight is 0 is not read on either path.
  *
  * A sample weight policy provides:
  * @code
@@ -41,9 +60,12 @@ namespace cpu
  *     std::size_t extent
  * );
  *
- * // The positions, among the inputs, of the transforms and of the radial
- * // weights, and of the inputs the state of a slice reads.
+ * // The positions, among the inputs, of the transforms, of the shifts, of
+ * // the weights of the slices and of the radial weights, and of the inputs
+ * // the state of a slice reads.
  * static const std::size_t transform_index;
+ * static const std::size_t shift_index;
+ * static const std::size_t weight_index;
  * static const std::size_t radial_index;
  * using state_input_indices_type = std::index_sequence<...>;
  *
@@ -83,7 +105,8 @@ public:
 	 * @param plan The plan of the operands.
 	 * @param window The gridding window.
 	 * @param parameters The parameters of the sample weights.
-	 * @param tuning The sizing of the tiles.
+	 * @param tuning The sizing of the tiles and of the runs of summed
+	 * slices.
 	 */
 	slice_insertion_functor(
 		slice_insertion_layout_plan plan,
@@ -126,6 +149,28 @@ private:
 		thread_pool &pool
 	) const;
 
+	template <typename Window, typename VolumePhase, typename... Ins>
+	void run_direct(
+		const Window &window,
+		const VolumePhase &phase,
+		const volume_tiling &tiling,
+		complex_type *numerator,
+		T *denominator,
+		const std::tuple<const Ins*...> &inputs,
+		thread_pool &pool
+	) const;
+
+	template <typename Window, typename VolumePhase, typename... Ins>
+	void run_summed(
+		const Window &window,
+		const VolumePhase &phase,
+		const volume_tiling &tiling,
+		complex_type *numerator,
+		T *denominator,
+		const std::tuple<const Ins*...> &inputs,
+		thread_pool &pool
+	) const;
+
 	template <typename... Ins>
 	void settle_slices(
 		const std::tuple<const Ins*...> &inputs,
@@ -135,11 +180,38 @@ private:
 		thread_pool &pool
 	) const;
 
-	template <typename OffsetOf, typename... Ins, std::size_t... Is>
-	slice_state_type make_slice_state(
-		const OffsetOf &offset_of,
+	std::size_t count_row_parts(
+		std::size_t entry_count,
+		std::size_t thread_count
+	) const noexcept;
+
+	template <typename... Ins>
+	void sum_slice(
 		const std::tuple<const Ins*...> &inputs,
-		std::index_sequence<Is...>
+		std::size_t kept,
+		std::size_t slice,
+		const loop_schedule &schedule,
+		span<slice_image_summer<T, SampleWeight>> summers,
+		summed_slice_run<T> &sums,
+		std::size_t index
+	) const;
+
+	template <typename U>
+	double read_transform(
+		const U *transform,
+		std::size_t row,
+		std::size_t column
+	) const noexcept;
+
+	template <typename U>
+	slice_frame make_frame(const U *transform) const noexcept;
+
+	template <typename U>
+	void fill_phases(
+		const U *transform,
+		double shift_x,
+		double shift_y,
+		complex_type *phases
 	) const;
 
 	template <typename Window, typename VolumePhase, typename... Ins>
@@ -155,6 +227,29 @@ private:
 		std::size_t kept,
 		const volume_tile &tile
 	) const;
+
+	template <typename Window, typename VolumePhase, typename... Ins>
+	void insert_summed_tile(
+		const Window &window,
+		const VolumePhase &phase,
+		complex_type *numerator,
+		T *denominator,
+		const std::tuple<const Ins*...> &inputs,
+		const summed_slice_run<T> &sums,
+		std::size_t slice_count,
+		std::size_t kept,
+		const volume_tile &tile,
+		bool copies_accumulators
+	) const;
+
+	template <typename... Ins>
+	void copy_accumulators(
+		complex_type *numerator_tile,
+		T *denominator_tile,
+		const std::tuple<const Ins*...> &inputs,
+		span<const std::ptrdiff_t> offsets,
+		const volume_tile &tile
+	) const noexcept;
 
 	template <typename U>
 	void copy_tile(

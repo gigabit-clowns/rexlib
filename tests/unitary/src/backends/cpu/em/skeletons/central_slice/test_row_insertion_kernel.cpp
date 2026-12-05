@@ -10,6 +10,7 @@
 #include <backends/cpu/em/parameters/gridding_window/triangle_window.hpp>
 
 #include <complex>
+#include <limits>
 #include <vector>
 
 using namespace rexlib;
@@ -74,7 +75,8 @@ TEST_CASE(
 		complex_type(1, 0),
 		radial.data(),
 		1,
-		0
+		0,
+		1.0
 	);
 	const unit_weight::slice_state<double> state;
 
@@ -151,7 +153,8 @@ TEST_CASE(
 		complex_type(1, 0),
 		radial.data(),
 		1,
-		0
+		0,
+		1.0
 	);
 	const unit_weight::slice_state<double> state;
 
@@ -197,7 +200,8 @@ TEST_CASE(
 		complex_type(1, 0),
 		radial.data(),
 		1,
-		0
+		0,
+		1.0
 	);
 	const unit_weight::slice_state<double> state;
 
@@ -260,7 +264,8 @@ TEST_CASE(
 		complex_type(1, 0),
 		radial.data(),
 		1,
-		1
+		1,
+		1.0
 	);
 	const unit_weight::slice_state<double> state;
 
@@ -276,4 +281,95 @@ TEST_CASE(
 	{
 		CHECK( value == value );
 	}
+}
+
+TEST_CASE(
+	"row_insertion_kernel should scale what a sample adds by the weight of "
+	"its row",
+	"[row_insertion_kernel]"
+)
+{
+	const triangle_window window;
+	const alternating_sign<double> phase;
+	kernel_type kernel(window, phase, extent, volume_core, volume_core);
+
+	std::vector<complex_type> numerator(extent * extent * half);
+	std::vector<double> denominator(numerator.size());
+	kernel.bind(numerator.data(), denominator.data());
+	kernel.set_box(
+		frequency_interval(0, 4),
+		frequency_interval(0, 4),
+		frequency_interval(0, 4)
+	);
+
+	// One sample, k = 0, landing on the voxel (2, 2, 2), with value 3.
+	const std::vector<complex_type> samples = { complex_type(3, 0) };
+	const std::vector<complex_type> phases = { complex_type(1, 0) };
+	const std::vector<double> radial = { 0.5 };
+	const virtual_row<double> row(
+		false,
+		0,
+		0.0,
+		{{ 2, 2, 2 }},
+		{{ 0, 0, 0 }},
+		samples.data(),
+		1,
+		phases.data(),
+		complex_type(1, 0),
+		radial.data(),
+		1,
+		0,
+		-4.0
+	);
+	const unit_weight::slice_state<double> state;
+
+	kernel.insert(row, state, 0, 1);
+
+	CHECK_THAT( denominator[index(2, 2, 2)], WithinAbs(-2.0, 1e-12) );
+	CHECK_THAT( numerator[index(2, 2, 2)].real(), WithinAbs(-6.0, 1e-12) );
+}
+
+TEST_CASE(
+	"row_insertion_kernel should add nothing for a sample whose radial "
+	"weight is 0, whatever the weight of its row",
+	"[row_insertion_kernel]"
+)
+{
+	const triangle_window window;
+	const alternating_sign<double> phase;
+	kernel_type kernel(window, phase, extent, volume_core, volume_core);
+
+	std::vector<complex_type> numerator(extent * extent * half);
+	std::vector<double> denominator(numerator.size());
+	kernel.bind(numerator.data(), denominator.data());
+	kernel.set_box(
+		frequency_interval(0, 4),
+		frequency_interval(0, 4),
+		frequency_interval(0, 4)
+	);
+
+	const std::vector<complex_type> samples(2, complex_type(1, 0));
+	const std::vector<complex_type> phases(2, complex_type(1, 0));
+	const std::vector<double> radial = { 0.0, 0.0 };
+	const virtual_row<double> row(
+		false,
+		0,
+		0.0,
+		{{ 1, 1, 1 }},
+		{{ 1, 0, 0 }},
+		samples.data(),
+		1,
+		phases.data(),
+		complex_type(1, 0),
+		radial.data(),
+		1,
+		1,
+		std::numeric_limits<double>::quiet_NaN()
+	);
+	const unit_weight::slice_state<double> state;
+
+	kernel.insert(row, state, 0, 2);
+
+	CHECK( denominator == std::vector<double>(denominator.size()) );
+	CHECK( numerator == std::vector<complex_type>(numerator.size()) );
 }

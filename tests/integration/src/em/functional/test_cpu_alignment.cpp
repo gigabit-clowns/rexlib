@@ -14,6 +14,7 @@
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/em/functional/optics.hpp>
 #include <rexlib/em/functional/projection.hpp>
+#include <rexlib/em/functional/reconstruction.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/fourier.hpp>
 #include <rexlib/functional/reshaping.hpp>
@@ -820,6 +821,135 @@ TEST_CASE_METHOD(
 		own_transform * counts[3] + own_shift
 	);
 	CHECK( *best > 0.0 );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"insert_ctf_slices should insert an image at the transform and the "
+	"shift match_ctf_slices scores highest as it inserts the image made "
+	"without the shift",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const std::size_t big = 2 * n;
+	const count_list_type counts = {{ 1, 1, 3, 3 }};
+	const std::size_t own_transform = 2;
+	const std::size_t own_shift = 1;
+	const auto window = em::gridding_window::linear();
+	search_case data(n, big, counts, 43);
+	data.set_scores(std::vector<double>(data.get_score_count(), 0.0));
+	auto inputs = make_inputs<double>(data);
+	const auto unit_radial =
+		make_array<double>({ h }, std::vector<double>(h, 1.0));
+	const auto first_element =
+		data.get_transforms().begin() +
+		static_cast<std::ptrdiff_t>(12 * own_transform);
+	const std::vector<double> own_matrix(first_element, first_element + 12);
+	const auto first_component =
+		data.get_shifts().begin() + static_cast<std::ptrdiff_t>(2 * own_shift);
+	const std::vector<double> own_translation(
+		first_component, first_component + 2
+	);
+
+	// The moved image is the slice at the chosen transform and shift
+	// times the CTF, and the plain image the slice at the transform alone.
+	const auto transfer = read_real<double>(
+		em::ctf_2d(
+			make_array<double>({ 4 }, data.get_ctf()),
+			n,
+			make_optics(),
+			case_pixel_size,
+			context
+		)
+	);
+	const auto moved_slices = read_complex<double>(
+		em::extract_slices(
+			inputs[2],
+			make_array<double>(
+				{ counts[2], counts[3], 3, 4 },
+				data.make_moved_transforms()
+			),
+			unit_radial,
+			n,
+			window,
+			context
+		)
+	);
+	const auto plain_slice = read_complex<double>(
+		em::extract_slices(
+			inputs[2],
+			make_array<double>({ 3, 4 }, own_matrix),
+			unit_radial,
+			n,
+			window,
+			context
+		)
+	);
+	complex_list_type moved_image(n * h);
+	complex_list_type plain_image(n * h);
+	const auto first = (own_transform * counts[3] + own_shift) * n * h;
+	for (std::size_t position = 0; position < n * h; ++position)
+	{
+		moved_image[position] =
+			transfer[position] * moved_slices[first + position];
+		plain_image[position] = transfer[position] * plain_slice[position];
+	}
+
+	inputs[1] = make_complex_array<double>({ n, h }, moved_image);
+	const auto scores = read_real<double>(match(inputs, window));
+	const auto best = static_cast<std::size_t>(
+		std::max_element(scores.begin(), scores.end()) - scores.begin()
+	);
+	REQUIRE( best == own_transform * counts[3] + own_shift );
+
+	const extent_list_type volume = { big, big, big / 2 + 1 };
+	const auto insert = [&](
+		const complex_list_type &image,
+		const std::vector<double> &translation
+	)
+	{
+		return em::insert_ctf_slices(
+			zeros(
+				make_descriptor(volume, numerical_type::complex_float64),
+				memory_resource_affinity::device,
+				context
+			),
+			zeros(
+				make_descriptor(volume, numerical_type::float64),
+				memory_resource_affinity::device,
+				context
+			),
+			make_complex_array<double>({ n, h }, image),
+			make_array<double>({ 3, 4 }, own_matrix),
+			make_array<double>({ 2 }, translation),
+			make_array<double>({ 4 }, data.get_ctf()),
+			make_array<double>({}, { 1.0 }),
+			unit_radial,
+			window,
+			make_optics(),
+			case_pixel_size,
+			context
+		);
+	};
+	const auto moved = insert(moved_image, own_translation);
+	const auto plain = insert(plain_image, { 0.0, 0.0 });
+
+	const auto moved_numerator = read_complex<double>(moved.first);
+	const auto plain_numerator = read_complex<double>(plain.first);
+	double gap = 0.0;
+	double largest = 0.0;
+	for (std::size_t i = 0; i < moved_numerator.size(); ++i)
+	{
+		gap = std::max(gap, std::abs(moved_numerator[i] - plain_numerator[i]));
+		largest = std::max(largest, std::abs(plain_numerator[i]));
+	}
+	CHECK( largest > 0.0 );
+	CHECK( gap < 1e-10 * largest );
+	CHECK(
+		read_real<double>(moved.second) == read_real<double>(plain.second)
+	);
 }
 
 TEST_CASE_METHOD(
