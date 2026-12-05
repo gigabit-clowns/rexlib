@@ -23,16 +23,21 @@ using Catch::Matchers::WithinULP;
 namespace
 {
 
+// Map a contiguous run whose elements all belong to one block.
 template <typename T>
-std::vector<T> map_run(
-	const softmax_map_kernel &kernel,
+std::vector<T> map_block(
+	const softmax_statistics &statistics,
 	const std::vector<T> &values
 )
 {
 	std::vector<T> result(values.size(), T(-1.0F));
-	kernel(
-		std::make_tuple(result.data(), values.data()),
-		std::make_tuple(contiguous_stride_tag(), contiguous_stride_tag()),
+	softmax_map_kernel()(
+		std::make_tuple(result.data(), values.data(), &statistics),
+		std::make_tuple(
+			contiguous_stride_tag(),
+			contiguous_stride_tag(),
+			broadcasting_stride_tag()
+		),
 		values.size()
 	);
 	return result;
@@ -46,18 +51,18 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_map_kernel kernel(3.0, 2.0);
+	const softmax_statistics statistics(3.0, 2.0);
 	const auto lowest = -std::numeric_limits<double>::infinity();
 
 	const auto doubles =
-		map_run(kernel, std::vector<double>{ 3.0, 2.0, 0.5, lowest });
+		map_block(statistics, std::vector<double>{ 3.0, 2.0, 0.5, lowest });
 	CHECK( doubles[0] == 0.5 );
 	CHECK_THAT( doubles[1], WithinULP(std::exp(-1.0) / 2.0, 1) );
 	CHECK_THAT( doubles[2], WithinULP(std::exp(-2.5) / 2.0, 1) );
 	CHECK( doubles[3] == 0.0 );
 
 	const auto singles =
-		map_run(kernel, std::vector<float>{ 3.0F, 2.0F, 0.5F });
+		map_block(statistics, std::vector<float>{ 3.0F, 2.0F, 0.5F });
 	CHECK( singles[0] == 0.5F );
 	CHECK_THAT( singles[1], WithinULP(std::exp(-1.0F) / 2.0F, 1) );
 	CHECK_THAT( singles[2], WithinULP(std::exp(-2.5F) / 2.0F, 1) );
@@ -68,10 +73,10 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_map_kernel kernel(3.0, 2.0);
+	const softmax_statistics statistics(3.0, 2.0);
 
 	const auto halves =
-		map_run(kernel, std::vector<float16_t>{ 3.0F, 2.0F });
+		map_block(statistics, std::vector<float16_t>{ 3.0F, 2.0F });
 
 	float16_t expected{};
 	store(&expected, std::exp(-1.0F) / 2.0F);
@@ -80,23 +85,62 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"softmax_map_kernel should map each element with the statistics of its "
+	"block",
+	"[softmax_map_kernel]"
+)
+{
+	const std::vector<softmax_statistics> statistics = {
+		softmax_statistics(1.0, 1.0),
+		softmax_statistics(2.0, 4.0),
+		softmax_statistics(0.0, 2.0)
+	};
+	const std::vector<double> values = { 0.0, 2.0, 0.0 };
+	std::vector<double> result(values.size(), -1.0);
+
+	softmax_map_kernel()(
+		std::make_tuple(result.data(), values.data(), statistics.data()),
+		std::make_tuple(
+			contiguous_stride_tag(),
+			contiguous_stride_tag(),
+			contiguous_stride_tag()
+		),
+		values.size()
+	);
+
+	CHECK_THAT( result[0], WithinULP(std::exp(-1.0), 1) );
+	CHECK( result[1] == 0.25 );
+	CHECK( result[2] == 0.5 );
+}
+
+TEST_CASE(
 	"softmax_map_kernel should follow the strides of a run",
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_map_kernel kernel(0.0, 1.0);
+	const std::vector<softmax_statistics> statistics = {
+		softmax_statistics(0.0, 1.0),
+		softmax_statistics(9.0, 9.0),
+		softmax_statistics(0.0, 2.0),
+		softmax_statistics(9.0, 9.0),
+		softmax_statistics(0.0, 4.0)
+	};
 	const std::vector<double> values = { 0.0, 9.0, -1.0, 9.0, -2.0 };
 	std::vector<double> result(3, -1.0);
 
-	kernel(
-		std::make_tuple(&result[2], values.data()),
-		std::make_tuple(std::ptrdiff_t(-1), std::ptrdiff_t(2)),
+	softmax_map_kernel()(
+		std::make_tuple(&result[2], values.data(), statistics.data()),
+		std::make_tuple(
+			std::ptrdiff_t(-1),
+			std::ptrdiff_t(2),
+			std::ptrdiff_t(2)
+		),
 		3
 	);
 
 	CHECK( result[2] == 1.0 );
-	CHECK_THAT( result[1], WithinULP(std::exp(-1.0), 1) );
-	CHECK_THAT( result[0], WithinULP(std::exp(-2.0), 1) );
+	CHECK_THAT( result[1], WithinULP(std::exp(-1.0) / 2.0, 1) );
+	CHECK_THAT( result[0], WithinULP(std::exp(-2.0) / 4.0, 1) );
 }
 
 TEST_CASE(
@@ -104,15 +148,20 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_map_kernel kernel(1.0, 4.0);
+	const softmax_statistics statistics(1.0, 4.0);
 	std::vector<double> values = { 1.0, 0.0, 1.0 };
 
-	kernel(
+	softmax_map_kernel()(
 		std::make_tuple(
 			values.data(),
-			static_cast<const double*>(values.data())
+			static_cast<const double*>(values.data()),
+			&statistics
 		),
-		std::make_tuple(contiguous_stride_tag(), contiguous_stride_tag()),
+		std::make_tuple(
+			contiguous_stride_tag(),
+			contiguous_stride_tag(),
+			broadcasting_stride_tag()
+		),
 		values.size()
 	);
 
@@ -122,18 +171,18 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"softmax_map_kernel should give not-a-numbers for a divisor that is "
-	"one",
+	"softmax_map_kernel should give not-a-numbers for a divisor that is not "
+	"a number",
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_map_kernel kernel(
+	const softmax_statistics statistics(
 		std::numeric_limits<double>::infinity(),
 		std::numeric_limits<double>::quiet_NaN()
 	);
 
-	const auto result = map_run(
-		kernel,
+	const auto result = map_block(
+		statistics,
 		std::vector<float>{ 1.0F, std::numeric_limits<float>::infinity() }
 	);
 

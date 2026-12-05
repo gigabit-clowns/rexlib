@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "softmax_statistics.hpp"
+
 #include <backends/cpu/skeletons/reduction/logsumexp_kernel.hpp>
 
 #include <cstddef>
@@ -12,11 +14,11 @@ namespace cpu
 {
 
 /**
- * @brief Reduction kernel computing what a softmax divides by.
+ * @brief Reduction kernel computing the statistics of a softmax.
  *
- * It accumulates as logsumexp_kernel does, and finalizes to two statistics:
- * the largest element, and the sum of the exponentials of all the elements
- * relative to it.
+ * It accumulates as logsumexp_kernel does, and finalizes to the largest
+ * element and the sum of the exponentials of all the elements relative to
+ * it.
  *
  * When the largest element is not finite the sum is not a number.
  */
@@ -24,19 +26,16 @@ class softmax_reduction_kernel : public logsumexp_kernel
 {
 public:
 	/**
-	 * @brief Write the largest element and the sum of the exponentials
-	 * relative to it.
+	 * @brief Write the statistics of a block.
 	 *
-	 * @param largest_result The largest element.
-	 * @param divisor The sum of the exponentials.
+	 * @param statistics The statistics.
 	 * @param largest The largest element accumulated.
 	 * @param sum The sum accumulated, of the other elements.
 	 * @param count The number of elements.
 	 */
 	template <typename Accumulator>
 	void finalize(
-		double *largest_result,
-		double *divisor,
+		softmax_statistics *statistics,
 		const Accumulator &largest,
 		const double &sum,
 		std::size_t count
