@@ -92,20 +92,12 @@ TEST_CASE(
 		std::vector<std::ptrdiff_t>{ 384 }
 	);
 
-	// The seed layout holds the result and the value.
-	const auto &seed = plan.get_seed_layout();
-	REQUIRE( seed.get_number_of_operands() == 2 );
-	CHECK( seed.compute_element_count() == 128 );
-	CHECK( get_strides(seed, 0) == std::vector<std::ptrdiff_t>{ 1 } );
-	CHECK( get_strides(seed, 1) == std::vector<std::ptrdiff_t>{ 1 } );
-
-	// The step layout holds the result, the result before and the value.
-	const auto &step = plan.get_step_layout();
-	REQUIRE( step.get_number_of_operands() == 3 );
-	CHECK( step.compute_element_count() == 128 );
-	CHECK( get_strides(step, 0) == std::vector<std::ptrdiff_t>{ 1 } );
-	CHECK( get_strides(step, 1) == std::vector<std::ptrdiff_t>{ 1 } );
-	CHECK( get_strides(step, 2) == std::vector<std::ptrdiff_t>{ 1 } );
+	// The slab layout holds the result and the value.
+	const auto &slab = plan.get_slab_layout();
+	REQUIRE( slab.get_number_of_operands() == 2 );
+	CHECK( slab.compute_element_count() == 128 );
+	CHECK( get_strides(slab, 0) == std::vector<std::ptrdiff_t>{ 1 } );
+	CHECK( get_strides(slab, 1) == std::vector<std::ptrdiff_t>{ 1 } );
 }
 
 TEST_CASE(

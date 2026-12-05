@@ -130,20 +130,13 @@ scan_layout_plan::scan_layout_plan(
 	add_operand_along(batch_builder, result_layout, make_span(batch_axes));
 	add_operand_along(batch_builder, value_layout, make_span(batch_axes));
 
-	joint_layout_builder seed_builder;
-	seed_builder.set_extents(make_span(slab_extents));
-	add_displacement_along(seed_builder, result_layout, make_span(slab_axes));
-	add_displacement_along(seed_builder, value_layout, make_span(slab_axes));
-
-	joint_layout_builder step_builder;
-	step_builder.set_extents(make_span(slab_extents));
-	add_displacement_along(step_builder, result_layout, make_span(slab_axes));
-	add_displacement_along(step_builder, result_layout, make_span(slab_axes));
-	add_displacement_along(step_builder, value_layout, make_span(slab_axes));
+	joint_layout_builder slab_builder;
+	slab_builder.set_extents(make_span(slab_extents));
+	add_displacement_along(slab_builder, result_layout, make_span(slab_axes));
+	add_displacement_along(slab_builder, value_layout, make_span(slab_axes));
 
 	m_batch_layout = batch_builder.build();
-	m_seed_layout = seed_builder.build();
-	m_step_layout = step_builder.build();
+	m_slab_layout = slab_builder.build();
 	m_scan_count = extents[axis];
 	m_slab_count = compute_product(slab_extents);
 	m_result_stride = result_strides[axis];
@@ -155,14 +148,9 @@ const joint_layout& scan_layout_plan::get_batch_layout() const noexcept
 	return m_batch_layout;
 }
 
-const joint_layout& scan_layout_plan::get_seed_layout() const noexcept
+const joint_layout& scan_layout_plan::get_slab_layout() const noexcept
 {
-	return m_seed_layout;
-}
-
-const joint_layout& scan_layout_plan::get_step_layout() const noexcept
-{
-	return m_step_layout;
+	return m_slab_layout;
 }
 
 std::size_t scan_layout_plan::get_scan_count() const noexcept

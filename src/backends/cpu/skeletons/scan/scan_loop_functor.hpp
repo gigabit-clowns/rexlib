@@ -4,10 +4,13 @@
 
 #include <backends/cpu/skeletons/scan/scan_kernel.hpp>
 #include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <backends/cpu/skeletons/scan/scan_run.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/platform/attributes.hpp>
+#include <rexlib/core/span.hpp>
 
+#include <cstddef>
 #include <tuple>
 
 namespace rexlib
@@ -21,12 +24,21 @@ class loop_schedule;
  * @brief Functor scanning an operand along one axis.
  *
  * It visits the batch elements of its plan and scans each of them. A batch
- * element whose slabs hold one element is scanned as a line. Otherwise its
- * slabs are computed one after another, each with an elementwise loop.
+ * element whose slabs hold one element is scanned as a line. Any other is
+ * scanned in blocks. A block is a range of the positions of a slab, and it
+ * is scanned from the first slab to the last: at every slab its elements
+ * are computed from the same elements of the slab before, a run at a time.
+ * A batch element scanned by one thread is one block, so its slabs are
+ * computed one after another, whole.
  *
- * The threads take the batch elements where there are enough of them, and
- * the elements of a slab otherwise. Every element is computed from the same
- * operands in either case, so the result does not depend on the threads.
+ * The threads take the batch elements where there are enough of them.
+ * Otherwise they share the positions of the slabs of each batch element,
+ * once for the whole scan: every thread scans a block of its own. No
+ * element of a block depends on another block, so the threads never wait
+ * for one another.
+ *
+ * Every element is computed from the same operands in every case, so the
+ * result does not depend on the threads.
  *
  * The result may be the value.
  *
@@ -43,8 +55,14 @@ public:
 	 *
 	 * @param kernel The arithmetic of the scan.
 	 * @param plan The planned iteration.
+	 * @param minimum_block_count The fewest positions of a slab worth a
+	 * thread of their own. Not zero.
 	 */
-	scan_loop_functor(scan_kernel<Fold> kernel, scan_layout_plan plan);
+	scan_loop_functor(
+		scan_kernel<Fold> kernel,
+		scan_layout_plan plan,
+		std::size_t minimum_block_count
+	);
 
 	/**
 	 * @brief Scan the value into the result.
@@ -68,14 +86,24 @@ private:
 		const In *value
 	) const;
 
-	void scan_slabs(
-		const loop_schedule &inner,
+	void scan_block(
+		std::size_t begin,
+		std::size_t end,
+		Out *result,
+		const In *value
+	) const;
+
+	template <typename Strides>
+	void scan_runs(
+		span<const scan_run> runs,
+		const Strides &strides,
 		Out *result,
 		const In *value
 	) const;
 
 	REXLIB_NO_UNIQUE_ADDRESS scan_kernel<Fold> m_kernel;
 	scan_layout_plan m_plan;
+	std::size_t m_minimum_block_count;
 };
 
 } // namespace cpu

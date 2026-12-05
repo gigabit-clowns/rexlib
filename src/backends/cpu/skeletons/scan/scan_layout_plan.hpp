@@ -26,8 +26,8 @@ namespace cpu
  * The plan splits the other axes in two. The axes more local than the scan
  * axis, by the strides of the result, are the axes of a slab. The rest are
  * batch axes: the scan of a batch element does not depend on any other.
- * Slabs of few elements are not worth a loop each, so their axes are made
- * batch axes too, and each slab is then one element.
+ * A scan whose slabs hold few elements goes line by line instead: the axes
+ * of a slab are made batch axes too, and each slab is then one element.
  */
 class scan_layout_plan
 {
@@ -71,25 +71,14 @@ public:
 	const joint_layout& get_batch_layout() const noexcept;
 
 	/**
-	 * @brief Get the layout of the seed slab.
+	 * @brief Get the layout of a slab.
 	 *
 	 * Its operands are the result and the value. Each starts at zero: it
 	 * displaces a pointer placed at the slab.
 	 *
-	 * @return const joint_layout& The seed layout.
+	 * @return const joint_layout& The slab layout.
 	 */
-	const joint_layout& get_seed_layout() const noexcept;
-
-	/**
-	 * @brief Get the layout of a slab that follows another.
-	 *
-	 * Its operands are the result, the result of the slab before and the
-	 * value. Each starts at zero: it displaces a pointer placed at its
-	 * slab.
-	 *
-	 * @return const joint_layout& The step layout.
-	 */
-	const joint_layout& get_step_layout() const noexcept;
+	const joint_layout& get_slab_layout() const noexcept;
 
 	/**
 	 * @brief Get the number of slabs: the extent of the scan axis.
@@ -122,8 +111,7 @@ public:
 
 private:
 	joint_layout m_batch_layout;
-	joint_layout m_seed_layout;
-	joint_layout m_step_layout;
+	joint_layout m_slab_layout;
 	std::size_t m_scan_count;
 	std::size_t m_slab_count;
 	std::ptrdiff_t m_result_stride;
