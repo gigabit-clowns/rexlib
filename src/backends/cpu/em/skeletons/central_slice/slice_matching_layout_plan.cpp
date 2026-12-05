@@ -95,6 +95,81 @@ joint_layout build_group_layout(
 	return builder.build(joint_layout_build_flags());
 }
 
+/**
+ * @brief Tell whether the images, or an input after the shifts, step along
+ * an axis of a frame.
+ */
+bool steps_with_images(
+	const batch_frame &frame,
+	std::size_t input_count,
+	std::size_t axis
+)
+{
+	using plan_type = slice_matching_layout_plan;
+
+	auto result = frame.get_operand(plan_type::image_input).steps(axis);
+	for (auto i = plan_type::shift_input + 1; i < input_count; ++i)
+	{
+		result = result || frame.get_operand(i).steps(axis);
+	}
+	return result;
+}
+
+/**
+ * @brief List the axes of a frame along which an operand steps, in
+ * ascending order.
+ */
+axis_list find_stepped_axes(const batch_frame &frame, std::size_t operand)
+{
+	axis_list result;
+	for (std::size_t axis = 0; axis < frame.get_rank(); ++axis)
+	{
+		if (frame.get_operand(operand).steps(axis))
+		{
+			result.push_back(axis);
+		}
+	}
+	return result;
+}
+
+/**
+ * @brief Build the layout of two operands of a frame displaced over a
+ * group of axes, traversed with the last axis fastest.
+ */
+joint_layout build_pair_layout(
+	const batch_frame &frame,
+	const axis_list &ascending_axes,
+	std::size_t first,
+	std::size_t second
+)
+{
+	const auto axes = reverse(ascending_axes);
+	const auto extents = frame.select_extents(make_span(axes));
+	joint_layout_builder builder;
+	builder.set_extents(make_span(extents));
+	frame.add_displacement(builder, first, make_span(axes));
+	frame.add_displacement(builder, second, make_span(axes));
+	return builder.build(joint_layout_build_flags());
+}
+
+/**
+ * @brief Build the layout of one operand of a frame placed over a group
+ * of axes, traversed with the last axis fastest.
+ */
+joint_layout build_operand_layout(
+	const batch_frame &frame,
+	const axis_list &ascending_axes,
+	std::size_t operand
+)
+{
+	const auto axes = reverse(ascending_axes);
+	const auto extents = frame.select_extents(make_span(axes));
+	joint_layout_builder builder;
+	builder.set_extents(make_span(extents));
+	frame.add_operand(builder, operand, make_span(axes));
+	return builder.build(joint_layout_build_flags());
+}
+
 } // anonymous namespace
 
 slice_matching_layout_plan::slice_matching_layout_plan(
@@ -149,11 +224,7 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 			continue;
 		}
 
-		auto of_image = frame.get_operand(image_input).steps(axis);
-		for (auto i = shift_input + 1; i < input_count; ++i)
-		{
-			of_image = of_image || frame.get_operand(i).steps(axis);
-		}
+		const auto of_image = steps_with_images(frame, input_count, axis);
 		(of_image ? image_axes : shift_axes).push_back(axis);
 		if (kept)
 		{
@@ -171,13 +242,7 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	indices.push_back(make_index(frame, element_axes));
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
-		for (std::size_t axis = 0; axis < frame.get_rank(); ++axis)
-		{
-			if (frame.get_operand(i).steps(axis))
-			{
-				input_axes[i].push_back(axis);
-			}
-		}
+		input_axes[i] = find_stepped_axes(frame, i);
 		indices.push_back(make_index(frame, input_axes[i]));
 	}
 
@@ -188,32 +253,15 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	m_image_layout = build_group_layout(frame, image_axes, false, indices);
 	m_shift_layout = build_group_layout(frame, shift_axes, false, indices);
 
-	const auto traversed_axes = reverse(element_axes);
-	const auto element_extents =
-		frame.select_extents(make_span(traversed_axes));
-	joint_layout_builder element_builder;
-	element_builder.set_extents(make_span(element_extents));
-	frame.add_displacement(
-		element_builder,
-		score_input,
-		make_span(traversed_axes)
-	);
-	frame.add_displacement(
-		element_builder,
-		input_count,
-		make_span(traversed_axes)
-	);
-	m_element_layout = element_builder.build(joint_layout_build_flags());
+	m_element_layout =
+		build_pair_layout(frame, element_axes, score_input, input_count);
 
 	m_input_layouts.reserve(input_count);
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
-		const auto axes = reverse(input_axes[i]);
-		const auto extents = frame.select_extents(make_span(axes));
-		joint_layout_builder builder;
-		builder.set_extents(make_span(extents));
-		frame.add_operand(builder, i, make_span(axes));
-		m_input_layouts.push_back(builder.build(joint_layout_build_flags()));
+		m_input_layouts.push_back(
+			build_operand_layout(frame, input_axes[i], i)
+		);
 	}
 }
 
