@@ -4,6 +4,9 @@
 
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
+#include <rexlib/core/span.hpp>
+
+#include <cstddef>
 
 namespace rexlib
 {
@@ -210,6 +213,46 @@ array log10(
  */
 REXLIB_API
 array log1p(
+	const_array_ref x,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Divide the exponential of each element of an array by the sum of
+ * the exponentials along the given axes.
+ *
+ * @param x The array of scores.
+ * @param axes The axes the sum is taken over. Negative values refer to axes
+ * from the end.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used. It may be x.
+ * @return array The array holding the quotients. Along the given axes they
+ * add up to one.
+ *
+ * @note The exponentials are taken relative to the largest element along
+ * the axes, so they do not overflow. Where the elements along the axes hold
+ * +inf or a NaN, or are all -inf, every result along them is NaN.
+ */
+REXLIB_API
+array softmax(
+	const_array_ref x,
+	span<const std::ptrdiff_t> axes,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Divide the exponential of each element of an array by the sum of
+ * the exponentials of all of them.
+ *
+ * @param x The array of scores.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used. It may be x.
+ * @return array The array holding the quotients. They add up to one.
+ */
+REXLIB_API
+array softmax(
 	const_array_ref x,
 	const execution_context &context,
 	array *out = nullptr
