@@ -17,6 +17,10 @@ carries its name as a CTest label, so `ctest -L unitary` and
 cases were registered. Under CMake 3.18 each suite is a single test, since
 listing the cases needs the JSON support of CMake 3.19.
 
+The unitary suite embeds the objects of the library without the CPU
+programs, so a case of it finds no program registered. The integration
+suite runs the programs through the library.
+
 `REXLIB_REGISTER_TESTS_PER_BINARY` registers one test per executable rather
 than one per case, because a memory checker pays its start-up on every test
 CTest runs. Discovering each case makes it re-analyse the whole binary once per

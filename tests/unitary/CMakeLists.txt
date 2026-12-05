@@ -17,6 +17,9 @@ target_include_directories(
 # brings their private dependencies too, which is what the LINK_LIBRARIES of
 # rexlib used to be read for.
 #
+# The registrations of the CPU programs are left out: the suite tests what
+# they are built from, and they would make most of the executable.
+#
 # rexlib is linked as well, and on purpose: the plugins some cases load are
 # modules against the shared library, and they have to resolve against it.
 # This executable therefore holds a second copy of the library's state, hidden
