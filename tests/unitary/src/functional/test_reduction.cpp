@@ -11,6 +11,7 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/cumulative_sum_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
@@ -178,4 +179,46 @@ TEST_CASE_METHOD(
 		.WITH( keeps_dimensions(_1) );
 
 	sum(x, make_span(axes), true, context, nullptr);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"cumulative_sum dispatches a cumulative_sum_operation carrying the "
+	"resolved axis",
+	"[array_reduction]"
+)
+{
+	std::shared_ptr<mock_buffer> x_storage;
+	const array x_array = make_operand(x_storage);
+	const const_array_ref x = x_array;
+
+	REQUIRE_CALL(*dispatcher, dispatch(
+		trompeloeil::_, trompeloeil::_, trompeloeil::_, trompeloeil::_
+	))
+		.WITH( is_operation<cumulative_sum_operation>(_1) )
+		.WITH( _2.size() == 1 )
+		.WITH( _3.size() == 1 )
+		.LR_WITH( in_session(_4) )
+		.WITH(
+			axes_of<cumulative_sum_operation>(_1) ==
+				std::vector<std::size_t>{ 1 }
+		);
+
+	cumulative_sum(x, -1, context, nullptr);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"cumulative_sum rejects an axis that names none",
+	"[array_reduction]"
+)
+{
+	std::shared_ptr<mock_buffer> x_storage;
+	const array x_array = make_operand(x_storage);
+	const const_array_ref x = x_array;
+
+	CHECK_THROWS_AS(
+		cumulative_sum(x, 7, context, nullptr),
+		std::out_of_range
+	);
 }
