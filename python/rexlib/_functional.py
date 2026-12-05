@@ -1454,6 +1454,29 @@ def logsumexp(
 	"""
 	return _reduce(_raw.logsumexp, x, axes, keep_dimensions, context, out)
 
+def cumulative_sum(
+	x: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Add the elements along an axis, keeping every partial sum.
+
+	Element i of the result along the axis is the sum of the elements 0
+	to i of x along it. They are added in that order, in the element type
+	of x, so integers wrap.
+
+	Args:
+		x: The array.
+		axis: The axis to add along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. It may be x.
+
+	Returns:
+		The partial sums, with the shape and the type of x.
+	"""
+	return _raw.cumulative_sum(x, axis, _resolve_context(context), out)
+
 # -- rounding -----------------------------------------------------------
 
 def floor(

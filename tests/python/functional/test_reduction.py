@@ -131,6 +131,39 @@ def test_logsumexp_writes_into_an_output(__setup_context):
 	assert numpy.allclose(numpy.asarray(out), __logsumexp(x, axis=1))
 	assert numpy.allclose(numpy.asarray(result), __logsumexp(x, axis=1))
 
+@pytest.mark.parametrize("axis", [0, 1, 2, -1])
+def test_cumulative_sum_matches_numpy(axis, __setup_context):
+	x = __setup_values()
+
+	result = rexlib.cumulative_sum(
+		rexlib.from_dlpack(x), axis, context=__setup_context
+	)
+
+	assert result.shape == x.shape
+	assert numpy.array_equal(numpy.asarray(result), numpy.cumsum(x, axis=axis))
+
+def test_cumulative_sum_keeps_the_type(__setup_context):
+	x = numpy.array([200, 100, 100], dtype=numpy.uint8)
+
+	result = rexlib.cumulative_sum(
+		rexlib.from_dlpack(x), 0, context=__setup_context
+	)
+
+	assert numpy.asarray(result).dtype == numpy.uint8
+	assert numpy.array_equal(numpy.asarray(result), [200, 44, 144])
+
+def test_cumulative_sum_writes_over_its_input(__setup_context):
+	x = __setup_values()
+	reference = numpy.cumsum(x, axis=1)
+	values = rexlib.from_dlpack(x)
+
+	result = rexlib.cumulative_sum(
+		values, 1, context=__setup_context, out=values
+	)
+
+	assert numpy.array_equal(numpy.asarray(values), reference)
+	assert numpy.array_equal(numpy.asarray(result), reference)
+
 @pytest.fixture
 def __setup_context():
 	catalog = rexlib.ServiceCatalog()
