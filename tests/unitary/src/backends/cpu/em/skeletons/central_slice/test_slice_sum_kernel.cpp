@@ -266,8 +266,8 @@ double unit_at(double, double, std::size_t)
 }
 
 /**
- * @brief Add a contiguous image to a summed slice under the shifts of a
- * run.
+ * @brief Add every row of a contiguous image to a summed slice under the
+ * shifts of a run.
  */
 template <typename SampleWeight, typename T>
 void add_image(
@@ -291,6 +291,8 @@ void add_image(
 		run_phases,
 		make_span(run.get_positions()),
 		make_span(run_weights),
+		0,
+		extent,
 		result
 	);
 }
@@ -350,7 +352,6 @@ TEST_CASE(
 		);
 
 		check_sum(result, expected, 1e-12);
-		CHECK( result.get_last_shell() == static_cast<std::ptrdiff_t>(h) - 1 );
 	}
 
 	SECTION( "in float32" )
@@ -394,7 +395,6 @@ TEST_CASE(
 	expected.add(first, narrow, run, unit_at, unit_at);
 	expected.add(second, wide, run, unit_at, unit_at);
 	check_sum(result, expected, 1e-12);
-	CHECK( result.get_last_shell() == 4 );
 }
 
 TEST_CASE(
@@ -528,11 +528,6 @@ TEST_CASE(
 	);
 
 	check_sum(result, expected, 1e-12);
-	CHECK(
-		real_list(result.get_shells(), result.get_shells() + 5) ==
-		real_list{ 1, 1, 0, 1, 0 }
-	);
-	CHECK( result.get_last_shell() == 3 );
 }
 
 TEST_CASE(
@@ -560,6 +555,8 @@ TEST_CASE(
 		run_phases,
 		make_span(positions),
 		make_span(weights),
+		0,
+		n,
 		result
 	);
 
@@ -601,6 +598,8 @@ TEST_CASE(
 			run_phases,
 			make_span(positions),
 			make_span(weights),
+			0,
+			n,
 			result
 		);
 	}
@@ -616,11 +615,69 @@ TEST_CASE(
 			run_phases,
 			span<const std::size_t>(),
 			span<const double>(),
+			0,
+			n,
 			result
 		);
 	}
 
 	check_sum(result, expected_sum(n), 0.0);
+}
+
+TEST_CASE(
+	"slice_sum_kernel should add the rows it is given and leave the others "
+	"and the shells as they were",
+	"[slice_sum_kernel]"
+)
+{
+	const std::size_t n = GENERATE(7, 8);
+	INFO( "n = " << n );
+	const auto h = n / 2 + 1;
+	const auto samples = make_samples(n * h, 21);
+	const auto radial_weights = make_positive_values(h, 22);
+	const shift_run run;
+	const unit_weight::slice_state<double> image_state{
+		unit_weight::parameters_type()
+	};
+	summed_slice<double> whole(n);
+	add_image<unit_weight, double>(
+		samples, image_state, radial_weights, run, whole
+	);
+
+	const std::size_t first_row = 2;
+	const std::size_t last_row = 5;
+	slice_sum_kernel<double, unit_weight> kernel(
+		n, image_core_of(n), radial_core_of(n)
+	);
+	const auto run_phases = run.make_phases<double>(n);
+	summed_slice<double> result(n);
+	kernel.add(
+		samples.data(),
+		image_state,
+		radial_weights.data(),
+		run_phases,
+		make_span(run.get_positions()),
+		make_span(run.get_weights()),
+		first_row,
+		last_row,
+		result
+	);
+
+	for (std::size_t row = 0; row < n; ++row)
+	for (std::size_t column = 0; column < h; ++column)
+	{
+		INFO( "row " << row << ", column " << column );
+		const auto index = row * h + column;
+		const bool is_added = row >= first_row && row < last_row;
+		CHECK(
+			result.get_numerator()[index] ==
+			(is_added ? whole.get_numerator()[index] : std::complex<double>())
+		);
+		CHECK(
+			result.get_denominator()[index] ==
+			(is_added ? whole.get_denominator()[index] : 0.0)
+		);
+	}
 	CHECK( result.get_last_shell() == -1 );
 }
 
@@ -676,6 +733,8 @@ TEST_CASE(
 		run_phases,
 		make_span(run.get_positions()),
 		make_span(run.get_weights()),
+		0,
+		n,
 		strided
 	);
 

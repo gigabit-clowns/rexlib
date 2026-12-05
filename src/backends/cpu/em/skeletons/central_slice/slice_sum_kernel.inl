@@ -38,11 +38,14 @@ void slice_sum_kernel<T, SampleWeight>::add(
 	const shift_phases<T> &phases,
 	span<const std::size_t> shifts,
 	span<const T> weights,
+	std::size_t first_row,
+	std::size_t last_row,
 	summed_slice<T> &sum
 )
 {
 	REXLIB_ASSERT(sum.get_extent() == m_extent);
 	REXLIB_ASSERT(shifts.size() == weights.size());
+	REXLIB_ASSERT(first_row <= last_row && last_row <= m_extent);
 
 	const auto column_count = m_extent / 2 + 1;
 	const auto last_shell =
@@ -55,7 +58,6 @@ void slice_sum_kernel<T, SampleWeight>::add(
 	{
 		m_disc = slice_disc(m_extent, last_shell);
 	}
-	sum.add_shells(radial, m_radial_stride);
 
 	// A shell that weighs 0 within the disc takes the samples one by one.
 	bool skips_shells = false;
@@ -71,7 +73,7 @@ void slice_sum_kernel<T, SampleWeight>::add(
 	}
 
 	const auto size = static_cast<std::int32_t>(chunk_size);
-	for (std::size_t row = 0; row < m_extent; ++row)
+	for (auto row = first_row; row < last_row; ++row)
 	{
 		const auto count =
 			static_cast<std::int32_t>(m_disc.get_column_count(row));

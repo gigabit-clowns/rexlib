@@ -708,14 +708,51 @@ insertion_case<T> make_table(
 }
 
 /**
- * @brief Two images, each with its radial weights and its extra operand,
- * at each of three transforms and under each of two shifts, into one volume
+ * @brief Images, each with its radial weights and its extra operand, at
+ * each of some transforms and under each of some shifts, into one volume
  * of extent big.
  *
- * The frame of the batch is (2, 3, 2): the images vary along its first
- * axis, the transforms along its second and the shifts along its third.
- * Every element of the frame has a weight. The shifts and the weights are
- * drawn.
+ * The frame of the batch is (image_count, transform_count, shift_count):
+ * the images vary along its first axis, the transforms along its second
+ * and the shifts along its third. Every element of the frame has a weight.
+ * The shifts and the weights are drawn.
+ */
+template <typename T>
+insertion_case<T> make_hypothesis_table(
+	insertion_variant variant,
+	std::size_t n,
+	std::size_t big,
+	std::size_t image_count,
+	std::size_t transform_count,
+	std::size_t shift_count,
+	unsigned seed
+)
+{
+	const auto h = n / 2 + 1;
+	insertion_case<T> result(
+		variant,
+		case_extents(
+			{ big, big, big / 2 + 1 },
+			{ image_count, 1, 1, n, h },
+			{ transform_count, 1, 3, 4 },
+			{ shift_count, 2 },
+			{ image_count, transform_count, shift_count },
+			{ image_count, 1, 1, h },
+			variant == insertion_variant::ctf
+				? std::vector<std::size_t>{ image_count, 1, 1, 4 }
+				: std::vector<std::size_t>{ image_count, 1, 1, n, h }
+		),
+		seed
+	);
+	draw_shifts_and_weights(result, seed + 1);
+	return result;
+}
+
+/**
+ * @brief Two images at each of three transforms and under each of two
+ * shifts, into one volume of extent big.
+ *
+ * @see make_hypothesis_table
  */
 template <typename T>
 insertion_case<T> make_hypothesis_table(
@@ -725,24 +762,7 @@ insertion_case<T> make_hypothesis_table(
 	unsigned seed
 )
 {
-	const auto h = n / 2 + 1;
-	insertion_case<T> result(
-		variant,
-		case_extents(
-			{ big, big, big / 2 + 1 },
-			{ 2, 1, 1, n, h },
-			{ 3, 1, 3, 4 },
-			{ 2, 2 },
-			{ 2, 3, 2 },
-			{ 2, 1, 1, h },
-			variant == insertion_variant::ctf
-				? std::vector<std::size_t>{ 2, 1, 1, 4 }
-				: std::vector<std::size_t>{ 2, 1, 1, n, h }
-		),
-		seed
-	);
-	draw_shifts_and_weights(result, seed + 1);
-	return result;
+	return make_hypothesis_table<T>(variant, n, big, 2, 3, 2, seed);
 }
 
 /**

@@ -91,14 +91,16 @@ insertion_case<float> make_case()
 }
 
 /**
- * @brief Random images of 64 pixels, each at every one of 256 uniformly
+ * @brief Random images of 64 pixels, each at every one of some uniformly
  * drawn rotations, into a volume of 128, in float32.
  */
-insertion_case<float> make_table_case(std::size_t image_count)
+insertion_case<float> make_table_case(
+	std::size_t image_count,
+	std::size_t transform_count
+)
 {
 	const std::size_t n = 64;
 	const std::size_t big = 128;
-	const std::size_t transform_count = 256;
 	const auto h = n / 2 + 1;
 	insertion_case<float> data(
 		insertion_variant::plain,
@@ -206,7 +208,27 @@ TEST_CASE(
 			<< " images at 256 transforms, n = 64, N = 128";
 		benchmark_tuning(
 			name.str(),
-			make_table_case(image_count),
+			make_table_case(image_count, 256),
+			window,
+			slice_insertion_tuning()
+		);
+	}
+}
+
+TEST_CASE(
+	"slice insertion of many images at few transforms",
+	"[slice_insertion_sums]"
+)
+{
+	const auto window = em::gridding_window::linear();
+	for (const std::size_t transform_count : { 1u, 4u, 16u })
+	{
+		std::ostringstream name;
+		name << "4096 images at " << transform_count
+			<< " transforms, n = 64, N = 128";
+		benchmark_tuning(
+			name.str(),
+			make_table_case(4096, transform_count),
 			window,
 			slice_insertion_tuning()
 		);
