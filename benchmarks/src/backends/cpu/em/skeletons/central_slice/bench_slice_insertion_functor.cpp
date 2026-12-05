@@ -221,16 +221,19 @@ TEST_CASE(
 )
 {
 	const auto window = em::gridding_window::linear();
-	for (const std::size_t transform_count : { 1u, 4u, 16u })
+	for (const std::size_t image_count : { 256u, 4096u })
 	{
-		std::ostringstream name;
-		name << "4096 images at " << transform_count
-			<< " transforms, n = 64, N = 128";
-		benchmark_tuning(
-			name.str(),
-			make_table_case(4096, transform_count),
-			window,
-			slice_insertion_tuning()
-		);
+		for (const std::size_t transform_count : { 1u, 2u, 4u, 8u, 16u })
+		{
+			std::ostringstream name;
+			name << image_count << " images at " << transform_count
+				<< " transforms, n = 64, N = 128";
+			benchmark_tuning(
+				name.str(),
+				make_table_case(image_count, transform_count),
+				window,
+				slice_insertion_tuning()
+			);
+		}
 	}
 }
