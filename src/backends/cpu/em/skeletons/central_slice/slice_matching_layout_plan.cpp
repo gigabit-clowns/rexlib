@@ -10,7 +10,6 @@
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/platform/assert.hpp>
-#include <rexlib/core/platform/constexpr.hpp>
 
 #include <utility>
 
@@ -21,12 +20,6 @@ namespace cpu
 
 namespace
 {
-
-REXLIB_CONST_CONSTEXPR std::size_t score_input = 0;
-REXLIB_CONST_CONSTEXPR std::size_t image_input = 1;
-REXLIB_CONST_CONSTEXPR std::size_t volume_input = 2;
-REXLIB_CONST_CONSTEXPR std::size_t transform_input = 3;
-REXLIB_CONST_CONSTEXPR std::size_t shift_input = 4;
 
 using axis_list = std::vector<std::size_t>;
 

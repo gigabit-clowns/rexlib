@@ -6,6 +6,7 @@
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -60,6 +61,31 @@ namespace cpu
 class slice_matching_layout_plan
 {
 public:
+	/**
+	 * @brief Index of the scores to add to among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t score_input = 0;
+
+	/**
+	 * @brief Index of the images among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t image_input = 1;
+
+	/**
+	 * @brief Index of the volumes among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t volume_input = 2;
+
+	/**
+	 * @brief Index of the transforms among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t transform_input = 3;
+
+	/**
+	 * @brief Index of the shifts among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t shift_input = 4;
+
 	/**
 	 * @brief Plan the operands of a matching.
 	 *
