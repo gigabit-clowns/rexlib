@@ -103,6 +103,45 @@ array make_zeros(
 }
 
 /**
+ * @brief Draw uniformly distributed rotations as transforms without
+ * translation.
+ *
+ * @return std::vector<T> The twelve elements of each transform.
+ */
+template <typename T>
+std::vector<T> draw_transforms(std::mt19937 &engine, std::size_t count)
+{
+	std::normal_distribution<double> normal;
+	std::vector<T> result;
+	result.reserve(12 * count);
+	for (std::size_t transform = 0; transform < count; ++transform)
+	{
+		double w = normal(engine);
+		double x = normal(engine);
+		double y = normal(engine);
+		double z = normal(engine);
+		const auto norm = std::sqrt(w * w + x * x + y * y + z * z);
+		w /= norm;
+		x /= norm;
+		y /= norm;
+		z /= norm;
+		const std::array<double, 12> rows = {{
+			1 - 2 * (y * y + z * z), 2 * (x * y - w * z),
+			2 * (x * z + w * y), 0,
+			2 * (x * y + w * z), 1 - 2 * (x * x + z * z),
+			2 * (y * z - w * x), 0,
+			2 * (x * z - w * y), 2 * (y * z + w * x),
+			1 - 2 * (x * x + y * y), 0
+		}};
+		for (const auto value : rows)
+		{
+			result.push_back(static_cast<T>(value));
+		}
+	}
+	return result;
+}
+
+/**
  * @brief The operands of an insertion: random slices under uniformly drawn
  * rotations, a zero shift, unit weights and radial weights, and the
  * accumulators.
@@ -129,7 +168,6 @@ public:
 
 		std::mt19937 engine(51);
 		std::uniform_real_distribution<T> unit(T(-1), T(1));
-		std::normal_distribution<double> normal;
 
 		std::vector<std::complex<T>> slices(batch * n * h);
 		for (auto &value : slices)
@@ -141,31 +179,10 @@ public:
 		{
 			value = T(0.5) * (unit(engine) + T(1));
 		}
-		std::vector<T> transforms;
+		const auto transforms = draw_transforms<T>(engine, batch);
 		std::vector<T> ctf;
 		for (std::size_t b = 0; b < batch; ++b)
 		{
-			double w = normal(engine);
-			double x = normal(engine);
-			double y = normal(engine);
-			double z = normal(engine);
-			const auto norm = std::sqrt(w * w + x * x + y * y + z * z);
-			w /= norm;
-			x /= norm;
-			y /= norm;
-			z /= norm;
-			const std::array<double, 12> rows = {{
-				1 - 2 * (y * y + z * z), 2 * (x * y - w * z),
-				2 * (x * z + w * y), 0,
-				2 * (x * y + w * z), 1 - 2 * (x * x + z * z),
-				2 * (y * z - w * x), 0,
-				2 * (x * z - w * y), 2 * (y * z + w * x),
-				1 - 2 * (x * x + y * y), 0
-			}};
-			for (const auto value : rows)
-			{
-				transforms.push_back(static_cast<T>(value));
-			}
 			ctf.insert(ctf.end(), { T(15000), T(14000), T(0.5), T(0) });
 		}
 
@@ -304,7 +321,180 @@ void benchmark_insertions(
 	};
 }
 
+/**
+ * @brief The operands of an insertion of a table of hypotheses: random
+ * images, each at every one of some uniformly drawn rotations and under
+ * every one of some shifts, a weight per hypothesis, unit radial weights
+ * and the accumulators.
+ *
+ * @tparam T The real type of the operands.
+ */
+template <typename T>
+class hypothesis_operands
+{
+public:
+	/**
+	 * @param live_fraction The fraction of the weights that are 1. The
+	 * others are 0.
+	 */
+	hypothesis_operands(
+		const execution_context &context,
+		std::size_t slice_extent,
+		std::size_t volume_extent,
+		std::size_t image_count,
+		std::size_t transform_count,
+		std::size_t shift_count,
+		double live_fraction
+	)
+	{
+		const auto n = slice_extent;
+		const auto h = n / 2 + 1;
+		const extent_list_type volume = {
+			volume_extent, volume_extent, volume_extent / 2 + 1
+		};
+
+		std::mt19937 engine(53);
+		std::uniform_real_distribution<T> unit(T(-1), T(1));
+		std::bernoulli_distribution is_live(live_fraction);
+
+		std::vector<std::complex<T>> images(image_count * n * h);
+		for (auto &value : images)
+		{
+			value = std::complex<T>(unit(engine), unit(engine));
+		}
+		const auto transforms = draw_transforms<T>(engine, transform_count);
+		std::vector<T> shifts(shift_count * 2);
+		for (auto &value : shifts)
+		{
+			value = T(3) * unit(engine);
+		}
+		std::vector<T> weights(image_count * transform_count * shift_count);
+		for (auto &value : weights)
+		{
+			value = is_live(engine) ? T(1) : T(0);
+		}
+		std::vector<T> ctf;
+		for (std::size_t image = 0; image < image_count; ++image)
+		{
+			ctf.insert(ctf.end(), { T(15000), T(14000), T(0.5), T(0) });
+		}
+
+		m_numerator = make_zeros(
+			context, volume, numerical_type_of<std::complex<T>>::value
+		);
+		m_denominator =
+			make_zeros(context, volume, numerical_type_of<T>::value);
+		m_images = make_array(context, { image_count, 1, 1, n, h }, images);
+		m_transforms =
+			make_array(context, { transform_count, 1, 3, 4 }, transforms);
+		m_shifts = make_array(context, { shift_count, 2 }, shifts);
+		m_weights = make_array(
+			context, { image_count, transform_count, shift_count }, weights
+		);
+		m_ctf = make_array(context, { image_count, 1, 1, 4 }, ctf);
+		m_radial = make_array(context, { h }, std::vector<T>(h, T(1)));
+
+		std::ostringstream oss;
+		oss << image_count << " images, " << transform_count
+			<< " transforms, " << shift_count << " shifts, "
+			<< 100.0 * live_fraction << "% of the weights not 0, n = "
+			<< slice_extent << ", N = " << volume_extent << ", "
+			<< numerical_type_of<T>::value;
+		m_description = oss.str();
+	}
+
+	const std::string& get_description() const noexcept
+	{
+		return m_description;
+	}
+
+	array& get_numerator() noexcept { return m_numerator; }
+	array& get_denominator() noexcept { return m_denominator; }
+	const array& get_images() const noexcept { return m_images; }
+	const array& get_transforms() const noexcept { return m_transforms; }
+	const array& get_shifts() const noexcept { return m_shifts; }
+	const array& get_weights() const noexcept { return m_weights; }
+	const array& get_ctf() const noexcept { return m_ctf; }
+	const array& get_radial() const noexcept { return m_radial; }
+
+private:
+	std::string m_description;
+	array m_numerator;
+	array m_denominator;
+	array m_images;
+	array m_transforms;
+	array m_shifts;
+	array m_weights;
+	array m_ctf;
+	array m_radial;
+};
+
+/**
+ * @brief Benchmark the plain and the CTF insertion of a table of
+ * hypotheses, in place.
+ */
+template <typename T>
+void benchmark_hypotheses(
+	const execution_context &context,
+	hypothesis_operands<T> &operands
+)
+{
+	const auto window = em::gridding_window::linear();
+
+	BENCHMARK("insert_slices, " + operands.get_description())
+	{
+		return em::insert_slices(
+			operands.get_numerator(),
+			operands.get_denominator(),
+			operands.get_images(),
+			operands.get_transforms(),
+			operands.get_shifts(),
+			operands.get_weights(),
+			operands.get_radial(),
+			window,
+			context,
+			&operands.get_numerator(),
+			&operands.get_denominator()
+		);
+	};
+
+	BENCHMARK("insert_ctf_slices, " + operands.get_description())
+	{
+		return em::insert_ctf_slices(
+			operands.get_numerator(),
+			operands.get_denominator(),
+			operands.get_images(),
+			operands.get_transforms(),
+			operands.get_shifts(),
+			operands.get_ctf(),
+			operands.get_weights(),
+			operands.get_radial(),
+			window,
+			em::ctf_optics(300, 2.7, 0.1),
+			1.0,
+			context,
+			&operands.get_numerator(),
+			&operands.get_denominator()
+		);
+	};
+}
+
 } // anonymous namespace
+
+TEST_CASE(
+	"slice insertion of a table of hypotheses, padded twice",
+	"[reconstruction][hypotheses]"
+)
+{
+	const cpu_context context;
+	for (const double live_fraction : { 1.0, 0.05 })
+	{
+		hypothesis_operands<float> operands(
+			context.get(), 64, 128, 32, 256, 16, live_fraction
+		);
+		benchmark_hypotheses(context.get(), operands);
+	}
+}
 
 TEST_CASE(
 	"slice insertion over the typical sizes, padded twice",
