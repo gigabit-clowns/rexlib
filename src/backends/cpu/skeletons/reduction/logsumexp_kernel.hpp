@@ -22,13 +22,13 @@ namespace cpu
  * no exponential overflows.
  *
  * The largest element is kept in the computation type of the input. The sum
- * is kept in double whatever that type is, and the exponentials are taken
- * in double.
+ * is kept in double whatever that type is.
  *
- * When an element exceeds the largest one met, the sum is rescaled to the
- * new one. An element equal to the largest one adds 1 to the sum and takes
- * no exponential. An element that is not a number makes the sum not a
- * number.
+ * An element below the largest one met adds its exponential, taken in the
+ * computation type. When an element exceeds the largest one met, the sum is
+ * rescaled to the new one in double. An element equal to the largest one
+ * adds 1 to the sum and takes no exponential. An element that is not a
+ * number makes the sum not a number. Merges are made in double.
  *
  * The identity is -inf with a sum of -1. It finalizes to -inf, and merging
  * it into other accumulators leaves them as they were.

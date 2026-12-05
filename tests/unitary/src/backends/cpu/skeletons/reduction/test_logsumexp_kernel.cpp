@@ -180,7 +180,7 @@ TEST_CASE(
 
 	CHECK_THAT(
 		reduce(singles),
-		WithinULP(static_cast<float>(stable_form(singles)), 1)
+		WithinULP(static_cast<float>(stable_form(singles)), 2)
 	);
 	CHECK_THAT(
 		reduce(doubles),
@@ -199,13 +199,13 @@ TEST_CASE(
 	const std::vector<float> high = { 99998.0F, 100000.0F, 99999.0F };
 	CHECK_THAT(
 		reduce(high),
-		WithinULP(static_cast<float>(stable_form(high)), 1)
+		WithinULP(static_cast<float>(stable_form(high)), 2)
 	);
 
 	const std::vector<float> low = { -100001.0F, -100000.0F };
 	CHECK_THAT(
 		reduce(low),
-		WithinULP(static_cast<float>(stable_form(low)), 1)
+		WithinULP(static_cast<float>(stable_form(low)), 2)
 	);
 
 	CHECK(
@@ -242,14 +242,17 @@ TEST_CASE(
 	"[logsumexp_kernel]"
 )
 {
-	const std::vector<float> elements = { -40.0F, 0.0F };
+	const auto elements = GENERATE(
+		std::vector<float>{ -40.0F, 0.0F },
+		std::vector<float>{ 0.0F, -40.0F }
+	);
 
 	const auto answer = reduce(elements);
 
 	CHECK( answer > 0.0F );
 	CHECK_THAT(
 		answer,
-		WithinULP(static_cast<float>(std::exp(-40.0L)), 1)
+		WithinULP(static_cast<float>(std::exp(-40.0L)), 2)
 	);
 }
 
@@ -294,21 +297,23 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should stay accurate on an ascending run",
+	"logsumexp_kernel should stay accurate on a long run in any order",
 	"[logsumexp_kernel]"
 )
 {
-	// Every element exceeds the ones before it, so the sum is rescaled at
-	// each of them.
-	std::vector<float> elements(100000);
-	for (std::size_t i = 0; i < elements.size(); ++i)
+	// In an ascending run every element exceeds the ones before it, so the
+	// sum is rescaled at each of them. In a descending run none does.
+	const std::size_t length = 100000;
+	const auto stride = GENERATE(std::size_t(1), 99999, 7919);
+	std::vector<float> elements(length);
+	for (std::size_t i = 0; i < length; ++i)
 	{
-		elements[i] = static_cast<float>(i) * 1.0e-4F;
+		elements[i] = static_cast<float>((i * stride) % length) * 1.0e-4F;
 	}
 
 	CHECK_THAT(
 		reduce(elements),
-		WithinULP(static_cast<float>(stable_form(elements)), 1)
+		WithinULP(static_cast<float>(stable_form(elements)), 2)
 	);
 }
 
