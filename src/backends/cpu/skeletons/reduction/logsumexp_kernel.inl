@@ -30,7 +30,15 @@ void logsumexp_kernel::combine(
 	const T *value
 ) const noexcept
 {
-	absorb(largest, sum, static_cast<Accumulator>(load(value)), 0.0);
+	const auto element = static_cast<Accumulator>(load(value));
+	if (element < largest)
+	{
+		sum += static_cast<double>(std::exp(element - largest));
+	}
+	else
+	{
+		absorb(largest, sum, element, 0.0);
+	}
 }
 
 template <typename Accumulator>
