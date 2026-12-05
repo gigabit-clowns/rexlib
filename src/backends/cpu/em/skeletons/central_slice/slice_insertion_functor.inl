@@ -220,6 +220,10 @@ void slice_insertion_functor<T, SampleWeight>::run_summed(
 		std::max<std::size_t>(1, (slice_count + run_size - 1) / run_size);
 
 	summed_slice_run<T> sums(n, kept_count * run_size);
+	const auto input_count = sizeof...(Ins);
+	std::vector<std::ptrdiff_t> offsets(
+		kept_count * run_size * input_count
+	);
 	const loop_schedule schedule(pool, 1);
 	std::vector<summer_type> summers(
 		schedule.get_concurrency(),
@@ -234,41 +238,46 @@ void slice_insertion_functor<T, SampleWeight>::run_summed(
 		const auto entry_count = kept_count * count;
 		const auto part_count =
 			count_row_parts(entry_count, schedule.get_concurrency());
-		if (part_count > 1)
-		{
-			for (std::size_t index = 0; index < entry_count; ++index)
+		run_claimed_loop(
+			schedule,
+			entry_count,
+			make_span(summers),
+			[&](summer_type &summer, std::size_t index)
 			{
-				sum_slice(
+				start_sum(
 					inputs,
 					index / count,
 					begin + index % count,
-					schedule,
-					make_span(summers.data(), part_count),
+					summer,
+					make_span(
+						offsets.data() + index * input_count,
+						input_count
+					),
 					sums,
 					index
 				);
 			}
-		}
-		else
-		{
-			run_claimed_loop(
-				schedule,
-				entry_count,
-				make_span(summers),
-				[&](summer_type &summer, std::size_t index)
-				{
-					sum_slice(
-						inputs,
-						index / count,
-						begin + index % count,
-						schedule.serial(),
-						make_span(&summer, 1),
-						sums,
-						index
-					);
-				}
-			);
-		}
+		);
+		run_claimed_loop(
+			schedule,
+			entry_count * part_count,
+			make_span(summers),
+			[&](summer_type &summer, std::size_t position)
+			{
+				const auto index = position / part_count;
+				const auto part = position % part_count;
+				summer.add_rows(
+					make_span(
+						offsets.data() + index * input_count,
+						input_count
+					),
+					inputs,
+					part * n / part_count,
+					(part + 1) * n / part_count,
+					sums.get_sum(index)
+				);
+			}
+		);
 
 		const tile_claim_order order(
 			sums.get_entries(entry_count),
@@ -408,64 +417,42 @@ std::size_t slice_insertion_functor<T, SampleWeight>::count_row_parts(
 	const auto row_cost =
 		m_plan.get_image_count() * m_plan.get_shift_count() *
 		(row_count / 2 + 1);
-	const auto part_count = std::max<std::size_t>(
+	const auto most = std::max<std::size_t>(
 		1,
 		std::min(thread_count, row_count / grain_for_cost(row_cost))
 	);
-
-	// The rows are spread when the slices would occupy a quarter of the
-	// threads at most.
-	return 4 * entry_count <= part_count ? part_count : 1;
+	const auto enough = entry_count == 0
+		? 1
+		: (thread_count + entry_count - 1) / entry_count;
+	return std::min(most, enough);
 }
 
 template <typename T, typename SampleWeight>
 template <typename... Ins>
 inline
-void slice_insertion_functor<T, SampleWeight>::sum_slice(
+void slice_insertion_functor<T, SampleWeight>::start_sum(
 	const std::tuple<const Ins*...> &inputs,
 	std::size_t kept,
 	std::size_t slice,
-	const loop_schedule &schedule,
-	span<slice_image_summer<T, SampleWeight>> summers,
+	slice_image_summer<T, SampleWeight> &summer,
+	span<std::ptrdiff_t> offsets,
 	summed_slice_run<T> &sums,
 	std::size_t index
 ) const
 {
-	using summer_type = slice_image_summer<T, SampleWeight>;
-
-	const auto input_count = sizeof...(Ins);
 	joint_cursor kept_cursor;
 	joint_cursor slice_cursor;
 	m_plan.get_kept_layout().seek(kept_cursor, kept);
 	m_plan.get_slice_layout().seek(slice_cursor, slice);
 	const auto kept_offsets = kept_cursor.get_offsets();
 	const auto slice_offsets = slice_cursor.get_offsets();
-	std::vector<std::ptrdiff_t> offsets(input_count);
-	for (std::size_t input = 0; input < input_count; ++input)
+	for (std::size_t input = 0; input < offsets.size(); ++input)
 	{
 		offsets[input] = kept_offsets[input] + slice_offsets[input];
 	}
 
 	auto &sum = sums.get_sum(index);
-	summers[0].start(make_span(offsets), inputs, sum);
-
-	const auto row_count = m_plan.get_slice_extent();
-	const auto part_count = summers.size();
-	run_claimed_loop(
-		schedule,
-		part_count,
-		summers,
-		[&](summer_type &summer, std::size_t part)
-		{
-			summer.add_rows(
-				make_span(offsets),
-				inputs,
-				part * row_count / part_count,
-				(part + 1) * row_count / part_count,
-				sum
-			);
-		}
-	);
+	summer.start(offsets, inputs, sum);
 
 	const auto *transform =
 		std::get<SampleWeight::transform_index>(inputs) +

@@ -41,12 +41,12 @@ namespace cpu
  * shifts and weights, into one slice, and then inserts the summed slices
  * the same way. The transforms are taken in runs, in their order: as many
  * as the sum byte budget of the tuning holds, and one per accumulator at
- * least. The threads claim the slices of a run to sum. When the slices of
- * a run would occupy a quarter of the threads at most and a slice has work
- * for more, the slices are summed in turn and the rows of each are spread
- * over the threads instead. Either way a row of a summed slice is added by
- * one thread, in the order of its images and then of their shifts, so
- * neither the threads nor the budget change the result.
+ * least. The threads claim the slices of a run to sum. A run of fewer
+ * slices than threads has each slice cut into blocks of rows, just enough
+ * for the blocks of the run to occupy every thread, and the threads claim
+ * the blocks instead. Either way a row of a summed slice is added by one
+ * thread, in the order of its images and then of their shifts, so neither
+ * the threads nor the budget change the result.
  *
  * A slice whose weight is 0 is not read on either path.
  *
@@ -186,12 +186,12 @@ private:
 	) const noexcept;
 
 	template <typename... Ins>
-	void sum_slice(
+	void start_sum(
 		const std::tuple<const Ins*...> &inputs,
 		std::size_t kept,
 		std::size_t slice,
-		const loop_schedule &schedule,
-		span<slice_image_summer<T, SampleWeight>> summers,
+		slice_image_summer<T, SampleWeight> &summer,
+		span<std::ptrdiff_t> offsets,
 		summed_slice_run<T> &sums,
 		std::size_t index
 	) const;

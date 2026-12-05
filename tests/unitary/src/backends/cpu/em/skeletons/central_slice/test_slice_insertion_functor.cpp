@@ -426,8 +426,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"slice_insertion_functor should give the same bits when it spreads the "
-	"rows of a summed slice over the threads",
+	"slice_insertion_functor should give the same bits when the threads "
+	"claim blocks of the rows of a summed slice",
 	"[slice_insertion_functor]"
 )
 {
@@ -437,7 +437,10 @@ TEST_CASE(
 	// A row of the sum of a transform costs more than a quarter of a grain.
 	const std::size_t shift_count =
 		get_parallel_grain_size() / (4 * image_count * h) + 1;
-	const auto transform_count = GENERATE(std::size_t(1), std::size_t(5));
+	// With one transform a slice is cut into four blocks, with two into
+	// two, and with five the four threads claim whole slices.
+	const auto transform_count =
+		GENERATE(std::size_t(1), std::size_t(2), std::size_t(5));
 	const auto data = make_hypothesis_table<float>(
 		insertion_variant::ctf,
 		n,
