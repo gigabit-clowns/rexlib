@@ -181,18 +181,15 @@ std::string describe(
 }
 
 /**
- * @brief Benchmark cumulative_sum over arrays of a million elements along
- * each of their axes.
+ * @brief Benchmark cumulative_sum over arrays along each of their axes.
  */
 template <typename T>
-void benchmark_cumulative_sums(const char *type)
+void benchmark_cumulative_sums(
+	const char *type,
+	const std::vector<extent_list_type> &shapes
+)
 {
 	const cpu_context context;
-	const std::vector<extent_list_type> shapes = {
-		{ 256, 4096 },
-		{ 4096, 256 },
-		{ 64, 128, 128 }
-	};
 	for (const auto &shape : shapes)
 	{
 		const auto values = make_scores<T>(context.get(), shape, 89);
@@ -229,6 +226,26 @@ TEST_CASE(
 	"[reduction][cumulative_sum]"
 )
 {
-	benchmark_cumulative_sums<float>("float32");
-	benchmark_cumulative_sums<double>("float64");
+	const std::vector<extent_list_type> shapes = {
+		{ 256, 4096 },
+		{ 4096, 256 },
+		{ 64, 128, 128 }
+	};
+	benchmark_cumulative_sums<float>("float32", shapes);
+	benchmark_cumulative_sums<double>("float64", shapes);
+}
+
+TEST_CASE(
+	"cumulative sums of a million elements in rows of few",
+	"[reduction][cumulative_sum]"
+)
+{
+	const std::vector<extent_list_type> shapes = {
+		{ 16384, 64 },
+		{ 65536, 16 },
+		{ 262144, 4 },
+		{ 524288, 2 }
+	};
+	benchmark_cumulative_sums<float>("float32", shapes);
+	benchmark_cumulative_sums<double>("float64", shapes);
 }
