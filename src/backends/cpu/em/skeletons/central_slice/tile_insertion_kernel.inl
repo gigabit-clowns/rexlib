@@ -74,7 +74,7 @@ void tile_insertion_kernel<T, Window, VolumePhase, SampleWeight>::insert(
 	const complex_type *phases
 )
 {
-	if (entry.get_last_shell() < 0)
+	if (entry.get_last_shell() < 0 || entry.get_weight() == 0.0)
 	{
 		return;
 	}
@@ -105,6 +105,7 @@ void tile_insertion_kernel<T, Window, VolumePhase, SampleWeight>::insert_half(
 	const auto h = n / 2 + 1;
 	const auto last_column = h - (n % 2 == 0 ? 2 : 1);
 	const auto last_shell = entry.get_last_shell();
+	const auto weight = static_cast<T>(entry.get_weight());
 	const auto *x_phases = phases;
 	const auto *y_phases = phases + h;
 	const auto radius = static_cast<double>(last_shell) + 0.5;
@@ -189,7 +190,8 @@ void tile_insertion_kernel<T, Window, VolumePhase, SampleWeight>::insert_half(
 				y_phases[stored_row],
 				radial,
 				m_radial_stride,
-				last_shell
+				last_shell,
+				weight
 			);
 			m_row_kernel.insert(
 				row,

@@ -72,6 +72,24 @@ array make_array(
 	return result;
 }
 
+/**
+ * @brief A shift of zero pixels, for every slice of a call.
+ */
+template <typename T>
+array make_zero_shift(const execution_context &context)
+{
+	return make_array(context, { 2 }, std::vector<T>(2, T(0)));
+}
+
+/**
+ * @brief A weight of 1, for every slice of a call.
+ */
+template <typename T>
+array make_unit_weight(const execution_context &context)
+{
+	return make_array(context, {}, std::vector<T>(1, T(1)));
+}
+
 template <typename T>
 std::vector<T> read_array(const array &values)
 {
@@ -243,6 +261,8 @@ protected:
 			denominator,
 			slices,
 			make_array(context, transform_extents, transforms),
+			make_zero_shift<double>(context),
+			make_unit_weight<double>(context),
 			make_array(context, { h }, std::vector<double>(h, 1.0)),
 			window,
 			context,
@@ -655,8 +675,17 @@ TEST_CASE_METHOD(
 
 	auto whole = make_accumulators();
 	em::insert_slices(
-		whole.first, whole.second, slices, all_transforms, radial, window,
-		context, &whole.first, &whole.second
+		whole.first,
+		whole.second,
+		slices,
+		all_transforms,
+		make_zero_shift<float>(context),
+		make_unit_weight<float>(context),
+		radial,
+		window,
+		context,
+		&whole.first,
+		&whole.second
 	);
 
 	auto split = make_accumulators();
@@ -677,6 +706,8 @@ TEST_CASE_METHOD(
 			split.second,
 			make_array(context, { half, n, h }, part_slices),
 			make_array(context, { half, 3, 4 }, part_transforms),
+			make_zero_shift<float>(context),
+			make_unit_weight<float>(context),
 			radial,
 			window,
 			context,
@@ -818,6 +849,8 @@ TEST_CASE_METHOD(
 		broadcast_to(denominator, make_span(repeated)),
 		slices,
 		make_array(context, { count, 3, 4 }, transforms),
+		make_zero_shift<double>(context),
+		make_unit_weight<double>(context),
 		radial,
 		window,
 		context
@@ -844,6 +877,8 @@ TEST_CASE_METHOD(
 			denominator,
 			make_array(context, { n, h }, own_slice),
 			make_array(context, { 3, 4 }, own_transform),
+			make_zero_shift<double>(context),
+			make_unit_weight<double>(context),
 			radial,
 			window,
 			context

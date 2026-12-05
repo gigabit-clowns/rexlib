@@ -34,12 +34,16 @@ slice_insertion_program_builder<Op, SampleWeight>::make_plan(
 		core_ranks[i] = cores[i].get_slots().size();
 	}
 
+	const std::array<std::size_t, 2> shift_inputs = {{
+		SampleWeight::shift_index,
+		SampleWeight::weight_index
+	}};
 	return slice_insertion_layout_plan(
 		output_descriptors,
 		input_descriptors,
 		make_span(core_ranks),
 		SampleWeight::transform_index,
-		span<const std::size_t>()
+		make_span(shift_inputs)
 	);
 }
 

@@ -127,13 +127,16 @@ void benchmark_tuning(
 {
 	thread_pool pool(thread_pool::get_default_worker_count());
 	const insertion_operands<float> operands(data, true);
-	const std::vector<std::size_t> ranks = { 3, 3, 2, 2, 1 };
+	const std::vector<std::size_t> ranks = { 3, 3, 2, 2, 1, 0, 1 };
+	const std::array<std::size_t, 2> shift_inputs = {{
+		unit_weight::shift_index, unit_weight::weight_index
+	}};
 	slice_insertion_layout_plan plan(
 		make_span(operands.get_output_descriptors()),
 		make_span(operands.get_input_descriptors()),
 		make_span(ranks),
 		unit_weight::transform_index,
-		span<const std::size_t>()
+		make_span(shift_inputs)
 	);
 	const auto program = make_functor_program(
 		slice_insertion_functor<float, unit_weight>(
@@ -147,6 +150,8 @@ void benchmark_tuning(
 			std::complex<float>,
 			float,
 			std::complex<float>,
+			float,
+			float,
 			float,
 			float
 		>()

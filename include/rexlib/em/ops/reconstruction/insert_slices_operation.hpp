@@ -22,6 +22,8 @@ REXLIB_DECLARE_OPERATION_TRAITS(
 		"denominator",
 		"slice",
 		"transform",
+		"shift",
+		"weight",
 		"radial_weight"
 	),
 	slice_insertion_shape_rule,
@@ -43,7 +45,10 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  *   (N, N, N / 2 + 1).
  * - `slice`: half spectra of square images, with the core axes
  *   (n, n / 2 + 1), as rfft2 returns them.
- * - `transform`: 3x4 matrices [A | t], one per slice.
+ * - `transform`: 3x4 matrices [A | t], with the core axes (3, 4).
+ * - `shift`: in-plane translations (x, y) of the images, in pixels, with
+ *   the core axis (2).
+ * - `weight`: a real weight per slice, without core axes.
  * - `radial_weight`: a weight per frequency shell, with the core axis
  *   (n / 2 + 1).
  *
@@ -55,7 +60,11 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * The batch axes of all inputs broadcast together. The broadcast batch axes
  * that an accumulator lacks, or holds with an extent of 1, are summed. For
  * example, accumulators of batch (K, 1) and transforms of batch (K, B)
- * insert B slices into each of K volumes.
+ * insert B slices into each of K volumes. Every element of the broadcast
+ * batch is a slice: an image inserted with a transform, a shift and a
+ * weight. For example, slices of batch (I, 1, 1), transforms of batch
+ * (R, 1) and shifts and weights of batch (I, R, T) insert each of I images
+ * at each of R transforms under each of T shifts.
  *
  * @par Coordinates
  * The x axis is the last axis, y the one before it and z the one before
@@ -78,8 +87,9 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  *
  * @par Phases
  * The element X(k) of a slice enters as
- * v = X(k) exp(2 pi i k . (c + t2) / n), where c = (n / 2, n / 2) rounded
- * down and t2 holds the first two elements of t. A contribution to the
+ * v = X(k) exp(2 pi i k . (c + t2 + s) / n), where c = (n / 2, n / 2)
+ * rounded down, t2 holds the first two elements of t and s is the shift.
+ * So a shift adds to the translation of the transform. A contribution to the
  * voxel g is multiplied by exp(-2 pi i g . C / N), where C = (N / 2, N / 2,
  * N / 2) rounded down. So the slices are the plain spectra of the images,
  * and the inverse transform of the quotient is a volume with its origin
@@ -94,11 +104,14 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * - n is even and its x or y frequency is n / 2 or -n / 2;
  * - the radial weight of its shell is 0.
  *
+ * A slice whose weight is 0 adds nothing, and its elements are not read.
+ *
  * @par Accumulation
  * The value at K is spread over the voxels g with the weight kappa(g - K) of
- * the gridding window. With r the radial weight of the shell of k:
- * - numerator[g] += kappa(g - K) r v exp(-2 pi i g . C / N)
- * - denominator[g] += kappa(g - K) r
+ * the gridding window. With w the weight of the slice and r the radial
+ * weight of the shell of k:
+ * - numerator[g] += w kappa(g - K) r v exp(-2 pi i g . C / N)
+ * - denominator[g] += w kappa(g - K) r
  *
  * The sums run over the full spectrum of each slice and are defined at
  * every voxel g of the full spectrum of the volume. The accumulators hold

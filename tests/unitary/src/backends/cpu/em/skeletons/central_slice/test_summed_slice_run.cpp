@@ -86,9 +86,9 @@ TEST_CASE(
 	summed_slice_run<float> run(6, 3);
 	const slice_frame frame({{ 1, 0, 0 }}, {{ 0, 1, 0 }}, 2.0);
 
-	run.set_entry(0, slice_entry(frame, 2, 0, 0, 0));
-	run.set_entry(1, slice_entry(frame, 1, 0, 0, 0));
-	run.set_entry(2, slice_entry(frame, -1, 0, 0, 0));
+	run.set_entry(0, slice_entry(frame, 2, 1.0, 0, 0, 0));
+	run.set_entry(1, slice_entry(frame, 1, 1.0, 0, 0, 0));
+	run.set_entry(2, slice_entry(frame, -1, 1.0, 0, 0, 0));
 
 	CHECK( run.get_entry(0).get_last_shell() == 2 );
 	CHECK( run.get_entry(1).get_last_shell() == 1 );

@@ -33,9 +33,9 @@ namespace cpu
  * carries; a second pass adds the values into the voxels within the box.
  *
  * The first pass also multiplies the value and the weight of each sample
- * by the window along x, and the value by the phase along x, per tap. The
- * second pass multiplies them by the window and the phase of each row of
- * voxels the sample reaches within the box.
+ * by the weight of its row and by the window along x, and the value by the
+ * phase along x, per tap. The second pass multiplies them by the window
+ * and the phase of each row of voxels the sample reaches within the box.
  *
  * @tparam T The real type of the accumulators.
  * @tparam Window The window spreading a sample over the voxels of an axis.

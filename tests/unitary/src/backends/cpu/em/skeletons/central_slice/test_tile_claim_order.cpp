@@ -25,6 +25,7 @@ slice_entry make_flat_slice(std::ptrdiff_t last_shell)
 	return slice_entry(
 		slice_frame({{ 1, 0, 0 }}, {{ 0, 1, 0 }}, 2.0),
 		last_shell,
+		1.0,
 		0,
 		0,
 		0
@@ -37,6 +38,7 @@ slice_entry make_upright_slice()
 	return slice_entry(
 		slice_frame({{ 1, 0, 0 }}, {{ 0, 0, 1 }}, 2.0),
 		8,
+		1.0,
 		0,
 		0,
 		0
