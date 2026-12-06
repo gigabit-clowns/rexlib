@@ -217,6 +217,27 @@ using indexed_axis_shape_rule = operand_shape_rule<
 >;
 
 /**
+ * @brief Selection of a number of elements along the one axis the
+ * operation names.
+ *
+ * The input holds the elements to select from. The operation fixes how
+ * many of them every output holds along the axis, which is at most as many
+ * as the input holds.
+ */
+using bounded_axis_shape_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<>,
+		extent_from_operation_at_most<count_of, 0>
+	>,
+	type_list<
+		core_dimensions<axis_same_as<1>>,
+		core_dimensions<axis_same_as<1>>
+	>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<axes_of>
+>;
+
+/**
  * @brief Operation along the axes the operation names that keeps their
  * extents, reading a second input without core axes.
  *
