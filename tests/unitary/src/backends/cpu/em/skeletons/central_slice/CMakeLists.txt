@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_accumulation_frame.cpp
 		test_alternating_sign.cpp
 		test_ctf_transfer.cpp
 		test_ctf_transfer_evaluator.cpp

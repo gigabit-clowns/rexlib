@@ -2,13 +2,14 @@
 
 #include "slice_matching_layout_plan.hpp"
 
+#include "accumulation_frame.hpp"
+
 #include <backends/cpu/loops/layouts/batch_frame.hpp>
 #include <backends/cpu/loops/layouts/batch_prefix.hpp>
 #include <backends/cpu/loops/layouts/index_operands.hpp>
 
 #include <rexlib/core/layout/joint_layout_build_flags.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
-#include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
@@ -229,30 +230,15 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	, m_reduces_images(false)
 {
 	REXLIB_ASSERT(!output_descriptors.empty());
-	REXLIB_ASSERT(output_descriptors.size() <= input_descriptors.size());
-	REXLIB_ASSERT(input_descriptors.size() == input_core_ranks.size());
 	REXLIB_ASSERT(image_input < input_descriptors.size());
 	REXLIB_ASSERT(volume_input < input_descriptors.size());
 	REXLIB_ASSERT(transform_input < input_descriptors.size());
 
 	const auto input_count = input_descriptors.size();
 	const auto output_count = output_descriptors.size();
-	std::vector<strided_layout> layouts;
-	std::vector<std::size_t> core_ranks;
-	layouts.reserve(input_count + output_count);
-	core_ranks.reserve(input_count + output_count);
-	for (std::size_t i = 0; i < input_count; ++i)
-	{
-		layouts.push_back(input_descriptors[i].get_layout());
-		core_ranks.push_back(input_core_ranks[i]);
-	}
-	for (std::size_t i = 0; i < output_count; ++i)
-	{
-		layouts.push_back(output_descriptors[i].get_layout());
-		core_ranks.push_back(input_core_ranks[i]);
-	}
-
-	const batch_frame frame(make_span(layouts), make_span(core_ranks));
+	const auto frame = make_accumulation_frame(
+		output_descriptors, input_descriptors, input_core_ranks
+	);
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
 		m_input_cores.push_back(frame.get_operand(i).get_core());
