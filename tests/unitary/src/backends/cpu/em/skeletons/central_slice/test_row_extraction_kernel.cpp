@@ -12,6 +12,8 @@
 #include "fixtures/slice_extraction_cases.hpp"
 
 #include <complex>
+#include <cstddef>
+#include <limits>
 #include <vector>
 
 using namespace rexlib;
@@ -92,6 +94,54 @@ complex_type extract_at(
 	return samples[0];
 }
 
+const std::ptrdiff_t row_count = 100;
+const volume_frequency row_base = {{ -3.9, 2.2, -1.1 }};
+const volume_frequency row_step = {{ 0.08, -0.05, 0.03 }};
+
+/**
+ * @brief Extract a row of samples that crosses the edges of the volume and
+ * the end of a chunk, with radial weights and phases of 1.
+ *
+ * @param volume_core The core of the volume.
+ * @param volume The volume, at the voxel (0, 0, 0).
+ */
+template <typename VolumePhase>
+std::vector<complex_type> extract_row(
+	std::size_t volume_extent,
+	const VolumePhase &phase,
+	const operand_core &volume_core,
+	const complex_type *volume
+)
+{
+	const triangle_window window;
+	row_extraction_kernel<double, triangle_window, VolumePhase> kernel(
+		window, phase, volume_extent, volume_core, volume
+	);
+
+	std::vector<complex_type> samples(static_cast<std::size_t>(row_count));
+	const std::vector<complex_type> phases(
+		samples.size(), complex_type(1, 0)
+	);
+	const std::vector<double> radial(samples.size(), 1.0);
+	kernel.extract(
+		extraction_row<double>(
+			0,
+			row_base,
+			row_step,
+			samples.data(),
+			1,
+			phases.data(),
+			complex_type(1, 0),
+			radial.data(),
+			1,
+			row_count - 1
+		),
+		0,
+		row_count
+	);
+	return samples;
+}
+
 /**
  * @brief Check a row of samples that crosses the edges of the volume and
  * the end of a chunk against the sum over the full spectrum.
@@ -103,50 +153,20 @@ void check_row_against_reference(
 )
 {
 	const auto volume = make_half_spectrum(volume_extent, 5);
-	const triangle_window window;
-	row_extraction_kernel<double, triangle_window, VolumePhase> kernel(
-		window,
-		phase,
-		volume_extent,
-		make_volume_core(volume_extent),
-		volume.data()
+	const auto samples = extract_row(
+		volume_extent, phase, make_volume_core(volume_extent), volume.data()
 	);
 
-	const std::ptrdiff_t count = 100;
-	const volume_frequency base = {{ -3.9, 2.2, -1.1 }};
-	const volume_frequency step = {{ 0.08, -0.05, 0.03 }};
-	std::vector<complex_type> samples(static_cast<std::size_t>(count));
-	const std::vector<complex_type> phases(
-		samples.size(), complex_type(1, 0)
-	);
-	const std::vector<double> radial(samples.size(), 1.0);
-	kernel.extract(
-		extraction_row<double>(
-			0,
-			base,
-			step,
-			samples.data(),
-			1,
-			phases.data(),
-			complex_type(1, 0),
-			radial.data(),
-			1,
-			count - 1
-		),
-		0,
-		count
-	);
-
-	for (std::ptrdiff_t k = 0; k < count; ++k)
+	for (std::ptrdiff_t k = 0; k < row_count; ++k)
 	{
 		const auto position = static_cast<double>(k);
 		const auto expected = reference_trilinear_sample(
 			volume,
 			volume_extent,
 			{{
-				base[0] + position * step[0],
-				base[1] + position * step[1],
-				base[2] + position * step[2]
+				row_base[0] + position * row_step[0],
+				row_base[1] + position * row_step[1],
+				row_base[2] + position * row_step[2]
 			}}
 		);
 		INFO( "extent " << volume_extent << " sample " << k );
@@ -378,4 +398,49 @@ TEST_CASE(
 )
 {
 	check_row_against_reference(7, tabulated_phase<double>(7));
+}
+
+TEST_CASE(
+	"row_extraction_kernel should read a volume through the strides of its "
+	"core",
+	"[row_extraction_kernel]"
+)
+{
+	const auto volume = make_half_spectrum(cube_extent, 5);
+	const alternating_sign<double> phase;
+	const auto expected = extract_row(
+		cube_extent, phase, make_volume_core(cube_extent), volume.data()
+	);
+
+	// Every other element along each axis, backwards along y. The elements
+	// in between are NaN.
+	const auto row_size = 2 * cube_half;
+	const auto plane_size = 2 * cube_extent * row_size;
+	const auto nan = std::numeric_limits<double>::quiet_NaN();
+	std::vector<complex_type> spread(
+		2 * cube_extent * plane_size, complex_type(nan, nan)
+	);
+	for (std::size_t z = 0; z < cube_extent; ++z)
+	for (std::size_t y = 0; y < cube_extent; ++y)
+	for (std::size_t x = 0; x < cube_half; ++x)
+	{
+		const auto row = 2 * (cube_extent - 1 - y);
+		spread[2 * z * plane_size + row * row_size + 2 * x] =
+			volume[index(z, y, x)];
+	}
+	const operand_core spread_core(
+		3,
+		{{ cube_extent, cube_extent, cube_half }},
+		{{
+			static_cast<std::ptrdiff_t>(2 * plane_size),
+			-static_cast<std::ptrdiff_t>(2 * row_size),
+			2
+		}}
+	);
+	const auto *origin = spread.data() + 2 * (cube_extent - 1) * row_size;
+
+	const auto samples =
+		extract_row(cube_extent, phase, spread_core, origin);
+
+	CHECK( samples == expected );
 }
