@@ -171,6 +171,26 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"shift_selection should tell whether a selection would list a shift, "
+	"without selecting",
+	"[shift_selection]"
+)
+{
+	const auto skipping = -std::numeric_limits<float>::infinity();
+	const auto run_layout = make_run_layout({ 3 }, { 2 }, { 2 });
+	const std::vector<float> run(6, 0.5f);
+	const std::vector<float> dead = { skipping, 1, skipping, 1, skipping };
+	const std::vector<float> live = { skipping, 1, skipping, 1, 0.0f };
+	auto selection = make_selection(run_layout);
+	selection.select(run.data(), dead.data());
+
+	CHECK_FALSE( selection.selects_any(dead.data()) );
+	CHECK( selection.selects_any(live.data()) );
+	CHECK( selection.selects_any(live.data() + 4) );
+	CHECK( selection.get_indices().empty() );
+}
+
+TEST_CASE(
 	"shift_selection should take a layout without axes as a run of one "
 	"shift",
 	"[shift_selection]"

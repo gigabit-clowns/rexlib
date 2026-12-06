@@ -116,16 +116,15 @@ public:
 			m_slice.data(),
 			make_span(m_offsets),
 			image,
-			std::make_tuple(
-				m_data->get_scores().data(),
-				m_data->get_images().data(),
-				m_data->get_volumes().data(),
-				m_data->get_transforms().data(),
-				m_data->get_shifts().data(),
-				m_data->get_parameters().data(),
-				m_data->get_radial().data()
-			),
+			make_inputs(),
 			sums.data()
+		);
+	}
+
+	bool has_live_shift(matcher_type &matcher, std::size_t image) const
+	{
+		return matcher.has_live_shift(
+			make_span(m_offsets), image, make_inputs()
 		);
 	}
 
@@ -158,6 +157,27 @@ public:
 	}
 
 private:
+	std::tuple<
+		const double*,
+		const std::complex<double>*,
+		const std::complex<double>*,
+		const double*,
+		const double*,
+		const double*,
+		const double*
+	> make_inputs() const
+	{
+		return std::make_tuple(
+			m_data->get_scores().data(),
+			m_data->get_images().data(),
+			m_data->get_volumes().data(),
+			m_data->get_transforms().data(),
+			m_data->get_shifts().data(),
+			m_data->get_parameters().data(),
+			m_data->get_radial().data()
+		);
+	}
+
 	const matching_case<double> *m_data;
 	slice_matching_layout_plan m_plan;
 	slice_disc m_disc;
@@ -268,6 +288,26 @@ TEST_CASE(
 		CHECK( sums[0] == sums[0] );
 		CHECK( sums[1] == sums[1] );
 	}
+}
+
+TEST_CASE(
+	"slice_image_matcher should tell whether an image has a shift whose "
+	"score is not minus infinity",
+	"[slice_image_matcher]"
+)
+{
+	const auto minus_infinity = -std::numeric_limits<double>::infinity();
+	auto data = make_local_case<double>(6, 12, 65);
+	// The scores are laid out (image, transform, shift).
+	auto &scores = data.get_scores();
+	scores[(0 * 3 + 1) * 2] = minus_infinity;
+	scores[(1 * 3 + 1) * 2] = minus_infinity;
+	scores[(1 * 3 + 1) * 2 + 1] = minus_infinity;
+	const matcher_call call(data, em::gridding_window::linear(), 1);
+	auto matcher = call.make_matcher();
+
+	CHECK( call.has_live_shift(matcher, 0) );
+	CHECK_FALSE( call.has_live_shift(matcher, 1) );
 }
 
 TEST_CASE(

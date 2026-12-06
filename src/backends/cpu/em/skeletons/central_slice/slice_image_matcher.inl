@@ -15,10 +15,6 @@ slice_image_matcher<T, Transfer, Statistic>::slice_image_matcher(
 )
 	: m_plan(&plan)
 	, m_reader(table)
-	, m_kernel(
-		plan.get_slice_extent(),
-		plan.get_input_core(Statistic::image_index)
-	)
 	, m_weights(plan.get_slice_extent())
 	, m_shifts(
 		plan.get_shift_layout(),
@@ -28,9 +24,26 @@ slice_image_matcher<T, Transfer, Statistic>::slice_image_matcher(
 		Statistic::mark_index,
 		Statistic::template get_skipping_mark<T>()
 	)
-	, m_cross(m_shifts.get_run_size())
+	, m_tally(plan, Statistic::image_index)
 	, m_radial(nullptr)
 {
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+bool slice_image_matcher<T, Transfer, Statistic>::has_live_shift(
+	span<const std::ptrdiff_t> slice_offsets,
+	std::size_t image,
+	const std::tuple<const Ins*...> &inputs
+)
+{
+	m_plan->get_image_layout().seek(m_cursor, image);
+	return m_shifts.selects_any(
+		std::get<Statistic::mark_index>(inputs) +
+			slice_offsets[Statistic::mark_index] +
+			m_cursor.get_offsets()[Statistic::mark_index]
+	);
 }
 
 template <typename T, typename Transfer, typename Statistic>
@@ -57,8 +70,7 @@ void slice_image_matcher<T, Transfer, Statistic>::match(
 		std::get<Statistic::mark_index>(inputs) +
 			offset_of(Statistic::mark_index)
 	);
-	const auto shifts = m_shifts.get_indices();
-	if (shifts.empty())
+	if (m_shifts.get_indices().empty())
 	{
 		return;
 	}
@@ -82,24 +94,16 @@ void slice_image_matcher<T, Transfer, Statistic>::match(
 			offset_of(m_plan->get_index_operand(Statistic::transfer_index))
 		)
 	);
-	const auto power = m_kernel.match(
+	m_tally.add(
 		slice,
 		std::get<Statistic::image_index>(inputs) +
 			offset_of(Statistic::image_index),
 		transfer,
 		m_weights,
-		m_shifts.get_phases(),
-		shifts,
-		m_cross.data()
+		m_shifts,
+		image_offsets[m_plan->get_element_operand()],
+		sums
 	);
-	const auto element_operand = m_plan->get_element_operand();
-	const auto first_element = image_offsets[element_operand];
-	for (std::size_t i = 0; i < shifts.size(); ++i)
-	{
-		const auto element =
-			first_element + m_shifts.get_offset(shifts[i], element_operand);
-		sums[element] += 2.0 * m_cross[i] - power;
-	}
 }
 
 } // namespace cpu

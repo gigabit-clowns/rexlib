@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <backends/cpu/em/skeletons/central_slice/slice_score_tally.hpp>
+
 #include <rexlib/core/platform/constexpr.hpp>
 
 #include <cstddef>
@@ -17,13 +19,23 @@ namespace cpu
  * The inputs are the scores to add to, the images, the volumes, the
  * transforms, the shifts, the input of the transfer and the radial
  * weights. The mark of a hypothesis is its score to add to: a hypothesis
- * whose score is minus infinity is skipped.
+ * whose score is minus infinity is skipped. Every other hypothesis adds
+ * 2 cross - power to its score.
  *
  * @see em::match_ctf_slices_operation
  */
 class slice_score_statistic
 {
 public:
+	/**
+	 * @brief What adds a slice matched against an image to the sums of a
+	 * thread.
+	 *
+	 * @tparam T The real type of the operands.
+	 */
+	template <typename T>
+	using tally_type = slice_score_tally<T>;
+
 	/**
 	 * @brief Index of the marks of the hypotheses among the inputs.
 	 */

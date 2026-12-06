@@ -78,6 +78,20 @@ void shift_selection<T>::select(const T *shifts, const T *marks)
 
 template <typename T>
 inline
+bool shift_selection<T>::selects_any(const T *marks) const noexcept
+{
+	for (std::size_t shift = 0; shift < m_has_phases.size(); ++shift)
+	{
+		if (marks[get_offset(shift, m_mark_operand)] != m_skipping_mark)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+template <typename T>
+inline
 std::size_t shift_selection<T>::get_run_size() const noexcept
 {
 	return m_has_phases.size();

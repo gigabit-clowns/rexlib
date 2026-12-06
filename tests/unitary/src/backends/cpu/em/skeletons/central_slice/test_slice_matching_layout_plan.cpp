@@ -153,7 +153,8 @@ TEST_CASE(
 {
 	const auto plan = make_plan(make_search_inputs());
 
-	CHECK( plan.get_output_operand() == 7 );
+	CHECK( plan.get_output_count() == 1 );
+	CHECK( plan.get_output_operand(0) == 7 );
 	CHECK( plan.get_element_operand() == 8 );
 	CHECK( plan.get_index_operand(0) == 9 );
 	CHECK( plan.get_index_operand(6) == 15 );
@@ -467,6 +468,81 @@ TEST_CASE(
 	CHECK( images.get_extents()[0] == 2 );
 	CHECK( images.get_extents()[1] == 5 );
 	CHECK( plan.get_shift_layout().get_rank() == 0 );
+}
+
+TEST_CASE(
+	"slice_matching_layout_plan should take the first inputs, as many as "
+	"the outputs, as accumulators with a core",
+	"[slice_matching_layout_plan]"
+)
+{
+	// Two accumulators of 3 samples for each of 5 images, summed over 3
+	// transforms and 2 weighted shifts.
+	const descriptor_list inputs = {
+		make_descriptor({ 5, 1, 1, 3 }),
+		make_descriptor({ 5, 1, 1, 3 }),
+		make_descriptor({ 5, 1, 1, 4, 3 }),
+		make_descriptor({ 8, 8, 5 }),
+		make_descriptor({ 3, 1, 3, 4 }),
+		make_descriptor({ 2, 2 }),
+		make_descriptor({ 5, 1, 1, 4 }),
+		make_descriptor({ 5, 3, 2 }),
+		make_descriptor({ 3 })
+	};
+	const std::array<operand_descriptor, 2> outputs = {{
+		inputs[0],
+		make_descriptor({ 5, 1, 1, 3 }, { 6, 0, 0, 2 }, 0)
+	}};
+	const std::array<std::size_t, 9> ranks = {{ 1, 1, 2, 3, 2, 1, 1, 0, 1 }};
+	const std::array<std::size_t, 2> shift_inputs = {{ 5, 7 }};
+
+	const slice_matching_layout_plan plan(
+		make_span(outputs),
+		make_span(inputs),
+		make_span(ranks),
+		2,
+		3,
+		4,
+		make_span(shift_inputs)
+	);
+
+	CHECK( plan.get_output_count() == 2 );
+	CHECK( plan.get_element_size() == 6 );
+	CHECK( plan.get_output_core(0).get_extent(0) == 3 );
+	CHECK( plan.get_output_core(0).get_stride(0) == 1 );
+	CHECK( plan.get_output_core(1).get_stride(0) == 2 );
+	CHECK( plan.get_output_operand(0) == 9 );
+	CHECK( plan.get_output_operand(1) == 10 );
+	CHECK( plan.get_element_operand() == 11 );
+	CHECK( plan.get_index_operand(0) == 12 );
+
+	CHECK( plan.get_kept_slice_layout().get_rank() == 0 );
+	REQUIRE( plan.get_reduced_slice_layout().get_rank() == 1 );
+	CHECK( plan.get_reduced_slice_layout().get_extents()[0] == 3 );
+	CHECK( plan.get_reduced_slice_layout().get_strides(7)[0] == 2 );
+	CHECK( plan.get_image_layout().get_strides(10)[0] == 6 );
+	CHECK_FALSE( plan.reduces_images() );
+
+	const auto &elements = plan.get_element_layout();
+	REQUIRE( elements.get_number_of_operands() == 4 );
+	REQUIRE( elements.get_rank() == 1 );
+	CHECK( elements.get_extents()[0] == 5 );
+	CHECK( elements.get_strides(0)[0] == 3 );
+	CHECK( elements.get_strides(1)[0] == 3 );
+	CHECK( elements.get_strides(2)[0] == 3 );
+	CHECK( elements.get_strides(3)[0] == 6 );
+}
+
+TEST_CASE(
+	"slice_matching_layout_plan should count one sample per element for "
+	"an output without core axes",
+	"[slice_matching_layout_plan]"
+)
+{
+	const auto plan = make_plan(make_search_inputs());
+
+	CHECK( plan.get_element_size() == 1 );
+	CHECK( plan.get_output_core(0).get_rank() == 0 );
 }
 
 TEST_CASE(

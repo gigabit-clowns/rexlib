@@ -3,7 +3,6 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/shift_selection.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_match_kernel.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 
@@ -13,7 +12,6 @@
 #include <complex>
 #include <cstddef>
 #include <tuple>
-#include <vector>
 
 namespace rexlib
 {
@@ -23,12 +21,13 @@ namespace cpu
 /**
  * @brief Matches slices against the images of a call, for one thread.
  *
- * A match adds 2 cross - power to the sum of every shift of an image whose
- * mark does not skip it. An image without such a shift is not read.
+ * A match hands the slice, an image and the shifts of the image whose
+ * mark does not skip them to the tally of the statistic, which adds them
+ * to the sums of a kept slice. An image without such a shift is not read.
  *
  * The matcher holds the scratch of its thread: the match weights of the
- * radial weights it read last, the shifts it matched last and the transfer
- * image it read last.
+ * radial weights it read last, the shifts it matched last, the transfer
+ * image it read last and the tally.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
@@ -42,6 +41,7 @@ public:
 	using complex_type = std::complex<T>;
 	using table_type = typename Transfer::template table_type<T>;
 	using reader_type = typename Transfer::template reader_type<T>;
+	using tally_type = typename Statistic::template tally_type<T>;
 
 	/**
 	 * @brief Construct the matcher of a thread.
@@ -57,6 +57,25 @@ public:
 	);
 
 	/**
+	 * @brief Tell whether an image has a shift whose mark does not skip
+	 * it.
+	 *
+	 * @tparam Ins Element types of the inputs.
+	 * @param slice_offsets The offset of each operand of the group layouts
+	 * at the kept and the reduced slice of a slice.
+	 * @param image The position of the image in the traversal of its
+	 * layout.
+	 * @param inputs The inputs.
+	 * @return bool True when it has one.
+	 */
+	template <typename... Ins>
+	bool has_live_shift(
+		span<const std::ptrdiff_t> slice_offsets,
+		std::size_t image,
+		const std::tuple<const Ins*...> &inputs
+	);
+
+	/**
 	 * @brief Match a slice against an image under its shifts.
 	 *
 	 * @tparam Ins Element types of the inputs.
@@ -66,7 +85,7 @@ public:
 	 * @param image The position of the image in the traversal of its
 	 * layout.
 	 * @param inputs The inputs.
-	 * @param sums The sums of the kept slice, one per element.
+	 * @param sums The sums of the kept slice.
 	 */
 	template <typename... Ins>
 	void match(
@@ -80,10 +99,9 @@ public:
 private:
 	const slice_matching_layout_plan *m_plan;
 	reader_type m_reader;
-	slice_match_kernel<T> m_kernel;
 	slice_match_weights<T> m_weights;
 	shift_selection<T> m_shifts;
-	std::vector<double> m_cross;
+	tally_type m_tally;
 	const T *m_radial;
 	joint_cursor m_cursor;
 };

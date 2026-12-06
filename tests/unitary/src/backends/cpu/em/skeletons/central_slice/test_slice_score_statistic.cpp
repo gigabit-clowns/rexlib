@@ -5,6 +5,8 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 
+#include <backends/cpu/em/skeletons/central_slice/slice_score_tally.hpp>
+
 #include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
@@ -12,6 +14,7 @@
 #include <cstddef>
 #include <limits>
 #include <string>
+#include <type_traits>
 
 using namespace rexlib;
 using namespace rexlib::cpu;
@@ -40,6 +43,19 @@ TEST_CASE(
 	CHECK( name_of(slice_score_statistic::shift_index) == "shift" );
 	CHECK( name_of(slice_score_statistic::transfer_index) == "ctf" );
 	CHECK( name_of(slice_score_statistic::radial_index) == "radial_weight" );
+}
+
+TEST_CASE(
+	"slice_score_statistic should tally with slice_score_tally",
+	"[slice_score_statistic]"
+)
+{
+	STATIC_CHECK(
+		std::is_same<
+			slice_score_statistic::tally_type<float>,
+			slice_score_tally<float>
+		>::value
+	);
 }
 
 TEMPLATE_TEST_CASE(

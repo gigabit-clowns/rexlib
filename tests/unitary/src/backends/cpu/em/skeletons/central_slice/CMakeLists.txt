@@ -39,7 +39,9 @@ target_sources(
 		test_slice_matching_task.cpp
 		test_slice_matching_tuning.cpp
 		test_slice_score_statistic.cpp
+		test_slice_score_tally.cpp
 		test_slice_sum_kernel.cpp
+		test_slice_sum_writer.cpp
 		test_summed_slice.cpp
 		test_summed_slice_run.cpp
 		test_summed_slice_weight.cpp

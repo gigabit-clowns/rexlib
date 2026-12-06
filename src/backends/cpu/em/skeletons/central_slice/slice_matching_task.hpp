@@ -6,13 +6,16 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_image_matcher.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_sum_writer.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
+#include <rexlib/core/span.hpp>
 
 #include <complex>
 #include <cstddef>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace rexlib
@@ -23,23 +26,25 @@ namespace cpu
 /**
  * @brief Matches the slices of a call, a kept slice at a time.
  *
- * A run adds, to every score of a kept slice whose value is not minus
- * infinity, the sum of 2 cross - power over the reduced slices, the images
- * and the shifts reduced into it. The other scores are copied. A slice is
- * extracted once and matched against every image under it that has such a
- * score.
+ * A run sums what the statistic adds for the reduced slices, the images
+ * and the shifts of a kept slice whose mark does not skip them, and writes
+ * every output of the kept slice as its accumulator plus its sums. A slice
+ * is extracted once and matched against every image under it that has such
+ * a shift. A slice without one is not extracted.
  *
- * The sums of a score are added in double precision, in the order of the
- * reduced slices, then of the images, then of the shifts. That order
+ * The sums of an element are added in double precision, in the order of
+ * the reduced slices, then of the images, then of the shifts. That order
  * depends on the plan alone, whatever the threads of a run.
  *
  * A task may spread the inside of a run over threads: the rows of each
- * extraction and, when no two images add to one score, the images.
+ * extraction and, when no two images add to one element, the images.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
  * @tparam Statistic The statistic of the hypotheses. See
  * slice_score_statistic.
+ *
+ * @see slice_sum_writer
  */
 template <typename T, typename Transfer, typename Statistic>
 class slice_matching_task
@@ -72,38 +77,54 @@ public:
 	/**
 	 * @brief Match a kept slice.
 	 *
+	 * @tparam Outs Element types of the outputs, all of them T.
 	 * @tparam Ins Element types of the inputs.
 	 * @param kept_slice The position of the kept slice in the traversal of
 	 * its layout.
-	 * @param output The scores.
+	 * @param outputs The outputs.
 	 * @param inputs The inputs.
 	 */
-	template <typename... Ins>
+	template <typename... Outs, typename... Ins>
 	void run(
 		std::size_t kept_slice,
-		T *output,
+		const std::tuple<Outs*...> &outputs,
 		const std::tuple<const Ins*...> &inputs
 	);
 
 private:
 	using matcher_type = slice_image_matcher<T, Transfer, Statistic>;
 
-	bool has_live_score(const T *scores);
-	void write_scores(T *results, const T *scores);
+	template <typename... Ins>
+	void add_slices(
+		span<const std::ptrdiff_t> kept,
+		const std::tuple<const Ins*...> &inputs
+	);
+
+	template <typename... Ins>
+	bool has_live_image(const std::tuple<const Ins*...> &inputs);
+
+	template <typename... Outs, typename... Ins, std::size_t... I>
+	void write(
+		span<const std::ptrdiff_t> kept,
+		const std::tuple<Outs*...> &outputs,
+		const std::tuple<const Ins*...> &inputs,
+		std::index_sequence<I...>
+	);
 
 	const slice_matching_layout_plan *m_plan;
 	const slice_extractor<T> *m_extractor;
 	slice_disc m_disc;
 	loop_schedule m_inner;
 	std::vector<matcher_type> m_matchers;
+	slice_sum_writer<T> m_writer;
 	std::size_t m_reduced_count;
 	std::size_t m_image_count;
+	bool m_marks_step_with_slices;
 	std::vector<complex_type> m_slice;
 	std::vector<double> m_sums;
 	std::vector<std::ptrdiff_t> m_offsets;
 	joint_cursor m_kept_cursor;
 	joint_cursor m_reduced_cursor;
-	joint_cursor m_element_cursor;
 };
 
 } // namespace cpu

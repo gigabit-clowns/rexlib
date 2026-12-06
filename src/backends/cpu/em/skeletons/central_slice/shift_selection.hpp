@@ -58,6 +58,16 @@ public:
 	void select(const T *shifts, const T *marks);
 
 	/**
+	 * @brief Tell whether a selection of a run would list a shift.
+	 *
+	 * Nothing is selected and no phase factor is filled.
+	 *
+	 * @param marks The marks, at the mark of the first shift of the run.
+	 * @return bool True when the mark of a shift does not skip it.
+	 */
+	bool selects_any(const T *marks) const noexcept;
+
+	/**
 	 * @brief Get the number of shifts of a run.
 	 *
 	 * @return std::size_t The number of shifts.

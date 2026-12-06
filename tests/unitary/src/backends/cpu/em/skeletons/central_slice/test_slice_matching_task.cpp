@@ -12,16 +12,19 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_score_tally.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include "fixtures/slice_matching_operands.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -36,6 +39,108 @@ using namespace rexlib::test;
 
 namespace
 {
+
+/**
+ * @brief A statistic that scores as slice_score_statistic does and reads
+ * the marks of the hypotheses from an input of their own, after the radial
+ * weights. A mark of 0 skips a hypothesis.
+ */
+class marked_score_statistic
+{
+public:
+	template <typename T>
+	using tally_type = slice_score_tally<T>;
+
+	static REXLIB_CONST_CONSTEXPR std::size_t image_index = 1;
+	static REXLIB_CONST_CONSTEXPR std::size_t volume_index = 2;
+	static REXLIB_CONST_CONSTEXPR std::size_t transform_index = 3;
+	static REXLIB_CONST_CONSTEXPR std::size_t shift_index = 4;
+	static REXLIB_CONST_CONSTEXPR std::size_t transfer_index = 5;
+	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 6;
+	static REXLIB_CONST_CONSTEXPR std::size_t mark_index = 7;
+
+	template <typename T>
+	static T get_skipping_mark() noexcept
+	{
+		return T(0);
+	}
+};
+
+/**
+ * @brief Run one task over the kept slices of a tilt case, with a mark
+ * for every tilt image of every particle.
+ *
+ * @param marks The marks, laid out (particle, tilt).
+ * @return std::vector<double> The scores.
+ */
+std::vector<double> run_marked_task(
+	const matching_case<double> &data,
+	const em::gridding_window &gridding,
+	const std::vector<double> &marks
+)
+{
+	using statistic_type = marked_score_statistic;
+
+	auto descriptors = make_matching_descriptors(data);
+	descriptors.push_back(make_descriptor<double>({ 2, 3, 1, 1 }, false));
+	const std::array<operand_descriptor, 1> outputs = {{ descriptors[0] }};
+	const std::array<std::size_t, 8> core_ranks = {{
+		0, 2, 3, 2, 1, 1, 1, 0
+	}};
+	const std::array<std::size_t, 2> shift_inputs = {{
+		statistic_type::shift_index,
+		statistic_type::mark_index
+	}};
+	const slice_matching_layout_plan plan(
+		make_span(outputs),
+		make_span(descriptors),
+		make_span(core_ranks),
+		statistic_type::image_index,
+		statistic_type::volume_index,
+		statistic_type::transform_index,
+		make_span(shift_inputs)
+	);
+
+	const auto n = data.get_slice_extent();
+	const slice_extractor<double> extractor(
+		gridding,
+		make_matched_slice_core(n),
+		plan.get_input_core(statistic_type::volume_index),
+		plan.get_input_core(statistic_type::transform_index)
+	);
+	const slice_disc call_disc(n, widest_shell_of(data));
+	const auto transfers = ctf_transfer::make_table(
+		ctf_phase_coefficients(make_optics(), case_pixel_size, n),
+		plan.get_input_core(statistic_type::transfer_index),
+		plan.get_input_layout(statistic_type::transfer_index),
+		data.get_parameters().data(),
+		call_disc,
+		slice_matching_tuning(),
+		loop_schedule()
+	);
+
+	std::vector<double> result(data.get_scores().size(), -7.0);
+	const auto operands = std::make_tuple(
+		data.get_scores().data(),
+		data.get_images().data(),
+		data.get_volumes().data(),
+		data.get_transforms().data(),
+		data.get_shifts().data(),
+		data.get_parameters().data(),
+		data.get_radial().data(),
+		marks.data()
+	);
+	slice_matching_task<double, ctf_transfer, statistic_type> task(
+		plan, extractor, call_disc, transfers, loop_schedule()
+	);
+	const auto kept_count =
+		plan.get_kept_slice_layout().compute_element_count();
+	for (std::size_t kept = 0; kept < kept_count; ++kept)
+	{
+		task.run(kept, std::make_tuple(result.data()), operands);
+	}
+	return result;
+}
 
 /**
  * @brief Run one task over kept slices of a case.
@@ -88,7 +193,7 @@ std::vector<T> run_task(
 	);
 	for (const auto kept : order)
 	{
-		task.run(kept, result.data(), operands);
+		task.run(kept, std::make_tuple(result.data()), operands);
 	}
 	return result;
 }
@@ -365,5 +470,75 @@ TEST_CASE(
 		);
 
 		CHECK( identical_scores(result, run_task(data, gridding)) );
+	}
+}
+
+TEST_CASE(
+	"slice_matching_task should add the reduced slices that have a "
+	"hypothesis to match, and not read the images of the others",
+	"[slice_matching_task]"
+)
+{
+	const auto not_a_number = std::numeric_limits<double>::quiet_NaN();
+	const auto gridding = em::gridding_window::linear();
+	const std::size_t n = 6;
+	auto data = make_tilt_case<double>(n, 2 * n, 91);
+	const auto &scores = data.get_scores();
+	const auto every = run_marked_task(
+		data, gridding, { 1, 1, 1, 1, 1, 1 }
+	);
+	const auto without_second = run_marked_task(
+		data, gridding, { 1, 0, 1, 1, 1, 1 }
+	);
+
+	// The second tilt image of the first particle.
+	const auto image_size = n * (n / 2 + 1);
+	auto &images = data.get_images();
+	std::fill_n(
+		images.begin() + image_size,
+		image_size,
+		std::complex<double>(not_a_number, not_a_number)
+	);
+	const auto only_second = run_marked_task(
+		data, gridding, { 0, 1, 0, 1, 1, 1 }
+	);
+	const auto skipped = run_marked_task(
+		data, gridding, { 1, 0, 1, 1, 1, 1 }
+	);
+
+	CHECK( identical_scores(skipped, without_second) );
+	// The scores are laid out (particle, orientation, shift), 4 of them
+	// per particle.
+	for (std::size_t i = 0; i < 4; ++i)
+	{
+		CHECK( std::isnan(only_second[i]) );
+		CHECK( skipped[i] != every[i] );
+	}
+	for (std::size_t i = 4; i < scores.size(); ++i)
+	{
+		CHECK( skipped[i] == every[i] );
+		CHECK( only_second[i] == every[i] );
+	}
+}
+
+TEST_CASE(
+	"slice_matching_task should copy the accumulators of a kept slice "
+	"whose every hypothesis is skipped",
+	"[slice_matching_task]"
+)
+{
+	const auto data = make_tilt_case<double>(6, 12, 92);
+	const auto every = run_marked_task(
+		data, em::gridding_window::linear(), { 0, 0, 0, 1, 1, 1 }
+	);
+
+	const auto &scores = data.get_scores();
+	for (std::size_t i = 0; i < 4; ++i)
+	{
+		CHECK( every[i] == scores[i] );
+	}
+	for (std::size_t i = 4; i < scores.size(); ++i)
+	{
+		CHECK( every[i] != scores[i] );
 	}
 }
