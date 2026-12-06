@@ -1,0 +1,101 @@
+# Expectation maximization
+
+Runs one expectation-maximization iteration of a 3D refinement on the
+particles of a RELION STAR file: from a reference map to the pose of every
+particle and to the next map. The expectation step is a global search in
+a coarse and a fine pass that ignores the orientations the file holds.
+
+1. The reference map is divided by the transform of the gridding window
+   (`rexlib.em.correct_gridding_3d`), padded and taken to Fourier space
+   with `rexlib.rfft3`.
+2. vitrio reads the particle images in batches, ahead of their use.
+   `rexlib.rfft2` takes each batch to Fourier space and
+   `rexlib.em.translate_half_spectrum_2d` moves every particle by the
+   origin the file gives it, so the shifts searched are the same for all
+   of them.
+3. The weight of each frequency shell is one over twice the mean power of
+   the batch in that shell (`rexlib.em.half_spectrum_radial_average_2d`).
+4. The coarse pass: `rexlib.em.resize_half_spectrum_2d` crops the spectra
+   to the resolution of the pass, and `rexlib.em.match_ctf_slices` scores
+   every particle at every orientation and shift.
+5. The candidates: `rexlib.top_k` takes the best hypotheses of each
+   particle, `rexlib.logsumexp` and `rexlib.exp` turn their scores into
+   posterior probabilities, and `rexlib.cumulative_sum` tells which of
+   them are needed to hold `--mass` of it. `rexlib.take_along_axis`
+   gathers their orientations and shifts.
+6. The fine pass: every candidate is refined into 8 orientations
+   (`rexlib.matmul`) and 4 shifts, a quarter of a step to each side.
+   `rexlib.em.match_ctf_slices` scores them at the full size, with a prior
+   of minus infinity for the candidates that are not needed, which are
+   then not scored. `rexlib.softmax` gives the posterior probability of
+   every hypothesis.
+7. The maximization step: `rexlib.em.insert_ctf_slices` adds every
+   particle to a numerator and a denominator at each hypothesis of its
+   fine pass, with the transforms and shifts the matching took and the
+   posterior probabilities as weights. A hypothesis whose probability
+   is 0 adds nothing.
+8. The next map is the quotient of the two, taken back to real space,
+   cropped and corrected for the window, as in
+   [reconstruct](../reconstruct/).
+
+The orientations are a Fibonacci lattice of viewing directions times the
+in-plane angles, both at `--angular-step`. The scores and the
+probabilities stay in rexlib arrays from the matching of the coarse pass
+to the insertion.
+
+## Data
+
+A RELION STAR file with a `particles` and an `optics` table, and the
+reference map as an MRC file with the box and the pixel size of the
+particles. The particles need `rlnImageName`, `rlnDefocusU`,
+`rlnDefocusV`, `rlnDefocusAngle` and, optionally, `rlnOriginXAngst` and
+`rlnOriginYAngst` (or `rlnOriginX` and `rlnOriginY`), `rlnPhaseShift` and
+`rlnRandomSubset`. The optics group of the first particle gives the pixel
+size, the box size, the voltage, the spherical aberration and the
+amplitude contrast for all of them.
+
+The image names are relative to the directory of the STAR file, or to
+`--root`.
+
+The reference has to be on the scale of the particles, as a map
+reconstructed from them is, for example by
+[reconstruct](../reconstruct/). The weights of the shells come from the
+power of the particles themselves, signal included. That suits particles
+with noise, and is no estimate at all for images without it.
+
+## Running
+
+```
+python expectation_maximization.py particles.star reference.mrc \
+    aligned.star volume.mrc
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-b`, `--batch-size` | 32 | Particles aligned per call |
+| `-a`, `--angular-step` | 15 | Step between orientations, in degrees |
+| `-s`, `--offset-step` | 2 | Step between shifts, in pixels |
+| `-r`, `--offset-range` | 6 | Largest shift from the origin of a particle, in pixels |
+| `-k`, `--candidates` | 64 | Hypotheses of the coarse pass refined for each particle, at most |
+| `-m`, `--mass` | 0.999 | Posterior probability the refined hypotheses of a particle hold |
+| `--max-resolution` | Nyquist | Highest resolution compared, in angstroms |
+| `--coarse-resolution` | twice `--max-resolution` | Highest resolution of the coarse pass, in angstroms |
+| `--pad` | 2 | Padding of the volume over the box of the particles |
+| `--window` | `linear` | Gridding window: `nearest`, `linear` or `kaiser-bessel` |
+| `--subset` | all | Only the particles of this `rlnRandomSubset`, 1 or 2 |
+| `--limit` | all | Only the first particles |
+| `--root` | the STAR file's directory | Directory the image names are relative to |
+| `--prefetch` | 4 | Batches read ahead |
+| `--threads` | 8 | Threads reading the particles |
+
+The first output is the STAR file of the input with `rlnAngleRot`,
+`rlnAngleTilt` and `rlnAnglePsi` of the most probable hypothesis of each
+particle, its origin moved by the shift of that hypothesis, its posterior
+probability as `rlnMaxValueProbDistribution` and the number of candidates
+refined as `rlnNrOfSignificantSamples`. The second is the next map, an
+MRC file with the box of the particles. It adds every particle at all the
+hypotheses of its fine pass, so it is not the map
+[reconstruct](../reconstruct/) makes from the first output.
+
+The table of scores of a batch holds one float32 per particle,
+orientation and shift, which is what bounds the batch size.
