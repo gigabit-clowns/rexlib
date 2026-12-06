@@ -52,6 +52,22 @@ void top_selection_heap<Order, T>::replace_worst(
 
 template <typename Order, typename T>
 inline
+bool top_selection_heap<Order, T>::offer(
+	const T &value,
+	std::int64_t index
+) noexcept
+{
+	if (m_count == 0 || !goes_before(load(&value), index, 0))
+	{
+		return false;
+	}
+
+	sift_down(0, value, index, m_count);
+	return true;
+}
+
+template <typename Order, typename T>
+inline
 void top_selection_heap<Order, T>::sort() noexcept
 {
 	for (auto size = m_count; size > 1; --size)

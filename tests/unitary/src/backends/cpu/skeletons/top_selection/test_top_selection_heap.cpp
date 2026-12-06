@@ -264,6 +264,94 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"top_selection_heap should keep the elements that go before the others "
+	"when it is offered every element in any order",
+	"[top_selection_heap]"
+)
+{
+	const auto count = GENERATE(
+		std::size_t(1),
+		std::size_t(2),
+		std::size_t(5),
+		mixed_elements.size()
+	);
+	const auto stride = GENERATE(std::ptrdiff_t(1), std::ptrdiff_t(-3));
+	const std::vector<float> first(
+		mixed_elements.begin(),
+		mixed_elements.begin() + static_cast<std::ptrdiff_t>(count)
+	);
+	strided_elements<float> values(first, stride);
+	strided_elements<std::int64_t> positions(count_positions(count), stride);
+	float_heap heap(
+		larger_first(),
+		values.get_first(),
+		stride,
+		positions.get_first(),
+		stride,
+		count
+	);
+
+	// The later elements are offered first.
+	heap.build();
+	for (auto i = mixed_elements.size(); i > count; --i)
+	{
+		heap.offer(mixed_elements[i - 1], static_cast<std::int64_t>(i - 1));
+	}
+	heap.sort();
+
+	auto expected = order_positions(mixed_elements);
+	expected.resize(count);
+	const auto kept = positions.gather();
+	CHECK( kept == expected );
+	check_values(values.gather(), kept, mixed_elements);
+}
+
+TEST_CASE(
+	"top_selection_heap should keep an element offered only when it goes "
+	"before the worst one kept",
+	"[top_selection_heap]"
+)
+{
+	std::vector<float> values = { 4.0F, 2.0F, 6.0F };
+	std::vector<std::int64_t> positions = { 10, 20, 30 };
+	float_heap heap(
+		larger_first(),
+		values.data(),
+		1,
+		positions.data(),
+		1,
+		values.size()
+	);
+	heap.build();
+
+	SECTION( "a smaller value" )
+	{
+		CHECK_FALSE( heap.offer(1.0F, 0) );
+	}
+
+	SECTION( "the same value at a larger position" )
+	{
+		CHECK_FALSE( heap.offer(2.0F, 21) );
+	}
+
+	SECTION( "the same value at a smaller position" )
+	{
+		CHECK( heap.offer(2.0F, 19) );
+
+		CHECK( values[0] == 2.0F );
+		CHECK( positions[0] == 19 );
+	}
+
+	SECTION( "a larger value" )
+	{
+		CHECK( heap.offer(5.0F, 40) );
+
+		CHECK( values[0] == 4.0F );
+		CHECK( positions[0] == 10 );
+	}
+}
+
+TEST_CASE(
 	"top_selection_heap should compare half precision values in the type "
 	"they are computed in",
 	"[top_selection_heap]"
@@ -305,5 +393,5 @@ TEST_CASE(
 	heap.replace_worst(1.0F, 0);
 	heap.sort();
 
-	SUCCEED();
+	CHECK_FALSE( heap.offer(1.0F, 0) );
 }

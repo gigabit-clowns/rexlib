@@ -5,6 +5,7 @@
 
 #include <backends/cpu/skeletons/top_selection/top_selection_loop_functor.hpp>
 
+#include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/numerical/ordering.hpp>
 #include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
 
@@ -17,6 +18,7 @@
 #include "../../hardware/mock/serial_pool.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -296,6 +298,76 @@ TEST_CASE(
 	const auto selection = select_largest(extents, 0, 5, 2, source, threads);
 
 	CHECK( selection == select_serially(extents, 0, 5, source) );
+}
+
+TEST_CASE(
+	"top_selection_loop_functor should give the same elements when the "
+	"threads share the chunks of a line",
+	"[top_selection_loop_functor]"
+)
+{
+	// Lines of several grains of work, and fewer of them than threads.
+	const auto line_size =
+		std::max<std::size_t>(6 * get_parallel_grain_size(), 32768);
+	const auto line_count = GENERATE(std::size_t(1), std::size_t(2));
+	const auto kept_count = GENERATE(
+		std::size_t(1),
+		std::size_t(64),
+		std::size_t(5000)
+	);
+	const extent_list_type extents = { line_count, 1, line_size };
+	std::vector<float> source(line_count * line_size);
+	thread_pool threads(4);
+
+	SECTION( "equal elements all along the line" )
+	{
+		source = make_values(source.size());
+	}
+
+	SECTION( "the elements that go first at the end of the line" )
+	{
+		for (std::size_t i = 0; i < source.size(); ++i)
+		{
+			source[i] = static_cast<float>((i % line_size) / 700);
+		}
+	}
+
+	SECTION( "the elements that go first at the start of the line" )
+	{
+		for (std::size_t i = 0; i < source.size(); ++i)
+		{
+			source[i] = -static_cast<float>((i % line_size) / 700);
+		}
+	}
+
+	SECTION( "not-a-numbers in every chunk" )
+	{
+		source = make_values(source.size());
+		for (std::size_t i = 0; i < source.size(); i += 4099)
+		{
+			source[i] = not_a_number;
+		}
+	}
+
+	const auto selection =
+		select_largest(extents, 2, kept_count, 2, source, threads);
+
+	const auto expected = select_serially(extents, 2, kept_count, source);
+	CHECK( selection.second == expected.second );
+	CHECK(
+		select_largest(extents, 2, kept_count, 2, source, *get_serial_pool())
+			.second == expected.second
+	);
+	for (std::size_t i = 0; i < expected.second.size(); ++i)
+	{
+		const auto line = i / kept_count * line_size;
+		const auto position = static_cast<std::size_t>(expected.second[i]);
+		const auto element = source[line + position];
+		REQUIRE((
+			(std::isnan(element) && std::isnan(selection.first[i])) ||
+			selection.first[i] == element
+		));
+	}
 }
 
 TEST_CASE(
