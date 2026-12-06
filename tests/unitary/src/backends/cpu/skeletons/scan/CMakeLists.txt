@@ -8,4 +8,5 @@ target_sources(
 		test_scan_loop_functor.cpp
 		test_scan_program_builder.cpp
 		test_scan_run.cpp
+		test_scan_run_walk.cpp
 )

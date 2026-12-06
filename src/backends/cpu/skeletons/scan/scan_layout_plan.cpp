@@ -11,7 +11,9 @@
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <sstream>
 #include <stdexcept>
 #include <vector>
@@ -82,22 +84,67 @@ std::vector<std::size_t> find_batch_axes(
 	return result;
 }
 
+/**
+ * @brief Broadcast an operand to the extents of a scan along every axis
+ * but the scan axis, along which it keeps its own extent.
+ */
+strided_layout broadcast_beside_axis(
+	const strided_layout &layout,
+	std::vector<std::size_t> extents,
+	std::size_t axis
+)
+{
+	const auto rank = extents.size();
+	const auto operand_rank = layout.get_rank();
+	if (operand_rank > rank || operand_rank + axis < rank)
+	{
+		std::ostringstream oss;
+		oss << "scan_layout_plan: An operand of rank " << operand_rank
+			<< " does not have axis " << axis << " of a scan of rank "
+			<< rank << ".";
+		throw std::invalid_argument(oss.str());
+	}
+
+	std::vector<std::size_t> operand_extents;
+	layout.get_extents(operand_extents);
+	extents[axis] = operand_extents[axis - (rank - operand_rank)];
+	return layout.broadcast_to(make_span(extents));
+}
+
+/**
+ * @brief The first operand among those with the largest extent along the
+ * scan axis.
+ */
+std::size_t find_longest_operand(
+	const std::vector<std::size_t> &axis_extents
+) noexcept
+{
+	const auto longest =
+		std::max_element(axis_extents.begin(), axis_extents.end());
+	return static_cast<std::size_t>(
+		std::distance(axis_extents.begin(), longest)
+	);
+}
+
 } // anonymous namespace
 
 scan_layout_plan::scan_layout_plan(
-	const operand_descriptor &output_descriptor,
-	const operand_descriptor &input_descriptor,
+	span<const operand_descriptor> output_descriptors,
+	span<const operand_descriptor> input_descriptors,
 	std::size_t axis,
 	std::size_t minimum_slab_count
 )
-	: m_scan_count(0)
-	, m_slab_count(0)
-	, m_result_stride(0)
-	, m_value_stride(0)
+	: m_slab_count(0)
 {
-	const auto &result_layout = output_descriptor.get_layout();
+	if (output_descriptors.empty())
+	{
+		throw std::invalid_argument(
+			"scan_layout_plan: A scan needs at least one output."
+		);
+	}
+
 	std::vector<std::size_t> extents;
-	result_layout.get_extents(extents);
+	output_descriptors[0].get_layout().get_extents(extents);
 	const auto rank = extents.size();
 	if (axis >= rank)
 	{
@@ -107,14 +154,32 @@ scan_layout_plan::scan_layout_plan(
 		throw std::out_of_range(oss.str());
 	}
 
-	const auto value_layout =
-		input_descriptor.get_layout().broadcast_to(make_span(extents));
-	std::vector<std::ptrdiff_t> result_strides;
-	std::vector<std::ptrdiff_t> value_strides;
-	result_layout.get_strides(result_strides);
-	value_layout.get_strides(value_strides);
+	std::vector<strided_layout> layouts;
+	for (const auto &descriptor : output_descriptors)
+	{
+		layouts.push_back(
+			broadcast_beside_axis(descriptor.get_layout(), extents, axis)
+		);
+	}
+	for (const auto &descriptor : input_descriptors)
+	{
+		layouts.push_back(
+			broadcast_beside_axis(descriptor.get_layout(), extents, axis)
+		);
+	}
 
-	auto slab_axes = find_local_axes(result_strides, axis);
+	std::vector<std::size_t> operand_extents;
+	std::vector<std::ptrdiff_t> operand_strides;
+	for (const auto &layout : layouts)
+	{
+		layout.get_extents(operand_extents);
+		layout.get_strides(operand_strides);
+		m_axis_extents.push_back(operand_extents[axis]);
+		m_axis_strides.push_back(operand_strides[axis]);
+	}
+	layouts[find_longest_operand(m_axis_extents)].get_strides(operand_strides);
+
+	auto slab_axes = find_local_axes(operand_strides, axis);
 	auto slab_extents = select_axes(make_span(extents), make_span(slab_axes));
 	if (compute_product(slab_extents) < minimum_slab_count)
 	{
@@ -127,20 +192,17 @@ scan_layout_plan::scan_layout_plan(
 
 	joint_layout_builder batch_builder;
 	batch_builder.set_extents(make_span(batch_extents));
-	add_operand_along(batch_builder, result_layout, make_span(batch_axes));
-	add_operand_along(batch_builder, value_layout, make_span(batch_axes));
-
 	joint_layout_builder slab_builder;
 	slab_builder.set_extents(make_span(slab_extents));
-	add_displacement_along(slab_builder, result_layout, make_span(slab_axes));
-	add_displacement_along(slab_builder, value_layout, make_span(slab_axes));
+	for (const auto &layout : layouts)
+	{
+		add_operand_along(batch_builder, layout, make_span(batch_axes));
+		add_displacement_along(slab_builder, layout, make_span(slab_axes));
+	}
 
 	m_batch_layout = batch_builder.build();
 	m_slab_layout = slab_builder.build();
-	m_scan_count = extents[axis];
 	m_slab_count = compute_product(slab_extents);
-	m_result_stride = result_strides[axis];
-	m_value_stride = value_strides[axis];
 }
 
 const joint_layout& scan_layout_plan::get_batch_layout() const noexcept
@@ -153,24 +215,21 @@ const joint_layout& scan_layout_plan::get_slab_layout() const noexcept
 	return m_slab_layout;
 }
 
-std::size_t scan_layout_plan::get_scan_count() const noexcept
-{
-	return m_scan_count;
-}
-
 std::size_t scan_layout_plan::get_slab_count() const noexcept
 {
 	return m_slab_count;
 }
 
-std::ptrdiff_t scan_layout_plan::get_result_stride() const noexcept
+std::size_t
+scan_layout_plan::get_axis_extent(std::size_t operand) const noexcept
 {
-	return m_result_stride;
+	return m_axis_extents[operand];
 }
 
-std::ptrdiff_t scan_layout_plan::get_value_stride() const noexcept
+std::ptrdiff_t
+scan_layout_plan::get_axis_stride(std::size_t operand) const noexcept
 {
-	return m_value_stride;
+	return m_axis_strides[operand];
 }
 
 } // namespace cpu

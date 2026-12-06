@@ -36,8 +36,8 @@ scan_layout_plan scan_program_builder<Op, Fold, Support>::make_plan(
 		accessors_type::get_named_axes(operation.get_parameters());
 
 	return scan_layout_plan(
-		output_descriptors[0],
-		input_descriptors[0],
+		output_descriptors,
+		input_descriptors,
 		axes[0],
 		REXLIB_MINIMUM_SCAN_SLAB_SIZE
 	);
