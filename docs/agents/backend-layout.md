@@ -86,6 +86,7 @@ src/backends/cpu/
                   reconstruction/insert_weighted_slices/
                   reconstruction/insert_ctf_slices/
                   spectrum/
+                  spectrum/resize_half_spectrum_2d/
                   spectrum/translate_half_spectrum_2d/
 ```
 
