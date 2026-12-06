@@ -259,6 +259,48 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
+	"top_k selects from a long line as a stable sort does",
+	"[array_sorting][cpu]"
+)
+{
+	// A line long enough for the threads to share it, alone and beside
+	// another.
+	const std::size_t line_size = 400000;
+	const auto line_count = GENERATE(std::size_t(1), std::size_t(2));
+	const auto kept_count = GENERATE(std::size_t(1), std::size_t(6000));
+	const std::vector<std::size_t> extents = { line_count, 1, line_size };
+	const auto count = count_elements(extents);
+	// Stretches of 5000 equal elements, the largest far from both ends.
+	std::vector<element_value> candidates;
+	candidates.reserve(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		candidates.emplace_back(static_cast<double>((i / 5000) % 50));
+	}
+	const auto operand =
+		make_sequence_operand<float32_t>(extents, candidates);
+
+	const auto selection = rexlib::top_k(operand, kept_count, 2, context);
+
+	const auto expected = select_serially(
+		extents,
+		2,
+		kept_count,
+		read_host<float32_t>(operand, count)
+	);
+	const auto kept_element_count = line_count * kept_count;
+	CHECK(
+		read_host<float32_t>(selection.first, kept_element_count) ==
+		expected.first
+	);
+	CHECK(
+		read_host<std::int64_t>(selection.second, kept_element_count) ==
+		expected.second
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
 	"top_k puts the smaller position first among equal elements",
 	"[array_sorting][cpu]"
 )

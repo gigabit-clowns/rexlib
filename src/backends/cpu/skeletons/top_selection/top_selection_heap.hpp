@@ -71,6 +71,20 @@ public:
 	void replace_worst(const T &value, std::int64_t index) noexcept;
 
 	/**
+	 * @brief Offer an element to the heap.
+	 *
+	 * The element replaces the worst one kept when it goes before it. The
+	 * elements are a heap before the call and after it.
+	 *
+	 * @param value The value of the element offered.
+	 * @param index The position of the element offered along the line.
+	 * @return true The element is kept.
+	 * @return false The element is not kept, and no element that goes
+	 * after it would be.
+	 */
+	bool offer(const T &value, std::int64_t index) noexcept;
+
+	/**
 	 * @brief Sort the elements of a heap, each before the next.
 	 */
 	void sort() noexcept;

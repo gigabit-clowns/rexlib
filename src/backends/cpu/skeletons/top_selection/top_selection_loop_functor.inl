@@ -2,7 +2,7 @@
 
 #include "top_selection_loop_functor.hpp"
 
-#include <backends/cpu/loops/elementwise_loop.hpp>
+#include <backends/cpu/loops/batch_loop.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
@@ -10,6 +10,7 @@
 #include <backends/cpu/skeletons/scan/scan_run_walk.hpp>
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace rexlib
@@ -50,22 +51,28 @@ void top_selection_loop_functor<Order, T>::operator()(
 	}
 
 	const loop_schedule schedule(pool, 1);
-	const auto inside = spreads_inside(schedule.get_concurrency());
-	const auto element_count =
-		m_plan.get_axis_extent(2) * m_plan.get_slab_count();
-	const auto outer = inside
-		? loop_schedule()
-		: schedule.with_grain(grain_for_cost(element_count));
-	const auto inner = inside ? schedule : loop_schedule();
-
-	run_elementwise_loop(
-		[this, &inner] (T *values, std::int64_t *indices, const T *source)
+	const auto slab_count = m_plan.get_slab_count();
+	const auto element_count = m_plan.get_axis_extent(2) * slab_count;
+	const auto batch_count =
+		m_plan.get_batch_layout().compute_element_count();
+	const auto spreads_inside =
+		slab_count > 1 ||
+		count_line_chunks(schedule.get_concurrency()) > batch_count;
+	run_batch_loop(
+		[this] (
+			const loop_schedule &inner,
+			T *values,
+			std::int64_t *indices,
+			const T *source
+		)
 		{
 			select_batch_element(inner, values, indices, source);
 		},
 		m_plan.get_batch_layout(),
 		no_index_tag(),
-		outer,
+		schedule,
+		element_count,
+		spreads_inside ? element_count : 0,
 		std::get<0>(outputs),
 		std::get<1>(outputs),
 		std::get<0>(inputs)
@@ -74,15 +81,18 @@ void top_selection_loop_functor<Order, T>::operator()(
 
 template <typename Order, typename T>
 inline
-bool top_selection_loop_functor<Order, T>::spreads_inside(
+std::size_t top_selection_loop_functor<Order, T>::count_line_chunks(
 	std::size_t thread_count
 ) const noexcept
 {
-	const auto batch_count =
-		m_plan.get_batch_layout().compute_element_count();
-	return
-		std::min(m_plan.get_slab_count(), thread_count) >
-		std::min(batch_count, thread_count);
+	const auto source_count = m_plan.get_axis_extent(2);
+	const auto ratio = source_count / m_plan.get_axis_extent(0);
+	auto result = count_inner_chunks(1, source_count, thread_count);
+	while (result > 1 && result * result > ratio)
+	{
+		--result;
+	}
+	return result;
 }
 
 template <typename Order, typename T>
@@ -97,7 +107,15 @@ void top_selection_loop_functor<Order, T>::select_batch_element(
 	const auto slab_count = m_plan.get_slab_count();
 	if (slab_count == 1)
 	{
-		select_line(values, indices, source);
+		const auto chunk_count = count_line_chunks(inner.get_concurrency());
+		if (chunk_count > 1)
+		{
+			select_line_by_chunks(inner, chunk_count, values, indices, source);
+		}
+		else
+		{
+			select_line(values, indices, source);
+		}
 		return;
 	}
 
@@ -127,22 +145,127 @@ void top_selection_loop_functor<Order, T>::select_line(
 	const T *source
 ) const noexcept
 {
+	select_range(
+		values,
+		m_plan.get_axis_stride(0),
+		indices,
+		m_plan.get_axis_stride(1),
+		source,
+		0,
+		m_plan.get_axis_extent(2)
+	).sort();
+}
+
+template <typename Order, typename T>
+inline
+void top_selection_loop_functor<Order, T>::select_line_by_chunks(
+	const loop_schedule &inner,
+	std::size_t chunk_count,
+	T *values,
+	std::int64_t *indices,
+	const T *source
+) const
+{
 	const auto kept_count = m_plan.get_axis_extent(0);
 	const auto source_count = m_plan.get_axis_extent(2);
-	const auto value_stride = m_plan.get_axis_stride(0);
-	const auto index_stride = m_plan.get_axis_stride(1);
+	const auto chunk_size = source_count / chunk_count;
+	const auto longer_count = source_count % chunk_count;
+	const auto spare_count = (chunk_count - 1) * kept_count;
+	// NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays)
+	const auto spare_values = std::make_unique<T[]>(spare_count);
+	const auto spare_indices = std::make_unique<std::int64_t[]>(spare_count);
+	// NOLINTEND(cppcoreguidelines-avoid-c-arrays)
+
+	inner.with_grain(1).run(
+		chunk_count,
+		[&] (std::size_t first, std::size_t last)
+		{
+			for (auto chunk = first; chunk < last; ++chunk)
+			{
+				const auto begin =
+					chunk * chunk_size + std::min(chunk, longer_count);
+				const auto end =
+					begin + chunk_size + (chunk < longer_count ? 1 : 0);
+				if (chunk == 0)
+				{
+					select_range(
+						values,
+						m_plan.get_axis_stride(0),
+						indices,
+						m_plan.get_axis_stride(1),
+						source,
+						begin,
+						end
+					);
+					continue;
+				}
+
+				const auto spare = (chunk - 1) * kept_count;
+				select_range(
+					spare_values.get() + spare,
+					1,
+					spare_indices.get() + spare,
+					1,
+					source,
+					begin,
+					end
+				).sort();
+			}
+		}
+	);
+
+	auto heap = make_heap(values, indices);
+	for (std::size_t spare = 0; spare < spare_count; spare += kept_count)
+	{
+		for (std::size_t i = 0; i < kept_count; ++i)
+		{
+			const auto kept =
+				heap.offer(spare_values[spare + i], spare_indices[spare + i]);
+			if (!kept)
+			{
+				break;
+			}
+		}
+	}
+	heap.sort();
+}
+
+template <typename Order, typename T>
+inline
+typename top_selection_loop_functor<Order, T>::heap_type
+top_selection_loop_functor<Order, T>::select_range(
+	T *values,
+	std::ptrdiff_t value_stride,
+	std::int64_t *indices,
+	std::ptrdiff_t index_stride,
+	const T *source,
+	std::size_t begin,
+	std::size_t end
+) const noexcept
+{
+	const auto kept_count = m_plan.get_axis_extent(0);
 	const auto source_stride = m_plan.get_axis_stride(2);
+	const T *first =
+		source + static_cast<std::ptrdiff_t>(begin) * source_stride;
 
 	for (std::size_t i = 0; i < kept_count; ++i)
 	{
 		const auto position = static_cast<std::ptrdiff_t>(i);
-		values[position * value_stride] = source[position * source_stride];
-		indices[position * index_stride] = static_cast<std::int64_t>(i);
+		values[position * value_stride] = first[position * source_stride];
+		indices[position * index_stride] =
+			static_cast<std::int64_t>(begin + i);
 	}
 
-	auto heap = make_heap(values, indices);
+	heap_type heap(
+		m_order,
+		values,
+		value_stride,
+		indices,
+		index_stride,
+		kept_count
+	);
 	heap.build();
-	for (auto i = kept_count; i < source_count; ++i)
+	for (auto i = begin + kept_count; i < end; ++i)
 	{
 		const T *offered =
 			source + static_cast<std::ptrdiff_t>(i) * source_stride;
@@ -151,7 +274,7 @@ void top_selection_loop_functor<Order, T>::select_line(
 			heap.replace_worst(*offered, static_cast<std::int64_t>(i));
 		}
 	}
-	heap.sort();
+	return heap;
 }
 
 template <typename Order, typename T>

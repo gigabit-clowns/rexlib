@@ -44,8 +44,14 @@ class loop_schedule;
  * from the first to the last, and every element of a slab is offered to
  * its own line.
  *
- * The threads take the batch elements, or share the positions of the slabs
- * of each batch element: whichever occupies more of them.
+ * The threads take the batch elements where there are enough of them.
+ * Otherwise they share the work of each batch element. Of a batch element
+ * selected in blocks, every thread selects a block of its own. A line is
+ * cut into chunks of consecutive elements: every thread keeps the elements
+ * of a chunk that go first, in arrays of its own, and they are then offered
+ * to the results a chunk after another. A line of n elements is cut into
+ * at most the square root of n / k chunks, none of less than a grain of
+ * work, and only when they are more than the batch elements.
  *
  * The results must not overlap the source.
  *
@@ -84,7 +90,7 @@ private:
 	using heap_type = top_selection_heap<Order, T>;
 	using run_type = scan_run<3>;
 
-	bool spreads_inside(std::size_t thread_count) const noexcept;
+	std::size_t count_line_chunks(std::size_t thread_count) const noexcept;
 
 	void select_batch_element(
 		const loop_schedule &inner,
@@ -97,6 +103,24 @@ private:
 		T *values,
 		std::int64_t *indices,
 		const T *source
+	) const noexcept;
+
+	void select_line_by_chunks(
+		const loop_schedule &inner,
+		std::size_t chunk_count,
+		T *values,
+		std::int64_t *indices,
+		const T *source
+	) const;
+
+	heap_type select_range(
+		T *values,
+		std::ptrdiff_t value_stride,
+		std::int64_t *indices,
+		std::ptrdiff_t index_stride,
+		const T *source,
+		std::size_t begin,
+		std::size_t end
 	) const noexcept;
 
 	void select_runs(
