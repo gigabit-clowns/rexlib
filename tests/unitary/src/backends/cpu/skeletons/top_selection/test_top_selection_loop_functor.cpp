@@ -87,7 +87,8 @@ selection_type select_largest(
 	std::size_t kept_count,
 	std::size_t minimum_slab_count,
 	const float *source,
-	thread_pool &pool
+	thread_pool &pool,
+	std::size_t minimum_block_count = 1
 )
 {
 	extents[axis] = kept_count;
@@ -106,7 +107,11 @@ selection_type select_largest(
 	selection_type result;
 	result.first.assign(count_elements(extents), -1.0F);
 	result.second.assign(count_elements(extents), -1);
-	const largest_functor functor(larger_first(), std::move(plan));
+	const largest_functor functor(
+		larger_first(),
+		std::move(plan),
+		minimum_block_count
+	);
 	functor(
 		std::make_tuple(result.first.data(), result.second.data()),
 		std::make_tuple(source),
@@ -123,7 +128,8 @@ selection_type select_largest(
 	std::size_t kept_count,
 	std::size_t minimum_slab_count,
 	const std::vector<float> &source,
-	thread_pool &pool
+	thread_pool &pool,
+	std::size_t minimum_block_count = 1
 )
 {
 	return select_largest(
@@ -133,7 +139,8 @@ selection_type select_largest(
 		kept_count,
 		minimum_slab_count,
 		source.data(),
-		pool
+		pool,
+		minimum_block_count
 	);
 }
 
@@ -303,6 +310,33 @@ TEST_CASE(
 	thread_pool threads(4);
 
 	const auto selection = select_largest(extents, 0, 5, 2, source, threads);
+
+	CHECK( selection == select_serially(extents, 0, 5, source) );
+}
+
+TEST_CASE(
+	"top_selection_loop_functor should give the same elements when a slab "
+	"holds fewer than two blocks worth a thread",
+	"[top_selection_loop_functor]"
+)
+{
+	// One batch element of 16 lines of 16384 elements. The threads would
+	// share the lines one each.
+	const auto minimum_block_count =
+		GENERATE(std::size_t(8), std::size_t(9), std::size_t(64));
+	const extent_list_type extents = { 16384, 4, 4 };
+	const auto source = make_values(16384 * 16);
+	thread_pool threads(4);
+
+	const auto selection = select_largest(
+		extents,
+		0,
+		5,
+		2,
+		source,
+		threads,
+		minimum_block_count
+	);
 
 	CHECK( selection == select_serially(extents, 0, 5, source) );
 }

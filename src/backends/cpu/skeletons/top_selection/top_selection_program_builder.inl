@@ -9,6 +9,8 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <utility>
 
 namespace rexlib
@@ -56,8 +58,14 @@ top_selection_program_builder<Op, Order, Support>::make_program(
 	program_cache* /*cache*/
 ) const
 {
+	const auto minimum_block_count =
+		std::max<std::size_t>(REXLIB_MINIMUM_SCAN_BLOCK_BYTES / sizeof(T), 1);
 	return make_functor_program(
-		top_selection_loop_functor<Order, T>(Order(), std::move(plan)),
+		top_selection_loop_functor<Order, T>(
+			Order(),
+			std::move(plan),
+			minimum_block_count
+		),
 		output_element_types,
 		input_element_types
 	);
