@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-benchmarks
 	PRIVATE
+		bench_indexing.cpp
 		bench_linalg.cpp
 		bench_power.cpp
 		bench_reduction.cpp

@@ -2,6 +2,7 @@
 
 add_subdirectory(batched_core)
 add_subdirectory(fourier)
+add_subdirectory(lookup)
 add_subdirectory(reduce_map)
 add_subdirectory(reduction)
 add_subdirectory(roll)

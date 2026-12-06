@@ -858,6 +858,36 @@ def copysign(
 	"""Give x the sign of y, element-wise."""
 	return _raw.copysign(x, y, _resolve_context(context), out)
 
+# -- indexing -----------------------------------------------------------
+
+def take_along_axis(
+	x: Array, indices: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Take the elements of an array at the indices along an axis.
+
+	Along the axis the result has the extent of indices, and x holds n
+	elements, at least one. The other axes of x and indices broadcast.
+
+	An index below zero counts from the end, as index + n. An index that
+	is still outside [0, n) takes the nearest end.
+
+	Args:
+		x: The array to take the elements of.
+		indices: The positions along the axis, an int64 array.
+		axis: The axis to take along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The elements taken, with the type of x.
+	"""
+	return _raw.take_along_axis(
+		x, indices, axis, _resolve_context(context), out
+	)
+
 # -- linalg -------------------------------------------------------------
 
 def matmul(

@@ -41,11 +41,13 @@ batched_core_program_builder<
 		typename core_input_indices<shape_rule_type>::type()
 	);
 
+	const auto &rule = shape_rule_descriptor_of<shape_rule_type>::get();
 	return batched_core_layout_plan(
 		make_output_core_frame(operation, output_descriptors),
 		output_descriptors,
 		input_descriptors,
-		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
+		rule.get_input_cores(),
+		rule.get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
 		CoreIndexing()
 	);

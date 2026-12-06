@@ -10,6 +10,7 @@
 #include "creation.hpp"
 #include "floating_point.hpp"
 #include "fourier.hpp"
+#include "indexing.hpp"
 #include "linalg.hpp"
 #include "logical.hpp"
 #include "power.hpp"
@@ -37,6 +38,7 @@ void bind_functional(nb::module_ &m)
 	bind_creation(m);
 	bind_floating_point(m);
 	bind_fourier(m);
+	bind_indexing(m);
 	bind_linalg(m);
 	bind_logical(m);
 	bind_power(m);

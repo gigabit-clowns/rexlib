@@ -333,6 +333,70 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"indexed_axis_shape_rule should give the result the extent of the "
+	"positions along the axis",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 4, 8, 16 }, { 4, 3, 16 } },
+			{ 1 }
+		) == shape_type{ 4, 3, 16 }
+	);
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>({ { 8 }, { 0 } }, { 0 }) ==
+		shape_type{ 0 }
+	);
+}
+
+TEST_CASE(
+	"indexed_axis_shape_rule should broadcast the axes that are not named",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 4, 8 }, { 3 } },
+			{ 1 }
+		) == shape_type{ 4, 3 }
+	);
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 8, 1 }, { 5, 3, 16 } },
+			{ 1 }
+		) == shape_type{ 5, 3, 16 }
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 4, 8 }, { 5, 3 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"indexed_axis_shape_rule should reject a first input without elements "
+	"along the axis, and an input without the axis",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>({ { 4, 0 }, { 4, 3 } }, { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>({ { 4, 8 }, { 3 } }, { 0 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>({ { 4, 8 }, { 4, 3 } }, { 0, 1 }),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"keyed_axiswise_shape_rule should leave the shape alone and broadcast "
 	"the key against the batch",
 	"[shape_rules]"
