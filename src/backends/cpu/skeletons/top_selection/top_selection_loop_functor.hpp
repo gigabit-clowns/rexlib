@@ -36,7 +36,11 @@ class loop_schedule;
  * The elements kept of a line are held in the results while the source is
  * read, as a heap: the worst of them is at the first position of the line.
  * A source element that does not go before it is left out with one
- * comparison.
+ * comparison. Where the elements offered are contiguous, and for lines
+ * selected together the worst ones kept too, they are taken in groups of
+ * at most REXLIB_TOP_SELECTION_GROUP_SIZE. A group is first asked whether
+ * any of its elements is to be kept, and one with none is left out whole.
+ * The question is not asked after a group that kept two elements or more.
  *
  * A batch element whose slabs hold one element is one line, selected on
  * its own. Any other is selected in blocks. A block is a range of the
@@ -56,6 +60,8 @@ class loop_schedule;
  * The results must not overlap the source.
  *
  * @tparam Order The order of the selection, as top_selection_heap takes it.
+ * It also answers `order.branchless(x, y)`: what `order(x, y)` answers,
+ * computed without a branch. A group is asked with it.
  * @tparam T The element type of the source and of the values.
  */
 template <typename Order, typename T>
@@ -137,12 +143,42 @@ private:
 		const T *source
 	) const noexcept;
 
-	void offer_slab(
+	bool offer_slab(
 		span<const run_type> runs,
 		std::size_t position,
+		bool asks_groups,
 		T *values,
 		std::int64_t *indices,
 		const T *source
+	) const noexcept;
+
+	std::size_t offer_range(
+		heap_type &heap,
+		const T *worst,
+		const T *source,
+		std::size_t begin,
+		std::size_t end
+	) const noexcept;
+
+	std::size_t offer_lines(
+		std::size_t position,
+		std::size_t begin,
+		std::size_t end,
+		T *worst,
+		std::int64_t *where,
+		const T *offered
+	) const noexcept;
+
+	bool line_keeps_any(
+		const T *offered,
+		const T *worst,
+		std::size_t count
+	) const noexcept;
+
+	bool lines_keep_any(
+		const T *offered,
+		const T *worst,
+		std::size_t count
 	) const noexcept;
 
 	heap_type make_heap(T *values, std::int64_t *indices) const noexcept;

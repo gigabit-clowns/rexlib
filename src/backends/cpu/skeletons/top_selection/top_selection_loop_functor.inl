@@ -2,6 +2,7 @@
 
 #include "top_selection_loop_functor.hpp"
 
+#include <backends/cpu/config.hpp>
 #include <backends/cpu/loops/batch_loop.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
@@ -85,6 +86,11 @@ std::size_t top_selection_loop_functor<Order, T>::count_line_chunks(
 	std::size_t thread_count
 ) const noexcept
 {
+	if (thread_count < 2)
+	{
+		return 1;
+	}
+
 	const auto source_count = m_plan.get_axis_extent(2);
 	const auto ratio = source_count / m_plan.get_axis_extent(0);
 	auto result = count_inner_chunks(1, source_count, thread_count);
@@ -201,10 +207,12 @@ void top_selection_loop_functor<Order, T>::select_line_by_chunks(
 				}
 
 				const auto spare = (chunk - 1) * kept_count;
+				T *chunk_values = spare_values.get() + spare;
+				std::int64_t *chunk_indices = spare_indices.get() + spare;
 				select_range(
-					spare_values.get() + spare,
+					chunk_values,
 					1,
-					spare_indices.get() + spare,
+					chunk_indices,
 					1,
 					source,
 					begin,
@@ -265,16 +273,50 @@ top_selection_loop_functor<Order, T>::select_range(
 		kept_count
 	);
 	heap.build();
-	for (auto i = begin + kept_count; i < end; ++i)
+	const std::size_t group_size = REXLIB_TOP_SELECTION_GROUP_SIZE;
+	const auto contiguous = source_stride == 1;
+	auto asks_group = false;
+	auto position = begin + kept_count;
+	while (position < end)
+	{
+		const auto group_end = std::min(position + group_size, end);
+		const auto leaves_out =
+			asks_group &&
+			!line_keeps_any(source + position, values, group_end - position);
+		if (!leaves_out)
+		{
+			const auto kept_in_group =
+				offer_range(heap, values, source, position, group_end);
+			asks_group = contiguous && kept_in_group < 2;
+		}
+		position = group_end;
+	}
+	return heap;
+}
+
+template <typename Order, typename T>
+inline
+std::size_t top_selection_loop_functor<Order, T>::offer_range(
+	heap_type &heap,
+	const T *worst,
+	const T *source,
+	std::size_t begin,
+	std::size_t end
+) const noexcept
+{
+	const auto source_stride = m_plan.get_axis_stride(2);
+	std::size_t result = 0;
+	for (auto i = begin; i < end; ++i)
 	{
 		const T *offered =
 			source + static_cast<std::ptrdiff_t>(i) * source_stride;
-		if (m_order(load(offered), load(values)))
+		if (m_order(load(offered), load(worst)))
 		{
 			heap.replace_worst(*offered, static_cast<std::int64_t>(i));
+			++result;
 		}
 	}
-	return heap;
+	return result;
 }
 
 template <typename Order, typename T>
@@ -303,9 +345,11 @@ void top_selection_loop_functor<Order, T>::select_runs(
 	}
 
 	const auto source_count = m_plan.get_axis_extent(2);
+	auto asks_groups = false;
 	for (auto i = m_plan.get_axis_extent(0); i < source_count; ++i)
 	{
-		offer_slab(runs, i, values, indices, source);
+		asks_groups =
+			offer_slab(runs, i, asks_groups, values, indices, source);
 	}
 
 	for (const auto &run : runs)
@@ -358,17 +402,17 @@ void top_selection_loop_functor<Order, T>::keep_first_slabs(
 
 template <typename Order, typename T>
 inline
-void top_selection_loop_functor<Order, T>::offer_slab(
+bool top_selection_loop_functor<Order, T>::offer_slab(
 	span<const run_type> runs,
 	std::size_t position,
+	bool asks_groups,
 	T *values,
 	std::int64_t *indices,
 	const T *source
 ) const noexcept
 {
-	const auto value_step = m_run_strides[0];
-	const auto index_step = m_run_strides[1];
-	const auto source_step = m_run_strides[2];
+	const std::size_t group_size = REXLIB_TOP_SELECTION_GROUP_SIZE;
+	const auto contiguous = m_run_strides[0] == 1 && m_run_strides[2] == 1;
 	const auto slab = static_cast<std::ptrdiff_t>(position) *
 		m_plan.get_axis_stride(2);
 
@@ -377,22 +421,99 @@ void top_selection_loop_functor<Order, T>::offer_slab(
 		T *worst = values + run.get_offset(0);
 		std::int64_t *where = indices + run.get_offset(1);
 		const T *offered = source + run.get_offset(2) + slab;
-		for (std::size_t j = 0; j < run.get_count(); ++j)
+		std::size_t line = 0;
+		while (line < run.get_count())
 		{
-			const auto line = static_cast<std::ptrdiff_t>(j);
-			const T *candidate = offered + line * source_step;
-			if (m_order(load(candidate), load(worst + line * value_step)))
+			const auto group_end =
+				std::min(line + group_size, run.get_count());
+			const auto leaves_out =
+				asks_groups &&
+				!lines_keep_any(offered + line, worst + line, group_end - line);
+			if (!leaves_out)
 			{
-				make_heap(
-					worst + line * value_step,
-					where + line * index_step
-				).replace_worst(
-					*candidate,
-					static_cast<std::int64_t>(position)
+				const auto kept_in_group = offer_lines(
+					position,
+					line,
+					group_end,
+					worst,
+					where,
+					offered
 				);
+				asks_groups = contiguous && kept_in_group < 2;
 			}
+			line = group_end;
 		}
 	}
+	return asks_groups;
+}
+
+template <typename Order, typename T>
+inline
+std::size_t top_selection_loop_functor<Order, T>::offer_lines(
+	std::size_t position,
+	std::size_t begin,
+	std::size_t end,
+	T *worst,
+	std::int64_t *where,
+	const T *offered
+) const noexcept
+{
+	const auto value_step = m_run_strides[0];
+	const auto index_step = m_run_strides[1];
+	const auto source_step = m_run_strides[2];
+
+	std::size_t result = 0;
+	for (auto j = begin; j < end; ++j)
+	{
+		const auto line = static_cast<std::ptrdiff_t>(j);
+		const T *candidate = offered + line * source_step;
+		if (m_order(load(candidate), load(worst + line * value_step)))
+		{
+			make_heap(
+				worst + line * value_step,
+				where + line * index_step
+			).replace_worst(*candidate, static_cast<std::int64_t>(position));
+			++result;
+		}
+	}
+	return result;
+}
+
+template <typename Order, typename T>
+inline
+bool top_selection_loop_functor<Order, T>::line_keeps_any(
+	const T *offered,
+	const T *worst,
+	std::size_t count
+) const noexcept
+{
+	const auto held = load(worst);
+	unsigned kept = 0;
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		kept |= static_cast<unsigned>(
+			m_order.branchless(load(offered + i), held)
+		);
+	}
+	return kept != 0;
+}
+
+template <typename Order, typename T>
+inline
+bool top_selection_loop_functor<Order, T>::lines_keep_any(
+	const T *offered,
+	const T *worst,
+	std::size_t count
+) const noexcept
+{
+	unsigned kept = 0;
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		kept |= static_cast<unsigned>(
+			m_order.branchless(load(offered + i), load(worst + i))
+		);
+	}
+	return kept != 0;
 }
 
 template <typename Order, typename T>
