@@ -1575,6 +1575,40 @@ def minimum(
 	"""Compute the element-wise minimum of two arrays."""
 	return _raw.minimum(x, y, _resolve_context(context), out)
 
+# -- sorting ------------------------------------------------------------
+
+def top_k(
+	x: Array, k: int,
+	axis: int,
+	context: ExecutionContext | None = None,
+	values_out: Array | None = None,
+	indices_out: Array | None = None
+) -> tuple[Array, Array]:
+	"""Select the largest elements of an array along one axis.
+
+	Along the axis x holds n elements and both results hold k. The values
+	are the k largest elements of x along the axis, in decreasing order.
+	The indices are their positions along the axis.
+
+	Among equal elements the one at the smaller position comes first. A
+	not-a-number counts as larger than every number, as in argmax.
+
+	Args:
+		x: The array to select from. It has any type but a complex one.
+		k: The number of elements to select along the axis, at most n.
+			Zero gives results without elements.
+		axis: The axis to select along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		values_out: An array to write the values into.
+		indices_out: An array to write the indices into.
+
+	Returns:
+		The values, with the type of x, and the indices, an int64 array.
+	"""
+	return _raw.top_k(
+		x, k, axis, _resolve_context(context), values_out, indices_out
+	)
+
 # -- trigonometric ------------------------------------------------------
 
 def sin(
