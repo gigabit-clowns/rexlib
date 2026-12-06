@@ -25,7 +25,8 @@ void run_batch_loop(
 	const auto inside = inner_count > 0 && should_split_inner_space(
 		batch_layout.compute_element_count(),
 		inner_count,
-		schedule.get_concurrency()
+		schedule.get_concurrency(),
+		element_cost
 	);
 	const auto outer = inside
 		? loop_schedule()
