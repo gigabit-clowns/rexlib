@@ -29,9 +29,12 @@ poses of the particles and the next map, as a global search in two passes:
 8. The next map is the numerator over the denominator plus a prior, one
 	over the power of the reference in each frequency shell
 	(`rexlib.em.half_spectrum_radial_average_3d`), as in RELION.
+9. `rexlib.em.correlate_ctf_slices` correlates every particle with its
+	projections at the hypotheses of its fine pass, shell by shell. What
+	is left of the particles is the noise spectrum of the next iteration.
 
 	python expectation_maximization.py particles.star reference.mrc \
-		aligned.star volume.mrc
+		aligned.star volume.mrc model.star
 
 The STAR file holds an optics and a particles table. Image names are
 relative to `--root`, the directory of the STAR file unless given.
@@ -46,6 +49,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import rexlib
 import starfile
 import vitrio as vio
@@ -57,6 +61,7 @@ COMPLEX = np.complex64
 GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
 NOISE_PARTICLES = 1000
 FIRST_PRIOR_SHELL = 5
+UNDEFINED_RESOLUTION = 999.0
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -72,6 +77,10 @@ def parse_arguments() -> argparse.Namespace:
 		"output", type=Path, help="STAR file of the aligned particles"
 	)
 	parser.add_argument("volume", type=Path, help="MRC file of the next map")
+	parser.add_argument(
+		"model", type=Path,
+		help="STAR file of the spectra found, in the tables of a RELION model"
+	)
 	parser.add_argument(
 		"-b", "--batch-size", type=int, default=32,
 		help="particles aligned per call (default: %(default)s)"
@@ -235,6 +244,62 @@ def write_particles(
 	)
 
 
+def sample_shells(profile: np.ndarray, run: Run) -> np.ndarray:
+	"""Read a value per shell of the padded spectrum at the shells of an image.
+
+	A shell of an image is the shell of the padded spectrum at the same
+	frequency.
+	"""
+	size = run.imaging.size
+	big = 2 * (len(profile) - 1)
+	return np.interp(
+		np.arange(size // 2 + 1) * big / size, np.arange(len(profile)), profile
+	)
+
+
+def write_model(run: Run, spectra: Spectra, output: Path) -> None:
+	"""Write the spectra of an iteration in the tables of a RELION model.
+
+	RELION holds the variance of each of the two components of a frequency
+	of a transform divided by the number of pixels, which is the mean
+	squared amplitude here over twice the fourth power of the size.
+	"""
+	size, pixel_size = run.imaging.size, run.imaging.pixel_size
+	unit = 2 * size**4
+	shells = np.arange(size // 2 + 1)
+	frequency = shells / (size * pixel_size)
+	with np.errstate(divide="ignore"):
+		period = np.where(shells > 0, 1 / frequency, UNDEFINED_RESOLUTION)
+	big = 2 * (len(run.model.signal) - 1)
+	general = {
+		"rlnOriginalImageSize": size,
+		"rlnPixelSize": pixel_size,
+		"rlnPaddingFactor": big / size,
+		"rlnTau2FudgeFactor": run.fudge,
+	}
+	signal = pd.DataFrame({
+		"rlnSpectralIndex": shells,
+		"rlnResolution": frequency,
+		"rlnAngstromResolution": period,
+		"rlnSsnrMap": sample_shells(spectra.data_vs_prior, run),
+		"rlnReferenceTau2": sample_shells(run.model.signal, run) / unit,
+	})
+	noise = pd.DataFrame({
+		"rlnSpectralIndex": shells,
+		"rlnResolution": frequency,
+		"rlnSigma2Noise": spectra.variance / unit,
+	})
+	starfile.write(
+		{
+			"model_general": general,
+			"model_class_1": signal,
+			"model_optics_group_1": noise,
+		},
+		output,
+		float_format="%.6g",
+	)
+
+
 # -- Orientations and shifts ----------------------------------------------
 
 def euler_matrices(rot, tilt, psi) -> np.ndarray:
@@ -353,7 +418,9 @@ class Search:
 	shifts, both for the full size of the images. `size` is the size the
 	coarse pass compares at, with its `transforms`, its `offsets` and its
 	`pixel_size`. `shells` and `coarse_shells` tell which frequency shells
-	each pass compares. `child_rotations` and
+	each pass compares. `measured` is 1 for the shells the noise is
+	measured against the projections at, those of the fine pass and shell
+	0, and 0 for the rest. `child_rotations` and
 	`child_shifts` refine a hypothesis of the coarse pass, and at most
 	`candidates` of them are refined for a particle, those that hold the
 	posterior probability `mass`.
@@ -367,6 +434,7 @@ class Search:
 	pixel_size: float
 	shells: rexlib.Array
 	coarse_shells: rexlib.Array
+	measured: rexlib.Array
 	child_rotations: rexlib.Array
 	child_shifts: rexlib.Array
 	candidates: int
@@ -435,10 +503,41 @@ class Poses:
 
 @dataclasses.dataclass(frozen=True)
 class Accumulators:
-	"""The sums the next map is the quotient of, as half spectra."""
+	"""The sums of an iteration.
+
+	`numerator` and `denominator` are the half spectra the next map is the
+	quotient of. `residual` adds up, for each frequency shell, the squared
+	differences between the particles and their projections.
+	"""
 
 	numerator: rexlib.Array
 	denominator: rexlib.Array
+	residual: np.ndarray
+
+
+@dataclasses.dataclass(frozen=True)
+class Correlation:
+	"""The sums of `correlate_ctf_slices` for a batch of particles.
+
+	`cross` and `power` have the shape (particles, shells).
+	"""
+
+	cross: rexlib.Array
+	power: rexlib.Array
+
+
+@dataclasses.dataclass(frozen=True)
+class Spectra:
+	"""What an iteration finds besides the poses and the map.
+
+	`variance` is the mean of the squared amplitudes of the noise over
+	each frequency shell of the spectrum of a particle. `data_vs_prior`
+	tells how much the particles weigh against the prior in each
+	frequency shell of the padded spectrum of the map.
+	"""
+
+	variance: np.ndarray
+	data_vs_prior: np.ndarray
 
 
 def scalar(value: float, data_type: type = REAL) -> rexlib.Array:
@@ -538,6 +637,9 @@ def make_search(arguments: argparse.Namespace, imaging: Imaging) -> Search:
 		),
 		coarse_shells=rexlib.greater(
 			rexlib.from_dlpack(select_shells(size, coarse_last)), zero
+		),
+		measured=rexlib.from_dlpack(
+			(np.arange(size // 2 + 1) <= last).astype(REAL)
 		),
 		child_rotations=rexlib.from_dlpack(
 			make_child_rotations(arguments.angular_step)[:, None]
@@ -806,21 +908,117 @@ def insert(
 	)
 
 
+def count_frequencies(size: int) -> np.ndarray:
+	"""Count the frequencies of the spectrum of an image in each shell.
+
+	As `rexlib.em.half_spectrum_radial_average_2d` counts them: a
+	frequency of the half spectrum counts twice when it also stands for its
+	opposite.
+	"""
+	rows = np.fft.fftfreq(size) * size
+	columns = np.fft.rfftfreq(size) * size
+	shell = np.floor(np.hypot(rows[:, None], columns) + 0.5).astype(int)
+	twice = (columns > 0) & (columns < size / 2)
+	weight = np.broadcast_to(np.where(twice, 2.0, 1.0), shell.shape)
+	inside = shell <= size // 2
+	return np.bincount(shell[inside], weight[inside])
+
+
+def correlate(
+	batch: Batch,
+	reference: rexlib.Array,
+	children: Children,
+	run: Run,
+	posterior: rexlib.Array,
+) -> Correlation:
+	"""Correlate each particle with its projections, shell by shell.
+
+	The sums add over the hypotheses of the fine pass of a particle,
+	weighted by their posterior probabilities. A hypothesis whose
+	probability is 0 adds nothing and is not read.
+	"""
+	search, imaging = run.search, run.imaging
+	count, shells = batch.spectra.shape[0], imaging.size // 2 + 1
+	each_particle = (slice(None), None, None, None)
+	sums = np.zeros((2, count, 1, 1, 1, shells), dtype=REAL)
+	cross, power = rexlib.em.correlate_ctf_slices(
+		rexlib.from_dlpack(sums[0]),
+		rexlib.from_dlpack(sums[1]),
+		rexlib.subarray(batch.spectra, each_particle),
+		reference,
+		children.transforms,
+		children.shifts,
+		rexlib.subarray(batch.ctf, each_particle),
+		posterior,
+		search.measured,
+		imaging.window,
+		imaging.optics,
+		imaging.pixel_size,
+	)
+	return Correlation(
+		cross=rexlib.reshape(cross, (count, shells)),
+		power=rexlib.reshape(power, (count, shells)),
+	)
+
+
+def measure_residual(
+	batch: Batch, correlation: Correlation, frequencies: rexlib.Array
+) -> np.ndarray:
+	"""Add up the squared differences of a batch, for each frequency shell.
+
+	The squared difference between a particle and a projection is the
+	power of the particle, minus twice their product, plus the power of
+	the projection. The last two come weighted and added over the
+	hypotheses of the particle, whose probabilities add up to 1. Beyond
+	the last shell measured the difference is the power of the particle, as
+	in RELION.
+	"""
+	power = rexlib.em.half_spectrum_radial_average_2d(
+		rexlib.square(rexlib.abs(batch.spectra))
+	)
+	residual = (
+		power * frequencies
+		- correlation.cross * scalar(2)
+		+ correlation.power
+	)
+	return np.asarray(rexlib.sum(residual, axes=(0,)), dtype=np.float64)
+
+
+def weigh_data_against_prior(sums: Accumulators, run: Run) -> np.ndarray:
+	"""Tell how much the particles weigh against the prior in each shell.
+
+	RELION's data versus prior: the mean of the denominator over a shell
+	of the padded spectrum, over what the prior would add to it.
+	"""
+	big = sums.denominator.shape[0]
+	data = np.asarray(
+		rexlib.em.half_spectrum_radial_average_3d(sums.denominator),
+		dtype=np.float64,
+	)
+	return data * spread_signal(run, big)
+
+
+def spread_signal(run: Run, big: int) -> np.ndarray:
+	"""Make the signal a voxel of the padded spectrum is expected to hold.
+
+	As RELION, the signal of the model is multiplied by the fudge factor
+	and by the padding cubed, since a voxel of the padded spectrum receives
+	that much less of each particle.
+	"""
+	return run.model.signal * run.fudge * (big / run.imaging.size) ** 3
+
+
 def make_prior(run: Run, big: int) -> np.ndarray:
 	"""Make what the prior of the map adds to each shell of the denominator.
 
 	The map that is most probable under Gaussian noise and a Gaussian
-	prior divides by the denominator plus one over the signal. As RELION,
-	the signal is multiplied by the fudge factor and by the padding cubed,
-	since a voxel of the padded spectrum receives that much less of each
-	particle, and the first shells get no prior. A shell without signal
-	gets infinity, which leaves it empty.
+	prior divides by the denominator plus one over the signal. The first
+	shells get no prior, as in RELION. A shell without signal gets
+	infinity, which leaves it empty.
 	"""
-	size, signal = run.imaging.size, run.model.signal
-	spread = run.fudge * (big / size) ** 3
 	with np.errstate(divide="ignore"):
-		prior = 1 / (spread * signal)
-	shells = np.floor(np.arange(len(signal)) * size / big + 0.5)
+		prior = 1 / spread_signal(run, big)
+	shells = np.floor(np.arange(len(prior)) * run.imaging.size / big + 0.5)
 	prior[shells < FIRST_PRIOR_SHELL] = 0
 	return prior.astype(REAL)
 
@@ -880,7 +1078,8 @@ def iterate(
 	are the same for all of them, and its new origin is the old one minus
 	the shift found.
 	"""
-	timings = dict.fromkeys(("wait", "fft", "coarse", "fine", "insert"), 0.0)
+	stages = ("wait", "fft", "coarse", "fine", "insert", "correlate")
+	timings = dict.fromkeys(stages, 0.0)
 	poses = []
 	started = time.perf_counter()
 	progress = tqdm(
@@ -889,6 +1088,9 @@ def iterate(
 	)
 	with progress, rexlib.device("cpu"):
 		weights = weigh_shells(run.model.variance)
+		frequencies = rexlib.from_dlpack(
+			count_frequencies(run.imaging.size).astype(REAL)
+		)
 		iterator = iter(batches)
 		while True:
 			begin = time.perf_counter()
@@ -923,6 +1125,13 @@ def iterate(
 			insert(batch, children, posterior, sums, run)
 			timings["insert"] += time.perf_counter() - begin
 
+			begin = time.perf_counter()
+			correlation = correlate(batch, reference, children, run, posterior)
+			sums.residual[:] += measure_residual(
+				batch, correlation, frequencies
+			)
+			timings["correlate"] += time.perf_counter() - begin
+
 			poses.append(dataclasses.replace(
 				best, origins=images["origin"] - best.origins
 			))
@@ -934,7 +1143,8 @@ def iterate(
 		f"waiting for reads {timings['wait']:.1f} s, "
 		f"FFT {timings['fft']:.1f} s, coarse pass {timings['coarse']:.1f} s, "
 		f"fine pass {timings['fine']:.1f} s, "
-		f"insertion {timings['insert']:.1f} s"
+		f"insertion {timings['insert']:.1f} s, "
+		f"correlation {timings['correlate']:.1f} s"
 	)
 	return gather(poses)
 
@@ -986,6 +1196,7 @@ def main() -> None:
 	sums = Accumulators(
 		numerator=rexlib.from_dlpack(np.zeros(shape, dtype=COMPLEX)),
 		denominator=rexlib.from_dlpack(np.zeros(shape, dtype=REAL)),
+		residual=np.zeros(imaging.size // 2 + 1),
 	)
 	poses = iterate(batches, reference, sums, run, len(particles))
 	write_particles(
@@ -994,9 +1205,20 @@ def main() -> None:
 	print(f"Aligned particles written to {arguments.output}")
 
 	with rexlib.device("cpu"):
+		data_vs_prior = weigh_data_against_prior(sums, run)
 		volume = np.asarray(finish(sums, run))
 	vio.write_single(volume, arguments.volume)
 	print(f"Map of {imaging.size} px written to {arguments.volume}")
+
+	frequencies = count_frequencies(imaging.size)
+	spectra = Spectra(
+		variance=replace_negatives(
+			sums.residual / (len(particles) * frequencies)
+		),
+		data_vs_prior=data_vs_prior,
+	)
+	write_model(run, spectra, arguments.model)
+	print(f"Model written to {arguments.model}")
 
 
 if __name__ == "__main__":

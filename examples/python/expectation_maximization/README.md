@@ -44,6 +44,13 @@ a coarse and a fine pass that ignores the orientations the file holds.
    A shell where the data weigh much less than the prior stays near 0.
    The quotient is taken back to real space, cropped and corrected for
    the window, as in [reconstruct](../reconstruct/).
+9. The noise spectrum of the next iteration:
+   `rexlib.em.correlate_ctf_slices` correlates every particle with its
+   projections at the hypotheses of its fine pass, shell by shell and
+   weighted by the posterior probabilities. With the power of the
+   particle they give the squared difference between the two, and its
+   mean over the particles is the noise spectrum. Beyond the last shell
+   compared it is the power of the particles.
 
 The orientations are a Fibonacci lattice of viewing directions times the
 in-plane angles, both at `--angular-step`. The scores and the
@@ -75,7 +82,7 @@ estimate at all for images without it.
 
 ```
 python expectation_maximization.py particles.star reference.mrc \
-    aligned.star volume.mrc
+    aligned.star volume.mrc model.star
 ```
 
 | Option | Default | Meaning |
@@ -105,6 +112,19 @@ refined as `rlnNrOfSignificantSamples`. The second is the next map, an
 MRC file with the box of the particles. It adds every particle at all the
 hypotheses of its fine pass, so it is not the map
 [reconstruct](../reconstruct/) makes from the first output.
+
+The third output is a STAR file with some of the tables of a RELION
+`_model.star` file, in RELION's units:
+
+| Table | Columns |
+|---|---|
+| `model_general` | `rlnOriginalImageSize`, `rlnPixelSize`, `rlnPaddingFactor`, `rlnTau2FudgeFactor` |
+| `model_class_1` | For each frequency shell, `rlnReferenceTau2`, half the power of the reference, and `rlnSsnrMap`, how much the particles weigh against the prior in the next map |
+| `model_optics_group_1` | For each frequency shell, `rlnSigma2Noise`, the noise spectrum found from the differences between the particles and their projections |
+
+The noise spectrum holds whatever the projections do not explain: the
+noise, and the signal that the steps of the search miss. With little
+noise the second is most of it at low resolution.
 
 The table of scores of a batch holds one float32 per particle,
 orientation and shift, which is what bounds the batch size.
