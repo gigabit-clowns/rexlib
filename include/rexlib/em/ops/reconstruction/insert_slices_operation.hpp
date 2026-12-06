@@ -52,10 +52,11 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * between an output and an input gives unspecified values.
  *
  * @par Batches
- * The batch axes of all inputs broadcast together. The broadcast batch axes
- * that an accumulator lacks, or holds with an extent of 1, are summed. For
- * example, accumulators of batch (K, 1) and transforms of batch (K, B)
- * insert B slices into each of K volumes.
+ * The batch axes of all inputs broadcast together. Both accumulators have
+ * the same batch axes. The broadcast batch axes that they lack, or hold
+ * with an extent of 1, are summed. For example, accumulators of batch
+ * (K, 1) and transforms of batch (K, B) insert B slices into each of K
+ * volumes.
  *
  * @par Coordinates
  * The x axis is the last axis, y the one before it and z the one before

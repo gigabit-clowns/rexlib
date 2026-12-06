@@ -71,6 +71,20 @@ using accumulating_rule = operand_shape_rule<
 	output_batch::accumulated
 >;
 
+using paired_accumulating_rule = operand_shape_rule<
+	type_list<extent_from_inputs<>>,
+	type_list<
+		core_dimensions<axis_same_as<0>>,
+		core_dimensions<axis_same_as<0>>
+	>,
+	type_list<
+		core_dimensions<axis_same_as<0>>,
+		core_dimensions<axis_same_as<0>>
+	>,
+	trailing_core,
+	output_batch::accumulated
+>;
+
 const shape_rule_descriptor& keyed() noexcept
 {
 	return shape_rule_descriptor_of<keyed_rule>::get();
@@ -408,5 +422,69 @@ TEST_CASE(
 			0
 		) ==
 		shape_type{ 5 }
+	);
+}
+
+TEST_CASE(
+	"resolve_shape_rule should give each of two accumulators with the same "
+	"batch axes an output of its shape",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule =
+		shape_rule_descriptor_of<paired_accumulating_rule>::get();
+	const auto inputs = make_shaped_operands({ { 3, 1, 5 }, { 3, 1, 5 } });
+
+	const auto resolution = resolve_shape_rule(
+		shape_rule_test_descriptor(),
+		rule,
+		span<const std::size_t>(),
+		span<const std::size_t>(),
+		2,
+		make_span(inputs)
+	);
+
+	CHECK( resolution.get_accumulator_batch(0) == shape_type{ 3, 1 } );
+	CHECK( resolution.get_accumulator_batch(1) == shape_type{ 3, 1 } );
+}
+
+TEST_CASE(
+	"resolve_shape_rule should reject accumulators whose batch axes differ",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule =
+		shape_rule_descriptor_of<paired_accumulating_rule>::get();
+	const auto resolve = [&rule] (
+		const std::vector<operand_specification> &inputs
+	)
+	{
+		resolve_shape_rule(
+			shape_rule_test_descriptor(),
+			rule,
+			span<const std::size_t>(),
+			span<const std::size_t>(),
+			2,
+			make_span(inputs)
+		);
+	};
+
+	CHECK_THROWS_WITH(
+		resolve(make_shaped_operands({ { 2, 5 }, { 5 } })),
+		ContainsSubstring("input operands 'left' and 'right' accumulate the "
+			"outputs and need the same batch axes, but theirs have the "
+			"shapes (2) and ().")
+	);
+	CHECK_THROWS_WITH(
+		resolve(make_shaped_operands({ { 5 }, { 2, 5 } })),
+		ContainsSubstring("but theirs have the shapes () and (2).")
+	);
+	CHECK_THROWS_WITH(
+		resolve(make_shaped_operands({ { 1, 2, 5 }, { 2, 5 } })),
+		ContainsSubstring("but theirs have the shapes (1, 2) and (2).")
+	);
+	CHECK_THROWS_AS(
+		resolve(make_shaped_operands({ { 2, 5 }, { 5 } })),
+		std::invalid_argument
 	);
 }
