@@ -407,4 +407,48 @@ array mean(
 	array *out = nullptr
 );
 
+/**
+ * @brief Compute the logarithm of the sum of the exponentials of the
+ * elements of an array along the given axes.
+ *
+ * @param x The array to be reduced.
+ * @param axes The axes to reduce over. Negative values refer to axes from
+ * the end. An empty list reduces over no axis; call the overload without
+ * it to reduce over every one.
+ * @param keep_dimensions Whether the reduced axes are kept with an extent
+ * of one instead of being dropped.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The array holding the logarithms.
+ *
+ * @note The result is finite whenever the elements are: the exponentials
+ * are taken relative to the largest element, so they do not overflow. An
+ * element that is -inf adds nothing, and a reduction over no element gives
+ * -inf.
+ */
+REXLIB_API
+array logsumexp(
+	const_array_ref x,
+	span<const std::ptrdiff_t> axes,
+	bool keep_dimensions,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Compute the logarithm of the sum of the exponentials of the
+ * elements of an array over every axis.
+ *
+ * @param x The array to be reduced.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The array holding the logarithm.
+ */
+REXLIB_API
+array logsumexp(
+	const_array_ref x,
+	const execution_context &context,
+	array *out = nullptr
+);
+
 } // namespace rexlib

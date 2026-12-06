@@ -11,6 +11,7 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
@@ -129,6 +130,15 @@ TEST_CASE_METHOD(
 )
 {
 	check_reduction_verb<mean_operation>(mean, mean);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"logsumexp dispatches a logsumexp_operation carrying the resolved axes",
+	"[array_reduction]"
+)
+{
+	check_reduction_verb<logsumexp_operation>(logsumexp, logsumexp);
 }
 
 TEST_CASE_METHOD(

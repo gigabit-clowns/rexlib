@@ -10,6 +10,7 @@ target_sources(
 		argmax_program.cpp
 		argmin_program.cpp
 		count_nonzero_program.cpp
+		logsumexp_program.cpp
 		mean_program.cpp
 		product_program.cpp
 		sum_program.cpp
