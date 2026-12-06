@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <backends/cpu/skeletons/scan/scan_run.hpp>
+#include <backends/cpu/skeletons/top_selection/top_selection_heap.hpp>
+
+#include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/platform/attributes.hpp>
+#include <rexlib/core/span.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <tuple>
+
+namespace rexlib
+{
+namespace cpu
+{
+
+class loop_schedule;
+
+/**
+ * @brief Functor selecting along one axis the elements an order puts
+ * first.
+ *
+ * Along the axis the source holds n elements and both results hold k, at
+ * most n. A line is the elements of an operand along the axis. Of every
+ * line of the source, the values are the k elements that go before the
+ * others, each before the next, and the indices are their positions along
+ * the line. An element goes before another as top_selection_heap tells, so
+ * the results do not depend on the strides or on the threads.
+ *
+ * The elements kept of a line are held in the results while the source is
+ * read, as a heap: the worst of them is at the first position of the line.
+ * A source element that does not go before it is left out with one
+ * comparison.
+ *
+ * A batch element whose slabs hold one element is one line, selected on
+ * its own. Any other is selected in blocks. A block is a range of the
+ * positions of a slab, each a line. The source is read a slab at a time,
+ * from the first to the last, and every element of a slab is offered to
+ * its own line.
+ *
+ * The threads take the batch elements, or share the positions of the slabs
+ * of each batch element: whichever occupies more of them.
+ *
+ * The results must not overlap the source.
+ *
+ * @tparam Order The order of the selection, as top_selection_heap takes it.
+ * @tparam T The element type of the source and of the values.
+ */
+template <typename Order, typename T>
+class top_selection_loop_functor
+{
+public:
+	/**
+	 * @brief Construct the functor.
+	 *
+	 * @param order The order of the selection.
+	 * @param plan The planned iteration. Its operands are the values, the
+	 * indices and the source.
+	 */
+	top_selection_loop_functor(Order order, scan_layout_plan plan);
+
+	/**
+	 * @brief Select the elements of the source into the results.
+	 *
+	 * @param outputs Base pointers of the values and of the indices.
+	 * @param inputs Base pointer of the source.
+	 * @param scratch No scratch is needed.
+	 * @param pool The threads to spread the selection over.
+	 */
+	void operator()(
+		const std::tuple<T*, std::int64_t*> &outputs,
+		const std::tuple<const T*> &inputs,
+		const std::tuple<> &scratch,
+		thread_pool &pool
+	) const;
+
+private:
+	using heap_type = top_selection_heap<Order, T>;
+	using run_type = scan_run<3>;
+
+	bool spreads_inside(std::size_t thread_count) const noexcept;
+
+	void select_batch_element(
+		const loop_schedule &inner,
+		T *values,
+		std::int64_t *indices,
+		const T *source
+	) const;
+
+	void select_line(
+		T *values,
+		std::int64_t *indices,
+		const T *source
+	) const noexcept;
+
+	void select_runs(
+		span<const run_type> runs,
+		T *values,
+		std::int64_t *indices,
+		const T *source
+	) const noexcept;
+
+	void keep_first_slabs(
+		span<const run_type> runs,
+		T *values,
+		std::int64_t *indices,
+		const T *source
+	) const noexcept;
+
+	void offer_slab(
+		span<const run_type> runs,
+		std::size_t position,
+		T *values,
+		std::int64_t *indices,
+		const T *source
+	) const noexcept;
+
+	heap_type make_heap(T *values, std::int64_t *indices) const noexcept;
+
+	REXLIB_NO_UNIQUE_ADDRESS Order m_order;
+	scan_layout_plan m_plan;
+	std::array<std::ptrdiff_t, 3> m_run_strides;
+};
+
+} // namespace cpu
+} // namespace rexlib
+
+#include "top_selection_loop_functor.inl"
