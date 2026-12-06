@@ -20,6 +20,93 @@ from .._functional import _resolve_context, ones, zeros
 
 # -- alignment ------------------------------------------------------------
 
+def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
+	cross: Array,
+	power: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	ctf: Array,
+	weights: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	optics: CtfOptics,
+	pixel_size: float,
+	context: ExecutionContext | None = None,
+	cross_out: Array | None = None,
+	power_out: Array | None = None
+) -> tuple[Array, Array]:
+	"""Correlate images with the slices of volumes, shell by shell.
+
+	The hypotheses are those of `match_ctf_slices`, each with a weight.
+	With `P`, `X`, `r` and `m` as `match_ctf_slices` defines them and `w`
+	the weight of a hypothesis, the hypothesis adds
+	`w r sum(m Re(conj(P) X))` to its element of `cross` and
+	`w r sum(m |P|^2)` to its element of `power`, for every shell, the sums
+	being over the frequencies of the shell. The shell of a frequency is
+	its distance to the origin rounded to the nearest integer. See the
+	documentation of `correlate_ctf_slices_operation` for the whole
+	contract.
+
+	Under weights of 1, `2 cross - power` added over the shells is what
+	`match_ctf_slices` adds to a prior. `cross / power` is the scale of
+	the images against their projections.
+
+	The sums along a batch axis that `cross` and `power` lack, or hold with
+	one element, are added up. A hypothesis whose weight is 0 adds nothing
+	and its arguments are not read. Pass `cross` and `power` as `cross_out`
+	and `power_out` to update them in place.
+
+	Args:
+		cross: The sums of each shell the first result adds to, of shape
+			`(..., n // 2 + 1)`. Of float32 or float64, the type of the
+			results.
+		power: The sums of each shell the second result adds to, of the
+			shape of `cross`.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `cross`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`.
+		ctf: The defocus along and across the astigmatism, in angstroms,
+			the angle of the astigmatism from the x axis and the phase
+			shift, in radians, of shape `(..., 4)`.
+		weights: The weight of each hypothesis, of shape `(...)`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. The shells after the last one that does
+			not weigh 0 are not read.
+		window: The window weighing the voxels around a sample.
+		optics: The optics of the microscope.
+		pixel_size: The size of a pixel of the images, in angstroms.
+		context: The execution context. Defaults to the active one.
+		cross_out: An array to write the first result into.
+		power_out: An array to write the second result into.
+
+	Returns:
+		`cross` and `power` plus the sums of the hypotheses.
+	"""
+	return _raw.correlate_ctf_slices(
+		cross,
+		power,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		weights,
+		radial_weights,
+		window,
+		optics,
+		pixel_size,
+		_resolve_context(context),
+		cross_out,
+		power_out
+	)
+
 def match_ctf_slices(  # noqa: PLR0913, PLR0917
 	log_prior: Array,
 	images: Array,
