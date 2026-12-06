@@ -4,6 +4,10 @@
 
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 
+#include <rexlib/core/platform/assert.hpp>
+
+#include <algorithm>
+
 namespace rexlib
 {
 namespace cpu
@@ -69,6 +73,41 @@ inline
 const T* shift_phases<T>::get_y_imaginary(std::size_t index) const noexcept
 {
 	return m_y.data() + (index * 2 + 1) * m_extent;
+}
+
+template <typename T>
+inline
+void shift_phases<T>::sum_factors(
+	span<const std::size_t> shifts,
+	span<const T> weights,
+	std::size_t row,
+	std::size_t first_column,
+	std::size_t count,
+	T *real,
+	T *imaginary
+) const noexcept
+{
+	REXLIB_ASSERT(shifts.size() == weights.size());
+	REXLIB_ASSERT(row < m_extent);
+	REXLIB_ASSERT(first_column + count <= m_extent / 2 + 1);
+
+	std::fill_n(real, count, T(0));
+	std::fill_n(imaginary, count, T(0));
+	for (std::size_t i = 0; i < shifts.size(); ++i)
+	{
+		const auto shift = shifts[i];
+		const auto *x_real = get_x_real(shift) + first_column;
+		const auto *x_imaginary = get_x_imaginary(shift) + first_column;
+		const auto y_real = weights[i] * get_y_real(shift)[row];
+		const auto y_imaginary = weights[i] * get_y_imaginary(shift)[row];
+		for (std::size_t column = 0; column < count; ++column)
+		{
+			real[column] +=
+				y_real * x_real[column] - y_imaginary * x_imaginary[column];
+			imaginary[column] +=
+				y_real * x_imaginary[column] + y_imaginary * x_real[column];
+		}
+	}
 }
 
 template <typename T>

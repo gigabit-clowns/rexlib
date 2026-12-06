@@ -8,15 +8,59 @@
 
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 
+#include <rexlib/core/span.hpp>
+
 #include <boost/math/constants/constants.hpp>
 
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstddef>
 #include <vector>
 
+using namespace rexlib;
 using namespace rexlib::cpu;
 using Catch::Matchers::WithinAbs;
+
+namespace
+{
+
+/**
+ * @brief A run of three shifts of a slice of some extent.
+ */
+template <typename T>
+shift_phases<T> make_three_shifts(std::size_t extent)
+{
+	shift_phases<T> result(extent);
+	result.resize(3);
+	result.set_shift(0, 0.0, 0.0);
+	result.set_shift(1, 1.25, -0.75);
+	result.set_shift(2, -3.5, 2.0);
+	return result;
+}
+
+/**
+ * @brief The factor of a shift of a run at a sample.
+ */
+std::complex<double> factor_at(
+	const shift_phases<double> &run,
+	std::size_t shift,
+	std::size_t row,
+	std::size_t column
+)
+{
+	const std::complex<double> along_x(
+		run.get_x_real(shift)[column],
+		run.get_x_imaginary(shift)[column]
+	);
+	const std::complex<double> along_y(
+		run.get_y_real(shift)[row],
+		run.get_y_imaginary(shift)[row]
+	);
+	return along_x * along_y;
+}
+
+} // anonymous namespace
 
 TEST_CASE(
 	"shift_phases should start as an empty run and hold the number of "
@@ -131,5 +175,98 @@ TEST_CASE(
 				expected.get_y_imaginary(index)[j]
 			);
 		}
+	}
+}
+
+TEST_CASE(
+	"shift_phases should sum the weighted factors of the shifts it is given "
+	"over a run of samples of a row",
+	"[shift_phases]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 7, 8);
+	const auto h = n / 2 + 1;
+	const auto run = make_three_shifts<double>(n);
+	const std::array<std::size_t, 2> shifts = {{ 2, 1 }};
+	const std::array<double, 2> weights = {{ 0.75, -1.5 }};
+	const std::size_t row = n - 2;
+	const std::size_t first_column = 1;
+	const auto sample_count = h - first_column;
+	std::vector<double> real(sample_count + 1, 55.0);
+	std::vector<double> imaginary(sample_count + 1, 55.0);
+
+	run.sum_factors(
+		make_span(shifts),
+		make_span(weights),
+		row,
+		first_column,
+		sample_count,
+		real.data(),
+		imaginary.data()
+	);
+
+	for (std::size_t sample = 0; sample < sample_count; ++sample)
+	{
+		const auto column = first_column + sample;
+		const auto expected =
+			weights[0] * factor_at(run, 2, row, column) +
+			weights[1] * factor_at(run, 1, row, column);
+		CHECK_THAT( real[sample], WithinAbs(expected.real(), 1e-15) );
+		CHECK_THAT( imaginary[sample], WithinAbs(expected.imag(), 1e-15) );
+	}
+	CHECK( real[sample_count] == 55.0 );
+	CHECK( imaginary[sample_count] == 55.0 );
+}
+
+TEST_CASE(
+	"shift_phases should give a sum of 0 to the factors of no shift",
+	"[shift_phases]"
+)
+{
+	const auto run = make_three_shifts<float>(8);
+	std::vector<float> real(5, 55.0f);
+	std::vector<float> imaginary(5, 55.0f);
+
+	run.sum_factors(
+		span<const std::size_t>(),
+		span<const float>(),
+		3,
+		0,
+		5,
+		real.data(),
+		imaginary.data()
+	);
+
+	CHECK( real == std::vector<float>(5, 0.0f) );
+	CHECK( imaginary == std::vector<float>(5, 0.0f) );
+}
+
+TEST_CASE(
+	"shift_phases should give the factors of a shift as the sum of that "
+	"shift under a weight of 1",
+	"[shift_phases]"
+)
+{
+	const auto run = make_three_shifts<double>(7);
+	const std::array<std::size_t, 1> shifts = {{ 1 }};
+	const std::array<double, 1> weights = {{ 1.0 }};
+	std::vector<double> real(4);
+	std::vector<double> imaginary(4);
+
+	run.sum_factors(
+		make_span(shifts),
+		make_span(weights),
+		5,
+		0,
+		4,
+		real.data(),
+		imaginary.data()
+	);
+
+	for (std::size_t column = 0; column < 4; ++column)
+	{
+		const auto expected = factor_at(run, 1, 5, column);
+		CHECK_THAT( real[column], WithinAbs(expected.real(), 1e-15) );
+		CHECK_THAT( imaginary[column], WithinAbs(expected.imag(), 1e-15) );
 	}
 }

@@ -319,7 +319,7 @@ TEST_CASE(
 )
 {
 	const auto n = GENERATE(as<std::size_t>(), 140, 141, 270);
-	REQUIRE( n / 2 > cpu::detail::slice_match_chunk_size );
+	REQUIRE( n / 2 > slice_match_chunk<double>::size );
 	const match_case operands(n, make_radial(n), 27);
 
 	const auto result = run_match<double>(operands, { 2, 0 });
