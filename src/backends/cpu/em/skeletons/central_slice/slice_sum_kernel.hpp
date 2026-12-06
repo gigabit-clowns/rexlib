@@ -54,6 +54,8 @@ public:
 
 	/**
 	 * @brief Number of samples a pass covers.
+	 *
+	 * The value is a guess. It is not tuned to any machine.
 	 */
 	static REXLIB_CONST_CONSTEXPR std::size_t chunk_size = 64;
 
