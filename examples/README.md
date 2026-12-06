@@ -6,6 +6,7 @@ written in.
 
 | Example | What it does |
 |---|---|
+| [python/expectation_maximization](python/expectation_maximization/) | Aligns the particles of a RELION STAR file against a reference map by a global search |
 | [python/extract_particles](python/extract_particles/) | Extracts normalized particles from micrographs at RELION coordinates, into MRC stacks and a STAR file |
 | [python/reconstruct](python/reconstruct/) | Reconstructs a volume from the particles of a RELION STAR file by direct Fourier inversion |
 
