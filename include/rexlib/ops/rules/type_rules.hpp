@@ -161,6 +161,22 @@ using unary_homogeneous_pair_rule = operand_type_rule<
 >;
 
 /**
+ * @brief Unary operation producing an output of the operand type and an
+ * int64 output.
+ *
+ * Models operations returning elements of the operand together with their
+ * positions, such as the largest elements along an axis.
+ *
+ * @tparam Domain The admissible element types.
+ */
+template <typename Domain = any_type_domain>
+using unary_indexed_pair_rule = operand_type_rule<
+	type_list<pivot_from_input<0, Domain>>,
+	type_list<slot_same_as<0>, slot_fixed<numerical_type::int64>>,
+	type_list<slot_same_as<0>>
+>;
+
+/**
  * @brief Binary operation producing two outputs of the operand type.
  *
  * Models operations computing two related results in one pass, such as the

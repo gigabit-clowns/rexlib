@@ -275,6 +275,33 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"type_rule_operand_types should give an indexed pair rule an output of "
+	"the operand type and an int64 output",
+	"[type_rule_operand_types]"
+)
+{
+	using rule = ops::unary_indexed_pair_rule<>;
+
+	STATIC_REQUIRE( rule::output_count == 2 );
+
+	STATIC_REQUIRE( std::is_same<
+		type_rule_operand_types_t<
+			rule::output_slot_list_type,
+			type_list<float32_t>
+		>,
+		type_list<float32_t, std::int64_t>
+	>::value );
+
+	STATIC_REQUIRE( std::is_same<
+		type_rule_operand_types_t<
+			rule::input_slot_list_type,
+			type_list<float32_t>
+		>,
+		type_list<float32_t>
+	>::value );
+}
+
+TEST_CASE(
 	"type_rule_operand_types should keep the pivots of a heterogeneous rule "
 	"apart",
 	"[type_rule_operand_types]"
@@ -321,6 +348,7 @@ TEST_CASE(
 		ops::unary_fixed_output_rule<numerical_type::int64>
 	>();
 	check_rule_agreement<ops::binary_homogeneous_pair_rule<>>();
+	check_rule_agreement<ops::unary_indexed_pair_rule<>>();
 	check_rule_agreement<ops::masked_unary_homogeneous_rule<>>();
 	check_rule_agreement<ops::masked_binary_homogeneous_rule<>>();
 	check_rule_agreement<ops::selection_rule<>>();
