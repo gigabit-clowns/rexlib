@@ -83,6 +83,14 @@ public:
 	span<const std::size_t> get_indices() const noexcept;
 
 	/**
+	 * @brief Get the marks of the selected shifts.
+	 *
+	 * @return span<const T> The mark of each selected shift when it was
+	 * selected, in the order of the selected shifts.
+	 */
+	span<const T> get_marks() const noexcept;
+
+	/**
 	 * @brief Get the offset of an operand of the layout at a shift.
 	 *
 	 * @param shift Position of the shift in the run.
@@ -112,6 +120,7 @@ private:
 	shift_phases<T> m_phases;
 	std::vector<unsigned char> m_has_phases;
 	std::vector<std::size_t> m_indices;
+	std::vector<T> m_marks;
 	const T *m_run;
 };
 

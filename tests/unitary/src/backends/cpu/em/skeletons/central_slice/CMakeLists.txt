@@ -44,6 +44,8 @@ target_sources(
 		test_slice_score_statistic.cpp
 		test_slice_score_tally.cpp
 		test_slice_shell_map.cpp
+		test_slice_shell_statistic.cpp
+		test_slice_shell_tally.cpp
 		test_slice_sum_kernel.cpp
 		test_slice_sum_writer.cpp
 		test_summed_slice.cpp

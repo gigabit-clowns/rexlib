@@ -152,6 +152,35 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"shift_selection should give the marks of the shifts it selected",
+	"[shift_selection]"
+)
+{
+	const auto run_layout = make_run_layout({ 4 }, { 3 }, { 2 });
+	const std::vector<float> run(8, 0.5f);
+	const std::vector<float> marks = {
+		0.0f, 9.0f, 9.0f, 2.0f, 9.0f, 9.0f, -0.0f, 9.0f, 9.0f, -1.5f
+	};
+	shift_selection<float> selection(
+		run_layout, 4, shifts_position, 1, marks_position, 0.0f
+	);
+
+	CHECK( selection.get_marks().empty() );
+
+	selection.select(run.data(), marks.data());
+
+	CHECK( to_vector(selection.get_indices()) == index_list{ 1, 3 } );
+	REQUIRE( selection.get_marks().size() == 2 );
+	CHECK( selection.get_marks()[0] == 2.0f );
+	CHECK( selection.get_marks()[1] == -1.5f );
+
+	const std::vector<float> none(10, 0.0f);
+	selection.select(run.data(), none.data());
+
+	CHECK( selection.get_marks().empty() );
+}
+
+TEST_CASE(
 	"shift_selection should select no shift when every mark skips its "
 	"shift",
 	"[shift_selection]"

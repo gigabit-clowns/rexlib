@@ -31,7 +31,6 @@ slice_image_summer<T, SampleWeight>::slice_image_summer(
 		T(0)
 	)
 {
-	m_weights.reserve(m_shifts.get_run_size());
 }
 
 template <typename T, typename SampleWeight>
@@ -74,7 +73,6 @@ void slice_image_summer<T, SampleWeight>::add_rows(
 {
 	const auto image_count = m_plan->get_image_count();
 	const auto *images = std::get<2>(inputs);
-	const auto *weights = std::get<SampleWeight::weight_index>(inputs);
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
 
 	for (std::size_t image = 0; image < image_count; ++image)
@@ -82,19 +80,6 @@ void slice_image_summer<T, SampleWeight>::add_rows(
 		if (!select_image(slice_offsets, inputs, image))
 		{
 			continue;
-		}
-
-		const auto live_shifts = m_shifts.get_indices();
-		const auto *image_weights =
-			weights + m_offsets[SampleWeight::weight_index];
-		m_weights.clear();
-		for (const auto shift : live_shifts)
-		{
-			m_weights.push_back(
-				image_weights[
-					m_shifts.get_offset(shift, SampleWeight::weight_index)
-				]
-			);
 		}
 
 		const auto state = make_slice_state<T, SampleWeight>(
@@ -108,8 +93,8 @@ void slice_image_summer<T, SampleWeight>::add_rows(
 			state,
 			radials + m_offsets[SampleWeight::radial_index],
 			m_shifts.get_phases(),
-			live_shifts,
-			make_span(m_weights),
+			m_shifts.get_indices(),
+			m_shifts.get_marks(),
 			first_row,
 			last_row,
 			sum
