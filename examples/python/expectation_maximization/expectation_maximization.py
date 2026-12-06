@@ -3,7 +3,8 @@
 
 """Align the particles of a RELION STAR file against a reference map.
 
-The coarse pass of an expectation step with rexlib, as a global search:
+The expectation step of a 3D refinement with rexlib, as a global search
+in two passes:
 
 1. The reference map is divided by the transform of the gridding window
 	with `rexlib.em.correct_gridding_3d`, padded and taken to Fourier space
@@ -15,8 +16,13 @@ The coarse pass of an expectation step with rexlib, as a global search:
 4. The spectra are cropped with `rexlib.em.resize_half_spectrum_2d`, and
 	`rexlib.em.match_ctf_slices` scores every particle at every
 	orientation and shift of the search.
-5. `rexlib.top_k` picks the best hypothesis of each particle, and
-	`rexlib.take_along_axis` its orientation and shift.
+5. `rexlib.logsumexp`, `rexlib.top_k` and `rexlib.cumulative_sum` keep
+	the hypotheses that hold nearly all the posterior probability of each
+	particle, and `rexlib.take_along_axis` gathers their orientations and
+	shifts.
+6. Each one is refined into finer orientations and shifts, scored at the
+	full size by `rexlib.em.match_ctf_slices` and turned into posterior
+	probabilities by `rexlib.softmax`.
 
 	python expectation_maximization.py particles.star reference.mrc \
 		aligned.star
@@ -72,6 +78,16 @@ def parse_arguments() -> argparse.Namespace:
 		"-r", "--offset-range", type=float, default=6.0,
 		help="largest shift from the origin of a particle, in pixels "
 		"(default: %(default)s)"
+	)
+	parser.add_argument(
+		"-k", "--candidates", type=int, default=64,
+		help="hypotheses of the coarse pass refined for each particle, at "
+		"most (default: %(default)s)"
+	)
+	parser.add_argument(
+		"-m", "--mass", type=float, default=0.999,
+		help="posterior probability the refined hypotheses of a particle "
+		"hold (default: %(default)s)"
 	)
 	parser.add_argument(
 		"--max-resolution", type=float, default=None,
@@ -197,6 +213,8 @@ def write_particles(
 	unit = pixel_size if columns[0].endswith("Angst") else 1.0
 	particles[columns[0]] = poses.origins[:, 0] * unit
 	particles[columns[1]] = poses.origins[:, 1] * unit
+	particles["rlnMaxValueProbDistribution"] = poses.probabilities
+	particles["rlnNrOfSignificantSamples"] = poses.significant
 	starfile.write(
 		{"optics": optics.reset_index(), "particles": particles}, output
 	)
@@ -270,6 +288,36 @@ def make_shifts(step: float, reach: float) -> np.ndarray:
 	return np.stack([x[inside], y[inside]], axis=-1).astype(REAL)
 
 
+def make_child_rotations(step: float) -> np.ndarray:
+	"""Make the eight rotations that refine an orientation of the search.
+
+	They turn by a quarter of the step, one way or the other, about each
+	axis of the image: two about the viewing direction and four that tilt
+	it.
+	"""
+	quarter = math.radians(step) / 4
+	rotations = []
+	for signs in np.ndindex(2, 2, 2):
+		vector = quarter * (2 * np.array(signs) - 1.0)
+		angle = np.linalg.norm(vector)
+		x, y, z = vector / angle
+		cross = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+		rotations.append(
+			np.eye(3) + math.sin(angle) * cross
+			+ (1 - math.cos(angle)) * cross @ cross
+		)
+	return np.stack(rotations).astype(REAL)
+
+
+def make_child_shifts(step: float) -> np.ndarray:
+	"""Make the four shifts that refine a shift of the search."""
+	quarter = step / 4
+	return np.array(
+		[[x, y] for x in (-quarter, quarter) for y in (-quarter, quarter)],
+		dtype=REAL,
+	)
+
+
 # -- Expectation ----------------------------------------------------------
 
 @dataclasses.dataclass(frozen=True)
@@ -290,7 +338,10 @@ class Search:
 	shifts, both for the full size of the images. `size` is the size the
 	coarse pass compares at, with its `transforms`, its `offsets` and its
 	`pixel_size`. `shells` and `coarse_shells` tell which frequency shells
-	each pass compares.
+	each pass compares. `child_rotations` and
+	`child_shifts` refine a hypothesis of the coarse pass, and at most
+	`candidates` of them are refined for a particle, those that hold the
+	posterior probability `mass`.
 	"""
 
 	matrices: rexlib.Array
@@ -301,14 +352,42 @@ class Search:
 	pixel_size: float
 	shells: rexlib.Array
 	coarse_shells: rexlib.Array
+	child_rotations: rexlib.Array
+	child_shifts: rexlib.Array
+	candidates: int
+	mass: float
+
+
+@dataclasses.dataclass(frozen=True)
+class Children:
+	"""The hypotheses of the fine pass of a batch of particles.
+
+	`transforms` has the shape (particles, candidates, rotations, 1, 3, 4)
+	and `shifts` (particles, candidates, 1, shifts, 2). `prior` is 0 for
+	the children of a candidate that is refined and minus infinity for the
+	others, and `significant` counts the candidates refined for each
+	particle.
+	"""
+
+	transforms: rexlib.Array
+	shifts: rexlib.Array
+	prior: rexlib.Array
+	significant: rexlib.Array
 
 
 @dataclasses.dataclass(frozen=True)
 class Poses:
-	"""The matrix and the origin, in pixels, found for each particle."""
+	"""What is found for each particle.
+
+	The matrix and the origin, in pixels, of its best hypothesis, the
+	posterior probability of that hypothesis and the number of hypotheses
+	of the coarse pass that were refined.
+	"""
 
 	matrices: np.ndarray
 	origins: np.ndarray
+	probabilities: np.ndarray
+	significant: np.ndarray
 
 
 def scalar(value: float, data_type: type = REAL) -> rexlib.Array:
@@ -409,31 +488,47 @@ def make_search(arguments: argparse.Namespace, imaging: Imaging) -> Search:
 		coarse_shells=rexlib.greater(
 			rexlib.from_dlpack(select_shells(size, coarse_last)), zero
 		),
+		child_rotations=rexlib.from_dlpack(
+			make_child_rotations(arguments.angular_step)[:, None]
+		),
+		child_shifts=rexlib.from_dlpack(
+			make_child_shifts(arguments.offset_step)
+		),
+		candidates=min(arguments.candidates, len(matrices) * len(shifts)),
+		mass=arguments.mass,
 	)
 
 
-def weigh_shells(spectra: rexlib.Array, shells: rexlib.Array) -> rexlib.Array:
+def weigh_shells(spectra: rexlib.Array) -> rexlib.Array:
 	"""Make the weight of each frequency shell from the power of a batch.
 
 	The variance of a shell is the mean of the squared amplitudes of its
 	frequencies over the batch, and its weight one over twice the
 	variance: the scores add over the whole spectrum, which holds every
-	independent frequency twice. The shells that are not selected weigh 0.
+	independent frequency twice.
 	"""
 	power = rexlib.square(rexlib.abs(spectra))
 	variance = rexlib.mean(
 		rexlib.em.half_spectrum_radial_average_2d(power), axes=(0,)
 	)
-	weights = rexlib.reciprocal(variance * scalar(2))
-	return rexlib.where(shells, weights, scalar(0))
+	return rexlib.reciprocal(variance * scalar(2))
+
+
+@dataclasses.dataclass(frozen=True)
+class Batch:
+	"""The particles of a batch, in Fourier space.
+
+	`spectra` are the centred half spectra, `ctf` the CTF parameters and
+	`weights` the weight of each frequency shell.
+	"""
+
+	spectra: rexlib.Array
+	ctf: rexlib.Array
+	weights: rexlib.Array
 
 
 def match_coarse(
-	spectra: rexlib.Array,
-	ctf: rexlib.Array,
-	reference: rexlib.Array,
-	search: Search,
-	imaging: Imaging,
+	batch: Batch, reference: rexlib.Array, search: Search, imaging: Imaging
 ) -> rexlib.Array:
 	"""Score every particle at every orientation and shift of the search.
 
@@ -441,9 +536,9 @@ def match_coarse(
 	transforms change along the orientations, so a slice of the reference
 	is extracted once for all the particles and shifts.
 	"""
-	count = spectra.shape[0]
-	weights = weigh_shells(spectra, search.coarse_shells)
-	cropped = rexlib.em.resize_half_spectrum_2d(spectra, search.size)
+	count = batch.spectra.shape[0]
+	cropped = rexlib.em.resize_half_spectrum_2d(batch.spectra, search.size)
+	weights = rexlib.where(search.coarse_shells, batch.weights, scalar(0))
 	prior = np.zeros(
 		(count, search.matrices.shape[0], search.shifts.shape[0]), dtype=REAL
 	)
@@ -454,7 +549,7 @@ def match_coarse(
 		reference,
 		search.transforms,
 		search.offsets,
-		rexlib.subarray(ctf, each_particle),
+		rexlib.subarray(batch.ctf, each_particle),
 		rexlib.subarray(weights, slice(0, search.size // 2 + 1)),
 		imaging.window,
 		imaging.optics,
@@ -462,30 +557,128 @@ def match_coarse(
 	)
 
 
-def pick_best(
-	scores: rexlib.Array, search: Search
-) -> tuple[np.ndarray, np.ndarray]:
-	"""Pick the matrix and the shift of the best score of each particle.
+def refine_candidates(scores: rexlib.Array, search: Search) -> Children:
+	"""Make the hypotheses of the fine pass from the scores of the coarse one.
 
-	The scores of a particle are flattened, so the position of the best
-	one holds the orientation in its quotient by the number of shifts and
-	the shift in its remainder.
+	The best hypotheses of each particle are its candidates, in decreasing
+	order of posterior probability. A candidate is refined while the ones
+	before it hold less than the mass asked for. The scores of a particle
+	are flattened, so the position of a candidate holds its orientation in
+	the quotient by the number of shifts and its shift in the remainder.
 	"""
 	count, orientations, shifts = scores.shape
 	table = rexlib.reshape(scores, (count, orientations * shifts))
-	_, best = rexlib.top_k(table, 1, 1)
-	orientation, shift = rexlib.divmod(best, scalar(shifts, np.int64))
+	evidence = rexlib.logsumexp(table, axes=(1,), keep_dimensions=True)
+	best, position = rexlib.top_k(table, search.candidates, 1)
+	probability = rexlib.exp(best - evidence)
+	before = rexlib.cumulative_sum(probability, 1) - probability
+	refined = rexlib.less(before, scalar(search.mass))
+
+	orientation, shift = rexlib.divmod(position, scalar(shifts, np.int64))
+	each_candidate = (count, search.candidates)
 	matrices = rexlib.take_along_axis(
 		rexlib.subarray(search.matrices, None),
-		rexlib.reshape(orientation, (count, 1, 1, 1)),
+		rexlib.reshape(orientation, (*each_candidate, 1, 1)),
 		1,
 	)
 	moves = rexlib.take_along_axis(
 		rexlib.subarray(search.shifts, None),
-		rexlib.reshape(shift, (count, 1, 1)),
+		rexlib.reshape(shift, (*each_candidate, 1)),
 		1,
 	)
-	return np.asarray(matrices)[:, 0, :, :3], np.asarray(moves)[:, 0]
+
+	rotations = search.child_rotations.shape[0]
+	moves_of_child = search.child_shifts.shape[0]
+	prior = rexlib.where(
+		rexlib.reshape(refined, (*each_candidate, 1, 1)),
+		scalar(0), scalar(-math.inf),
+	)
+	return Children(
+		transforms=rexlib.matmul(
+			search.child_rotations,
+			rexlib.reshape(matrices, (*each_candidate, 1, 1, 3, 4)),
+		),
+		shifts=(
+			rexlib.reshape(moves, (*each_candidate, 1, 1, 2))
+			+ search.child_shifts
+		),
+		prior=rexlib.broadcast_to(
+			prior, (*each_candidate, rotations, moves_of_child)
+		),
+		significant=rexlib.count_nonzero(refined, axes=(1,)),
+	)
+
+
+def match_fine(
+	batch: Batch,
+	reference: rexlib.Array,
+	children: Children,
+	search: Search,
+	imaging: Imaging,
+) -> rexlib.Array:
+	"""Get the posterior probability of every hypothesis of the fine pass.
+
+	The result has the shape (particles, candidates, rotations, shifts)
+	and adds up to 1 for each particle. A hypothesis whose prior is minus
+	infinity is not scored and has a probability of 0.
+	"""
+	each_particle = (slice(None), None, None, None)
+	scores = rexlib.em.match_ctf_slices(
+		children.prior,
+		rexlib.subarray(batch.spectra, each_particle),
+		reference,
+		children.transforms,
+		children.shifts,
+		rexlib.subarray(batch.ctf, each_particle),
+		rexlib.where(search.shells, batch.weights, scalar(0)),
+		imaging.window,
+		imaging.optics,
+		imaging.pixel_size,
+	)
+	return rexlib.softmax(scores, axes=(1, 2, 3))
+
+
+def pick_best(posterior: rexlib.Array, children: Children) -> Poses:
+	"""Pick the most probable hypothesis of each particle.
+
+	The origins of the result are the shifts of the hypotheses. The
+	position of a hypothesis among those of its particle holds its
+	candidate, its rotation and its shift, in that order.
+	"""
+	count, candidates, rotations, shifts = posterior.shape
+	hypotheses = candidates * rotations * shifts
+	probability, position = rexlib.top_k(
+		rexlib.reshape(posterior, (count, hypotheses)), 1, 1
+	)
+	shift_count = scalar(shifts, np.int64)
+	rotation, shift = rexlib.divmod(position, shift_count)
+	candidate = rexlib.floor_divide(rotation, scalar(rotations, np.int64))
+	matrices = rexlib.take_along_axis(
+		rexlib.reshape(
+			children.transforms, (count, candidates * rotations, 3, 4)
+		),
+		rexlib.reshape(rotation, (count, 1, 1, 1)),
+		1,
+	)
+	moves = rexlib.take_along_axis(
+		rexlib.reshape(children.shifts, (count, candidates * shifts, 2)),
+		rexlib.reshape(candidate * shift_count + shift, (count, 1, 1)),
+		1,
+	)
+	return Poses(
+		matrices=np.asarray(matrices)[:, 0, :, :3],
+		origins=np.asarray(moves)[:, 0],
+		probabilities=np.asarray(probability)[:, 0],
+		significant=np.asarray(children.significant),
+	)
+
+
+def gather(poses: list[Poses]) -> Poses:
+	"""Put the poses of the batches together."""
+	return Poses(*(
+		np.concatenate([getattr(part, field.name) for part in poses])
+		for field in dataclasses.fields(Poses)
+	))
 
 
 def align(
@@ -501,8 +694,8 @@ def align(
 	are the same for all of them, and its new origin is the old one minus
 	the shift found.
 	"""
-	timings = {"wait": 0.0, "fft": 0.0, "match": 0.0}
-	matrices, origins = [], []
+	timings = {"wait": 0.0, "fft": 0.0, "coarse": 0.0, "fine": 0.0}
+	poses = []
 	started = time.perf_counter()
 	progress = tqdm(
 		total=total, unit="particle", unit_scale=True,
@@ -512,39 +705,48 @@ def align(
 		iterator = iter(batches)
 		while True:
 			begin = time.perf_counter()
-			batch = next(iterator, None)
+			images = next(iterator, None)
 			timings["wait"] += time.perf_counter() - begin
-			if batch is None:
+			if images is None:
 				break
 
 			begin = time.perf_counter()
 			spectra = rexlib.em.translate_half_spectrum_2d(
-				rexlib.rfft2(rexlib.from_dlpack(batch["image"])),
-				rexlib.from_dlpack(batch["origin"]),
+				rexlib.rfft2(rexlib.from_dlpack(images["image"])),
+				rexlib.from_dlpack(images["origin"]),
+			)
+			batch = Batch(
+				spectra=spectra,
+				ctf=rexlib.from_dlpack(images["ctf"]),
+				weights=weigh_shells(spectra),
 			)
 			timings["fft"] += time.perf_counter() - begin
 
 			begin = time.perf_counter()
-			scores = match_coarse(
-				spectra, rexlib.from_dlpack(batch["ctf"]), reference,
-				search, imaging,
-			)
-			best_matrices, best_shifts = pick_best(scores, search)
-			timings["match"] += time.perf_counter() - begin
+			scores = match_coarse(batch, reference, search, imaging)
+			children = refine_candidates(scores, search)
+			timings["coarse"] += time.perf_counter() - begin
 
-			matrices.append(best_matrices)
-			origins.append(batch["origin"] - best_shifts)
-			progress.update(len(batch["image"]))
+			begin = time.perf_counter()
+			posterior = match_fine(
+				batch, reference, children, search, imaging
+			)
+			best = pick_best(posterior, children)
+			timings["fine"] += time.perf_counter() - begin
+
+			poses.append(dataclasses.replace(
+				best, origins=images["origin"] - best.origins
+			))
+			progress.update(len(images["image"]))
 
 	total_time = time.perf_counter() - started
 	print(
 		f"{total} particles in {total_time:.1f} s: "
 		f"waiting for reads {timings['wait']:.1f} s, "
-		f"FFT {timings['fft']:.1f} s, matching {timings['match']:.1f} s"
+		f"FFT {timings['fft']:.1f} s, coarse pass {timings['coarse']:.1f} s, "
+		f"fine pass {timings['fine']:.1f} s"
 	)
-	return Poses(
-		matrices=np.concatenate(matrices), origins=np.concatenate(origins)
-	)
+	return gather(poses)
 
 
 def main() -> None:

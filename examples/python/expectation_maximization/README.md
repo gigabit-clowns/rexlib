@@ -1,8 +1,8 @@
 # Expectation maximization
 
 Aligns the particles of a RELION STAR file against a reference map: the
-coarse pass of the expectation step of a 3D refinement, as a global search
-that ignores the orientations the file holds.
+expectation step of a 3D refinement, as a global search in a coarse and a
+fine pass that ignores the orientations the file holds.
 
 1. The reference map is divided by the transform of the gridding window
    (`rexlib.em.correct_gridding_3d`), padded and taken to Fourier space
@@ -14,15 +14,25 @@ that ignores the orientations the file holds.
    of them.
 3. The weight of each frequency shell is one over twice the mean power of
    the batch in that shell (`rexlib.em.half_spectrum_radial_average_2d`).
-4. `rexlib.em.resize_half_spectrum_2d` crops the spectra to the resolution
-   of the pass, and `rexlib.em.match_ctf_slices` scores every particle at
-   every orientation and shift.
-5. `rexlib.top_k` picks the best hypothesis of each particle, and
-   `rexlib.take_along_axis` its orientation and its shift.
+4. The coarse pass: `rexlib.em.resize_half_spectrum_2d` crops the spectra
+   to the resolution of the pass, and `rexlib.em.match_ctf_slices` scores
+   every particle at every orientation and shift.
+5. The candidates: `rexlib.top_k` takes the best hypotheses of each
+   particle, `rexlib.logsumexp` and `rexlib.exp` turn their scores into
+   posterior probabilities, and `rexlib.cumulative_sum` tells which of
+   them are needed to hold `--mass` of it. `rexlib.take_along_axis`
+   gathers their orientations and shifts.
+6. The fine pass: every candidate is refined into 8 orientations
+   (`rexlib.matmul`) and 4 shifts, a quarter of a step to each side.
+   `rexlib.em.match_ctf_slices` scores them at the full size, with a prior
+   of minus infinity for the candidates that are not needed, which are
+   then not scored. `rexlib.softmax` gives the posterior probability of
+   every hypothesis.
 
 The orientations are a Fibonacci lattice of viewing directions times the
 in-plane angles, both at `--angular-step`. The scores stay in rexlib
-arrays from the matching to the choice of the best one.
+arrays from the matching of the coarse pass to the choice of the best
+hypothesis.
 
 ## Data
 
@@ -56,6 +66,8 @@ python expectation_maximization.py particles.star reference.mrc aligned.star
 | `-a`, `--angular-step` | 15 | Step between orientations, in degrees |
 | `-s`, `--offset-step` | 2 | Step between shifts, in pixels |
 | `-r`, `--offset-range` | 6 | Largest shift from the origin of a particle, in pixels |
+| `-k`, `--candidates` | 64 | Hypotheses of the coarse pass refined for each particle, at most |
+| `-m`, `--mass` | 0.999 | Posterior probability the refined hypotheses of a particle hold |
 | `--max-resolution` | Nyquist | Highest resolution compared, in angstroms |
 | `--coarse-resolution` | twice `--max-resolution` | Highest resolution of the coarse pass, in angstroms |
 | `--pad` | 2 | Padding of the volume over the box of the particles |
@@ -67,7 +79,9 @@ python expectation_maximization.py particles.star reference.mrc aligned.star
 | `--threads` | 8 | Threads reading the particles |
 
 The output is the STAR file of the input with `rlnAngleRot`,
-`rlnAngleTilt` and `rlnAnglePsi` of the best orientation of each particle
-and its origin moved by the best shift. The table of scores of a batch
+`rlnAngleTilt` and `rlnAnglePsi` of the most probable hypothesis of each
+particle, its origin moved by the shift of that hypothesis, its posterior
+probability as `rlnMaxValueProbDistribution` and the number of candidates
+refined as `rlnNrOfSignificantSamples`. The table of scores of a batch
 holds one float32 per particle, orientation and shift, which is what
 bounds the batch size.
