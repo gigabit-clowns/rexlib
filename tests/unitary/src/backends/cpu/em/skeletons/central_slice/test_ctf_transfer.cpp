@@ -127,7 +127,7 @@ TEST_CASE(
 		elements,
 		ctf.data(),
 		disc,
-		slice_matching_tuning(2 * 8 * 5 * sizeof(float)),
+		slice_matching_tuning(2 * 8 * 5 * sizeof(float), 0, 0),
 		loop_schedule()
 	);
 	const auto none = ctf_transfer::make_table(
@@ -136,7 +136,7 @@ TEST_CASE(
 		elements,
 		ctf.data(),
 		disc,
-		slice_matching_tuning(8 * 5 * sizeof(float)),
+		slice_matching_tuning(8 * 5 * sizeof(float), 0, 0),
 		loop_schedule()
 	);
 

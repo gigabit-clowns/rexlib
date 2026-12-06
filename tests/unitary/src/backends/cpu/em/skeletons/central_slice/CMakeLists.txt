@@ -13,6 +13,7 @@ target_sources(
 		test_frequency_interval.cpp
 		test_insertion_chunk.cpp
 		test_make_slice_state.cpp
+		test_reduced_slice_matcher.cpp
 		test_row_extraction_kernel.cpp
 		test_row_insertion_kernel.cpp
 		test_row_interval.cpp

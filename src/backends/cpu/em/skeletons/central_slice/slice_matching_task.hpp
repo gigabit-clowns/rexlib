@@ -2,17 +2,17 @@
 
 #pragma once
 
+#include <backends/cpu/em/skeletons/central_slice/reduced_slice_matcher.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_image_matcher.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_sum_writer.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/span.hpp>
 
-#include <complex>
 #include <cstddef>
 #include <tuple>
 #include <utility>
@@ -32,11 +32,15 @@ namespace cpu
  * is extracted once and matched against every image under it that has such
  * a shift. A slice without one is not extracted.
  *
- * The sums of an element are added in double precision, in the order of
- * the reduced slices, then of the images, then of the shifts. That order
- * depends on the plan alone, whatever the threads of a run.
+ * The sums of an element are added in double precision. What a reduced
+ * slice adds is summed first, in the order of its images and then of
+ * their shifts. Those sums are then added in the order of the reduced
+ * slices. That order depends on the plan alone, whatever the threads and
+ * the tuning of a run.
  *
- * A task may spread the inside of a run over threads: the rows of each
+ * A task may spread the inside of a run over threads. It spreads the
+ * reduced slices, some at a time, when there are at least as many of them
+ * as images that could be spread. Otherwise it spreads the rows of each
  * extraction and, when no two images add to one element, the images.
  *
  * @tparam T The real type of the operands.
@@ -44,13 +48,13 @@ namespace cpu
  * @tparam Statistic The statistic of the hypotheses. See
  * slice_score_statistic.
  *
+ * @see reduced_slice_matcher
  * @see slice_sum_writer
  */
 template <typename T, typename Transfer, typename Statistic>
 class slice_matching_task
 {
 public:
-	using complex_type = std::complex<T>;
 	using table_type = typename Transfer::template table_type<T>;
 
 	/**
@@ -64,6 +68,8 @@ public:
 	 * of n / 2 + 1 samples.
 	 * @param disc The samples of a slice the call reads.
 	 * @param table The transfer images of the call.
+	 * @param tuning The values that size the sums of the reduced slices
+	 * summed at a time.
 	 * @param inner The threads to spread the inside of a run over.
 	 */
 	slice_matching_task(
@@ -71,6 +77,7 @@ public:
 		const slice_extractor<T> &extractor,
 		const slice_disc &disc,
 		const table_type &table,
+		const slice_matching_tuning &tuning,
 		const loop_schedule &inner
 	);
 
@@ -92,7 +99,7 @@ public:
 	);
 
 private:
-	using matcher_type = slice_image_matcher<T, Transfer, Statistic>;
+	using matcher_type = reduced_slice_matcher<T, Transfer, Statistic>;
 
 	template <typename... Ins>
 	void add_slices(
@@ -101,7 +108,15 @@ private:
 	);
 
 	template <typename... Ins>
-	bool has_live_image(const std::tuple<const Ins*...> &inputs);
+	void add_slice(
+		matcher_type &matcher,
+		span<const std::ptrdiff_t> kept,
+		std::size_t first_slice,
+		std::size_t position,
+		const std::tuple<const Ins*...> &inputs
+	);
+
+	void fold_slices(std::size_t first_slice, std::size_t count) noexcept;
 
 	template <typename... Outs, typename... Ins, std::size_t... I>
 	void write(
@@ -112,19 +127,18 @@ private:
 	);
 
 	const slice_matching_layout_plan *m_plan;
-	const slice_extractor<T> *m_extractor;
-	slice_disc m_disc;
 	loop_schedule m_inner;
 	std::vector<matcher_type> m_matchers;
 	slice_sum_writer<T> m_writer;
 	std::size_t m_reduced_count;
 	std::size_t m_image_count;
-	bool m_marks_step_with_slices;
-	std::vector<complex_type> m_slice;
+	std::size_t m_sum_count;
+	std::size_t m_round_size;
+	bool m_spreads_slices;
 	std::vector<double> m_sums;
-	std::vector<std::ptrdiff_t> m_offsets;
+	std::vector<double> m_slice_sums;
+	std::vector<unsigned char> m_is_live;
 	joint_cursor m_kept_cursor;
-	joint_cursor m_reduced_cursor;
 };
 
 } // namespace cpu

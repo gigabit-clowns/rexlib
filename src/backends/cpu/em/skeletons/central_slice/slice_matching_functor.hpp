@@ -22,11 +22,12 @@ namespace cpu
  *
  * A call finds the last shell any radial weight reaches and makes the
  * transfer images. Then its threads claim the kept slices, each thread
- * with a task of its own. When the images of a kept slice would occupy
- * more threads than the kept slices do, one task runs the kept slices in
- * turn and spreads its inside over the threads instead. So does a call
- * with one kept slice. An element is summed in an order the plan fixes, so
- * the result does not depend on the number of threads.
+ * with a task of its own. When the reduced slices or the images of a
+ * kept slice would occupy more threads than the kept slices do, one task
+ * runs the kept slices in turn and spreads its inside over the threads
+ * instead. So does a call with one kept slice. An element is summed in
+ * an order the plan fixes, so the result does not depend on the number of
+ * threads.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.

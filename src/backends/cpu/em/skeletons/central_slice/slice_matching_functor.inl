@@ -85,7 +85,7 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 	const auto thread_count = schedule.get_concurrency();
 	if (spreads_inside(kept_count, thread_count))
 	{
-		task_type task(m_plan, m_extractor, disc, table, schedule);
+		task_type task(m_plan, m_extractor, disc, table, m_tuning, schedule);
 		for (std::size_t kept_slice = 0; kept_slice < kept_count; ++kept_slice)
 		{
 			task.run(kept_slice, outputs, inputs);
@@ -97,7 +97,9 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 	tasks.reserve(thread_count);
 	for (std::size_t thread = 0; thread < thread_count; ++thread)
 	{
-		tasks.emplace_back(m_plan, m_extractor, disc, table, schedule.serial());
+		tasks.emplace_back(
+			m_plan, m_extractor, disc, table, m_tuning, schedule.serial()
+		);
 	}
 	run_claimed_loop(
 		schedule,
@@ -122,9 +124,13 @@ bool slice_matching_functor<T, Transfer, Statistic>::spreads_inside(
 		return true;
 	}
 
-	const auto spread_count = m_plan.reduces_images()
+	const auto image_count = m_plan.reduces_images()
 		? 1
 		: m_plan.get_image_layout().compute_element_count();
+	const auto spread_count = std::max(
+		image_count,
+		m_plan.get_reduced_slice_layout().compute_element_count()
+	);
 	return kept_count < thread_count && spread_count > kept_count;
 }
 

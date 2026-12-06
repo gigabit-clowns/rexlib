@@ -73,7 +73,9 @@ std::pair<std::vector<double>, std::vector<double>> make_start_sums(
 std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 	const matching_case<double> &data,
 	const em::gridding_window &gridding,
-	const std::vector<double> &weights
+	const std::vector<double> &weights,
+	const slice_matching_tuning &tuning,
+	const loop_schedule &inner
 )
 {
 	using statistic_type = slice_shell_statistic;
@@ -132,7 +134,7 @@ std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 		data.get_radial().data()
 	);
 	slice_matching_task<double, ctf_transfer, statistic_type> task(
-		plan, extractor, call_disc, transfers, loop_schedule()
+		plan, extractor, call_disc, transfers, tuning, inner
 	);
 	const auto kept_count =
 		plan.get_kept_slice_layout().compute_element_count();
@@ -148,10 +150,26 @@ std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 }
 
 /**
+ * @brief Run one correlating task on the calling thread, with the tuning
+ * of the programs.
+ */
+std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
+	const matching_case<double> &data,
+	const em::gridding_window &gridding,
+	const std::vector<double> &weights
+)
+{
+	return run_weighted_task(
+		data, gridding, weights, slice_matching_tuning(), loop_schedule()
+	);
+}
+
+/**
  * @brief Run one task over kept slices of a case.
  *
  * @param last_shell The last shell of the disc of the call.
  * @param order The kept slices to run, in the order to run them.
+ * @param tuning The tuning of the task.
  * @param inner The threads the task spreads the inside of a run over.
  * @return std::vector<T> The scores.
  */
@@ -161,6 +179,7 @@ std::vector<T> run_task(
 	const em::gridding_window &gridding,
 	std::ptrdiff_t last_shell,
 	const std::vector<std::size_t> &order,
+	const slice_matching_tuning &tuning,
 	const loop_schedule &inner
 )
 {
@@ -194,7 +213,7 @@ std::vector<T> run_task(
 		data.get_radial().data()
 	);
 	slice_matching_task<T, ctf_transfer, slice_score_statistic> task(
-		plan, extractor, call_disc, transfers, inner
+		plan, extractor, call_disc, transfers, tuning, inner
 	);
 	for (const auto kept : order)
 	{
@@ -211,6 +230,7 @@ std::vector<T> run_task(
 	const matching_case<T> &data,
 	const em::gridding_window &gridding,
 	std::ptrdiff_t last_shell,
+	const slice_matching_tuning &tuning,
 	const loop_schedule &inner
 )
 {
@@ -219,7 +239,24 @@ std::vector<T> run_task(
 		plan.get_kept_slice_layout().compute_element_count()
 	);
 	std::iota(order.begin(), order.end(), std::size_t(0));
-	return run_task(data, gridding, last_shell, order, inner);
+	return run_task(data, gridding, last_shell, order, tuning, inner);
+}
+
+/**
+ * @brief Run one task over every kept slice of a case, in their order,
+ * with the tuning of the programs.
+ */
+template <typename T>
+std::vector<T> run_task(
+	const matching_case<T> &data,
+	const em::gridding_window &gridding,
+	std::ptrdiff_t last_shell,
+	const loop_schedule &inner
+)
+{
+	return run_task(
+		data, gridding, last_shell, slice_matching_tuning(), inner
+	);
 }
 
 /**
@@ -412,6 +449,7 @@ TEST_CASE(
 		gridding,
 		widest_shell_of(data),
 		{ 2, 0, 2, 1, 0 },
+		slice_matching_tuning(),
 		loop_schedule()
 	);
 
@@ -475,6 +513,78 @@ TEST_CASE(
 		);
 
 		CHECK( identical_scores(result, run_task(data, gridding)) );
+	}
+}
+
+TEST_CASE(
+	"slice_matching_task should give the same scores whatever threads and "
+	"tuning spread its reduced slices",
+	"[slice_matching_task]"
+)
+{
+	const auto gridding = em::gridding_window::linear();
+	const auto thread_count = GENERATE(std::size_t(2), std::size_t(5));
+	const auto tuning = GENERATE(
+		slice_matching_tuning(1, 1, 1),
+		slice_matching_tuning(std::size_t(1) << 30, std::size_t(1) << 30, 1),
+		slice_matching_tuning(std::size_t(1) << 30, 3 * sizeof(double), 8),
+		slice_matching_tuning()
+	);
+	thread_pool threads(thread_count);
+	const loop_schedule inner(threads, 1);
+	INFO(
+		thread_count << " threads, a sum budget of " <<
+		tuning.get_sum_byte_budget() << " bytes, " <<
+		tuning.get_slices_per_thread() << " slices per thread"
+	);
+
+	SECTION( "three tilts into the scores of each orientation" )
+	{
+		const auto data = make_tilt_case<float>(7, 14, 93);
+
+		const auto result = run_task(
+			data, gridding, widest_shell_of(data), tuning, inner
+		);
+
+		CHECK( identical_scores(result, run_task(data, gridding)) );
+	}
+
+	SECTION( "twelve slices into one score" )
+	{
+		// The batch axes are (particle, tilt, orientation, shift), all of
+		// them summed.
+		const matching_case<float> data(
+			6,
+			12,
+			{{
+				{},
+				{ 2, 3, 1, 1 },
+				{},
+				{ 2, 3, 2, 1 },
+				{ 2 },
+				{ 2, 3, 1, 1 },
+				{}
+			}},
+			94
+		);
+
+		const auto result = run_task(
+			data, gridding, widest_shell_of(data), tuning, inner
+		);
+
+		CHECK( identical_scores(result, run_task(data, gridding)) );
+		check_scores_close(result, reference_scores(data, gridding), 1e-4);
+	}
+
+	SECTION( "tilts with and without a weight into shell sums" )
+	{
+		const auto data = make_tilt_case<double>(6, 12, 95);
+		const std::vector<double> weights = { 0.5, 0, 2, 0, 0, -1 };
+
+		const auto result =
+			run_weighted_task(data, gridding, weights, tuning, inner);
+
+		CHECK( result == run_weighted_task(data, gridding, weights) );
 	}
 }
 

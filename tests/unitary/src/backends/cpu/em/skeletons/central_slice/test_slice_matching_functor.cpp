@@ -167,15 +167,24 @@ TEST_CASE(
 
 TEST_CASE(
 	"slice_matching_functor should give the same bits on any number of "
-	"threads and with any budget of transfer images",
+	"threads and with any tuning",
 	"[slice_matching_functor]"
 )
 {
 	const auto gridding = em::gridding_window::linear();
 	const auto thread_count = GENERATE(std::size_t(2), std::size_t(3));
-	const auto budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
+	const auto tuning = GENERATE(
+		slice_matching_tuning(1, 1, 1),
+		slice_matching_tuning(std::size_t(1) << 30, std::size_t(1) << 30, 1),
+		slice_matching_tuning()
+	);
 	thread_pool threads(thread_count);
-	INFO( thread_count << " threads, a budget of " << budget << " bytes" );
+	INFO(
+		thread_count << " threads, budgets of " <<
+		tuning.get_transfer_byte_budget() << " and " <<
+		tuning.get_sum_byte_budget() << " bytes, " <<
+		tuning.get_slices_per_thread() << " slices per thread"
+	);
 
 	SECTION( "over reduced volumes" )
 	{
@@ -185,7 +194,7 @@ TEST_CASE(
 		);
 
 		const auto result = run_matching_functor(
-			data, gridding, slice_matching_tuning(budget), threads
+			data, gridding, tuning, threads
 		);
 
 		CHECK( identical_scores(result, expected) );
@@ -200,7 +209,7 @@ TEST_CASE(
 		);
 
 		const auto result = run_matching_functor(
-			data, gridding, slice_matching_tuning(budget), threads
+			data, gridding, tuning, threads
 		);
 
 		CHECK( identical_scores(result, expected) );
@@ -228,7 +237,7 @@ TEST_CASE(
 		);
 
 		const auto result = run_matching_functor(
-			data, gridding, slice_matching_tuning(budget), threads
+			data, gridding, tuning, threads
 		);
 
 		CHECK( identical_scores(result, expected) );
@@ -257,7 +266,7 @@ TEST_CASE(
 		);
 
 		const auto result = run_matching_functor(
-			data, gridding, slice_matching_tuning(budget), threads
+			data, gridding, tuning, threads
 		);
 
 		CHECK( identical_scores(result, expected) );
@@ -286,7 +295,7 @@ TEST_CASE(
 		);
 
 		const auto result = run_matching_functor(
-			data, gridding, slice_matching_tuning(budget), threads
+			data, gridding, tuning, threads
 		);
 
 		CHECK( identical_scores(result, expected) );
@@ -315,7 +324,37 @@ TEST_CASE(
 		);
 
 		const auto result = run_matching_functor(
-			data, gridding, slice_matching_tuning(budget), threads
+			data, gridding, tuning, threads
+		);
+
+		CHECK( identical_scores(result, expected) );
+		check_scores_close(result, reference_scores(data, gridding), 1e-4);
+	}
+
+	SECTION( "over twelve slices that add to one score" )
+	{
+		// The batch axes are (particle, tilt, orientation, shift), all of
+		// them summed.
+		const matching_case<float> data(
+			6,
+			12,
+			{{
+				{},
+				{ 2, 3, 1, 1 },
+				{},
+				{ 2, 3, 2, 1 },
+				{ 2 },
+				{ 2, 3, 1, 1 },
+				{}
+			}},
+			49
+		);
+		const auto expected = run_matching_functor(
+			data, gridding, slice_matching_tuning(), *get_serial_pool()
+		);
+
+		const auto result = run_matching_functor(
+			data, gridding, tuning, threads
 		);
 
 		CHECK( identical_scores(result, expected) );
@@ -419,15 +458,24 @@ TEST_CASE(
 
 TEST_CASE(
 	"slice_matching_functor should correlate with the same bits on any "
-	"number of threads and with any budget of transfer images",
+	"number of threads and with any tuning",
 	"[slice_matching_functor]"
 )
 {
 	const auto gridding = em::gridding_window::linear();
 	const auto thread_count = GENERATE(std::size_t(2), std::size_t(3));
-	const auto budget = GENERATE(std::size_t(1), std::size_t(1) << 30);
+	const auto tuning = GENERATE(
+		slice_matching_tuning(1, 1, 1),
+		slice_matching_tuning(std::size_t(1) << 30, std::size_t(1) << 30, 1),
+		slice_matching_tuning()
+	);
 	thread_pool threads(thread_count);
-	INFO( thread_count << " threads, a budget of " << budget << " bytes" );
+	INFO(
+		thread_count << " threads, budgets of " <<
+		tuning.get_transfer_byte_budget() << " and " <<
+		tuning.get_sum_byte_budget() << " bytes, " <<
+		tuning.get_slices_per_thread() << " slices per thread"
+	);
 
 	SECTION( "over reduced volumes" )
 	{
@@ -445,7 +493,7 @@ TEST_CASE(
 			data,
 			data.get_batch(0),
 			gridding,
-			slice_matching_tuning(budget),
+			tuning,
 			threads
 		);
 
@@ -468,7 +516,7 @@ TEST_CASE(
 			data,
 			data.get_batch(0),
 			gridding,
-			slice_matching_tuning(budget),
+			tuning,
 			threads
 		);
 
@@ -484,7 +532,7 @@ TEST_CASE(
 		);
 
 		const auto result = run_correlation_functor(
-			data, {}, gridding, slice_matching_tuning(budget), threads
+			data, {}, gridding, tuning, threads
 		);
 
 		CHECK( result == expected );
