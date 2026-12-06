@@ -91,6 +91,16 @@ using scalar_accumulating_rule = operand_shape_rule<
 	output_batch::accumulated
 >;
 
+using bounded_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<>,
+		extent_from_operation_at_most<test_count, 0>
+	>,
+	type_list<core_dimensions<axis_same_as<1>>>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<test_axes>
+>;
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -162,4 +172,21 @@ TEST_CASE(
 	STATIC_CHECK( keyed_rule::requires_parameters );
 	STATIC_CHECK( leading_key_rule::input_count == 2 );
 	STATIC_CHECK( leading_key_rule::requires_parameters );
+}
+
+TEST_CASE(
+	"operand_shape_rule should admit an extent variable that another of its "
+	"variables bounds",
+	"[operand_shape_rule]"
+)
+{
+	using bounding_type =
+		type_list_element<0, bounded_rule::pivot_list_type>::type;
+	using bounded_type =
+		type_list_element<1, bounded_rule::pivot_list_type>::type;
+
+	STATIC_CHECK( bounded_rule::pivot_count == 2 );
+	STATIC_CHECK( bounded_rule::requires_parameters );
+	STATIC_CHECK( bounding_type::upper_bound == no_extent_bound );
+	STATIC_CHECK( bounded_type::upper_bound == 0 );
 }

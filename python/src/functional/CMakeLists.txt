@@ -21,6 +21,7 @@ target_sources(
 		reshaping.cpp
 		rounding.cpp
 		selection.cpp
+		sorting.cpp
 		transfer.cpp
 		trigonometric.cpp
 		view.cpp

@@ -7,14 +7,15 @@
 using namespace rexlib::cpu;
 
 TEST_CASE(
-	"scan_run should hold where it starts in both operands and its count",
+	"scan_run should hold where it starts in every operand and its count",
 	"[scan_run]"
 )
 {
-	const scan_run run(12, -7, 5);
+	const scan_run<3> run({{ 12, -7, 4 }}, 5);
 
-	CHECK( run.get_result_offset() == 12 );
-	CHECK( run.get_value_offset() == -7 );
+	CHECK( run.get_offset(0) == 12 );
+	CHECK( run.get_offset(1) == -7 );
+	CHECK( run.get_offset(2) == 4 );
 	CHECK( run.get_count() == 5 );
 }
 
@@ -23,9 +24,9 @@ TEST_CASE(
 	"[scan_run]"
 )
 {
-	const scan_run run;
+	const scan_run<2> run;
 
-	CHECK( run.get_result_offset() == 0 );
-	CHECK( run.get_value_offset() == 0 );
+	CHECK( run.get_offset(0) == 0 );
+	CHECK( run.get_offset(1) == 0 );
 	CHECK( run.get_count() == 0 );
 }

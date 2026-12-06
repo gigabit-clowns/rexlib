@@ -135,6 +135,17 @@
 	#define REXLIB_MINIMUM_SCAN_BLOCK_BYTES 1024UL
 #endif
 
+// The contiguous elements a top selection tests together before it looks at
+// any of them alone.
+//
+// Nearly every element of a long line is left out. A group is asked whether
+// any of its elements is to be kept, which takes no branch for each of them,
+// and a group with one is then walked element by element. A longer group is
+// walked more often. The value is a guess. It is not tuned to any machine.
+#ifndef REXLIB_TOP_SELECTION_GROUP_SIZE
+	#define REXLIB_TOP_SELECTION_GROUP_SIZE 16UL
+#endif
+
 // The runs of a slab that are scanned together, from the first slab to the
 // last, before the next ones are.
 //

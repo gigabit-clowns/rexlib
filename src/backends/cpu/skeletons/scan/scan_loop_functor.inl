@@ -2,19 +2,15 @@
 
 #include "scan_loop_functor.hpp"
 
-#include <backends/cpu/config.hpp>
 #include <backends/cpu/loops/batch_loop.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/loops/layout_run_walk.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
-
-#include <rexlib/core/layout/joint_cursor.hpp>
+#include <backends/cpu/skeletons/scan/scan_run_walk.hpp>
 
 #include <algorithm>
-#include <array>
 #include <type_traits>
 #include <utility>
 
@@ -45,7 +41,7 @@ void scan_loop_functor<Fold, Out, In>::operator()(
 	thread_pool &pool
 ) const
 {
-	const auto scan_count = m_plan.get_scan_count();
+	const auto scan_count = m_plan.get_axis_extent(0);
 	const auto slab_count = m_plan.get_slab_count();
 	if (scan_count == 0)
 	{
@@ -77,15 +73,15 @@ void scan_loop_functor<Fold, Out, In>::scan_batch_element(
 	const In *value
 ) const
 {
-	const auto scan_count = m_plan.get_scan_count();
+	const auto scan_count = m_plan.get_axis_extent(0);
 	const auto slab_count = m_plan.get_slab_count();
 	if (slab_count == 1)
 	{
 		m_kernel.scan_line(
 			result,
-			m_plan.get_result_stride(),
+			m_plan.get_axis_stride(0),
 			value,
-			m_plan.get_value_stride(),
+			m_plan.get_axis_stride(1),
 			scan_count
 		);
 		return;
@@ -115,36 +111,14 @@ void scan_loop_functor<Fold, Out, In>::scan_block(
 	dispatch_inner_loop_strides(
 		[&] (auto strides)
 		{
-			std::array<scan_run, REXLIB_MAXIMUM_SCAN_BLOCK_RUNS> runs;
-			std::size_t run_count = 0;
-			joint_cursor cursor;
-			walk_layout_runs(
+			walk_scan_runs<2>(
 				layout,
-				cursor,
 				begin,
 				end,
-				[&] (std::size_t, std::size_t count)
+				[&] (span<const scan_run<2>> runs)
 				{
-					if (run_count == runs.size())
-					{
-						scan_runs(
-							make_span(runs.data(), run_count),
-							strides,
-							result,
-							value
-						);
-						run_count = 0;
-					}
-					const auto offsets = cursor.get_offsets();
-					runs[run_count] = scan_run(offsets[0], offsets[1], count);
-					++run_count;
+					scan_runs(runs, strides, result, value);
 				}
-			);
-			scan_runs(
-				make_span(runs.data(), run_count),
-				strides,
-				result,
-				value
 			);
 		},
 		layout,
@@ -156,7 +130,7 @@ template <typename Fold, typename Out, typename In>
 template <typename Strides>
 inline
 void scan_loop_functor<Fold, Out, In>::scan_runs(
-	span<const scan_run> runs,
+	span<const scan_run<2>> runs,
 	const Strides &strides,
 	Out *result,
 	const In *value
@@ -184,17 +158,18 @@ void scan_loop_functor<Fold, Out, In>::scan_runs(
 	{
 		seed(
 			std::make_tuple(
-				result + run.get_result_offset(),
-				value + run.get_value_offset()
+				result + run.get_offset(0),
+				value + run.get_offset(1)
 			),
 			strides,
 			run.get_count()
 		);
 	}
 
-	const auto result_stride = m_plan.get_result_stride();
-	const auto value_stride = m_plan.get_value_stride();
-	for (std::size_t i = 1; i < m_plan.get_scan_count(); ++i)
+	const auto scan_count = m_plan.get_axis_extent(0);
+	const auto result_stride = m_plan.get_axis_stride(0);
+	const auto value_stride = m_plan.get_axis_stride(1);
+	for (std::size_t i = 1; i < scan_count; ++i)
 	{
 		const Out *previous = result;
 		result += result_stride;
@@ -203,9 +178,9 @@ void scan_loop_functor<Fold, Out, In>::scan_runs(
 		{
 			step(
 				std::make_tuple(
-					result + run.get_result_offset(),
-					previous + run.get_result_offset(),
-					value + run.get_value_offset()
+					result + run.get_offset(0),
+					previous + run.get_offset(0),
+					value + run.get_offset(1)
 				),
 				step_strides,
 				run.get_count()
