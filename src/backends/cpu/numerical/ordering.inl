@@ -111,6 +111,25 @@ bool exceeds(bool x, bool y) noexcept
 template <typename T>
 inline
 typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
+exceeds_branchless(T x, T y) noexcept
+{
+	return exceeds(x, y);
+}
+
+template <typename T>
+inline
+typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+exceeds_branchless(T x, T y) noexcept
+{
+	using std::isgreater;
+	using std::isnan;
+
+	return isgreater(x, y) | (isnan(x) & !isnan(y));
+}
+
+template <typename T>
+inline
+typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
 precedes(T x, T y) noexcept
 {
 	return x < y;

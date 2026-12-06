@@ -43,6 +43,12 @@ struct larger_first
 	{
 		return exceeds(x, y);
 	}
+
+	template <typename Value>
+	bool branchless(const Value &x, const Value &y) const noexcept
+	{
+		return exceeds_branchless(x, y);
+	}
 };
 
 // The builder accepts single precision alone, so that the test instantiates

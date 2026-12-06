@@ -42,6 +42,12 @@ struct larger_first
 	{
 		return exceeds(x, y);
 	}
+
+	template <typename Value>
+	bool branchless(const Value &x, const Value &y) const noexcept
+	{
+		return exceeds_branchless(x, y);
+	}
 };
 
 using largest_functor = top_selection_loop_functor<larger_first, float>;
@@ -262,8 +268,9 @@ TEST_CASE(
 	"[top_selection_loop_functor]"
 )
 {
-	const extent_list_type extents = { 5, 7, 96 };
-	const auto source = make_values(5 * 7 * 96);
+	// Lines and slabs that are some whole groups of elements and a few more.
+	const extent_list_type extents = { 5, 7, 90 };
+	const auto source = make_values(5 * 7 * 90);
 	const auto axis = GENERATE(std::size_t(0), std::size_t(1), std::size_t(2));
 	const auto kept_count = GENERATE_COPY(
 		std::size_t(1),
@@ -403,6 +410,78 @@ TEST_CASE(
 		source[i] = padded[4 * (i / 3) + i % 3];
 	}
 	CHECK( selection == select_serially(extents, 0, 2, source) );
+}
+
+TEST_CASE(
+	"top_selection_loop_functor should select the few elements to keep "
+	"among groups with none",
+	"[top_selection_loop_functor]"
+)
+{
+	// Along the axis, a larger element than any before it comes every 211
+	// elements. The lines of a slab are two groups and a few more.
+	const auto axis = GENERATE(std::size_t(0), std::size_t(2));
+	extent_list_type extents = { 70, 1, 70 };
+	extents[axis] = 2000;
+	auto source = make_values(70 * 2000);
+	for (std::size_t i = 0; i < source.size(); ++i)
+	{
+		const auto position = axis == 0 ? i / 70 : i % 2000;
+		const auto line = axis == 0 ? i % 70 : i / 2000;
+		if ((position + 3 * line) % 211 == 0)
+		{
+			source[i] = static_cast<float>(100 + position);
+		}
+	}
+	const auto kept_count = GENERATE(std::size_t(1), std::size_t(3));
+
+	const auto selection = select_largest(
+		extents,
+		axis,
+		kept_count,
+		2,
+		source,
+		*get_serial_pool()
+	);
+
+	CHECK( selection == select_serially(extents, axis, kept_count, source) );
+}
+
+TEST_CASE(
+	"top_selection_loop_functor should select from a source that is not "
+	"contiguous",
+	"[top_selection_loop_functor]"
+)
+{
+	// The source is every other column of 4 x 80 elements.
+	const extent_list_type extents = { 4, 1, 40 };
+	const std::vector<std::ptrdiff_t> source_strides = { 80, 80, 2 };
+	auto padded = make_values(4 * 80);
+	padded[2 * 80 + 2 * 17] = not_a_number;
+	const auto axis = GENERATE(std::size_t(0), std::size_t(2));
+	const auto kept_count = GENERATE(std::size_t(1), std::size_t(3));
+	const auto minimum_slab_count = GENERATE(std::size_t(2), std::size_t(64));
+
+	const auto selection = select_largest(
+		strided_layout::make_custom_layout(
+			make_span(extents),
+			make_span(source_strides)
+		),
+		extents,
+		axis,
+		kept_count,
+		minimum_slab_count,
+		padded.data(),
+		*get_serial_pool()
+	);
+
+	std::vector<float> source(4 * 40);
+	for (std::size_t i = 0; i < source.size(); ++i)
+	{
+		source[i] = padded[2 * i];
+	}
+	const auto expected = select_serially(extents, axis, kept_count, source);
+	CHECK( selection.second == expected.second );
 }
 
 TEST_CASE(

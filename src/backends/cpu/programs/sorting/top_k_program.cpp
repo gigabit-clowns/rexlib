@@ -26,6 +26,12 @@ struct larger_first
 	{
 		return exceeds(x, y);
 	}
+
+	template <typename T>
+	bool branchless(const T &x, const T &y) const noexcept
+	{
+		return exceeds_branchless(x, y);
+	}
 };
 
 } // anonymous namespace
