@@ -9,4 +9,5 @@ target_sources(
 		radial_half_spectrum_3d_program.cpp
 )
 
+add_subdirectory(resize_half_spectrum_2d)
 add_subdirectory(translate_half_spectrum_2d)
