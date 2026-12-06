@@ -51,6 +51,12 @@ a coarse and a fine pass that ignores the orientations the file holds.
    particle they give the squared difference between the two, and its
    mean over the particles is the noise spectrum. Beyond the last shell
    compared it is the power of the particles.
+10. The scale of each group of particles is the sum of the correlations
+    of its particles over the sum of the power of their projections, as
+    in RELION: over the shells where the particles are expected to weigh
+    more than 3 times the prior, kept within 5 times the median and
+    divided by the mean scale of the particles. The particles of a
+    micrograph are a group.
 
 The orientations are a Fibonacci lattice of viewing directions times the
 in-plane angles, both at `--angular-step`. The scores and the
@@ -63,8 +69,10 @@ A RELION STAR file with a `particles` and an `optics` table, and the
 reference map as an MRC file with the box and the pixel size of the
 particles. The particles need `rlnImageName`, `rlnDefocusU`,
 `rlnDefocusV`, `rlnDefocusAngle` and, optionally, `rlnOriginXAngst` and
-`rlnOriginYAngst` (or `rlnOriginX` and `rlnOriginY`), `rlnPhaseShift` and
-`rlnRandomSubset`. The optics group of the first particle gives the pixel
+`rlnOriginYAngst` (or `rlnOriginX` and `rlnOriginY`), `rlnPhaseShift`,
+`rlnRandomSubset` and `rlnGroupName` or `rlnMicrographName`, which names
+the group of a particle. Without either all the particles are one group.
+The optics group of the first particle gives the pixel
 size, the box size, the voltage, the spherical aberration and the
 amplitude contrast for all of them.
 
@@ -118,8 +126,9 @@ The third output is a STAR file with some of the tables of a RELION
 
 | Table | Columns |
 |---|---|
-| `model_general` | `rlnOriginalImageSize`, `rlnPixelSize`, `rlnPaddingFactor`, `rlnTau2FudgeFactor` |
+| `model_general` | `rlnOriginalImageSize`, `rlnPixelSize`, `rlnPaddingFactor`, `rlnNrGroups`, `rlnTau2FudgeFactor` |
 | `model_class_1` | For each frequency shell, `rlnReferenceTau2`, half the power of the reference, and `rlnSsnrMap`, how much the particles weigh against the prior in the next map |
+| `model_groups` | For each group, `rlnGroupName`, `rlnGroupNrParticles` and `rlnGroupScaleCorrection`, its scale |
 | `model_optics_group_1` | For each frequency shell, `rlnSigma2Noise`, the noise spectrum found from the differences between the particles and their projections |
 
 The noise spectrum holds whatever the projections do not explain: the
