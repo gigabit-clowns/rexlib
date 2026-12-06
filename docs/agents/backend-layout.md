@@ -67,11 +67,12 @@ src/backends/cpu/
   loops/          strides/  indices/  layouts/
   skeletons/      elementwise/  reduction/  reduce_map/  batched_core/
                   lookup/  fourier/  matrix_product/  roll/  scan/
+                  top_selection/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
                   creation/  floating_point/  fourier/  indexing/  linalg/
                   logical/  power/  random/  reduction/  rounding/
-                  selection/  trigonometric/
+                  selection/  sorting/  trigonometric/
   em/
     parameters/   ctf_optics/  gridding_window/
     skeletons/    half_spectrum_radial/  central_slice/

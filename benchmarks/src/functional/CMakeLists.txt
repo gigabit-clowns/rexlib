@@ -7,4 +7,5 @@ target_sources(
 		bench_linalg.cpp
 		bench_power.cpp
 		bench_reduction.cpp
+		bench_sorting.cpp
 )
