@@ -23,7 +23,8 @@ namespace cpu
 namespace detail
 {
 
-// Number of samples of a row weighed at a time.
+// Number of samples of a row weighed at a time. The value is a guess. It is
+// not tuned to any machine.
 REXLIB_CONST_CONSTEXPR std::size_t slice_match_chunk_size = 64;
 
 } // namespace detail
