@@ -11,8 +11,9 @@ poses of the particles and the next map, as a global search in two passes:
 	with `rexlib.rfft3`.
 2. Each batch of particles is taken to Fourier space with `rexlib.rfft2`
 	and centred with `rexlib.em.translate_half_spectrum_2d`.
-3. The weight of each frequency shell comes from the power of the batch
-	(`rexlib.em.half_spectrum_radial_average_2d`).
+3. The weight of each frequency shell comes from the noise spectrum,
+	which is the mean power of the first particles minus the power of
+	their mean (`rexlib.em.half_spectrum_radial_average_2d`).
 4. The spectra are cropped with `rexlib.em.resize_half_spectrum_2d`, and
 	`rexlib.em.match_ctf_slices` scores every particle at every
 	orientation and shift of the search.
@@ -52,6 +53,7 @@ from tqdm import tqdm
 REAL = np.float32
 COMPLEX = np.complex64
 GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
+NOISE_PARTICLES = 1000
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -364,6 +366,26 @@ class Search:
 
 
 @dataclasses.dataclass(frozen=True)
+class Model:
+	"""What an iteration starts from besides the reference.
+
+	`variance` is the mean of the squared amplitudes of the noise over
+	each frequency shell of the spectrum of a particle.
+	"""
+
+	variance: np.ndarray
+
+
+@dataclasses.dataclass(frozen=True)
+class Run:
+	"""What the batches of an iteration share."""
+
+	imaging: Imaging
+	search: Search
+	model: Model
+
+
+@dataclasses.dataclass(frozen=True)
 class Children:
 	"""The hypotheses of the fine pass of a batch of particles.
 
@@ -512,19 +534,60 @@ def make_search(arguments: argparse.Namespace, imaging: Imaging) -> Search:
 	)
 
 
-def weigh_shells(spectra: rexlib.Array) -> rexlib.Array:
-	"""Make the weight of each frequency shell from the power of a batch.
+def replace_negatives(variance: np.ndarray) -> np.ndarray:
+	"""Give a shell without a positive variance that of a shell that has one.
 
-	The variance of a shell is the mean of the squared amplitudes of its
-	frequencies over the batch, and its weight one over twice the
-	variance: the scores add over the whole spectrum, which holds every
-	independent frequency twice.
+	The last such shell before it, or the first one after it when there is
+	none before, as RELION does.
 	"""
-	power = rexlib.square(rexlib.abs(spectra))
-	variance = rexlib.mean(
-		rexlib.em.half_spectrum_radial_average_2d(power), axes=(0,)
-	)
-	return rexlib.reciprocal(variance * scalar(2))
+	positive = np.flatnonzero(variance > 0)
+	if len(positive) == 0:
+		message = "The particles have no power to estimate the noise from"
+		raise SystemExit(message)
+	before = np.searchsorted(positive, np.arange(len(variance)), "right")
+	return variance[positive[np.maximum(before - 1, 0)]]
+
+
+def estimate_noise(batches: vitrio.data.DataLoader, count: int) -> Model:
+	"""Estimate the variance of the noise from the particles alone.
+
+	RELION's first estimate: the mean over the particles of the power of
+	each shell, minus the power of the mean of the particles. The particles
+	are taken as they are read, not centred. What they hold of the signal
+	beyond their mean counts as noise.
+	"""
+	power = None
+	total = None
+	with rexlib.device("cpu"):
+		for images in batches:
+			spectra = rexlib.rfft2(rexlib.from_dlpack(images["image"]))
+			shells = rexlib.sum(
+				rexlib.em.half_spectrum_radial_average_2d(
+					rexlib.square(rexlib.abs(spectra))
+				),
+				axes=(0,),
+			)
+			part = rexlib.sum(spectra, axes=(0,))
+			power = shells if power is None else power + shells
+			total = part if total is None else total + part
+
+		mean = np.abs(np.asarray(total) / count) ** 2
+		of_mean = rexlib.em.half_spectrum_radial_average_2d(
+			rexlib.from_dlpack(mean.astype(REAL))
+		)
+		variance = (
+			np.asarray(power, dtype=np.float64) / count - np.asarray(of_mean)
+		)
+	return Model(variance=replace_negatives(variance))
+
+
+def weigh_shells(variance: np.ndarray) -> rexlib.Array:
+	"""Make the weight of each frequency shell from the variance of its noise.
+
+	One over twice the variance: the scores add over the whole spectrum,
+	which holds every independent frequency twice.
+	"""
+	return rexlib.from_dlpack((0.5 / variance).astype(REAL))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -541,7 +604,7 @@ class Batch:
 
 
 def match_coarse(
-	batch: Batch, reference: rexlib.Array, search: Search, imaging: Imaging
+	batch: Batch, reference: rexlib.Array, run: Run
 ) -> rexlib.Array:
 	"""Score every particle at every orientation and shift of the search.
 
@@ -549,6 +612,7 @@ def match_coarse(
 	transforms change along the orientations, so a slice of the reference
 	is extracted once for all the particles and shifts.
 	"""
+	search, imaging = run.search, run.imaging
 	count = batch.spectra.shape[0]
 	cropped = rexlib.em.resize_half_spectrum_2d(batch.spectra, search.size)
 	weights = rexlib.where(search.coarse_shells, batch.weights, scalar(0))
@@ -623,11 +687,7 @@ def refine_candidates(scores: rexlib.Array, search: Search) -> Children:
 
 
 def match_fine(
-	batch: Batch,
-	reference: rexlib.Array,
-	children: Children,
-	search: Search,
-	imaging: Imaging,
+	batch: Batch, reference: rexlib.Array, children: Children, run: Run
 ) -> rexlib.Array:
 	"""Get the posterior probability of every hypothesis of the fine pass.
 
@@ -635,6 +695,7 @@ def match_fine(
 	and adds up to 1 for each particle. A hypothesis whose prior is minus
 	infinity is not scored and has a probability of 0.
 	"""
+	search, imaging = run.search, run.imaging
 	each_particle = (slice(None), None, None, None)
 	scores = rexlib.em.match_ctf_slices(
 		children.prior,
@@ -691,7 +752,7 @@ def insert(
 	children: Children,
 	posterior: rexlib.Array,
 	sums: Accumulators,
-	run: tuple[Search, Imaging],
+	run: Run,
 ) -> None:
 	"""Add a batch to the sums of the next map, at every hypothesis.
 
@@ -700,7 +761,7 @@ def insert(
 	probability is 0 adds nothing and is not read. The shells weigh one
 	over their variance.
 	"""
-	search, imaging = run
+	search, imaging = run.search, run.imaging
 	each_particle = (slice(None), None, None, None)
 	rexlib.em.insert_ctf_slices(
 		sums.numerator,
@@ -756,7 +817,7 @@ def iterate(
 	batches: vitrio.data.DataLoader,
 	reference: rexlib.Array,
 	sums: Accumulators,
-	run: tuple[Search, Imaging],
+	run: Run,
 	total: int,
 ) -> Poses:
 	"""Find the pose of every particle and add it to the sums of the next map.
@@ -765,7 +826,6 @@ def iterate(
 	are the same for all of them, and its new origin is the old one minus
 	the shift found.
 	"""
-	search, imaging = run
 	timings = dict.fromkeys(("wait", "fft", "coarse", "fine", "insert"), 0.0)
 	poses = []
 	started = time.perf_counter()
@@ -774,6 +834,7 @@ def iterate(
 		desc="Aligning", smoothing=0.1,
 	)
 	with progress, rexlib.device("cpu"):
+		weights = weigh_shells(run.model.variance)
 		iterator = iter(batches)
 		while True:
 			begin = time.perf_counter()
@@ -790,19 +851,17 @@ def iterate(
 			batch = Batch(
 				spectra=spectra,
 				ctf=rexlib.from_dlpack(images["ctf"]),
-				weights=weigh_shells(spectra),
+				weights=weights,
 			)
 			timings["fft"] += time.perf_counter() - begin
 
 			begin = time.perf_counter()
-			scores = match_coarse(batch, reference, search, imaging)
-			children = refine_candidates(scores, search)
+			scores = match_coarse(batch, reference, run)
+			children = refine_candidates(scores, run.search)
 			timings["coarse"] += time.perf_counter() - begin
 
 			begin = time.perf_counter()
-			posterior = match_fine(
-				batch, reference, children, search, imaging
-			)
+			posterior = match_fine(batch, reference, children, run)
 			best = pick_best(posterior, children)
 			timings["fine"] += time.perf_counter() - begin
 
@@ -858,6 +917,12 @@ def main() -> None:
 		f"{search.shifts.shape[0]} shifts"
 	)
 
+	first = particles.iloc[:NOISE_PARTICLES]
+	model = estimate_noise(
+		make_batches(first, imaging.pixel_size, root, arguments), len(first)
+	)
+	print(f"Noise spectrum estimated from {len(first)} particles")
+
 	batches = make_batches(particles, imaging.pixel_size, root, arguments)
 	shape = (big, big, big // 2 + 1)
 	sums = Accumulators(
@@ -865,7 +930,7 @@ def main() -> None:
 		denominator=rexlib.from_dlpack(np.zeros(shape, dtype=REAL)),
 	)
 	poses = iterate(
-		batches, reference, sums, (search, imaging), len(particles)
+		batches, reference, sums, Run(imaging, search, model), len(particles)
 	)
 	write_particles(
 		particles, optics, poses, imaging.pixel_size, arguments.output

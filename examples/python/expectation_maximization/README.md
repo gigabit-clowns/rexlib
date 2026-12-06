@@ -13,8 +13,11 @@ a coarse and a fine pass that ignores the orientations the file holds.
    `rexlib.em.translate_half_spectrum_2d` moves every particle by the
    origin the file gives it, so the shifts searched are the same for all
    of them.
-3. The weight of each frequency shell is one over twice the mean power of
-   the batch in that shell (`rexlib.em.half_spectrum_radial_average_2d`).
+3. The noise spectrum is estimated once, from the first 1000 particles,
+   as RELION does before its first iteration: the mean power of the
+   particles in each frequency shell
+   (`rexlib.em.half_spectrum_radial_average_2d`) minus the power of their
+   mean. The weight of a shell is one over twice its noise.
 4. The coarse pass: `rexlib.em.resize_half_spectrum_2d` crops the spectra
    to the resolution of the pass, and `rexlib.em.match_ctf_slices` scores
    every particle at every orientation and shift.
@@ -59,9 +62,10 @@ The image names are relative to the directory of the STAR file, or to
 
 The reference has to be on the scale of the particles, as a map
 reconstructed from them is, for example by
-[reconstruct](../reconstruct/). The weights of the shells come from the
-power of the particles themselves, signal included. That suits particles
-with noise, and is no estimate at all for images without it.
+[reconstruct](../reconstruct/). The noise spectrum comes from the power
+of the particles themselves, and what they hold of the signal beyond
+their mean counts as noise. That suits particles with noise, and is no
+estimate at all for images without it.
 
 ## Running
 
