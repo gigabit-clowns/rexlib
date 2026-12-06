@@ -6,7 +6,7 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_functor.hpp>
 
 #include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
-#include <backends/cpu/em/programs/alignment/match_ctf_slices/ctf_transfer.hpp>
+#include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/hardware/functor_program.hpp>

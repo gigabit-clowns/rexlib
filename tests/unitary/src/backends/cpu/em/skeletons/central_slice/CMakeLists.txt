@@ -4,6 +4,10 @@ target_sources(
 	rexlib-unitary-tests
 	PRIVATE
 		test_alternating_sign.cpp
+		test_ctf_transfer.cpp
+		test_ctf_transfer_evaluator.cpp
+		test_ctf_transfer_reader.cpp
+		test_ctf_transfer_table.cpp
 		test_extraction_row.cpp
 		test_frequency_bounds.cpp
 		test_frequency_interval.cpp

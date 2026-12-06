@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/em/programs/alignment/match_ctf_slices/ctf_transfer.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>

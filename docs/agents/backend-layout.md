@@ -76,7 +76,7 @@ src/backends/cpu/
   em/
     parameters/   ctf_optics/  gridding_window/
     skeletons/    half_spectrum_radial/  central_slice/
-    programs/     alignment/match_ctf_slices/
+    programs/     alignment/
                   optics/ctf_1d/
                   optics/ctf_2d/
                   preprocessing/standardize_background/

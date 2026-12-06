@@ -2,7 +2,7 @@
 
 #include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
 
-#include "ctf_transfer.hpp"
+#include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_program_builder.hpp> // editorconfig-checker-disable-line
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
