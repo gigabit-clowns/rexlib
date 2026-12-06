@@ -19,6 +19,7 @@ tests and build files.
 | `benchmarks/` | Catch2 benchmarks, mirroring the layout of `src/`, which reuse the fixtures of `tests/unitary/` |
 | `python/src/` | The nanobind binding, compiled into the `rexlib._binding` extension |
 | `python/rexlib/` | The Python package: everything the binding cannot express |
+| `BACKLOG.md` | The operations the library lacks and the work on the examples, waiting to be scheduled |
 | `python/DECISIONS.md`, `python/BACKLOG.md` | The binding's open questions, and its settled work waiting to be scheduled |
 | `plugins/cuda/` | The CUDA plugin, a CMake project of its own built against an installed rexlib: `src/`, `tests/`, its own `cmake/modules/`, `third_party/` and presets |
 | `plugins/cuda/cuda12/`, `plugins/cuda/cuda13/` | The `pyproject.toml` of the plugin's wheel for each CUDA major, built from the project one directory up |
