@@ -29,6 +29,7 @@
 #include <random>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -276,6 +277,131 @@ void benchmark_matching(
 }
 
 /**
+ * @brief Weights in [0.5, 1.5), apart from a fraction of them at 0.
+ */
+array make_weights(
+	const execution_context &context,
+	const extent_list_type &extents,
+	double zero_fraction
+)
+{
+	std::mt19937 engine(79);
+	std::bernoulli_distribution is_zero(zero_fraction);
+	std::uniform_real_distribution<float> uniform(0.5F, 1.5F);
+	std::vector<float> values(count_values(extents));
+	for (auto &value : values)
+	{
+		value = is_zero(engine) ? 0.0F : uniform(engine);
+	}
+	return make_array(context, extents, values);
+}
+
+/**
+ * @brief Sums of a value per shell, at 0.
+ *
+ * @param batch The batch extents of the sums.
+ */
+array make_shell_sums(
+	const execution_context &context,
+	extent_list_type batch,
+	std::size_t n
+)
+{
+	batch.push_back(n / 2 + 1);
+	return make_array(
+		context, batch, std::vector<float>(count_values(batch), 0.0F)
+	);
+}
+
+/**
+ * @brief Correlate with a linear window, into given outputs or new ones.
+ */
+std::pair<array, array> correlate_once(
+	const execution_context &context,
+	const std::array<const array*, 9> &operands,
+	array *cross_out,
+	array *power_out
+)
+{
+	return em::correlate_ctf_slices(
+		*operands[0],
+		*operands[1],
+		*operands[2],
+		*operands[3],
+		*operands[4],
+		*operands[5],
+		*operands[6],
+		*operands[7],
+		*operands[8],
+		em::gridding_window::linear(),
+		em::ctf_optics(300, 2.7, 0.1),
+		matching_pixel_size,
+		context,
+		cross_out,
+		power_out
+	);
+}
+
+/**
+ * @brief Benchmark a correlation into the same outputs.
+ *
+ * @param sum_batch The batch extents of the sums.
+ * @param inputs The images, the volumes, the transforms, the shifts, the
+ * CTF parameters, the weights and the radial weights.
+ */
+void benchmark_correlation(
+	const execution_context &context,
+	const std::string &name,
+	const extent_list_type &sum_batch,
+	std::size_t n,
+	const std::array<const array*, 7> &inputs
+)
+{
+	const auto cross = make_shell_sums(context, sum_batch, n);
+	const auto power = make_shell_sums(context, sum_batch, n);
+	const std::array<const array*, 9> operands = {{
+		&cross,
+		&power,
+		inputs[0],
+		inputs[1],
+		inputs[2],
+		inputs[3],
+		inputs[4],
+		inputs[5],
+		inputs[6]
+	}};
+	auto sums = correlate_once(context, operands, nullptr, nullptr);
+	BENCHMARK(std::string(name))
+	{
+		return correlate_once(context, operands, &sums.first, &sums.second);
+	};
+}
+
+/**
+ * @brief Benchmark a correlation with sums per image and with one pair of
+ * sums.
+ *
+ * @param image_batch The batch extents of sums with a pair per image.
+ * @param inputs The images, the volumes, the transforms, the shifts, the
+ * CTF parameters, the weights and the radial weights.
+ */
+void benchmark_both_correlations(
+	const execution_context &context,
+	const std::string &name,
+	const extent_list_type &image_batch,
+	std::size_t n,
+	const std::array<const array*, 7> &inputs
+)
+{
+	benchmark_correlation(
+		context, name + ", sums per image", image_batch, n, inputs
+	);
+	benchmark_correlation(
+		context, name + ", one pair of sums", {}, n, inputs
+	);
+}
+
+/**
  * @brief The operands of a global search: every image against every
  * orientation of one volume padded twice, under every shift.
  */
@@ -485,6 +611,153 @@ TEST_CASE(
 				context.get(), 64, 8, 32, 16, masked_fraction
 			);
 			match_once(context.get(), search.get_operands(), nullptr);
+		}
+	}
+}
+
+TEST_CASE(
+	"slice correlation in a global search, with every hypothesis",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	const std::size_t n = 64;
+	const global_search search(context.get(), n, 32, 256, 16, 0.0);
+	const auto matching = search.get_operands();
+	const auto weights = make_weights(context.get(), { 32, 256, 16 }, 0.0);
+
+	benchmark_both_correlations(
+		context.get(),
+		"correlate_ctf_slices, n = 64, N = 128, 32 images, "
+		"256 orientations, 16 shifts",
+		{ 32, 1, 1 },
+		n,
+		{{
+			matching[1],
+			matching[2],
+			matching[3],
+			matching[4],
+			matching[5],
+			&weights,
+			matching[6]
+		}}
+	);
+}
+
+TEST_CASE(
+	"slice correlation in a fine pass, with orientations of each image "
+	"and one hypothesis in twenty",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	const std::size_t n = 64;
+	const std::size_t image_count = 256;
+	const std::size_t orientation_count = 64;
+	const std::size_t shift_count = 16;
+	const auto images = make_spectra(
+		context.get(), { image_count, 1, 1, n, n / 2 + 1 }, 61
+	);
+	const auto volume =
+		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+	const auto transforms = make_transforms(
+		context.get(), { image_count, orientation_count, 1 }
+	);
+	const auto shifts =
+		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
+	const auto ctf = make_ctf(context.get(), { image_count, 1, 1 });
+	const auto weights = make_weights(
+		context.get(), { image_count, orientation_count, shift_count }, 0.95
+	);
+	const auto radial = make_unit_radial(context.get(), n);
+
+	benchmark_both_correlations(
+		context.get(),
+		"correlate_ctf_slices, n = 64, N = 128, 256 images, "
+		"64 orientations each, 16 shifts, 0.95 of the weights 0",
+		{ image_count, 1, 1 },
+		n,
+		{{ &images, &volume, &transforms, &shifts, &ctf, &weights, &radial }}
+	);
+}
+
+TEST_CASE(
+	"slice correlation of tilt series, the tilts of a particle summed",
+	"[alignment]"
+)
+{
+	const cpu_context context;
+	const std::size_t n = 64;
+	const std::size_t particle_count = 4;
+	const std::size_t tilt_count = 8;
+	const std::size_t orientation_count = 64;
+	const std::size_t shift_count = 16;
+	const auto images = make_spectra(
+		context.get(), { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
+	);
+	const auto volume =
+		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+	const auto transforms = make_transforms(
+		context.get(), { particle_count, tilt_count, orientation_count, 1 }
+	);
+	const auto shifts =
+		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
+	const auto ctf =
+		make_ctf(context.get(), { particle_count, tilt_count, 1, 1 });
+	const auto weights = make_weights(
+		context.get(),
+		{ particle_count, 1, orientation_count, shift_count },
+		0.0
+	);
+	const auto radial = make_unit_radial(context.get(), n);
+
+	benchmark_both_correlations(
+		context.get(),
+		"correlate_ctf_slices, n = 64, N = 128, 4 particles of 8 tilts, "
+		"64 orientations, 16 shifts",
+		{ particle_count, 1, 1, 1 },
+		n,
+		{{ &images, &volume, &transforms, &shifts, &ctf, &weights, &radial }}
+	);
+}
+
+TEST_CASE(
+	"slice correlation of a fixed amount of work, one call per section",
+	"[.slice_correlation_fixed_work]"
+)
+{
+	// One correlation per section, which -c selects.
+	const cpu_context context;
+	const std::size_t n = 64;
+	for (const double zero_fraction : { 0.0, 0.95 })
+	{
+		DYNAMIC_SECTION(
+			"correlate_ctf_slices, n = 64, 8 images, 32 orientations, "
+			"16 shifts, " << zero_fraction << " of the weights 0"
+		)
+		{
+			const global_search search(context.get(), n, 8, 32, 16, 0.0);
+			const auto matching = search.get_operands();
+			const auto weights =
+				make_weights(context.get(), { 8, 32, 16 }, zero_fraction);
+			const auto cross = make_shell_sums(context.get(), { 8, 1, 1 }, n);
+			const auto power = make_shell_sums(context.get(), { 8, 1, 1 }, n);
+			correlate_once(
+				context.get(),
+				{{
+					&cross,
+					&power,
+					matching[1],
+					matching[2],
+					matching[3],
+					matching[4],
+					matching[5],
+					&weights,
+					matching[6]
+				}},
+				nullptr,
+				nullptr
+			);
 		}
 	}
 }
