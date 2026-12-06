@@ -4,6 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_program_builder.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 
@@ -16,7 +17,8 @@ REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	match_ctf_slices,
 	slice_matching_program_builder<
 		em::match_ctf_slices_operation,
-		ctf_transfer
+		ctf_transfer,
+		slice_score_statistic
 	>
 );
 

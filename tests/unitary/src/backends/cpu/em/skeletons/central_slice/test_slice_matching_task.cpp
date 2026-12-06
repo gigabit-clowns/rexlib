@@ -11,6 +11,7 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
@@ -21,7 +22,6 @@
 #include "fixtures/slice_matching_operands.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -36,22 +36,6 @@ using namespace rexlib::test;
 
 namespace
 {
-
-const std::array<std::size_t, 7> matching_core_ranks = {{
-	0, 2, 3, 2, 1, 1, 1
-}};
-
-slice_matching_layout_plan make_matching_plan(
-	const std::vector<operand_descriptor> &descriptors
-)
-{
-	const std::array<operand_descriptor, 1> outputs = {{ descriptors[0] }};
-	return slice_matching_layout_plan(
-		make_span(outputs),
-		make_span(descriptors),
-		make_span(matching_core_ranks)
-	);
-}
 
 /**
  * @brief Run one task over kept slices of a case.
@@ -70,18 +54,19 @@ std::vector<T> run_task(
 	const loop_schedule &inner
 )
 {
-	const auto plan = make_matching_plan(make_matching_descriptors(data));
+	const auto plan = make_matching_plan(data);
 	const auto n = data.get_slice_extent();
 	const slice_extractor<T> extractor(
 		gridding,
 		make_matched_slice_core(n),
-		plan.get_input_core(slice_matching_layout_plan::volume_input),
-		plan.get_input_core(slice_matching_layout_plan::transform_input)
+		plan.get_input_core(slice_score_statistic::volume_index),
+		plan.get_input_core(slice_score_statistic::transform_index)
 	);
 	const slice_disc call_disc(n, last_shell);
 	const auto transfers = ctf_transfer::make_table(
 		ctf_phase_coefficients(make_optics(), case_pixel_size, n),
-		plan,
+		plan.get_input_core(slice_score_statistic::transfer_index),
+		plan.get_input_layout(slice_score_statistic::transfer_index),
 		data.get_parameters().data(),
 		call_disc,
 		slice_matching_tuning(),
@@ -98,7 +83,7 @@ std::vector<T> run_task(
 		data.get_parameters().data(),
 		data.get_radial().data()
 	);
-	slice_matching_task<T, ctf_transfer> task(
+	slice_matching_task<T, ctf_transfer, slice_score_statistic> task(
 		plan, extractor, call_disc, transfers, inner
 	);
 	for (const auto kept : order)
@@ -119,7 +104,7 @@ std::vector<T> run_task(
 	const loop_schedule &inner
 )
 {
-	const auto plan = make_matching_plan(make_matching_descriptors(data));
+	const auto plan = make_matching_plan(data);
 	std::vector<std::size_t> order(
 		plan.get_kept_slice_layout().compute_element_count()
 	);

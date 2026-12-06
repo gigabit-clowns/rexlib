@@ -53,11 +53,22 @@ operand_descriptor make_descriptor(
 	);
 }
 
+/**
+ * @brief Plan the scores to add to, the images, the volumes, the
+ * transforms, the shifts, the CTF parameters and the radial weights.
+ */
 slice_matching_layout_plan make_plan(const descriptor_list &inputs)
 {
 	const std::array<operand_descriptor, 1> outputs = {{ inputs[0] }};
+	const std::array<std::size_t, 1> shift_inputs = {{ 4 }};
 	return slice_matching_layout_plan(
-		make_span(outputs), make_span(inputs), make_span(core_ranks)
+		make_span(outputs),
+		make_span(inputs),
+		make_span(core_ranks),
+		1,
+		2,
+		3,
+		make_span(shift_inputs)
 	);
 }
 
@@ -387,6 +398,75 @@ TEST_CASE(
 	CHECK( shifts.get_strides(4)[0] == 2 );
 	CHECK( shifts.get_strides(4)[1] == 0 );
 	CHECK( plan.get_element_layout().compute_element_count() == 30 );
+}
+
+TEST_CASE(
+	"slice_matching_layout_plan should find the images, the volumes, the "
+	"transforms and the inputs of a shift where it is told",
+	"[slice_matching_layout_plan]"
+)
+{
+	// The scores of 5 images, 3 transforms and 2 shifts, then a weight per
+	// shift, the shifts, the transforms, the volumes and the images.
+	const descriptor_list inputs = {
+		make_descriptor({ 5, 3, 2 }),
+		make_descriptor({ 2 }),
+		make_descriptor({ 2, 2 }),
+		make_descriptor({ 3, 1, 3, 4 }),
+		make_descriptor({ 8, 8, 5 }),
+		make_descriptor({ 5, 1, 1, 4, 3 })
+	};
+	const std::array<operand_descriptor, 1> outputs = {{ inputs[0] }};
+	const std::array<std::size_t, 6> ranks = {{ 0, 0, 1, 2, 3, 2 }};
+	const std::array<std::size_t, 2> shift_inputs = {{ 2, 1 }};
+
+	const slice_matching_layout_plan plan(
+		make_span(outputs),
+		make_span(inputs),
+		make_span(ranks),
+		5,
+		4,
+		3,
+		make_span(shift_inputs)
+	);
+
+	CHECK( plan.get_volume_extent() == 8 );
+	CHECK( plan.get_slice_extent() == 4 );
+
+	const auto &kept = plan.get_kept_slice_layout();
+	REQUIRE( kept.get_rank() == 1 );
+	CHECK( kept.get_extents()[0] == 3 );
+	CHECK( kept.get_strides(3)[0] == 12 );
+
+	const auto &images = plan.get_image_layout();
+	REQUIRE( images.get_rank() == 1 );
+	CHECK( images.get_extents()[0] == 5 );
+	CHECK( images.get_strides(5)[0] == 12 );
+
+	const auto &shifts = plan.get_shift_layout();
+	REQUIRE( shifts.get_rank() == 1 );
+	CHECK( shifts.get_extents()[0] == 2 );
+	CHECK( shifts.get_strides(1)[0] == 1 );
+	CHECK( shifts.get_strides(2)[0] == 2 );
+}
+
+TEST_CASE(
+	"slice_matching_layout_plan should take an input that neither belongs "
+	"to a shift nor is told apart as one of an image",
+	"[slice_matching_layout_plan]"
+)
+{
+	auto inputs = make_search_inputs();
+	// Radial weights that differ from shift to shift.
+	inputs[6] = make_descriptor({ 2, 3 });
+
+	const auto plan = make_plan(inputs);
+
+	const auto &images = plan.get_image_layout();
+	REQUIRE( images.get_rank() == 2 );
+	CHECK( images.get_extents()[0] == 2 );
+	CHECK( images.get_extents()[1] == 5 );
+	CHECK( plan.get_shift_layout().get_rank() == 0 );
 }
 
 TEST_CASE(

@@ -21,10 +21,11 @@ namespace cpu
  * @brief Splits the operands of a slice matching into cores and batch
  * layouts.
  *
- * The inputs are the scores to add to, the images, the volumes, the
- * transforms, the shifts, and then the rest, which belong to an image. The
- * output is the scores. Every operand's trailing core axes are peeled off
- * raw, and the batch prefixes broadcast together into a frame.
+ * The first input is the scores to add to, and the output is the scores.
+ * Among the other inputs are the images, the volumes, the transforms and
+ * those that belong to a shift. The rest belong to an image. Every
+ * operand's trailing core axes are peeled off raw, and the batch prefixes
+ * broadcast together into a frame.
  *
  * An axis of the frame is kept when the scores to add to have more than
  * one element along it, and reduced into them otherwise. The axes with
@@ -67,33 +68,17 @@ public:
 	static REXLIB_CONST_CONSTEXPR std::size_t score_input = 0;
 
 	/**
-	 * @brief Index of the images among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t image_input = 1;
-
-	/**
-	 * @brief Index of the volumes among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t volume_input = 2;
-
-	/**
-	 * @brief Index of the transforms among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t transform_input = 3;
-
-	/**
-	 * @brief Index of the shifts among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t shift_input = 4;
-
-	/**
 	 * @brief Plan the operands of a matching.
 	 *
 	 * @param output_descriptors The scores, with no core axes.
-	 * @param input_descriptors The inputs: the scores to add to, the
-	 * images, the volumes, the transforms, the shifts and the rest.
+	 * @param input_descriptors The inputs, the scores to add to first.
 	 * @param input_core_ranks The number of trailing core axes of each
 	 * input.
+	 * @param image_input Index of the images among the inputs.
+	 * @param volume_input Index of the volumes among the inputs.
+	 * @param transform_input Index of the transforms among the inputs.
+	 * @param shift_inputs Indices of the inputs that belong to a shift. The
+	 * scores to add to may be among them.
 	 *
 	 * @throws std::invalid_argument When an operand has fewer axes than its
 	 * core.
@@ -103,7 +88,11 @@ public:
 	slice_matching_layout_plan(
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
-		span<const std::size_t> input_core_ranks
+		span<const std::size_t> input_core_ranks,
+		std::size_t image_input,
+		std::size_t volume_input,
+		std::size_t transform_input,
+		span<const std::size_t> shift_inputs
 	);
 
 	/**
@@ -213,6 +202,8 @@ public:
 
 private:
 	std::vector<operand_core> m_input_cores;
+	std::size_t m_volume_extent;
+	std::size_t m_slice_extent;
 	joint_layout m_kept_slice_layout;
 	joint_layout m_reduced_slice_layout;
 	joint_layout m_image_layout;

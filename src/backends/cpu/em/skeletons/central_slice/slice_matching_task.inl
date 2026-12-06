@@ -8,16 +8,15 @@
 #include <rexlib/core/span.hpp>
 
 #include <algorithm>
-#include <limits>
 
 namespace rexlib
 {
 namespace cpu
 {
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-slice_matching_task<T, Transfer>::slice_matching_task(
+slice_matching_task<T, Transfer, Statistic>::slice_matching_task(
 	const slice_matching_layout_plan &plan,
 	const slice_extractor<T> &extractor,
 	const slice_disc &disc,
@@ -42,10 +41,10 @@ slice_matching_task<T, Transfer>::slice_matching_task(
 	}
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 template <typename... Ins>
 inline
-void slice_matching_task<T, Transfer>::run(
+void slice_matching_task<T, Transfer, Statistic>::run(
 	std::size_t kept_slice,
 	T *output,
 	const std::tuple<const Ins*...> &inputs
@@ -89,10 +88,10 @@ void slice_matching_task<T, Transfer>::run(
 			m_extractor->extract(
 				m_inner,
 				m_slice.data(),
-				std::get<plan_type::volume_input>(inputs) +
-					m_offsets[plan_type::volume_input],
-				std::get<plan_type::transform_input>(inputs) +
-					m_offsets[plan_type::transform_input],
+				std::get<Statistic::volume_index>(inputs) +
+					m_offsets[Statistic::volume_index],
+				std::get<Statistic::transform_index>(inputs) +
+					m_offsets[Statistic::transform_index],
 				&unit_weight,
 				0,
 				m_disc
@@ -115,16 +114,18 @@ void slice_matching_task<T, Transfer>::run(
 	write_scores(results, scores);
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-bool slice_matching_task<T, Transfer>::has_live_score(const T *scores)
+bool slice_matching_task<T, Transfer, Statistic>::has_live_score(
+	const T *scores
+)
 {
 	const auto &layout = m_plan->get_element_layout();
 	for (std::size_t element = 0; element < m_sums.size(); ++element)
 	{
 		layout.seek(m_element_cursor, element);
 		const auto score = scores[m_element_cursor.get_offsets()[0]];
-		if (score != -std::numeric_limits<T>::infinity())
+		if (score != Statistic::template get_skipping_mark<T>())
 		{
 			return true;
 		}
@@ -132,9 +133,9 @@ bool slice_matching_task<T, Transfer>::has_live_score(const T *scores)
 	return false;
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-void slice_matching_task<T, Transfer>::write_scores(
+void slice_matching_task<T, Transfer, Statistic>::write_scores(
 	T *results,
 	const T *scores
 )

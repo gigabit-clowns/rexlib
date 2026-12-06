@@ -38,8 +38,10 @@ namespace cpu
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
+ * @tparam Statistic The statistic of the hypotheses. See
+ * slice_score_statistic.
  */
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 class slice_matching_task
 {
 public:
@@ -84,7 +86,7 @@ public:
 	);
 
 private:
-	using matcher_type = slice_image_matcher<T, Transfer>;
+	using matcher_type = slice_image_matcher<T, Transfer, Statistic>;
 
 	bool has_live_score(const T *scores);
 	void write_scores(T *results, const T *scores);

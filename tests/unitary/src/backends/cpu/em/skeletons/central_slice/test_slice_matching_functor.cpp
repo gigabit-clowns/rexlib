@@ -9,6 +9,7 @@
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/hardware/functor_program.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
@@ -20,7 +21,6 @@
 #include "fixtures/slice_matching_operands.hpp"
 
 #include <algorithm>
-#include <array>
 #include <complex>
 #include <cstddef>
 #include <limits>
@@ -34,10 +34,6 @@ using namespace rexlib::test;
 namespace
 {
 
-const std::array<std::size_t, 7> matching_core_ranks = {{
-	0, 2, 3, 2, 1, 1, 1
-}};
-
 /**
  * @brief Run a functor over the operands of a case.
  */
@@ -50,12 +46,11 @@ std::vector<T> run_matching_functor(
 )
 {
 	const matching_operands<T> operands(data, false);
-	slice_matching_layout_plan plan(
+	auto plan = make_matching_plan(
 		make_span(operands.get_output_descriptors()),
-		make_span(operands.get_input_descriptors()),
-		make_span(matching_core_ranks)
+		make_span(operands.get_input_descriptors())
 	);
-	slice_matching_functor<T, ctf_transfer> functor(
+	slice_matching_functor<T, ctf_transfer, slice_score_statistic> functor(
 		std::move(plan),
 		gridding,
 		ctf_phase_coefficients(

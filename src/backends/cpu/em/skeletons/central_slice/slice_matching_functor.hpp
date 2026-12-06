@@ -30,11 +30,13 @@ namespace cpu
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
+ * @tparam Statistic The statistic of the hypotheses. See
+ * slice_score_statistic.
  *
  * @see slice_matching_task
  * @see em::match_ctf_slices_operation
  */
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 class slice_matching_functor
 {
 public:

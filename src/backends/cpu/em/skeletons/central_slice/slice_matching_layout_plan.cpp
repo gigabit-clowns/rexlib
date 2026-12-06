@@ -96,21 +96,41 @@ joint_layout build_group_layout(
 }
 
 /**
- * @brief Tell whether the images, or an input after the shifts, step along
- * an axis of a frame.
+ * @brief Tell which inputs belong to an image: every input but the scores
+ * to add to, the volumes, the transforms and those of a shift.
  */
-bool steps_with_images(
-	const batch_frame &frame,
+std::vector<unsigned char> find_image_inputs(
 	std::size_t input_count,
+	std::size_t volume_input,
+	std::size_t transform_input,
+	span<const std::size_t> shift_inputs
+)
+{
+	std::vector<unsigned char> result(input_count, 1);
+	result[slice_matching_layout_plan::score_input] = 0;
+	result[volume_input] = 0;
+	result[transform_input] = 0;
+	for (const auto input : shift_inputs)
+	{
+		result[input] = 0;
+	}
+	return result;
+}
+
+/**
+ * @brief Tell whether one of the listed operands steps along an axis of a
+ * frame.
+ */
+bool steps_with_any(
+	const batch_frame &frame,
+	const std::vector<unsigned char> &listed,
 	std::size_t axis
 )
 {
-	using plan_type = slice_matching_layout_plan;
-
-	auto result = frame.get_operand(plan_type::image_input).steps(axis);
-	for (auto i = plan_type::shift_input + 1; i < input_count; ++i)
+	auto result = false;
+	for (std::size_t i = 0; i < listed.size(); ++i)
 	{
-		result = result || frame.get_operand(i).steps(axis);
+		result = result || (listed[i] && frame.get_operand(i).steps(axis));
 	}
 	return result;
 }
@@ -175,13 +195,21 @@ joint_layout build_operand_layout(
 slice_matching_layout_plan::slice_matching_layout_plan(
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
-	span<const std::size_t> input_core_ranks
+	span<const std::size_t> input_core_ranks,
+	std::size_t image_input,
+	std::size_t volume_input,
+	std::size_t transform_input,
+	span<const std::size_t> shift_inputs
 )
-	: m_reduces_images(false)
+	: m_volume_extent(0)
+	, m_slice_extent(0)
+	, m_reduces_images(false)
 {
 	REXLIB_ASSERT(output_descriptors.size() == 1);
 	REXLIB_ASSERT(input_descriptors.size() == input_core_ranks.size());
-	REXLIB_ASSERT(input_descriptors.size() > shift_input);
+	REXLIB_ASSERT(image_input < input_descriptors.size());
+	REXLIB_ASSERT(volume_input < input_descriptors.size());
+	REXLIB_ASSERT(transform_input < input_descriptors.size());
 
 	const auto input_count = input_descriptors.size();
 	std::vector<strided_layout> layouts;
@@ -202,6 +230,15 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 		m_input_cores.push_back(frame.get_operand(i).get_core());
 	}
 
+	m_volume_extent = m_input_cores[volume_input].get_extent(0);
+	m_slice_extent = m_input_cores[image_input].get_extent(0);
+
+	const auto image_inputs = find_image_inputs(
+		input_count,
+		volume_input,
+		transform_input,
+		shift_inputs
+	);
 	const auto &scores = frame.get_operand(score_input);
 	const auto &volumes = frame.get_operand(volume_input);
 	const auto &transforms = frame.get_operand(transform_input);
@@ -224,7 +261,7 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 			continue;
 		}
 
-		const auto of_image = steps_with_images(frame, input_count, axis);
+		const auto of_image = steps_with_any(frame, image_inputs, axis);
 		(of_image ? image_axes : shift_axes).push_back(axis);
 		if (kept)
 		{
@@ -267,12 +304,12 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 
 std::size_t slice_matching_layout_plan::get_volume_extent() const noexcept
 {
-	return m_input_cores[volume_input].get_extent(0);
+	return m_volume_extent;
 }
 
 std::size_t slice_matching_layout_plan::get_slice_extent() const noexcept
 {
-	return m_input_cores[image_input].get_extent(0);
+	return m_slice_extent;
 }
 
 std::size_t slice_matching_layout_plan::get_input_count() const noexcept

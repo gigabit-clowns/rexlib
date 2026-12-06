@@ -21,9 +21,9 @@ namespace rexlib
 namespace cpu
 {
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-slice_matching_functor<T, Transfer>::slice_matching_functor(
+slice_matching_functor<T, Transfer, Statistic>::slice_matching_functor(
 	slice_matching_layout_plan plan,
 	const em::gridding_window &window,
 	const parameters_type &parameters,
@@ -45,35 +45,36 @@ slice_matching_functor<T, Transfer>::slice_matching_functor(
 				0
 			}}
 		),
-		m_plan.get_input_core(slice_matching_layout_plan::volume_input),
-		m_plan.get_input_core(slice_matching_layout_plan::transform_input)
+		m_plan.get_input_core(Statistic::volume_index),
+		m_plan.get_input_core(Statistic::transform_index)
 	)
 	, m_parameters(parameters)
 	, m_tuning(tuning)
 {
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 template <typename... Outs, typename... Ins>
 inline
-void slice_matching_functor<T, Transfer>::operator()(
+void slice_matching_functor<T, Transfer, Statistic>::operator()(
 	const std::tuple<Outs*...> &outputs,
 	const std::tuple<const Ins*...> &inputs,
 	std::tuple<>,
 	thread_pool &pool
 ) const
 {
-	using task_type = slice_matching_task<T, Transfer>;
+	using task_type = slice_matching_task<T, Transfer, Statistic>;
 
 	const slice_disc disc(
 		m_plan.get_slice_extent(),
-		find_widest_shell(std::get<Transfer::radial_index>(inputs))
+		find_widest_shell(std::get<Statistic::radial_index>(inputs))
 	);
 	const loop_schedule schedule(pool, 1);
 	const auto table = Transfer::make_table(
 		m_parameters,
-		m_plan,
-		std::get<Transfer::parameter_index>(inputs),
+		m_plan.get_input_core(Statistic::transfer_index),
+		m_plan.get_input_layout(Statistic::transfer_index),
+		std::get<Statistic::transfer_index>(inputs),
 		disc,
 		m_tuning,
 		schedule
@@ -110,9 +111,9 @@ void slice_matching_functor<T, Transfer>::operator()(
 	);
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-bool slice_matching_functor<T, Transfer>::spreads_inside(
+bool slice_matching_functor<T, Transfer, Statistic>::spreads_inside(
 	std::size_t kept_count,
 	std::size_t thread_count
 ) const noexcept
@@ -128,14 +129,15 @@ bool slice_matching_functor<T, Transfer>::spreads_inside(
 	return kept_count < thread_count && spread_count > kept_count;
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-std::ptrdiff_t slice_matching_functor<T, Transfer>::find_widest_shell(
+std::ptrdiff_t
+slice_matching_functor<T, Transfer, Statistic>::find_widest_shell(
 	const T *radial
 ) const
 {
-	const auto &layout = m_plan.get_input_layout(Transfer::radial_index);
-	const auto &core = m_plan.get_input_core(Transfer::radial_index);
+	const auto &layout = m_plan.get_input_layout(Statistic::radial_index);
+	const auto &core = m_plan.get_input_core(Statistic::radial_index);
 	const auto count = layout.compute_element_count();
 	std::ptrdiff_t widest = -1;
 	joint_cursor cursor;

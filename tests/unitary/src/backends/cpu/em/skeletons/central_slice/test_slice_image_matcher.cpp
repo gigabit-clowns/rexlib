@@ -10,6 +10,7 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -20,7 +21,6 @@
 #include "fixtures/slice_matching_operands.hpp"
 
 #include <algorithm>
-#include <array>
 #include <complex>
 #include <cstddef>
 #include <limits>
@@ -34,9 +34,8 @@ using namespace rexlib::test;
 namespace
 {
 
-const std::array<std::size_t, 7> matcher_core_ranks = {{
-	0, 2, 3, 2, 1, 1, 1
-}};
+using matcher_type =
+	slice_image_matcher<double, ctf_transfer, slice_score_statistic>;
 
 const std::size_t matcher_image_count = 2;
 const std::size_t matcher_shift_count = 2;
@@ -57,14 +56,15 @@ public:
 		std::size_t transform
 	)
 		: m_data(&data)
-		, m_plan(make_plan(data))
+		, m_plan(make_matching_plan(data))
 		, m_disc(data.get_slice_extent(), widest_shell_of(data))
 		, m_table(
 			ctf_transfer::make_table(
 				ctf_phase_coefficients(
 					make_optics(), case_pixel_size, data.get_slice_extent()
 				),
-				m_plan,
+				m_plan.get_input_core(slice_score_statistic::transfer_index),
+				m_plan.get_input_layout(slice_score_statistic::transfer_index),
 				data.get_parameters().data(),
 				m_disc,
 				slice_matching_tuning(),
@@ -84,30 +84,30 @@ public:
 		const slice_extractor<double> extractor(
 			gridding,
 			make_matched_slice_core(data.get_slice_extent()),
-			m_plan.get_input_core(slice_matching_layout_plan::volume_input),
-			m_plan.get_input_core(slice_matching_layout_plan::transform_input)
+			m_plan.get_input_core(slice_score_statistic::volume_index),
+			m_plan.get_input_core(slice_score_statistic::transform_index)
 		);
 		const double unit_weight = 1.0;
 		extractor.extract(
 			loop_schedule(),
 			m_slice.data(),
 			data.get_volumes().data() +
-				m_offsets[slice_matching_layout_plan::volume_input],
+				m_offsets[slice_score_statistic::volume_index],
 			data.get_transforms().data() +
-				m_offsets[slice_matching_layout_plan::transform_input],
+				m_offsets[slice_score_statistic::transform_index],
 			&unit_weight,
 			0,
 			m_disc
 		);
 	}
 
-	slice_image_matcher<double, ctf_transfer> make_matcher() const
+	matcher_type make_matcher() const
 	{
-		return slice_image_matcher<double, ctf_transfer>(m_plan, m_table);
+		return matcher_type(m_plan, m_table);
 	}
 
 	void match(
-		slice_image_matcher<double, ctf_transfer> &matcher,
+		matcher_type &matcher,
 		std::size_t image,
 		std::vector<double> &sums
 	) const
@@ -158,21 +158,6 @@ public:
 	}
 
 private:
-	static slice_matching_layout_plan make_plan(
-		const matching_case<double> &data
-	)
-	{
-		const auto descriptors = make_matching_descriptors(data);
-		const std::array<operand_descriptor, 1> outputs = {{
-			descriptors[0]
-		}};
-		return slice_matching_layout_plan(
-			make_span(outputs),
-			make_span(descriptors),
-			make_span(matcher_core_ranks)
-		);
-	}
-
 	const matching_case<double> *m_data;
 	slice_matching_layout_plan m_plan;
 	slice_disc m_disc;

@@ -4,10 +4,13 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 
-#include <rexlib/core/dispatch/operand_descriptor.hpp>
-#include <rexlib/core/layout/strided_layout.hpp>
-#include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/em/ops/alignment/correlate_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/parameters/ctf_optics.hpp>
+#include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include <array>
 #include <cstddef>
@@ -20,47 +23,25 @@ using namespace rexlib::cpu;
 namespace
 {
 
-operand_descriptor make_descriptor(std::vector<std::size_t> extents)
-{
-	return operand_descriptor(
-		strided_layout::make_contiguous_layout(make_span(extents)),
-		numerical_type::float32,
-		nullptr
-	);
-}
-
 /**
- * @brief The plan of two images of extent 8 with their CTF parameters.
+ * @brief The layout of the CTF parameters of two images.
  */
-slice_matching_layout_plan make_plan()
+joint_layout make_elements()
 {
-	const std::array<operand_descriptor, 1> outputs = {{
-		make_descriptor({ 2 })
-	}};
-	const std::array<operand_descriptor, 7> inputs = {{
-		make_descriptor({ 2 }),
-		make_descriptor({ 2, 8, 5 }),
-		make_descriptor({ 8, 8, 5 }),
-		make_descriptor({ 3, 4 }),
-		make_descriptor({ 2 }),
-		make_descriptor({ 2, 4 }),
-		make_descriptor({ 5 })
-	}};
-	const std::array<std::size_t, 7> core_ranks = {{ 0, 2, 3, 2, 1, 1, 1 }};
-	return slice_matching_layout_plan(
-		make_span(outputs), make_span(inputs), make_span(core_ranks)
-	);
+	const std::array<std::size_t, 1> extents = {{ 2 }};
+	const std::array<std::ptrdiff_t, 1> strides = {{ 4 }};
+	joint_layout_builder builder;
+	builder.add_operand(make_span(extents), make_span(strides), 0);
+	return builder.build();
 }
 
 } // anonymous namespace
 
 TEST_CASE(
-	"ctf_transfer should name the inputs of match_ctf_slices",
+	"ctf_transfer should name the table and the reader of its images",
 	"[ctf_transfer]"
 )
 {
-	STATIC_CHECK( ctf_transfer::parameter_index == 5 );
-	STATIC_CHECK( ctf_transfer::radial_index == 6 );
 	STATIC_CHECK(
 		std::is_same<
 			ctf_transfer::table_type<float>,
@@ -76,36 +57,58 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"ctf_transfer should derive the coefficients of the operation and the "
-	"extent of its slices",
+	"ctf_transfer should derive the coefficients of an operation that has "
+	"optics and a pixel size, and the extent of its slices",
 	"[ctf_transfer]"
 )
 {
 	const em::ctf_optics optics(200, 2.0, 0.07);
-	const auto parameters = ctf_transfer::make_parameters(
-		em::match_ctf_slices_operation(
-			em::gridding_window::linear(),
-			optics,
-			1.25
-		),
-		96
-	);
-
+	const auto window = em::gridding_window::linear();
 	const ctf_phase_coefficients expected(optics, 1.25, 96);
-	CHECK( parameters.get_defocus_scale() == expected.get_defocus_scale() );
-	CHECK( parameters.get_aberration() == expected.get_aberration() );
-	CHECK(
-		parameters.get_amplitude_phase() == expected.get_amplitude_phase()
-	);
+
+	SECTION( "a matching" )
+	{
+		const auto parameters = ctf_transfer::make_parameters(
+			em::match_ctf_slices_operation(window, optics, 1.25),
+			96
+		);
+
+		CHECK(
+			parameters.get_defocus_scale() == expected.get_defocus_scale()
+		);
+		CHECK( parameters.get_aberration() == expected.get_aberration() );
+		CHECK(
+			parameters.get_amplitude_phase() ==
+			expected.get_amplitude_phase()
+		);
+	}
+
+	SECTION( "a correlation" )
+	{
+		const auto parameters = ctf_transfer::make_parameters(
+			em::correlate_ctf_slices_operation(window, optics, 1.25),
+			96
+		);
+
+		CHECK(
+			parameters.get_defocus_scale() == expected.get_defocus_scale()
+		);
+		CHECK( parameters.get_aberration() == expected.get_aberration() );
+		CHECK(
+			parameters.get_amplitude_phase() ==
+			expected.get_amplitude_phase()
+		);
+	}
 }
 
 TEST_CASE(
-	"ctf_transfer should make the table of the CTF parameters of a plan, "
+	"ctf_transfer should make the table of the CTF parameters of a call, "
 	"within the budget of the tuning",
 	"[ctf_transfer]"
 )
 {
-	const auto plan = make_plan();
+	const operand_core core(1, {{ 4, 1, 1 }}, {{ 1, 0, 0 }});
+	const auto elements = make_elements();
 	const ctf_transfer::parameters_type parameters(
 		em::ctf_optics(300, 2.7, 0.1), 1.5, 8
 	);
@@ -114,15 +117,14 @@ TEST_CASE(
 		9000, 8000, 0.1f, 0.3f,
 		15000, 12000, 0.4f, 0.2f
 	};
-	const ctf_transfer_evaluator<float> evaluator(
-		parameters, plan.get_input_core(5), disc
-	);
+	const ctf_transfer_evaluator<float> evaluator(parameters, core, disc);
 	std::vector<float> expected(8 * 5, 0.0f);
 	evaluator.evaluate(ctf.data() + 4, expected.data());
 
 	const auto table = ctf_transfer::make_table(
 		parameters,
-		plan,
+		core,
+		elements,
 		ctf.data(),
 		disc,
 		slice_matching_tuning(2 * 8 * 5 * sizeof(float)),
@@ -130,7 +132,8 @@ TEST_CASE(
 	);
 	const auto none = ctf_transfer::make_table(
 		parameters,
-		plan,
+		core,
+		elements,
 		ctf.data(),
 		disc,
 		slice_matching_tuning(8 * 5 * sizeof(float)),

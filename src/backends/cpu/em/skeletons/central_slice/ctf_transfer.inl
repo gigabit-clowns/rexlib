@@ -7,9 +7,10 @@ namespace rexlib
 namespace cpu
 {
 
+template <typename Op>
 inline
 ctf_transfer::parameters_type ctf_transfer::make_parameters(
-	const em::match_ctf_slices_operation &operation,
+	const Op &operation,
 	std::size_t extent
 ) noexcept
 {
@@ -24,7 +25,8 @@ template <typename T>
 inline
 ctf_transfer::table_type<T> ctf_transfer::make_table(
 	const parameters_type &parameters,
-	const slice_matching_layout_plan &plan,
+	const operand_core &core,
+	const joint_layout &layout,
 	const T *ctf,
 	const slice_disc &disc,
 	const slice_matching_tuning &tuning,
@@ -32,12 +34,8 @@ ctf_transfer::table_type<T> ctf_transfer::make_table(
 )
 {
 	return table_type<T>(
-		ctf_transfer_evaluator<T>(
-			parameters,
-			plan.get_input_core(parameter_index),
-			disc
-		),
-		plan.get_input_layout(parameter_index),
+		ctf_transfer_evaluator<T>(parameters, core, disc),
+		layout,
 		ctf,
 		tuning.get_transfer_byte_budget(),
 		schedule

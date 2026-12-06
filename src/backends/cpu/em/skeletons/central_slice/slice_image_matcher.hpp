@@ -24,7 +24,7 @@ namespace cpu
  * @brief Matches slices against the images of a call, for one thread.
  *
  * A match adds 2 cross - power to the sum of every shift of an image whose
- * score is not minus infinity. An image without such a score is not read.
+ * mark does not skip it. An image without such a shift is not read.
  *
  * The matcher holds the scratch of its thread: the match weights of the
  * radial weights it read last, the shifts it matched last and the transfer
@@ -32,8 +32,10 @@ namespace cpu
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
+ * @tparam Statistic The statistic of the hypotheses. See
+ * slice_score_statistic.
  */
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 class slice_image_matcher
 {
 public:
