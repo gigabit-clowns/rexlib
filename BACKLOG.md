@@ -79,8 +79,8 @@ is also the scale of one map against another.
 
 A refinement computes the correlation of its two half-maps in every
 iteration, and makes the signal spectrum of the next one from it. The
-expectation-maximization example has no half-maps yet, and takes the
-signal spectrum from the power of the reference.
+expectation-maximization example has no half-maps yet (entry 10), and
+takes the signal spectrum from the power of the reference.
 
 ## 5. The size of the shells
 
@@ -204,6 +204,41 @@ a CUDA device neither holds. What changes, in `reconstruct.py` and in
   of the batches are read after the loop.
 
 Entries 3 and 4 of [python/BACKLOG.md](python/BACKLOG.md) are part of it.
+
+## 10. Half-maps in the expectation-maximization example
+
+A map aligned to a reference holds some of that reference, and a
+comparison of the two cannot tell that part from signal. The example
+aligns all its particles to one reference and takes the signal spectrum
+from the power of that reference, so nothing in a run measures what the
+particles alone support. Two halves that never see each other's reference
+do. What changes, as RELION does it:
+
+- **Two halves.** The particles are split by `rlnRandomSubset`, assigned
+  at random when the file lacks it. Each half has its own reference, its
+  own sums, its own map and its own model. A particle is never compared
+  with the reference of the other half.
+- **The measure of an iteration** is the correlation of the two half-maps
+  per shell (entry 4), and its resolution the shell where that falls
+  below a threshold.
+- **The signal spectrum comes from that correlation**, in place of the
+  power of the reference. With the correlation of a shell kept within
+  0.001 and 0.999:
+
+      signal = tau2_fudge FSC / (1 - FSC) / mean of the denominator
+
+  the mean being that of the denominator of the division over the shell.
+  `FSC / (1 - FSC)` times the fudge is the data-versus-prior the model
+  file reports.
+- **The halves are joined below a resolution**, as an option: at the low
+  shells the numerator and the denominator of each half become the mean
+  of the two, before the division, so that the halves do not drift apart
+  in orientation. RELION's `--low_resol_join_halves`. Those shells are
+  then not independent, and the correlation says nothing there.
+
+It needs entry 4. `--subset` already selects one half of a file. How the
+two halves are run and named on the command line is left to the plan of
+the task.
 
 ## Not shaped yet
 
