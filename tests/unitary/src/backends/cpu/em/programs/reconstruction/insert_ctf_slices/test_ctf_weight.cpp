@@ -22,10 +22,12 @@ TEST_CASE(
 	STATIC_CHECK(
 		std::is_same<
 			ctf_weight::state_input_indices_type,
-			std::index_sequence<4>
+			std::index_sequence<5>
 		>::value
 	);
-	STATIC_CHECK( ctf_weight::radial_index == 5 );
+	STATIC_CHECK( ctf_weight::shift_index == 4 );
+	STATIC_CHECK( ctf_weight::weight_index == 6 );
+	STATIC_CHECK( ctf_weight::radial_index == 7 );
 }
 
 TEST_CASE(

@@ -24,7 +24,7 @@ namespace em
  *
  * The operands of an insertion of slices into the spectrum of a volume.
  * The extent variables are, in order: the extent N of the volume, the
- * extent n of a slice, 3 and 4. A volume spectrum has the core axes
+ * extent n of a slice, 3, 4 and 2. A volume spectrum has the core axes
  * (N, N, N / 2 + 1) and a slice (n, n / 2 + 1). The outputs accumulate
  * into the first two inputs.
  *
@@ -70,13 +70,24 @@ using slice_radial_core = core_dimensions<ops::axis_half_spectrum_of<1>>;
 using slice_ctf_core = core_dimensions<axis_same_as<3>>;
 
 /**
+ * @brief Core axis of the shift of a slice, one element per axis.
+ */
+using slice_shift_core = core_dimensions<axis_same_as<4>>;
+
+/**
+ * @brief Core axes of the weight of a slice, which has none.
+ */
+using slice_weight_core = core_dimensions<>;
+
+/**
  * @brief Extent variables of the slice insertions.
  */
 using slice_insertion_pivots = type_list<
 	extent_from_inputs<positive_extent_domain>,
 	extent_from_inputs<positive_extent_domain>,
 	extent_fixed<3>,
-	extent_fixed<4>
+	extent_fixed<4>,
+	extent_fixed<2>
 >;
 
 /**
@@ -90,6 +101,8 @@ using slice_insertion_shape_rule = operand_shape_rule<
 		volume_half_spectrum_core,
 		slice_half_spectrum_core,
 		slice_transform_core,
+		slice_shift_core,
+		slice_weight_core,
 		slice_radial_core
 	>,
 	trailing_core,
@@ -107,6 +120,8 @@ using slice_insertion_type_rule = operand_type_rule<
 		slot_same_as<0>,
 		slot_complex_of<0>,
 		slot_same_as<0>,
+		slot_same_as<0>,
+		slot_same_as<0>,
 		slot_same_as<0>
 	>
 >;
@@ -123,6 +138,8 @@ using weighted_slice_insertion_shape_rule = operand_shape_rule<
 		slice_half_spectrum_core,
 		slice_half_spectrum_core,
 		slice_transform_core,
+		slice_shift_core,
+		slice_weight_core,
 		slice_radial_core
 	>,
 	trailing_core,
@@ -141,6 +158,8 @@ using weighted_slice_insertion_type_rule = operand_type_rule<
 		slot_complex_of<0>,
 		slot_same_as<0>,
 		slot_same_as<0>,
+		slot_same_as<0>,
+		slot_same_as<0>,
 		slot_same_as<0>
 	>
 >;
@@ -156,7 +175,9 @@ using ctf_slice_insertion_shape_rule = operand_shape_rule<
 		volume_half_spectrum_core,
 		slice_half_spectrum_core,
 		slice_transform_core,
+		slice_shift_core,
 		slice_ctf_core,
+		slice_weight_core,
 		slice_radial_core
 	>,
 	trailing_core,
@@ -173,6 +194,8 @@ using ctf_slice_insertion_type_rule = operand_type_rule<
 		slot_complex_of<0>,
 		slot_same_as<0>,
 		slot_complex_of<0>,
+		slot_same_as<0>,
+		slot_same_as<0>,
 		slot_same_as<0>,
 		slot_same_as<0>,
 		slot_same_as<0>

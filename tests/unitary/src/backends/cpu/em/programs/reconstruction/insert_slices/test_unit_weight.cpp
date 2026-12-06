@@ -18,7 +18,9 @@ TEST_CASE(
 )
 {
 	STATIC_CHECK( unit_weight::transform_index == 3 );
-	STATIC_CHECK( unit_weight::radial_index == 4 );
+	STATIC_CHECK( unit_weight::shift_index == 4 );
+	STATIC_CHECK( unit_weight::weight_index == 5 );
+	STATIC_CHECK( unit_weight::radial_index == 6 );
 	STATIC_CHECK(
 		std::is_same<
 			unit_weight::state_input_indices_type,

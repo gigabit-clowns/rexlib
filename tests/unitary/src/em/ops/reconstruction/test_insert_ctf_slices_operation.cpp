@@ -9,9 +9,11 @@
 #include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <cstddef>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -45,7 +47,9 @@ specification_list make_inputs()
 		operand_specification({ 8, 8, 5 }, float32),
 		operand_specification({ 3, 4, 3 }, complex64),
 		operand_specification({ 3, 3, 4 }, float32),
+		operand_specification({ 3, 2 }, float32),
 		operand_specification({ 3, 4 }, float32),
+		operand_specification({ 3 }, float32),
 		operand_specification({ 3 }, float32)
 	};
 }
@@ -107,7 +111,7 @@ TEST_CASE(
 		"insert_ctf_slices"
 	);
 	CHECK(
-		operation.get_signature().get_arity() == operation_arity(2, 6)
+		operation.get_signature().get_arity() == operation_arity(2, 8)
 	);
 }
 
@@ -148,7 +152,7 @@ TEST_CASE(
 )
 {
 	auto inputs = make_inputs();
-	inputs[4] = operand_specification({ 4 }, float32);
+	inputs[5] = operand_specification({ 4 }, float32);
 
 	CHECK_NOTHROW( deduce(inputs) );
 }
@@ -168,7 +172,28 @@ TEST_CASE(
 	);
 
 	auto inputs = make_inputs();
-	inputs[4] = ctf;
+	inputs[5] = ctf;
+
+	CHECK_THROWS_AS( deduce(inputs), std::invalid_argument );
+}
+
+TEST_CASE(
+	"insert_ctf_slices_operation should reject a shift or a weight of the "
+	"wrong shape or type",
+	"[insert_ctf_slices_operation]"
+)
+{
+	const auto replacement = GENERATE(
+		std::make_pair(4, operand_specification({ 3, 3 }, float32)),
+		std::make_pair(4, operand_specification({ 3, 2 }, complex64)),
+		std::make_pair(6, operand_specification({ 2 }, float32)),
+		std::make_pair(
+			6, operand_specification({ 3 }, numerical_type::float64)
+		)
+	);
+
+	auto inputs = make_inputs();
+	inputs[static_cast<std::size_t>(replacement.first)] = replacement.second;
 
 	CHECK_THROWS_AS( deduce(inputs), std::invalid_argument );
 }

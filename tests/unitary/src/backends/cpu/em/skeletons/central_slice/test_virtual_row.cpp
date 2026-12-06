@@ -29,7 +29,8 @@ TEST_CASE(
 		std::complex<float>(0, 1),
 		radial.data(),
 		1,
-		2
+		2,
+		0.5f
 	);
 
 	CHECK( row.is_negated() );
@@ -44,4 +45,5 @@ TEST_CASE(
 	CHECK( row.get_radial_weights() == radial.data() );
 	CHECK( row.get_radial_stride() == 1 );
 	CHECK( row.get_last_shell() == 2 );
+	CHECK( row.get_weight() == 0.5f );
 }
