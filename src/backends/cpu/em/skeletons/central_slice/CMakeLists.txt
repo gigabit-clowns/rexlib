@@ -4,10 +4,13 @@ target_sources(
 	rexlib-cpu-obj
 	PRIVATE
 		row_interval.cpp
+		slice_disc.cpp
 		slice_entry.cpp
 		slice_frame.cpp
 		slice_insertion_layout_plan.cpp
 		slice_insertion_tuning.cpp
+		slice_matching_layout_plan.cpp
+		slice_matching_tuning.cpp
 		tile_claim_order.cpp
 		volume_tile.cpp
 		volume_tiling.cpp

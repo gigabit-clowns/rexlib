@@ -83,6 +83,14 @@ using accumulating_rule = operand_shape_rule<
 	output_batch::accumulated
 >;
 
+using scalar_accumulating_rule = operand_shape_rule<
+	type_list<extent_from_inputs<>>,
+	type_list<core_dimensions<>>,
+	type_list<core_dimensions<>, core_dimensions<axis_same_as<0>>>,
+	trailing_core,
+	output_batch::accumulated
+>;
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -116,6 +124,10 @@ TEST_CASE(
 	);
 	STATIC_CHECK( accumulating_rule::batch == output_batch::accumulated );
 	STATIC_CHECK_FALSE( accumulating_rule::requires_parameters );
+	STATIC_CHECK(
+		scalar_accumulating_rule::batch == output_batch::accumulated
+	);
+	STATIC_CHECK_FALSE( scalar_accumulating_rule::requires_parameters );
 }
 
 TEST_CASE(

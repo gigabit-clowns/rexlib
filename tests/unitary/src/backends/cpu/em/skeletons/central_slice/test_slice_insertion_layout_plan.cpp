@@ -140,6 +140,48 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"slice_insertion_layout_plan should keep the batch axes along which the "
+	"accumulators repeat one volume",
+	"[slice_insertion_layout_plan]"
+)
+{
+	const std::vector<std::size_t> extents = { 2, 8, 8, 5 };
+	const operand_descriptor repeated(
+		strided_layout::make_custom_layout(
+			make_span(extents),
+			make_span(std::vector<std::ptrdiff_t>{ 0, 40, 5, 1 }),
+			0
+		),
+		numerical_type::float32,
+		nullptr
+	);
+	const std::array<operand_descriptor, 2> outputs = {
+		make_descriptor({ 2, 8, 8, 5 }), make_descriptor({ 2, 8, 8, 5 })
+	};
+	const std::array<operand_descriptor, 5> inputs = {
+		repeated,
+		repeated,
+		make_descriptor({ 2, 4, 3 }),
+		make_descriptor({ 2, 3, 4 }),
+		make_descriptor({ 3 })
+	};
+
+	const slice_insertion_layout_plan plan(
+		make_span(outputs), make_span(inputs), make_span(core_ranks)
+	);
+
+	CHECK( plan.get_kept_count() == 2 );
+	CHECK( plan.get_reduced_count() == 1 );
+
+	const auto &kept = plan.get_kept_layout();
+	REQUIRE( kept.get_rank() == 1 );
+	CHECK( kept.get_strides(0)[0] == 0 );
+	CHECK( kept.get_strides(2)[0] == 12 );
+	CHECK( kept.get_strides(5)[0] == 320 );
+	CHECK_FALSE( plan.output_matches_accumulator(0) );
+}
+
+TEST_CASE(
 	"slice_insertion_layout_plan should tell an output laid out as its "
 	"accumulator from one that is not",
 	"[slice_insertion_layout_plan]"
