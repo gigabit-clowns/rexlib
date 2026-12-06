@@ -1,8 +1,8 @@
 # Backlog
 
-Operations the library lacks and work on the examples, decided on and
-waiting to be scheduled. Each operation is a pull request of its own, as
-[plugins](docs/agents/plugins.md) says, sized as
+Operations the library lacks, work on its CPU backend and work on the
+examples, decided on and waiting to be scheduled. Each operation is a pull
+request of its own, as [plugins](docs/agents/plugins.md) says, sized as
 [operations](docs/agents/operations.md) says. The names of new operations
 are proposals: the pull request that adds one settles its name.
 
@@ -131,7 +131,48 @@ class, per viewing direction. `add_scale_sums` of the
 expectation-maximization example does it with `np.add.at`, after bringing
 two values per particle to the host for every batch.
 
-## 8. The examples on any device
+## 8. Elementary functions in vector form
+
+The CPU backend calls the C library once per element wherever it needs
+`exp`, `log`, `sin`, `cos`, `tan` or one of their relatives. Without
+`-ffast-math`, which the build does not use, the compiler has no vector
+variant to call, and the loop around the call is not vectorized. The
+pattern recurs:
+
+- the elementwise programs of `programs/power/` and
+  `programs/trigonometric/`: `exp`, `log`, `sin`, `cos`, `tan`, `sincos`,
+  `power`, the hyperbolic and the inverse functions;
+- `logsumexp` and `softmax`: one and two `exp` per element of a table of
+  scores;
+- the phases of a shift, `fill_axis_phase`: a `cos` and a `sin` per
+  sample of a table, for every shift of a matching, an insertion and a
+  translation;
+- the CTF: `evaluate_sine_run` splits its loop so that the phase is
+  vectorized around a `sin` per sample;
+- the normal random numbers: a `log`, a `cos` and a `sin` per pair.
+
+What is added is one place in `numerical/` of the CPU backend that
+evaluates such a function over a run of float32 or float64 elements in
+vector form, which all of the above call.
+
+- The result of an element depends on its value alone: not on its
+  position in the run, the length of the run, the strides or the threads.
+  The end of a run goes through the same code as the rest of it, never
+  through the C library.
+- An established library evaluates the functions; none is written here.
+  Eigen is already a dependency of the CPU backend. For float32 and
+  float64, on SSE, AVX and NEON, the version in the tree has `exp`,
+  `log`, `pow`, `cbrt`, `atan` and `atanh`, and `sin`, `cos` and `tanh`
+  under its `EIGEN_FAST_MATH`, which is its default. For float32 it also
+  has `asin` and `acos`, and on SSE and AVX `log1p` and `expm1`.
+- A function the library lacks keeps its call per element, and so do
+  float16 and the complex types.
+- The error of each function is stated in units in the last place and
+  tested, over the arguments the callers reach: the phase of a CTF is
+  hundreds of radians.
+- The bits of every operation that moves over change once.
+
+## 9. The examples on any device
 
 Both examples run only on a device whose memory is the host's. They pass
 `rexlib.from_dlpack` of a NumPy array straight to an operation and read a

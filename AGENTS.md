@@ -82,8 +82,8 @@ installed rexlib, as a third party's does; see
 | [cuda-conventions.md](docs/agents/cuda-conventions.md) | Writing or reviewing code of the CUDA plugin |
 | [ci.md](docs/agents/ci.md) | Opening a pull request, changing `.github/workflows/` or how wheels are built, or making a release |
 
-The operations the library lacks and the work on the examples waiting to be
-scheduled are in [BACKLOG.md](BACKLOG.md). The binding's open questions and
-its settled work waiting to be scheduled are in
+The operations the library lacks and the work on its CPU backend and on the
+examples waiting to be scheduled are in [BACKLOG.md](BACKLOG.md). The
+binding's open questions and its settled work waiting to be scheduled are in
 [python/DECISIONS.md](python/DECISIONS.md) and
 [python/BACKLOG.md](python/BACKLOG.md).
