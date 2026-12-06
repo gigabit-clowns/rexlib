@@ -38,6 +38,10 @@ poses of the particles and the next map, as a global search in two passes:
 	python expectation_maximization.py particles.star reference.mrc \
 		aligned.star volume.mrc model.star
 
+The model written holds the noise spectrum and the scales found. Given to
+the next run with `--previous-model`, they take the place of the first
+estimate of the noise and of scales of 1.
+
 The STAR file holds an optics and a particles table. Image names are
 relative to `--root`, the directory of the STAR file unless given.
 """
@@ -111,6 +115,12 @@ def parse_arguments() -> argparse.Namespace:
 		"-m", "--mass", type=float, default=0.999,
 		help="posterior probability the refined hypotheses of a particle "
 		"hold (default: %(default)s)"
+	)
+	parser.add_argument(
+		"-p", "--previous-model", type=Path, default=None,
+		help="model STAR file of a previous run, or of RELION, for its noise "
+		"spectrum and its scales (default: estimated from the particles, "
+		"and scales of 1)"
 	)
 	parser.add_argument(
 		"-t", "--tau2-fudge", type=float, default=4.0,
@@ -272,6 +282,47 @@ def write_particles(
 	particles["rlnNrOfSignificantSamples"] = poses.significant
 	starfile.write(
 		{"optics": optics.reset_index(), "particles": particles}, output
+	)
+
+
+def read_model(
+	path: Path, signal: np.ndarray, imaging: Imaging, groups: Groups
+) -> Model:
+	"""Read what a previous iteration found, from the tables of a RELION model.
+
+	The noise spectrum, how much the particles weighed against the prior
+	and the scale of each group the model names. Another group has a scale
+	of 1. `write_model` tells the units.
+	"""
+	tables = starfile.read(path, always_dict=True)
+	general = tables["model_general"]
+	size = imaging.size
+	pixel_size = float(general["rlnPixelSize"])
+	if int(general["rlnOriginalImageSize"]) != size or not math.isclose(
+		pixel_size, imaging.pixel_size, rel_tol=1e-4
+	):
+		message = (
+			f"The model {path} is of images of "
+			f"{general['rlnOriginalImageSize']} px at {pixel_size} A, and "
+			f"the particles have {size} px at {imaging.pixel_size} A"
+		)
+		raise SystemExit(message)
+
+	noise, weighed = tables["model_optics_group_1"], tables["model_class_1"]
+	variance = np.zeros(size // 2 + 1)
+	variance[noise["rlnSpectralIndex"]] = noise["rlnSigma2Noise"] * 2 * size**4
+	data_vs_prior = np.zeros(size // 2 + 1)
+	data_vs_prior[weighed["rlnSpectralIndex"]] = weighed["rlnSsnrMap"]
+	known = tables["model_groups"]
+	scale_of = dict(zip(
+		known["rlnGroupName"].astype(str), known["rlnGroupScaleCorrection"],
+		strict=True,
+	))
+	return Model(
+		variance=replace_negatives(variance),
+		signal=signal,
+		data_vs_prior=data_vs_prior,
+		scales=np.array([scale_of.get(name, 1.0) for name in groups.names]),
 	)
 
 
@@ -501,11 +552,14 @@ class Model:
 	mean of the squared amplitudes of the reference over each frequency
 	shell of its padded spectrum. `data_vs_prior` tells how much the
 	particles weigh against the prior in each frequency shell of an image.
+	`scales` holds the scale of each group: its particles are that many
+	times their projections.
 	"""
 
 	variance: np.ndarray
 	signal: np.ndarray
 	data_vs_prior: np.ndarray
+	scales: np.ndarray
 
 
 @dataclasses.dataclass(frozen=True)
@@ -783,13 +837,39 @@ def weigh_shells(variance: np.ndarray) -> rexlib.Array:
 class Batch:
 	"""The particles of a batch, in Fourier space.
 
-	`spectra` are the centred half spectra, `ctf` the CTF parameters and
-	`weights` the weight of each frequency shell.
+	`spectra` are the centred half spectra, divided by the scale of each
+	particle, and `ctf` the CTF parameters. `weights` has the shape
+	(particles, shells) and holds the weight of each frequency shell,
+	multiplied by the scale of the particle squared. `scale` has the
+	shape (particles, 1).
 	"""
 
 	spectra: rexlib.Array
 	ctf: rexlib.Array
 	weights: rexlib.Array
+	scale: rexlib.Array
+
+
+def make_batch(images: dict, weights: rexlib.Array) -> Batch:
+	"""Take the particles of a batch to Fourier space.
+
+	A particle is moved by its origin. It is also divided by its scale,
+	and its shells weigh the scale squared more: the same as multiplying
+	its projections by the scale.
+	"""
+	scale = rexlib.from_dlpack(images["scale"])
+	count = scale.shape[0]
+	scaled = rexlib.from_dlpack(images["image"]) / rexlib.reshape(
+		scale, (count, 1, 1)
+	)
+	return Batch(
+		spectra=rexlib.em.translate_half_spectrum_2d(
+			rexlib.rfft2(scaled), rexlib.from_dlpack(images["origin"])
+		),
+		ctf=rexlib.from_dlpack(images["ctf"]),
+		weights=weights * rexlib.square(scale),
+		scale=scale,
+	)
 
 
 def match_coarse(
@@ -816,7 +896,9 @@ def match_coarse(
 		search.transforms,
 		search.offsets,
 		rexlib.subarray(batch.ctf, each_particle),
-		rexlib.subarray(weights, slice(0, search.size // 2 + 1)),
+		rexlib.subarray(
+			weights, (*each_particle, slice(0, search.size // 2 + 1))
+		),
 		imaging.window,
 		imaging.optics,
 		search.pixel_size,
@@ -886,6 +968,7 @@ def match_fine(
 	"""
 	search, imaging = run.search, run.imaging
 	each_particle = (slice(None), None, None, None)
+	weights = rexlib.where(search.shells, batch.weights, scalar(0))
 	scores = rexlib.em.match_ctf_slices(
 		children.prior,
 		rexlib.subarray(batch.spectra, each_particle),
@@ -893,7 +976,7 @@ def match_fine(
 		children.transforms,
 		children.shifts,
 		rexlib.subarray(batch.ctf, each_particle),
-		rexlib.where(search.shells, batch.weights, scalar(0)),
+		rexlib.subarray(weights, each_particle),
 		imaging.window,
 		imaging.optics,
 		imaging.pixel_size,
@@ -952,13 +1035,16 @@ def insert(
 	"""
 	search, imaging = run.search, run.imaging
 	each_particle = (slice(None), None, None, None)
+	weights = rexlib.where(
+		search.shells, batch.weights * scalar(2), scalar(0)
+	)
 	rexlib.em.insert_ctf_slices(
 		sums.numerator,
 		sums.denominator,
 		rexlib.subarray(batch.spectra, each_particle),
 		children.transforms,
 		rexlib.subarray(batch.ctf, each_particle),
-		rexlib.where(search.shells, batch.weights * scalar(2), scalar(0)),
+		rexlib.subarray(weights, each_particle),
 		imaging.window,
 		imaging.optics,
 		imaging.pixel_size,
@@ -996,11 +1082,13 @@ def correlate(
 
 	The sums add over the hypotheses of the fine pass of a particle,
 	weighted by their posterior probabilities. A hypothesis whose
-	probability is 0 adds nothing and is not read.
+	probability is 0 adds nothing and is not read. The shells weigh the
+	scale of the particle squared, as wherever its spectrum is compared.
 	"""
 	search, imaging = run.search, run.imaging
 	count, shells = batch.spectra.shape[0], imaging.size // 2 + 1
 	each_particle = (slice(None), None, None, None)
+	weights = search.measured * rexlib.square(batch.scale)
 	sums = np.zeros((2, count, 1, 1, 1, shells), dtype=REAL)
 	cross, power = rexlib.em.correlate_ctf_slices(
 		rexlib.from_dlpack(sums[0]),
@@ -1011,7 +1099,7 @@ def correlate(
 		children.shifts,
 		rexlib.subarray(batch.ctf, each_particle),
 		posterior,
-		search.measured,
+		rexlib.subarray(weights, each_particle),
 		imaging.window,
 		imaging.optics,
 		imaging.pixel_size,
@@ -1032,13 +1120,14 @@ def measure_residual(
 	the projection. The last two come weighted and added over the
 	hypotheses of the particle, whose probabilities add up to 1. Beyond
 	the last shell measured the difference is the power of the particle, as
-	in RELION.
+	in RELION. The scale squared takes the three terms from the particle
+	over its scale to the particle itself.
 	"""
 	power = rexlib.em.half_spectrum_radial_average_2d(
 		rexlib.square(rexlib.abs(batch.spectra))
 	)
 	residual = (
-		power * frequencies
+		power * frequencies * rexlib.square(batch.scale)
 		- correlation.cross * scalar(2)
 		+ correlation.power
 	)
@@ -1046,6 +1135,7 @@ def measure_residual(
 
 
 def add_scale_sums(
+	batch: Batch,
 	correlation: Correlation,
 	selected: rexlib.Array,
 	group: np.ndarray,
@@ -1054,10 +1144,15 @@ def add_scale_sums(
 	"""Add the correlation of a batch to the sums of its groups.
 
 	Each particle adds to its group, over the selected shells alone, which
-	hold 1 against the 0 of the rest.
+	hold 1 against the 0 of the rest. The correlation comes with the scale
+	of the particle in it, once in the product and twice in the power,
+	and is divided by it: the sums are of the projections as they are.
 	"""
-	product = rexlib.sum(correlation.cross * selected, axes=(1,))
-	power = rexlib.sum(correlation.power * selected, axes=(1,))
+	scale = batch.scale
+	product = rexlib.sum(correlation.cross * selected / scale, axes=(1,))
+	power = rexlib.sum(
+		correlation.power * selected / rexlib.square(scale), axes=(1,)
+	)
 	np.add.at(sums.signal_product, group, np.asarray(product))
 	np.add.at(sums.reference_power, group, np.asarray(power))
 
@@ -1211,15 +1306,7 @@ def iterate(
 				break
 
 			begin = time.perf_counter()
-			spectra = rexlib.em.translate_half_spectrum_2d(
-				rexlib.rfft2(rexlib.from_dlpack(images["image"])),
-				rexlib.from_dlpack(images["origin"]),
-			)
-			batch = Batch(
-				spectra=spectra,
-				ctf=rexlib.from_dlpack(images["ctf"]),
-				weights=weights,
-			)
+			batch = make_batch(images, weights)
 			timings["fft"] += time.perf_counter() - begin
 
 			begin = time.perf_counter()
@@ -1241,7 +1328,9 @@ def iterate(
 			sums.residual[:] += measure_residual(
 				batch, correlation, frequencies
 			)
-			add_scale_sums(correlation, selected, images["group"], sums)
+			add_scale_sums(
+				batch, correlation, selected, images["group"], sums
+			)
 			timings["correlate"] += time.perf_counter() - begin
 
 			poses.append(dataclasses.replace(
@@ -1327,23 +1416,32 @@ def main() -> None:
 		f"{search.shifts.shape[0]} shifts"
 	)
 
-	first = particles.iloc[:NOISE_PARTICLES]
-	variance = estimate_noise(
-		make_batches(first, {}, root, arguments), len(first)
-	)
-	print(f"Noise spectrum estimated from {len(first)} particles")
 	fudge = arguments.tau2_fudge
-	data_vs_prior = predict_data_vs_prior(
-		variance, signal, imaging.size, len(particles) * fudge
-	)
 	groups = find_groups(particles)
-	model = Model(variance, signal, data_vs_prior)
+	if arguments.previous_model is None:
+		first = particles.iloc[:NOISE_PARTICLES]
+		variance = estimate_noise(
+			make_batches(first, {}, root, arguments), len(first)
+		)
+		print(f"Noise spectrum estimated from {len(first)} particles")
+		model = Model(
+			variance=variance,
+			signal=signal,
+			data_vs_prior=predict_data_vs_prior(
+				variance, signal, imaging.size, len(particles) * fudge
+			),
+			scales=np.ones(len(groups.names)),
+		)
+	else:
+		model = read_model(arguments.previous_model, signal, imaging, groups)
+		print(f"Noise spectrum and scales of {arguments.previous_model}")
 	run = Run(imaging, search, model, groups, fudge)
 
 	columns = {
 		"origin": make_origins(particles, imaging.pixel_size),
 		"ctf": make_ctf(particles),
 		"group": groups.index,
+		"scale": model.scales[groups.index].astype(REAL)[:, None],
 	}
 	batches = make_batches(particles, columns, root, arguments)
 	sums = make_sums(big, run)
