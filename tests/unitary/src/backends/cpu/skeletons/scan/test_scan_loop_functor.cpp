@@ -48,8 +48,8 @@ void accumulate(
 )
 {
 	scan_layout_plan plan(
-		result_operand,
-		value_operand,
+		make_span(&result_operand, 1),
+		make_span(&value_operand, 1),
 		axis,
 		minimum_slab_count
 	);
