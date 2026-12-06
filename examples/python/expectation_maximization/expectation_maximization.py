@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""Align the particles of a RELION STAR file against a reference map.
+
+The coarse pass of an expectation step with rexlib, as a global search:
+
+1. The reference map is divided by the transform of the gridding window
+	with `rexlib.em.correct_gridding_3d`, padded and taken to Fourier space
+	with `rexlib.rfft3`.
+2. Each batch of particles is taken to Fourier space with `rexlib.rfft2`
+	and centred with `rexlib.em.translate_half_spectrum_2d`.
+3. The weight of each frequency shell comes from the power of the batch
+	(`rexlib.em.half_spectrum_radial_average_2d`).
+4. The spectra are cropped with `rexlib.em.resize_half_spectrum_2d`, and
+	`rexlib.em.match_ctf_slices` scores every particle at every
+	orientation and shift of the search.
+5. `rexlib.top_k` picks the best hypothesis of each particle, and
+	`rexlib.take_along_axis` its orientation and shift.
+
+	python expectation_maximization.py particles.star reference.mrc \
+		aligned.star
+
+The STAR file holds an optics and a particles table. Image names are
+relative to `--root`, the directory of the STAR file unless given.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+import rexlib
+import starfile
+import vitrio as vio
+import vitrio.data
+from tqdm import tqdm
+
+REAL = np.float32
+GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
+
+
+def parse_arguments() -> argparse.Namespace:
+	"""Parse the command line."""
+	parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+	parser.add_argument(
+		"star", type=Path, help="RELION STAR file of the particles"
+	)
+	parser.add_argument(
+		"reference", type=Path, help="MRC file of the reference map"
+	)
+	parser.add_argument(
+		"output", type=Path, help="STAR file of the aligned particles"
+	)
+	parser.add_argument(
+		"-b", "--batch-size", type=int, default=32,
+		help="particles aligned per call (default: %(default)s)"
+	)
+	parser.add_argument(
+		"-a", "--angular-step", type=float, default=15.0,
+		help="step between orientations, in degrees (default: %(default)s)"
+	)
+	parser.add_argument(
+		"-s", "--offset-step", type=float, default=2.0,
+		help="step between shifts, in pixels (default: %(default)s)"
+	)
+	parser.add_argument(
+		"-r", "--offset-range", type=float, default=6.0,
+		help="largest shift from the origin of a particle, in pixels "
+		"(default: %(default)s)"
+	)
+	parser.add_argument(
+		"--max-resolution", type=float, default=None,
+		help="highest resolution compared, in angstroms (default: Nyquist)"
+	)
+	parser.add_argument(
+		"--coarse-resolution", type=float, default=None,
+		help="highest resolution of the coarse pass, in angstroms "
+		"(default: twice --max-resolution)"
+	)
+	parser.add_argument(
+		"--pad", type=float, default=2.0,
+		help="padding of the volume over the box of the particles "
+		"(default: %(default)s)"
+	)
+	parser.add_argument(
+		"--window", choices=("nearest", "linear", "kaiser-bessel"),
+		default="linear",
+		help="gridding window (default: %(default)s)"
+	)
+	parser.add_argument(
+		"--subset", type=int, choices=(1, 2), default=None,
+		help="only the particles of this rlnRandomSubset"
+	)
+	parser.add_argument(
+		"--limit", type=int, default=None,
+		help="only the first particles, for a quick run"
+	)
+	parser.add_argument(
+		"--root", type=Path, default=None,
+		help="directory the image names are relative to "
+		"(default: that of the STAR file)"
+	)
+	parser.add_argument(
+		"--prefetch", type=int, default=4,
+		help="batches read ahead (default: %(default)s)"
+	)
+	parser.add_argument(
+		"--threads", type=int, default=8,
+		help="threads reading the particles (default: %(default)s)"
+	)
+	return parser.parse_args()
+
+
+# -- STAR file ------------------------------------------------------------
+
+def read_particles(star: Path, subset: int | None, limit: int | None):
+	"""Read the particles and the optics groups of a RELION STAR file."""
+	data = starfile.read(star, always_dict=True)
+	particles = data["particles"]
+	optics = data["optics"].set_index("rlnOpticsGroup")
+	if subset is not None:
+		particles = particles[particles["rlnRandomSubset"] == subset]
+	if limit is not None:
+		particles = particles.iloc[:limit]
+	return particles.reset_index(drop=True), optics
+
+
+def origin_columns(particles) -> tuple[str, str]:
+	"""Name the columns that hold the origins of the particles."""
+	if "rlnOriginXAngst" in particles:
+		return "rlnOriginXAngst", "rlnOriginYAngst"
+	return "rlnOriginX", "rlnOriginY"
+
+
+def make_origins(particles, pixel_size: float) -> np.ndarray:
+	"""Gather the origin (x, y) of each particle, in pixels."""
+	columns = origin_columns(particles)
+	if columns[0] not in particles:
+		return np.zeros((len(particles), 2), dtype=REAL)
+	unit = pixel_size if columns[0].endswith("Angst") else 1.0
+	origins = particles[list(columns)].to_numpy() / unit
+	return origins.astype(REAL)
+
+
+def make_ctf(particles) -> np.ndarray:
+	"""Gather the four CTF parameters of rexlib for each particle."""
+	phase_shift = (
+		particles["rlnPhaseShift"].to_numpy()
+		if "rlnPhaseShift" in particles else np.zeros(len(particles))
+	)
+	return np.stack([
+		particles["rlnDefocusU"].to_numpy(),
+		particles["rlnDefocusV"].to_numpy(),
+		np.radians(particles["rlnDefocusAngle"].to_numpy()),
+		np.radians(phase_shift),
+	], axis=-1).astype(REAL)
+
+
+def make_batches(
+	particles, pixel_size: float, root: Path, arguments: argparse.Namespace
+) -> vitrio.data.DataLoader:
+	"""Make the loader of the batches of images, origins and CTFs."""
+	dataset = vitrio.data.Dataset({
+		"image": vitrio.data.ImageSource(
+			vitrio.data.parse_locations(particles["rlnImageName"], root=root),
+			data_type=REAL,
+		),
+		"origin": make_origins(particles, pixel_size),
+		"ctf": make_ctf(particles),
+	})
+	stacks = particles["rlnImageName"].str.partition("@")[2].nunique()
+	return vitrio.data.DataLoader(
+		dataset,
+		batch_size=arguments.batch_size,
+		loader=vio.loader(
+			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.threads)
+		),
+		prefetch=arguments.prefetch,
+	)
+
+
+def write_particles(
+	particles, optics, poses: Poses, pixel_size: float, output: Path
+) -> None:
+	"""Write the particles with the poses found for them."""
+	rot, tilt, psi = euler_angles(poses.matrices)
+	particles = particles.copy()
+	particles["rlnAngleRot"] = rot
+	particles["rlnAngleTilt"] = tilt
+	particles["rlnAnglePsi"] = psi
+	columns = origin_columns(particles)
+	unit = pixel_size if columns[0].endswith("Angst") else 1.0
+	particles[columns[0]] = poses.origins[:, 0] * unit
+	particles[columns[1]] = poses.origins[:, 1] * unit
+	starfile.write(
+		{"optics": optics.reset_index(), "particles": particles}, output
+	)
+
+
+# -- Orientations and shifts ----------------------------------------------
+
+def euler_matrices(rot, tilt, psi) -> np.ndarray:
+	"""Make RELION's ZYZ Euler matrices, which map the volume to the image."""
+	a, b, g = (
+		np.radians(np.asarray(v, dtype=np.float64)) for v in (rot, tilt, psi)
+	)
+	ca, sa, cb, sb = np.cos(a), np.sin(a), np.cos(b), np.sin(b)
+	cg, sg = np.cos(g), np.sin(g)
+	cc, cs, sc, ss = cb * ca, cb * sa, sb * ca, sb * sa
+	return np.stack([
+		np.stack([cg * cc - sg * sa, cg * cs + sg * ca, -cg * sb], axis=-1),
+		np.stack([-sg * cc - cg * sa, -sg * cs + cg * ca, sg * sb], axis=-1),
+		np.stack([sc, ss, cb], axis=-1),
+	], axis=-2)
+
+
+def euler_angles(matrices: np.ndarray):
+	"""Get RELION's ZYZ Euler angles of matrices, in degrees.
+
+	The inverse of `euler_matrices`. Where the tilt is 0 or 180 degrees
+	only the sum or the difference of the other two angles is defined, and
+	the first one is taken as 0.
+	"""
+	m = np.asarray(matrices, dtype=np.float64)
+	sine = np.hypot(m[..., 2, 0], m[..., 2, 1])
+	tilt = np.arctan2(sine, m[..., 2, 2])
+	defined = sine > np.finfo(REAL).eps
+	rot = np.where(defined, np.arctan2(m[..., 2, 1], m[..., 2, 0]), 0.0)
+	upright = np.sign(m[..., 2, 2])
+	psi = np.where(
+		defined,
+		np.arctan2(m[..., 1, 2], -m[..., 0, 2]),
+		np.arctan2(-upright * m[..., 1, 0], upright * m[..., 0, 0]),
+	)
+	return np.degrees(rot), np.degrees(tilt), np.degrees(psi)
+
+
+def make_orientations(step: float) -> np.ndarray:
+	"""Make the 3x4 transforms of a global search, without translation.
+
+	The viewing directions are a Fibonacci lattice of about one direction
+	per `step` squared, and each one takes every in-plane angle `step`
+	apart.
+	"""
+	directions = max(round(4 * math.pi / math.radians(step) ** 2), 1)
+	in_plane = max(round(360 / step), 1)
+	index = np.arange(directions) + 0.5
+	tilt = np.degrees(np.arccos(1 - 2 * index / directions))
+	rot = np.degrees(index * GOLDEN_ANGLE) % 360
+	psi = np.arange(in_plane) * 360 / in_plane
+	transforms = np.zeros((directions * in_plane, 3, 4), dtype=REAL)
+	transforms[:, :, :3] = euler_matrices(
+		np.repeat(rot, in_plane), np.repeat(tilt, in_plane),
+		np.tile(psi, directions)
+	)
+	return transforms
+
+
+def make_shifts(step: float, reach: float) -> np.ndarray:
+	"""Make the shifts (x, y) on a grid, up to a distance from no shift."""
+	count = math.floor(reach / step)
+	axis = np.arange(-count, count + 1) * step
+	x, y = np.meshgrid(axis, axis)
+	inside = np.hypot(x, y) <= reach
+	return np.stack([x[inside], y[inside]], axis=-1).astype(REAL)
+
+
+# -- Expectation ----------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class Imaging:
+	"""What the particles of a run share."""
+
+	size: int
+	pixel_size: float
+	optics: rexlib.em.CtfOptics
+	window: rexlib.em.GriddingWindow
+
+
+@dataclasses.dataclass(frozen=True)
+class Search:
+	"""The hypotheses every particle is scored at.
+
+	`matrices` are the transforms of the orientations and `shifts` the
+	shifts, both for the full size of the images. `size` is the size the
+	coarse pass compares at, with its `transforms`, its `offsets` and its
+	`pixel_size`. `shells` and `coarse_shells` tell which frequency shells
+	each pass compares.
+	"""
+
+	matrices: rexlib.Array
+	shifts: rexlib.Array
+	size: int
+	transforms: rexlib.Array
+	offsets: rexlib.Array
+	pixel_size: float
+	shells: rexlib.Array
+	coarse_shells: rexlib.Array
+
+
+@dataclasses.dataclass(frozen=True)
+class Poses:
+	"""The matrix and the origin, in pixels, found for each particle."""
+
+	matrices: np.ndarray
+	origins: np.ndarray
+
+
+def scalar(value: float, data_type: type = REAL) -> rexlib.Array:
+	"""Make an array of one element, to compute with."""
+	return rexlib.from_dlpack(np.array([value], dtype=data_type))
+
+
+def make_window(name: str) -> rexlib.em.GriddingWindow:
+	"""Make the gridding window that a name of the command line names."""
+	if name == "nearest":
+		return rexlib.em.GriddingWindow.nearest()
+	if name == "linear":
+		return rexlib.em.GriddingWindow.linear()
+	return rexlib.em.GriddingWindow.kaiser_bessel(half_width=2.0, shape=9.0)
+
+
+def last_shell(size: int, pixel_size: float, resolution: float | None) -> int:
+	"""Get the last frequency shell below a resolution and Nyquist."""
+	nyquist = (size - 1) // 2
+	if resolution is None:
+		return nyquist
+	return min(math.floor(size * pixel_size / resolution), nyquist)
+
+
+def select_shells(size: int, last: int) -> np.ndarray:
+	"""Make 1 for the shells from 1 to the last one, and 0 for the rest.
+
+	Shell 0 is left out, as in RELION: the mean of an image says nothing
+	about its orientation.
+	"""
+	shells = np.zeros(size // 2 + 1, dtype=REAL)
+	shells[1:last + 1] = 1
+	return shells
+
+
+def make_reference(path: Path, imaging: Imaging, big: int) -> rexlib.Array:
+	"""Read a map and make the half spectrum of its padded volume.
+
+	`match_ctf_slices` interpolates the spectrum with the gridding window,
+	which multiplies the volume by the transform of the window. The map is
+	divided by it first.
+	"""
+	size = imaging.size
+	volume = np.asarray(vio.read(str(path), data_type=REAL))
+	if volume.shape != (size,) * 3:
+		message = (
+			f"The reference has the shape {volume.shape}, "
+			f"and the particles a box of {size} px"
+		)
+		raise SystemExit(message)
+
+	corrected = rexlib.em.correct_gridding_3d(
+		rexlib.from_dlpack(volume), imaging.window, big
+	)
+	padded = np.zeros((big,) * 3, dtype=REAL)
+	start = big // 2 - size // 2
+	box = (slice(start, start + size),) * 3
+	padded[box] = np.asarray(corrected)
+	return rexlib.rfft3(rexlib.from_dlpack(padded))
+
+
+def make_search(arguments: argparse.Namespace, imaging: Imaging) -> Search:
+	"""Make the hypotheses of the search the command line asks for.
+
+	The coarse pass compares images cropped in Fourier space to the
+	smallest even size that holds its shells. A frequency of the cropped
+	image is the same frequency of the image, so a transform, a shift and
+	the pixel size are scaled by the ratio of the sizes. The centres of
+	the two sizes differ by a constant, which the shifts take.
+	"""
+	size, pixel_size = imaging.size, imaging.pixel_size
+	last = last_shell(size, pixel_size, arguments.max_resolution)
+	coarse_resolution = arguments.coarse_resolution
+	if coarse_resolution is None and arguments.max_resolution is not None:
+		coarse_resolution = 2 * arguments.max_resolution
+	if coarse_resolution is None:
+		coarse_resolution = 4 * pixel_size
+	coarse_last = min(last_shell(size, pixel_size, coarse_resolution), last)
+	coarse_size = min(2 * (coarse_last + 1), size)
+	scale = coarse_size / size
+
+	matrices = make_orientations(arguments.angular_step)
+	shifts = make_shifts(arguments.offset_step, arguments.offset_range)
+	centre = (size // 2) * scale - coarse_size // 2
+	zero = scalar(0)
+	return Search(
+		matrices=rexlib.from_dlpack(matrices),
+		shifts=rexlib.from_dlpack(shifts),
+		size=coarse_size,
+		transforms=rexlib.from_dlpack(
+			(matrices * scale).astype(REAL)[:, None]
+		),
+		offsets=rexlib.from_dlpack((shifts * scale + centre).astype(REAL)),
+		pixel_size=pixel_size / scale,
+		shells=rexlib.greater(
+			rexlib.from_dlpack(select_shells(size, last)), zero
+		),
+		coarse_shells=rexlib.greater(
+			rexlib.from_dlpack(select_shells(size, coarse_last)), zero
+		),
+	)
+
+
+def weigh_shells(spectra: rexlib.Array, shells: rexlib.Array) -> rexlib.Array:
+	"""Make the weight of each frequency shell from the power of a batch.
+
+	The variance of a shell is the mean of the squared amplitudes of its
+	frequencies over the batch, and its weight one over twice the
+	variance: the scores add over the whole spectrum, which holds every
+	independent frequency twice. The shells that are not selected weigh 0.
+	"""
+	power = rexlib.square(rexlib.abs(spectra))
+	variance = rexlib.mean(
+		rexlib.em.half_spectrum_radial_average_2d(power), axes=(0,)
+	)
+	weights = rexlib.reciprocal(variance * scalar(2))
+	return rexlib.where(shells, weights, scalar(0))
+
+
+def match_coarse(
+	spectra: rexlib.Array,
+	ctf: rexlib.Array,
+	reference: rexlib.Array,
+	search: Search,
+	imaging: Imaging,
+) -> rexlib.Array:
+	"""Score every particle at every orientation and shift of the search.
+
+	The result has the shape (particles, orientations, shifts). Only the
+	transforms change along the orientations, so a slice of the reference
+	is extracted once for all the particles and shifts.
+	"""
+	count = spectra.shape[0]
+	weights = weigh_shells(spectra, search.coarse_shells)
+	cropped = rexlib.em.resize_half_spectrum_2d(spectra, search.size)
+	prior = np.zeros(
+		(count, search.matrices.shape[0], search.shifts.shape[0]), dtype=REAL
+	)
+	each_particle = (slice(None), None, None)
+	return rexlib.em.match_ctf_slices(
+		rexlib.from_dlpack(prior),
+		rexlib.subarray(cropped, each_particle),
+		reference,
+		search.transforms,
+		search.offsets,
+		rexlib.subarray(ctf, each_particle),
+		rexlib.subarray(weights, slice(0, search.size // 2 + 1)),
+		imaging.window,
+		imaging.optics,
+		search.pixel_size,
+	)
+
+
+def pick_best(
+	scores: rexlib.Array, search: Search
+) -> tuple[np.ndarray, np.ndarray]:
+	"""Pick the matrix and the shift of the best score of each particle.
+
+	The scores of a particle are flattened, so the position of the best
+	one holds the orientation in its quotient by the number of shifts and
+	the shift in its remainder.
+	"""
+	count, orientations, shifts = scores.shape
+	table = rexlib.reshape(scores, (count, orientations * shifts))
+	_, best = rexlib.top_k(table, 1, 1)
+	orientation, shift = rexlib.divmod(best, scalar(shifts, np.int64))
+	matrices = rexlib.take_along_axis(
+		rexlib.subarray(search.matrices, None),
+		rexlib.reshape(orientation, (count, 1, 1, 1)),
+		1,
+	)
+	moves = rexlib.take_along_axis(
+		rexlib.subarray(search.shifts, None),
+		rexlib.reshape(shift, (count, 1, 1)),
+		1,
+	)
+	return np.asarray(matrices)[:, 0, :, :3], np.asarray(moves)[:, 0]
+
+
+def align(
+	batches: vitrio.data.DataLoader,
+	reference: rexlib.Array,
+	search: Search,
+	imaging: Imaging,
+	total: int,
+) -> Poses:
+	"""Find the pose of every particle, batch by batch.
+
+	A particle is moved by its origin first, so the shifts of the search
+	are the same for all of them, and its new origin is the old one minus
+	the shift found.
+	"""
+	timings = {"wait": 0.0, "fft": 0.0, "match": 0.0}
+	matrices, origins = [], []
+	started = time.perf_counter()
+	progress = tqdm(
+		total=total, unit="particle", unit_scale=True,
+		desc="Aligning", smoothing=0.1,
+	)
+	with progress, rexlib.device("cpu"):
+		iterator = iter(batches)
+		while True:
+			begin = time.perf_counter()
+			batch = next(iterator, None)
+			timings["wait"] += time.perf_counter() - begin
+			if batch is None:
+				break
+
+			begin = time.perf_counter()
+			spectra = rexlib.em.translate_half_spectrum_2d(
+				rexlib.rfft2(rexlib.from_dlpack(batch["image"])),
+				rexlib.from_dlpack(batch["origin"]),
+			)
+			timings["fft"] += time.perf_counter() - begin
+
+			begin = time.perf_counter()
+			scores = match_coarse(
+				spectra, rexlib.from_dlpack(batch["ctf"]), reference,
+				search, imaging,
+			)
+			best_matrices, best_shifts = pick_best(scores, search)
+			timings["match"] += time.perf_counter() - begin
+
+			matrices.append(best_matrices)
+			origins.append(batch["origin"] - best_shifts)
+			progress.update(len(batch["image"]))
+
+	total_time = time.perf_counter() - started
+	print(
+		f"{total} particles in {total_time:.1f} s: "
+		f"waiting for reads {timings['wait']:.1f} s, "
+		f"FFT {timings['fft']:.1f} s, matching {timings['match']:.1f} s"
+	)
+	return Poses(
+		matrices=np.concatenate(matrices), origins=np.concatenate(origins)
+	)
+
+
+def main() -> None:
+	"""Align the particles the command line names."""
+	arguments = parse_arguments()
+	particles, optics = read_particles(
+		arguments.star, arguments.subset, arguments.limit
+	)
+	group = optics.loc[particles["rlnOpticsGroup"].iloc[0]]
+	imaging = Imaging(
+		size=int(group["rlnImageSize"]),
+		pixel_size=float(group["rlnImagePixelSize"]),
+		optics=rexlib.em.CtfOptics(
+			float(group["rlnVoltage"]),
+			float(group["rlnSphericalAberration"]),
+			float(group["rlnAmplitudeContrast"]),
+		),
+		window=make_window(arguments.window),
+	)
+	big = round(arguments.pad * imaging.size / 2) * 2
+	root = arguments.root
+	if root is None:
+		root = arguments.star.parent
+
+	with rexlib.device("cpu"):
+		reference = make_reference(arguments.reference, imaging, big)
+		search = make_search(arguments, imaging)
+	print(
+		f"{len(particles)} particles of {imaging.size} px at "
+		f"{imaging.pixel_size} A, compared at {search.size} px with "
+		f"{search.matrices.shape[0]} orientations and "
+		f"{search.shifts.shape[0]} shifts"
+	)
+
+	batches = make_batches(particles, imaging.pixel_size, root, arguments)
+	poses = align(batches, reference, search, imaging, len(particles))
+	write_particles(
+		particles, optics, poses, imaging.pixel_size, arguments.output
+	)
+	print(f"Aligned particles written to {arguments.output}")
+
+
+if __name__ == "__main__":
+	main()
