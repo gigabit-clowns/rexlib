@@ -124,7 +124,10 @@ exceeds_branchless(T x, T y) noexcept
 	using std::isgreater;
 	using std::isnan;
 
-	return isgreater(x, y) | (isnan(x) & !isnan(y));
+	const unsigned is_greater = isgreater(x, y);
+	const unsigned is_first_nan = isnan(x);
+	const unsigned is_second_number = !isnan(y);
+	return (is_greater | (is_first_nan & is_second_number)) != 0U;
 }
 
 template <typename T>
