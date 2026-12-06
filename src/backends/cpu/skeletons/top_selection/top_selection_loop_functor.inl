@@ -23,10 +23,12 @@ template <typename Order, typename T>
 inline
 top_selection_loop_functor<Order, T>::top_selection_loop_functor(
 	Order order,
-	scan_layout_plan plan
+	scan_layout_plan plan,
+	std::size_t minimum_block_count
 )
 	: m_order(std::move(order))
 	, m_plan(std::move(plan))
+	, m_minimum_block_count(minimum_block_count)
 	, m_run_strides()
 {
 	const auto &layout = m_plan.get_slab_layout();
@@ -56,9 +58,10 @@ void top_selection_loop_functor<Order, T>::operator()(
 	const auto element_count = m_plan.get_axis_extent(2) * slab_count;
 	const auto batch_count =
 		m_plan.get_batch_layout().compute_element_count();
+	const auto block_count = slab_count / m_minimum_block_count;
+	const auto chunk_count = count_line_chunks(schedule.get_concurrency());
 	const auto spreads_inside =
-		slab_count > 1 ||
-		count_line_chunks(schedule.get_concurrency()) > batch_count;
+		slab_count > 1 ? block_count > 1 : chunk_count > batch_count;
 	run_batch_loop(
 		[this] (
 			const loop_schedule &inner,
@@ -126,7 +129,11 @@ void top_selection_loop_functor<Order, T>::select_batch_element(
 	}
 
 	const auto &layout = m_plan.get_slab_layout();
-	inner.with_grain(grain_for_cost(m_plan.get_axis_extent(2))).run(
+	const auto grain = std::max(
+		m_minimum_block_count,
+		grain_for_cost(m_plan.get_axis_extent(2))
+	);
+	inner.with_grain(grain).run(
 		slab_count,
 		[&] (std::size_t begin, std::size_t end)
 		{

@@ -50,7 +50,9 @@ class loop_schedule;
  *
  * The threads take the batch elements where there are enough of them.
  * Otherwise they share the work of each batch element. Of a batch element
- * selected in blocks, every thread selects a block of its own. A line is
+ * selected in blocks, every thread selects a block of its own, of no fewer
+ * positions of a slab than the functor is given. One thread selects a
+ * batch element whose slabs hold fewer than two such blocks. A line is
  * cut into chunks of consecutive elements: every thread keeps the elements
  * of a chunk that go first, in arrays of its own, and they are then offered
  * to the results a chunk after another. A line of n elements is cut into
@@ -74,8 +76,14 @@ public:
 	 * @param order The order of the selection.
 	 * @param plan The planned iteration. Its operands are the values, the
 	 * indices and the source.
+	 * @param minimum_block_count The fewest positions of a slab worth a
+	 * thread of their own. Not zero.
 	 */
-	top_selection_loop_functor(Order order, scan_layout_plan plan);
+	top_selection_loop_functor(
+		Order order,
+		scan_layout_plan plan,
+		std::size_t minimum_block_count
+	);
 
 	/**
 	 * @brief Select the elements of the source into the results.
@@ -185,6 +193,7 @@ private:
 
 	REXLIB_NO_UNIQUE_ADDRESS Order m_order;
 	scan_layout_plan m_plan;
+	std::size_t m_minimum_block_count;
 	std::array<std::ptrdiff_t, 3> m_run_strides;
 };
 
