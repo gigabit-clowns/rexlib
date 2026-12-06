@@ -31,7 +31,8 @@ What the operations of an expectation step still lack.
   the image. The same pair for the sums per shell,
   `em::correlate_slices` and `em::correlate_weighted_slices`. They mirror
   `insert_slices` and `insert_weighted_slices`. The CPU skeleton of the
-  matching already takes what stands for the CTF as a policy.
+  matching already takes what stands for the CTF as a policy. Entry 11
+  is about the names of the matching operations.
 
 ## 2. `abs2`
 
@@ -239,6 +240,42 @@ do. What changes, as RELION does it:
 It needs entry 4. `--subset` already selects one half of a file. How the
 two halves are run and named on the command line is left to the plan of
 the task.
+
+## 11. The cost model in the names of the matching operations
+
+`match_ctf_slices` scores a hypothesis by one cost model: the logarithm
+of the likelihood of the image under Gaussian noise with a variance per
+shell, the score of a maximum-likelihood refinement. Its name says only
+that it matches. An operation takes no mode flag, as
+[operations](docs/agents/operations.md) says, so a second cost model is a
+second operation, and the two names have to tell them apart.
+
+    em::match_ctf_slices       ->  em::match_ctf_slices_likelihood
+    em::match_slices           ->  em::match_slices_likelihood
+    em::match_weighted_slices  ->  em::match_weighted_slices_likelihood
+
+The last two are those of entry 1. The function, the operation class,
+the Python wrapper, the CPU program, the tests and the benchmark cases of
+each take the new name.
+
+- **Written in full.** `ml` reads as machine learning, and maximum
+  likelihood is the estimate a refinement makes from these scores, not
+  what the operation computes.
+- **The operands keep their names.** `log_prior` and `log_posterior`
+  already belong to this cost model.
+- **The correlations keep theirs.** The sums per shell of
+  `correlate_ctf_slices` belong to no cost model. This score is
+  `2 cross - power`, and a correlation coefficient is the cross over the
+  square root of the power times the power of the image.
+- **The CPU skeleton keeps `slice_matching`.** It compares images with
+  slices and takes what a comparison adds as a policy. The policy of this
+  score, `slice_score_statistic` with `slice_score_tally`, takes the name
+  of the cost model.
+
+No second cost model is decided here. The ones in use elsewhere are the
+cross-correlation and its normalized coefficient, in projection matching,
+in template matching and in the first iteration of RELION
+(`--firstiter_cc`).
 
 ## Not shaped yet
 
