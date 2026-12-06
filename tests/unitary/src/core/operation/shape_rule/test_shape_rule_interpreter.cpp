@@ -91,6 +91,19 @@ using doubled_fixed_rule = operand_shape_rule<
 	type_list<core_dimensions<test::axis_doubled_of<0>>>
 >;
 
+using bounded_extent_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<>,
+		extent_from_operation_at_most<test_extent, 0>
+	>,
+	type_list<
+		core_dimensions<axis_same_as<1>>,
+		core_dimensions<axis_same_as<1>>
+	>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<test_axes>
+>;
+
 using supplied_extent_rule = operand_shape_rule<
 	type_list<extent_from_operation<test_extent>>,
 	type_list<core_dimensions<>>,
@@ -722,5 +735,74 @@ TEST_CASE(
 			{ { 3, 1 }, { 3, 4, 2 } }
 		),
 		ContainsSubstring("has shape (3, 4), but the inputs call for (3, 1)")
+	);
+}
+
+TEST_CASE(
+	"shape_rule_interpreter should give every output the extent the "
+	"operation fixes within the input extent that bounds it",
+	"[shape_rule_interpreter]"
+)
+{
+	const std::vector<shape_type> kept = { { 3, 6 }, { 3, 6 } };
+	const std::vector<shape_type> whole = { { 9, 6 }, { 9, 6 } };
+	const std::vector<shape_type> none = { { 0, 6 }, { 0, 6 } };
+
+	CHECK(
+		deduce_shapes<bounded_extent_rule>(
+			2,
+			{ { 9, 6 } },
+			{ 0 },
+			false,
+			{ 3 }
+		) == kept
+	);
+	CHECK(
+		deduce_shapes<bounded_extent_rule>(
+			2,
+			{ { 9, 6 } },
+			{ 0 },
+			false,
+			{ 9 }
+		) == whole
+	);
+	CHECK(
+		deduce_shapes<bounded_extent_rule>(
+			2,
+			{ { 9, 6 } },
+			{ 0 },
+			false,
+			{ 0 }
+		) == none
+	);
+}
+
+TEST_CASE(
+	"shape_rule_interpreter should reject an extent the operation fixes "
+	"above the input extent that bounds it",
+	"[shape_rule_interpreter]"
+)
+{
+	CHECK_THROWS_WITH(
+		deduce_shapes<bounded_extent_rule>(
+			2,
+			{ { 9, 6 } },
+			{ 0 },
+			false,
+			{ 10 }
+		),
+		ContainsSubstring("the operation fixes an extent of 10, but this "
+			"operation requires at most 9, the extent of axis 0 of input "
+			"operand 'left'.")
+	);
+	CHECK_THROWS_WITH(
+		accept_shapes<bounded_extent_rule>(
+			{ { 10, 6 }, { 10, 6 } },
+			{ { 9, 6 } },
+			{ 0 },
+			false,
+			{ 10 }
+		),
+		ContainsSubstring("requires at most 9")
 	);
 }

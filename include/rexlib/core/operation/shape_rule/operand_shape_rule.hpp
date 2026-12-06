@@ -113,6 +113,24 @@ struct input_extents_bound<
 {
 };
 
+template <typename Extents, typename Indices>
+struct extent_bounds_declared;
+
+template <typename... Extents, std::size_t... Indices>
+struct extent_bounds_declared<
+	type_list<Extents...>,
+	std::index_sequence<Indices...>
+>
+	: shape_rule_all_of<(
+		Extents::upper_bound == no_extent_bound ||
+		(
+			Extents::upper_bound < sizeof...(Extents) &&
+			Extents::upper_bound != Indices
+		)
+	)...>
+{
+};
+
 template <typename Extents>
 struct extents_from_operation;
 
@@ -327,6 +345,15 @@ struct operand_shape_rule
 		>::value,
 		"An extent variable bound by the inputs is not carried untransformed "
 		"by any input axis, so nothing determines it."
+	);
+
+	static_assert(
+		detail::extent_bounds_declared<
+			Pivots,
+			std::make_index_sequence<pivot_count>
+		>::value,
+		"An extent variable is bounded by one the rule does not declare, or "
+		"by itself."
 	);
 
 	static_assert(
