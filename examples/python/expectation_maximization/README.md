@@ -1,8 +1,9 @@
 # Expectation maximization
 
-Aligns the particles of a RELION STAR file against a reference map: the
-expectation step of a 3D refinement, as a global search in a coarse and a
-fine pass that ignores the orientations the file holds.
+Runs one expectation-maximization iteration of a 3D refinement on the
+particles of a RELION STAR file: from a reference map to the pose of every
+particle and to the next map. The expectation step is a global search in
+a coarse and a fine pass that ignores the orientations the file holds.
 
 1. The reference map is divided by the transform of the gridding window
    (`rexlib.em.correct_gridding_3d`), padded and taken to Fourier space
@@ -28,11 +29,19 @@ fine pass that ignores the orientations the file holds.
    of minus infinity for the candidates that are not needed, which are
    then not scored. `rexlib.softmax` gives the posterior probability of
    every hypothesis.
+7. The maximization step: `rexlib.em.insert_ctf_slices` adds every
+   particle to a numerator and a denominator at each hypothesis of its
+   fine pass, with the transforms and shifts the matching took and the
+   posterior probabilities as weights. A hypothesis whose probability
+   is 0 adds nothing.
+8. The next map is the quotient of the two, taken back to real space,
+   cropped and corrected for the window, as in
+   [reconstruct](../reconstruct/).
 
 The orientations are a Fibonacci lattice of viewing directions times the
-in-plane angles, both at `--angular-step`. The scores stay in rexlib
-arrays from the matching of the coarse pass to the choice of the best
-hypothesis.
+in-plane angles, both at `--angular-step`. The scores and the
+probabilities stay in rexlib arrays from the matching of the coarse pass
+to the insertion.
 
 ## Data
 
@@ -57,7 +66,8 @@ with noise, and is no estimate at all for images without it.
 ## Running
 
 ```
-python expectation_maximization.py particles.star reference.mrc aligned.star
+python expectation_maximization.py particles.star reference.mrc \
+    aligned.star volume.mrc
 ```
 
 | Option | Default | Meaning |
@@ -78,10 +88,14 @@ python expectation_maximization.py particles.star reference.mrc aligned.star
 | `--prefetch` | 4 | Batches read ahead |
 | `--threads` | 8 | Threads reading the particles |
 
-The output is the STAR file of the input with `rlnAngleRot`,
+The first output is the STAR file of the input with `rlnAngleRot`,
 `rlnAngleTilt` and `rlnAnglePsi` of the most probable hypothesis of each
 particle, its origin moved by the shift of that hypothesis, its posterior
 probability as `rlnMaxValueProbDistribution` and the number of candidates
-refined as `rlnNrOfSignificantSamples`. The table of scores of a batch
-holds one float32 per particle, orientation and shift, which is what
-bounds the batch size.
+refined as `rlnNrOfSignificantSamples`. The second is the next map, an
+MRC file with the box of the particles. It adds every particle at all the
+hypotheses of its fine pass, so it is not the map
+[reconstruct](../reconstruct/) makes from the first output.
+
+The table of scores of a batch holds one float32 per particle,
+orientation and shift, which is what bounds the batch size.

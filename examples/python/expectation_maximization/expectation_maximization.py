@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Align the particles of a RELION STAR file against a reference map.
+"""Run an expectation-maximization iteration on the particles of a STAR file.
 
-The expectation step of a 3D refinement with rexlib, as a global search
-in two passes:
+One iteration of a 3D refinement with rexlib, from a reference map to the
+poses of the particles and the next map, as a global search in two passes:
 
 1. The reference map is divided by the transform of the gridding window
 	with `rexlib.em.correct_gridding_3d`, padded and taken to Fourier space
@@ -23,9 +23,12 @@ in two passes:
 6. Each one is refined into finer orientations and shifts, scored at the
 	full size by `rexlib.em.match_ctf_slices` and turned into posterior
 	probabilities by `rexlib.softmax`.
+7. `rexlib.em.insert_ctf_slices` adds every particle to a numerator and a
+	denominator at each of its hypotheses, weighted by its probability.
+	They become the next map as in the reconstruction example.
 
 	python expectation_maximization.py particles.star reference.mrc \
-		aligned.star
+		aligned.star volume.mrc
 
 The STAR file holds an optics and a particles table. Image names are
 relative to `--root`, the directory of the STAR file unless given.
@@ -47,6 +50,7 @@ import vitrio.data
 from tqdm import tqdm
 
 REAL = np.float32
+COMPLEX = np.complex64
 GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
 
 
@@ -62,6 +66,7 @@ def parse_arguments() -> argparse.Namespace:
 	parser.add_argument(
 		"output", type=Path, help="STAR file of the aligned particles"
 	)
+	parser.add_argument("volume", type=Path, help="MRC file of the next map")
 	parser.add_argument(
 		"-b", "--batch-size", type=int, default=32,
 		help="particles aligned per call (default: %(default)s)"
@@ -318,7 +323,7 @@ def make_child_shifts(step: float) -> np.ndarray:
 	)
 
 
-# -- Expectation ----------------------------------------------------------
+# -- Expectation and maximization -----------------------------------------
 
 @dataclasses.dataclass(frozen=True)
 class Imaging:
@@ -388,6 +393,14 @@ class Poses:
 	origins: np.ndarray
 	probabilities: np.ndarray
 	significant: np.ndarray
+
+
+@dataclasses.dataclass(frozen=True)
+class Accumulators:
+	"""The sums the next map is the quotient of, as half spectra."""
+
+	numerator: rexlib.Array
+	denominator: rexlib.Array
 
 
 def scalar(value: float, data_type: type = REAL) -> rexlib.Array:
@@ -673,6 +686,64 @@ def pick_best(posterior: rexlib.Array, children: Children) -> Poses:
 	)
 
 
+def insert(
+	batch: Batch,
+	children: Children,
+	posterior: rexlib.Array,
+	sums: Accumulators,
+	run: tuple[Search, Imaging],
+) -> None:
+	"""Add a batch to the sums of the next map, at every hypothesis.
+
+	A particle goes in once for each hypothesis of its fine pass, weighted
+	by the posterior probability of the hypothesis. A hypothesis whose
+	probability is 0 adds nothing and is not read. The shells weigh one
+	over their variance.
+	"""
+	search, imaging = run
+	each_particle = (slice(None), None, None, None)
+	rexlib.em.insert_ctf_slices(
+		sums.numerator,
+		sums.denominator,
+		rexlib.subarray(batch.spectra, each_particle),
+		children.transforms,
+		rexlib.subarray(batch.ctf, each_particle),
+		rexlib.where(search.shells, batch.weights * scalar(2), scalar(0)),
+		imaging.window,
+		imaging.optics,
+		imaging.pixel_size,
+		shifts=children.shifts,
+		weights=posterior,
+		numerator_out=sums.numerator,
+		denominator_out=sums.denominator,
+	)
+
+
+def finish(sums: Accumulators, imaging: Imaging) -> rexlib.Array:
+	"""Divide, go back to real space, crop and correct for the window."""
+	numerator, denominator = sums.numerator, sums.denominator
+	big = numerator.shape[0]
+	thousandth, zero, one = (scalar(value) for value in (1e-3, 0, 1))
+
+	# The floor is 0 beyond the last shell and where nothing was inserted,
+	# and so is the quotient.
+	average = rexlib.em.half_spectrum_radial_average_3d(denominator)
+	floor = rexlib.em.radial_half_spectrum_3d(average * thousandth, big)
+	inside = rexlib.greater(floor, zero)
+	weights = rexlib.maximum(denominator, floor, out=floor)
+	divisor = rexlib.where(inside, weights, one)
+	for part in (rexlib.real(numerator), rexlib.imag(numerator)):
+		rexlib.divide(part, divisor, out=part)
+		rexlib.where(inside, part, zero, out=part)
+
+	volume = rexlib.irfft3(numerator, big)
+	start = big // 2 - imaging.size // 2
+	box = rexlib.subarray(
+		volume, (slice(start, start + imaging.size),) * 3
+	)
+	return rexlib.em.correct_gridding_3d(box, imaging.window, big)
+
+
 def gather(poses: list[Poses]) -> Poses:
 	"""Put the poses of the batches together."""
 	return Poses(*(
@@ -681,20 +752,21 @@ def gather(poses: list[Poses]) -> Poses:
 	))
 
 
-def align(
+def iterate(
 	batches: vitrio.data.DataLoader,
 	reference: rexlib.Array,
-	search: Search,
-	imaging: Imaging,
+	sums: Accumulators,
+	run: tuple[Search, Imaging],
 	total: int,
 ) -> Poses:
-	"""Find the pose of every particle, batch by batch.
+	"""Find the pose of every particle and add it to the sums of the next map.
 
 	A particle is moved by its origin first, so the shifts of the search
 	are the same for all of them, and its new origin is the old one minus
 	the shift found.
 	"""
-	timings = {"wait": 0.0, "fft": 0.0, "coarse": 0.0, "fine": 0.0}
+	search, imaging = run
+	timings = dict.fromkeys(("wait", "fft", "coarse", "fine", "insert"), 0.0)
 	poses = []
 	started = time.perf_counter()
 	progress = tqdm(
@@ -734,6 +806,10 @@ def align(
 			best = pick_best(posterior, children)
 			timings["fine"] += time.perf_counter() - begin
 
+			begin = time.perf_counter()
+			insert(batch, children, posterior, sums, run)
+			timings["insert"] += time.perf_counter() - begin
+
 			poses.append(dataclasses.replace(
 				best, origins=images["origin"] - best.origins
 			))
@@ -744,13 +820,14 @@ def align(
 		f"{total} particles in {total_time:.1f} s: "
 		f"waiting for reads {timings['wait']:.1f} s, "
 		f"FFT {timings['fft']:.1f} s, coarse pass {timings['coarse']:.1f} s, "
-		f"fine pass {timings['fine']:.1f} s"
+		f"fine pass {timings['fine']:.1f} s, "
+		f"insertion {timings['insert']:.1f} s"
 	)
 	return gather(poses)
 
 
 def main() -> None:
-	"""Align the particles the command line names."""
+	"""Run the iteration the command line names."""
 	arguments = parse_arguments()
 	particles, optics = read_particles(
 		arguments.star, arguments.subset, arguments.limit
@@ -782,11 +859,23 @@ def main() -> None:
 	)
 
 	batches = make_batches(particles, imaging.pixel_size, root, arguments)
-	poses = align(batches, reference, search, imaging, len(particles))
+	shape = (big, big, big // 2 + 1)
+	sums = Accumulators(
+		numerator=rexlib.from_dlpack(np.zeros(shape, dtype=COMPLEX)),
+		denominator=rexlib.from_dlpack(np.zeros(shape, dtype=REAL)),
+	)
+	poses = iterate(
+		batches, reference, sums, (search, imaging), len(particles)
+	)
 	write_particles(
 		particles, optics, poses, imaging.pixel_size, arguments.output
 	)
 	print(f"Aligned particles written to {arguments.output}")
+
+	with rexlib.device("cpu"):
+		volume = np.asarray(finish(sums, imaging))
+	vio.write_single(volume, arguments.volume)
+	print(f"Map of {imaging.size} px written to {arguments.volume}")
 
 
 if __name__ == "__main__":
