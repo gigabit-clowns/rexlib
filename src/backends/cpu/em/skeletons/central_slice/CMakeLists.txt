@@ -11,6 +11,7 @@ target_sources(
 		slice_insertion_tuning.cpp
 		slice_matching_layout_plan.cpp
 		slice_matching_tuning.cpp
+		slice_shell_map.cpp
 		tile_claim_order.cpp
 		volume_tile.cpp
 		volume_tiling.cpp

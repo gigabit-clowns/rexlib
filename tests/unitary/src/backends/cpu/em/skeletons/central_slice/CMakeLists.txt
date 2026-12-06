@@ -19,6 +19,7 @@ target_sources(
 		test_shell_weights.cpp
 		test_shift_phases.cpp
 		test_shift_selection.cpp
+		test_slice_correlation_kernel.cpp
 		test_slice_disc.cpp
 		test_slice_entry.cpp
 		test_slice_extraction_kernel.cpp
@@ -42,6 +43,7 @@ target_sources(
 		test_slice_row_reader.cpp
 		test_slice_score_statistic.cpp
 		test_slice_score_tally.cpp
+		test_slice_shell_map.cpp
 		test_slice_sum_kernel.cpp
 		test_slice_sum_writer.cpp
 		test_summed_slice.cpp
