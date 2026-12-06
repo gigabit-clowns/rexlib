@@ -77,12 +77,27 @@ bool should_split_inner_space(
 	std::size_t workers
 ) noexcept
 {
+	return should_split_inner_space(
+		outer_count,
+		inner_count,
+		workers,
+		inner_count
+	);
+}
+
+bool should_split_inner_space(
+	std::size_t outer_count,
+	std::size_t inner_count,
+	std::size_t workers,
+	std::size_t outer_cost
+) noexcept
+{
 	return
 		workers > 1 &&
 		outer_count > 0 &&
 		outer_count < 2*workers &&
 		inner_count >= 2*workers &&
-		outer_count*inner_count >= get_parallel_grain_size();
+		outer_count*outer_cost >= get_parallel_grain_size();
 }
 
 std::size_t count_inner_chunks(
