@@ -42,21 +42,7 @@ its precision, and for any other the type of `x`. It replaces
 `square(abs(x))`, which takes a square root to square it again and holds
 an array in between. The name is the one Eigen and Julia use.
 
-## 3. `sum_abs2` and `mean_abs2`
-
-    sum_abs2(x, axes, keep_dimensions)  = sum(abs2(x), axes, keep_dimensions)
-    mean_abs2(x, axes, keep_dimensions) = mean(abs2(x), axes, keep_dimensions)
-
-Reductions, with the shape rule of `sum`. The result has the type `abs2`
-gives, and for `mean_abs2` the type `mean` makes of it. They read `x` once
-and hold nothing in between. On the CPU they are element kernels of the
-reduction skeleton, as `logsumexp` is.
-
-Over a half spectrum they are not the power of the signal: an element with
-a positive frequency along x stands for two frequencies of the full
-spectrum. Entry 4 times entry 6 is.
-
-## 4. The power of a half spectrum per shell
+## 3. The power of a half spectrum per shell
 
     em::half_spectrum_radial_power_2d(spectrum)
     em::half_spectrum_radial_power_3d(spectrum)
@@ -69,7 +55,7 @@ The expectation-maximization example computes it in three places:
 `estimate_noise` and `measure_residual`, for every batch of particles, and
 `measure_signal`, for the padded reference.
 
-## 5. Fourier shell correlation
+## 4. Fourier shell correlation
 
     em::half_spectrum_radial_cross_power_2d(a, b)
     em::half_spectrum_radial_cross_power_3d(a, b)
@@ -87,7 +73,7 @@ broadcast. The results are real, with the core axis (N/2+1).
   is the Fourier shell correlation, in 2D the Fourier ring correlation.
 
 The correlation reads both operands once and adds its three sums of a
-shell in double. It is the fused operation, and the power of entry 4 and
+shell in double. It is the fused operation, and the power of entry 3 and
 the cross power are what it is made of. The cross power over the power
 is also the scale of one map against another.
 
@@ -96,7 +82,7 @@ iteration, and makes the signal spectrum of the next one from it. The
 expectation-maximization example has no half-maps yet, and takes the
 signal spectrum from the power of the reference.
 
-## 6. The size of the shells
+## 5. The size of the shells
 
     em::half_spectrum_radial_count_2d(extent, data_type, affinity)
     em::half_spectrum_radial_count_3d(extent, data_type, affinity)
@@ -114,7 +100,7 @@ Its documentation says where the sums of `correlate_ctf_slices` cover
 fewer frequencies: that operation leaves out the Nyquist frequencies of an
 even extent, and the radial averages count them.
 
-## 7. A complex array by a real one
+## 6. A complex array by a real one
 
 `multiply` and `divide` admit a complex operand with a real one of the
 same precision, and give a complex result. Today both operands have one
@@ -125,7 +111,7 @@ numerator one after the other because of it. A filter, a CTF image or a
 mask applied to a spectrum is the same product: `radial_half_spectrum_3d`
 and `ctf_2d` give real arrays.
 
-## 8. `add_along_axis`
+## 7. `add_along_axis`
 
     add_along_axis(x, indices, values, axis)
 
@@ -145,22 +131,7 @@ class, per viewing direction. `add_scale_sums` of the
 expectation-maximization example does it with `np.add.at`, after bringing
 two values per particle to the host for every batch.
 
-## 9. Euler angles
-
-    em::euler_to_matrix(angles)
-    em::matrix_to_euler(matrices)
-
-`angles` has the core axis (3): rot, tilt and psi, the ZYZ angles of
-RELION, in radians. `matrices` has the core axes (3, 3), the rotation
-that the `transform` operand of the slice operations holds in its first
-three columns. Where the tilt is 0 or pi, `matrix_to_euler` gives a rot
-of 0.
-
-Both examples carry a copy of `euler_matrices`, and the
-expectation-maximization example the inverse too, in NumPy. A sign in
-either is the kind of mistake that a program finds late.
-
-## 10. The examples on any device
+## 8. The examples on any device
 
 Both examples run only on a device whose memory is the host's. They pass
 `rexlib.from_dlpack` of a NumPy array straight to an operation and read a
@@ -188,7 +159,7 @@ a CUDA device neither holds. What changes, in `reconstruct.py` and in
   the numerator and the denominator, the priors of the matching, the sums
   of `correlate_ctf_slices`, the constants of `scalar`.
 - **Nothing comes back to the host inside the loop over the batches.**
-  The sums of a run stay on the device (entries 6 and 8), and the poses
+  The sums of a run stay on the device (entries 5 and 7), and the poses
   of the batches are read after the loop.
 
 Entries 3 and 4 of [python/BACKLOG.md](python/BACKLOG.md) are part of it.
@@ -210,8 +181,15 @@ Steps of a refinement that have no contract yet.
 
 Steps of the examples that stay as they are, with the reason.
 
+- **`sum(abs2(x))` and `mean(abs2(x))` as operations.** Over a half
+  spectrum a plain sum is not the power of the signal: an element with a
+  positive frequency along x stands for two frequencies of the full
+  spectrum. The power per shell (entry 3) with the size of the shells
+  (entry 5) is, and it is what the examples need.
+- **Euler angles to matrices and back.** They are converted once at the
+  beginning of a run and once at its end, on the host.
 - **A fused `finish`.** The regularized division is the combination of
-  one caller, runs once per iteration, and entry 7 shortens it.
+  one caller, runs once per iteration, and entry 6 shortens it.
 - **The search grids**: `make_orientations`, `make_shifts`,
   `make_child_rotations`, `make_child_shifts`. They are made once per run,
   hold a few thousand values and are transferred once.
@@ -221,6 +199,6 @@ Steps of the examples that stay as they are, with the reason.
   median of the scales.
 - **Zero padding in real space.** `zeros`, and `copy` into a `subarray`.
 - **A mask in real space.** A product with a mask image made once.
-- **A sum per shell.** The radial average times entry 6.
+- **A sum per shell.** The radial average times entry 5.
 - **The arithmetic per shell of the prior**, and the tables of the STAR
   files. A few dozen values, on the host.
