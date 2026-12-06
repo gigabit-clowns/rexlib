@@ -26,7 +26,9 @@ poses of the particles and the next map, as a global search in two passes:
 	probabilities by `rexlib.softmax`.
 7. `rexlib.em.insert_ctf_slices` adds every particle to a numerator and a
 	denominator at each of its hypotheses, weighted by its probability.
-	They become the next map as in the reconstruction example.
+8. The next map is the numerator over the denominator plus a prior, one
+	over the power of the reference in each frequency shell
+	(`rexlib.em.half_spectrum_radial_average_3d`), as in RELION.
 
 	python expectation_maximization.py particles.star reference.mrc \
 		aligned.star volume.mrc
@@ -54,6 +56,7 @@ REAL = np.float32
 COMPLEX = np.complex64
 GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
 NOISE_PARTICLES = 1000
+FIRST_PRIOR_SHELL = 5
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -95,6 +98,11 @@ def parse_arguments() -> argparse.Namespace:
 		"-m", "--mass", type=float, default=0.999,
 		help="posterior probability the refined hypotheses of a particle "
 		"hold (default: %(default)s)"
+	)
+	parser.add_argument(
+		"-t", "--tau2-fudge", type=float, default=4.0,
+		help="factor on the power of the reference in the prior of the next "
+		"map, RELION's T (default: %(default)s)"
 	)
 	parser.add_argument(
 		"--max-resolution", type=float, default=None,
@@ -370,19 +378,27 @@ class Model:
 	"""What an iteration starts from besides the reference.
 
 	`variance` is the mean of the squared amplitudes of the noise over
-	each frequency shell of the spectrum of a particle.
+	each frequency shell of the spectrum of a particle. `signal` is the
+	mean of the squared amplitudes of the reference over each frequency
+	shell of its padded spectrum.
 	"""
 
 	variance: np.ndarray
+	signal: np.ndarray
 
 
 @dataclasses.dataclass(frozen=True)
 class Run:
-	"""What the batches of an iteration share."""
+	"""What the batches of an iteration share.
+
+	`fudge` multiplies the signal of the model in the prior of the next
+	map.
+	"""
 
 	imaging: Imaging
 	search: Search
 	model: Model
+	fudge: float
 
 
 @dataclasses.dataclass(frozen=True)
@@ -548,7 +564,17 @@ def replace_negatives(variance: np.ndarray) -> np.ndarray:
 	return variance[positive[np.maximum(before - 1, 0)]]
 
 
-def estimate_noise(batches: vitrio.data.DataLoader, count: int) -> Model:
+def measure_signal(reference: rexlib.Array) -> np.ndarray:
+	"""Get the mean power of a reference in each shell of its spectrum."""
+	power = rexlib.square(rexlib.abs(reference))
+	return np.asarray(
+		rexlib.em.half_spectrum_radial_average_3d(power), dtype=np.float64
+	)
+
+
+def estimate_noise(
+	batches: vitrio.data.DataLoader, count: int
+) -> np.ndarray:
 	"""Estimate the variance of the noise from the particles alone.
 
 	RELION's first estimate: the mean over the particles of the power of
@@ -578,7 +604,7 @@ def estimate_noise(batches: vitrio.data.DataLoader, count: int) -> Model:
 		variance = (
 			np.asarray(power, dtype=np.float64) / count - np.asarray(of_mean)
 		)
-	return Model(variance=replace_negatives(variance))
+	return replace_negatives(variance)
 
 
 def weigh_shells(variance: np.ndarray) -> rexlib.Array:
@@ -780,18 +806,46 @@ def insert(
 	)
 
 
-def finish(sums: Accumulators, imaging: Imaging) -> rexlib.Array:
-	"""Divide, go back to real space, crop and correct for the window."""
+def make_prior(run: Run, big: int) -> np.ndarray:
+	"""Make what the prior of the map adds to each shell of the denominator.
+
+	The map that is most probable under Gaussian noise and a Gaussian
+	prior divides by the denominator plus one over the signal. As RELION,
+	the signal is multiplied by the fudge factor and by the padding cubed,
+	since a voxel of the padded spectrum receives that much less of each
+	particle, and the first shells get no prior. A shell without signal
+	gets infinity, which leaves it empty.
+	"""
+	size, signal = run.imaging.size, run.model.signal
+	spread = run.fudge * (big / size) ** 3
+	with np.errstate(divide="ignore"):
+		prior = 1 / (spread * signal)
+	shells = np.floor(np.arange(len(signal)) * size / big + 0.5)
+	prior[shells < FIRST_PRIOR_SHELL] = 0
+	return prior.astype(REAL)
+
+
+def finish(sums: Accumulators, run: Run) -> rexlib.Array:
+	"""Divide, go back to real space, crop and correct for the window.
+
+	The divisor is the denominator plus the prior, and at least a
+	thousandth of its mean over the shell.
+	"""
 	numerator, denominator = sums.numerator, sums.denominator
+	imaging = run.imaging
 	big = numerator.shape[0]
 	thousandth, zero, one = (scalar(value) for value in (1e-3, 0, 1))
+	prior = rexlib.em.radial_half_spectrum_3d(
+		rexlib.from_dlpack(make_prior(run, big)), big
+	)
+	weights = rexlib.add(denominator, prior, out=prior)
 
-	# The floor is 0 beyond the last shell and where nothing was inserted,
-	# and so is the quotient.
-	average = rexlib.em.half_spectrum_radial_average_3d(denominator)
+	# The floor is 0 where a shell holds neither data nor prior, and so is
+	# the quotient.
+	average = rexlib.em.half_spectrum_radial_average_3d(weights)
 	floor = rexlib.em.radial_half_spectrum_3d(average * thousandth, big)
 	inside = rexlib.greater(floor, zero)
-	weights = rexlib.maximum(denominator, floor, out=floor)
+	weights = rexlib.maximum(weights, floor, out=floor)
 	divisor = rexlib.where(inside, weights, one)
 	for part in (rexlib.real(numerator), rexlib.imag(numerator)):
 		rexlib.divide(part, divisor, out=part)
@@ -909,6 +963,7 @@ def main() -> None:
 
 	with rexlib.device("cpu"):
 		reference = make_reference(arguments.reference, imaging, big)
+		signal = measure_signal(reference)
 		search = make_search(arguments, imaging)
 	print(
 		f"{len(particles)} particles of {imaging.size} px at "
@@ -918,10 +973,13 @@ def main() -> None:
 	)
 
 	first = particles.iloc[:NOISE_PARTICLES]
-	model = estimate_noise(
+	variance = estimate_noise(
 		make_batches(first, imaging.pixel_size, root, arguments), len(first)
 	)
 	print(f"Noise spectrum estimated from {len(first)} particles")
+	run = Run(
+		imaging, search, Model(variance, signal), arguments.tau2_fudge
+	)
 
 	batches = make_batches(particles, imaging.pixel_size, root, arguments)
 	shape = (big, big, big // 2 + 1)
@@ -929,16 +987,14 @@ def main() -> None:
 		numerator=rexlib.from_dlpack(np.zeros(shape, dtype=COMPLEX)),
 		denominator=rexlib.from_dlpack(np.zeros(shape, dtype=REAL)),
 	)
-	poses = iterate(
-		batches, reference, sums, Run(imaging, search, model), len(particles)
-	)
+	poses = iterate(batches, reference, sums, run, len(particles))
 	write_particles(
 		particles, optics, poses, imaging.pixel_size, arguments.output
 	)
 	print(f"Aligned particles written to {arguments.output}")
 
 	with rexlib.device("cpu"):
-		volume = np.asarray(finish(sums, imaging))
+		volume = np.asarray(finish(sums, run))
 	vio.write_single(volume, arguments.volume)
 	print(f"Map of {imaging.size} px written to {arguments.volume}")
 

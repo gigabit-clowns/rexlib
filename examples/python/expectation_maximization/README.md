@@ -37,9 +37,13 @@ a coarse and a fine pass that ignores the orientations the file holds.
    fine pass, with the transforms and shifts the matching took and the
    posterior probabilities as weights. A hypothesis whose probability
    is 0 adds nothing.
-8. The next map is the quotient of the two, taken back to real space,
-   cropped and corrected for the window, as in
-   [reconstruct](../reconstruct/).
+8. The next map is the numerator over the denominator plus a prior, as
+   RELION regularizes it: one over the power of the reference in each
+   frequency shell (`rexlib.em.half_spectrum_radial_average_3d`), times
+   `--tau2-fudge` and the padding cubed. The first 5 shells get no prior.
+   A shell where the data weigh much less than the prior stays near 0.
+   The quotient is taken back to real space, cropped and corrected for
+   the window, as in [reconstruct](../reconstruct/).
 
 The orientations are a Fibonacci lattice of viewing directions times the
 in-plane angles, both at `--angular-step`. The scores and the
@@ -82,6 +86,7 @@ python expectation_maximization.py particles.star reference.mrc \
 | `-r`, `--offset-range` | 6 | Largest shift from the origin of a particle, in pixels |
 | `-k`, `--candidates` | 64 | Hypotheses of the coarse pass refined for each particle, at most |
 | `-m`, `--mass` | 0.999 | Posterior probability the refined hypotheses of a particle hold |
+| `-t`, `--tau2-fudge` | 4 | Factor on the power of the reference in the prior of the next map, RELION's T |
 | `--max-resolution` | Nyquist | Highest resolution compared, in angstroms |
 | `--coarse-resolution` | twice `--max-resolution` | Highest resolution of the coarse pass, in angstroms |
 | `--pad` | 2 | Padding of the volume over the box of the particles |
