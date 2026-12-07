@@ -32,6 +32,12 @@ endif()
 # Compile the sources once into an object library, so that both the plugin and
 # the unitary test executable can consume them. A MODULE cannot be linked
 # against, which is what the tests would otherwise need.
+# A0 spike: switches for the experiments.
+set(REXLIB_CUDA_SPIKE_SEPARABLE ON CACHE BOOL "Separable compilation")
+set(
+	REXLIB_CUDA_SPIKE_VISIBILITY "" CACHE STRING
+	"Empty for today's default visibility, or hidden"
+)
 add_library(rexlib-cuda-objects OBJECT)
 target_sources(
 	rexlib-cuda-objects
@@ -40,6 +46,9 @@ target_sources(
 		plugin_hook.cpp
 )
 add_subdirectory(hardware)
+if(REXLIB_CUDA_SPIKE)
+	add_subdirectory(spike)
+endif()
 
 set_target_properties(
 	rexlib-cuda-objects
@@ -48,7 +57,7 @@ set_target_properties(
 		# Device code compiled here is linked into the module below, not
 		# into each object, so a kernel may be called across translation
 		# units.
-		CUDA_SEPARABLE_COMPILATION ON
+		CUDA_SEPARABLE_COMPILATION ${REXLIB_CUDA_SPIKE_SEPARABLE}
 )
 # The version reaches only the file that reports it.
 set_property(
@@ -64,6 +73,15 @@ target_link_libraries(
 		rexlib-cuda-deps
 )
 rexlib_cuda_enable_warnings(rexlib-cuda-objects)
+if(REXLIB_CUDA_SPIKE_VISIBILITY)
+	set_target_properties(
+		rexlib-cuda-objects
+		PROPERTIES
+			CXX_VISIBILITY_PRESET ${REXLIB_CUDA_SPIKE_VISIBILITY}
+			CUDA_VISIBILITY_PRESET ${REXLIB_CUDA_SPIKE_VISIBILITY}
+			VISIBILITY_INLINES_HIDDEN ON
+	)
+endif()
 
 # Create the plugin. It is only loaded at runtime by the core's plugin manager
 # and exposes no headers, so it is a MODULE and its dependencies stay private.
