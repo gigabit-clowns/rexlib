@@ -13,6 +13,7 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/cumulative_sum_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
@@ -345,6 +346,23 @@ array logsumexp(
 {
 	return execute_unary(
 		ops::logsumexp_operation(every_axis(x)),
+		x,
+		context,
+		out
+	);
+}
+
+array cumulative_sum(
+	const_array_ref x,
+	std::ptrdiff_t axis,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		ops::cumulative_sum_operation(
+			resolve_axes(x, span<const std::ptrdiff_t>(&axis, 1))
+		),
 		x,
 		context,
 		out

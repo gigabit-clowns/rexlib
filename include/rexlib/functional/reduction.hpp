@@ -451,4 +451,28 @@ array logsumexp(
 	array *out = nullptr
 );
 
+/**
+ * @brief Add the elements of an array along an axis, keeping every partial
+ * sum.
+ *
+ * @param x The array to be added.
+ * @param axis The axis to add along. Negative values refer to axes from
+ * the end.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used. It may be @p x.
+ * @return array The array holding the partial sums. It has the shape and
+ * the type of @p x.
+ *
+ * @note Element i along the axis is the sum of the elements 0 to i of
+ * @p x along it. They are added in that order, in the element type of
+ * @p x.
+ */
+REXLIB_API
+array cumulative_sum(
+	const_array_ref x,
+	std::ptrdiff_t axis,
+	const execution_context &context,
+	array *out = nullptr
+);
+
 } // namespace rexlib

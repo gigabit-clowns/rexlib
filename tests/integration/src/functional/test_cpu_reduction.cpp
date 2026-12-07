@@ -17,6 +17,7 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/cumulative_sum_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
@@ -25,6 +26,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -94,6 +96,46 @@ std::vector<element_value> as_element_values(const std::vector<float> &stored)
 	for (const auto element : stored)
 	{
 		result.emplace_back(static_cast<double>(element));
+	}
+	return result;
+}
+
+// Values of an array, in memory order, that are exact in every arithmetic
+// type and whose partial sums do not repeat.
+std::vector<element_value> make_addends(std::size_t count)
+{
+	std::vector<element_value> result;
+	result.reserve(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		result.emplace_back(static_cast<double>((i * 37) % 101) - 50.0);
+	}
+	return result;
+}
+
+// The sums along an axis of a contiguous array of three axes, an element at
+// a time.
+template <typename T>
+std::vector<T> accumulate_serially(
+	const std::vector<std::size_t> &extents,
+	std::size_t axis,
+	const std::vector<T> &addends
+)
+{
+	const std::vector<std::size_t> strides = {
+		extents[1] * extents[2],
+		extents[2],
+		1
+	};
+	std::vector<T> result(addends);
+	for (std::size_t i = 0; i < addends.size(); ++i)
+	{
+		const auto position = (i / strides[axis]) % extents[axis];
+		if (position > 0)
+		{
+			result[i] =
+				static_cast<T>(result[i - strides[axis]] + addends[i]);
+		}
 	}
 	return result;
 }
@@ -1214,4 +1256,196 @@ TEST_CASE_METHOD(
 			WithinULP(static_cast<float>(stable_logsumexp(column)), 2)
 		);
 	}
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum adds, along each axis, the elements up to each one",
+	"[array_reduction][cpu]"
+)
+{
+	// Along the last axis the lines are added one by one. Along the others
+	// the elements across the more local axes are added together.
+	const std::vector<std::size_t> extents = { 4, 3, 128 };
+	const std::size_t count = 4 * 3 * 128;
+	const auto axis = GENERATE(0, 1, 2);
+	const auto check = [this, &extents, count, axis] (auto zero)
+	{
+		using element_type = decltype(zero);
+		const auto operand = make_sequence_operand<element_type>(
+			extents,
+			make_addends(count)
+		);
+
+		const auto result = rexlib::cumulative_sum(operand, axis, context);
+
+		CHECK( result.get_descriptor() == operand.get_descriptor() );
+		CHECK(
+			read_host<element_type>(result, count) ==
+			accumulate_serially(
+				extents,
+				static_cast<std::size_t>(axis),
+				read_host<element_type>(operand, count)
+			)
+		);
+	};
+
+	check(float32_t());
+	check(float64_t());
+	check(std::int32_t());
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum counts a negative axis from the end",
+	"[array_reduction][cpu]"
+)
+{
+	const auto operand = make_sequence_operand<float32_t>(
+		{ 2, 3 },
+		{ 1.0, 2.0, 4.0, 8.0, 16.0, 32.0 }
+	);
+
+	check_values<float32_t>(
+		rexlib::cumulative_sum(operand, -1, context),
+		{ 2, 3 },
+		{ 1.0, 3.0, 7.0, 8.0, 24.0, 56.0 }
+	);
+	check_values<float32_t>(
+		rexlib::cumulative_sum(operand, -2, context),
+		{ 2, 3 },
+		{ 1.0, 2.0, 4.0, 9.0, 18.0, 36.0 }
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum adds in the element type",
+	"[array_reduction][cpu]"
+)
+{
+	SECTION( "integers wrap" )
+	{
+		const auto operand =
+			make_sequence_operand<std::uint8_t>({ 3 }, { 200, 100, 100 });
+
+		check_values<std::uint8_t>(
+			rexlib::cumulative_sum(operand, 0, context),
+			{ 3 },
+			{ 200, 44, 144 }
+		);
+	}
+
+	SECTION( "booleans stay true from the first one that is" )
+	{
+		const auto operand =
+			make_sequence_operand<bool>({ 4 }, { 0, 1, 0, 0 });
+
+		check_values<bool>(
+			rexlib::cumulative_sum(operand, 0, context),
+			{ 4 },
+			{ 0, 1, 1, 1 }
+		);
+	}
+
+	SECTION( "half precision rounds every partial sum" )
+	{
+		// Half precision holds every other integer from 2048 on.
+		const auto operand = make_sequence_operand<float16_t>(
+			{ 4 },
+			{ 2048.0, 1.0, 1.0, 1.0 }
+		);
+
+		check_values<float16_t>(
+			rexlib::cumulative_sum(operand, 0, context),
+			{ 4 },
+			{ 2048.0, 2048.0, 2048.0, 2048.0 }
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum of a transposed view follows its axes",
+	"[array_reduction][cpu]"
+)
+{
+	auto operand = make_sequence_operand<float32_t>(
+		{ 2, 3 },
+		{ 1.0, 2.0, 4.0, 8.0, 16.0, 32.0 }
+	);
+	const array transposed(
+		operand.share_storage(),
+		array_descriptor(
+			operand.get_descriptor().get_layout().transpose(),
+			operand.get_descriptor().get_data_type()
+		)
+	);
+
+	// The view has three rows of two elements: 1 8, 2 16 and 4 32.
+	check_values<float32_t>(
+		rexlib::cumulative_sum(transposed, 1, context),
+		{ 3, 2 },
+		{ 1.0, 9.0, 2.0, 18.0, 4.0, 36.0 }
+	);
+	check_values<float32_t>(
+		rexlib::cumulative_sum(transposed, 0, context),
+		{ 3, 2 },
+		{ 1.0, 8.0, 3.0, 24.0, 7.0, 56.0 }
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum writes over its input",
+	"[array_reduction][cpu]"
+)
+{
+	const std::vector<std::size_t> extents = { 4, 3, 128 };
+	const std::size_t count = 4 * 3 * 128;
+	const auto axis = GENERATE(0, 1, 2);
+	auto operand =
+		make_sequence_operand<float32_t>(extents, make_addends(count));
+	const auto addends = read_host<float32_t>(operand, count);
+
+	rexlib::cumulative_sum(operand, axis, context, &operand);
+
+	CHECK(
+		read_host<float32_t>(operand, count) ==
+		accumulate_serially(
+			extents,
+			static_cast<std::size_t>(axis),
+			addends
+		)
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum of an array without elements has none",
+	"[array_reduction][cpu]"
+)
+{
+	const auto operand = make_sequence_operand<float32_t>({ 3, 0 }, {});
+
+	const auto along_empty = rexlib::cumulative_sum(operand, 1, context);
+	const auto across_empty = rexlib::cumulative_sum(operand, 0, context);
+
+	CHECK( along_empty.get_descriptor() == operand.get_descriptor() );
+	CHECK( across_empty.get_descriptor() == operand.get_descriptor() );
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
+	"cumulative_sum rejects an axis its operand does not have",
+	"[array_reduction][cpu]"
+)
+{
+	const auto operand =
+		make_sequence_operand<float32_t>({ 2 }, { 1.0, 2.0 });
+
+	CHECK_THROWS_AS(
+		rexlib::cumulative_sum(operand, 1, context),
+		std::out_of_range
+	);
 }

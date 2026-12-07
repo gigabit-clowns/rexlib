@@ -298,6 +298,41 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"single_axis_shape_rule should leave the shape alone",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8, 16 } }, { 1 }) ==
+		shape_type{ 4, 8, 16 }
+	);
+	CHECK(
+		deduce_shape<single_axis_shape_rule>({ { 4, 0 } }, { 1 }) ==
+		shape_type{ 4, 0 }
+	);
+}
+
+TEST_CASE(
+	"single_axis_shape_rule should reject several axes, no axis and an axis "
+	"beyond the rank",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8, 16 } }, { 1, 2 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8 } }, {}),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8 } }, { 5 }),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
 	"keyed_axiswise_shape_rule should leave the shape alone and broadcast "
 	"the key against the batch",
 	"[shape_rules]"

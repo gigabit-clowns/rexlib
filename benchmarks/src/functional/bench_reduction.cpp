@@ -170,6 +170,46 @@ void benchmark_score_tables(const char *type)
 	}
 }
 
+std::string describe(
+	const char *verb,
+	const char *type,
+	const extent_list_type &extents,
+	std::ptrdiff_t axis
+)
+{
+	return describe(verb, type, extents, axis_list_type{ axis });
+}
+
+/**
+ * @brief Benchmark cumulative_sum over arrays along each of their axes.
+ */
+template <typename T>
+void benchmark_cumulative_sums(
+	const char *type,
+	const std::vector<extent_list_type> &shapes
+)
+{
+	const cpu_context context;
+	for (const auto &shape : shapes)
+	{
+		const auto values = make_scores<T>(context.get(), shape, 89);
+		const auto rank = static_cast<std::ptrdiff_t>(shape.size());
+		for (std::ptrdiff_t axis = 0; axis < rank; ++axis)
+		{
+			auto partial = cumulative_sum(values, axis, context.get());
+			BENCHMARK(describe("cumulative_sum", type, shape, axis))
+			{
+				return cumulative_sum(
+					values,
+					axis,
+					context.get(),
+					&partial
+				);
+			};
+		}
+	}
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -179,4 +219,33 @@ TEST_CASE(
 {
 	benchmark_score_tables<float>("float32");
 	benchmark_score_tables<double>("float64");
+}
+
+TEST_CASE(
+	"cumulative sums of an array of a million elements",
+	"[reduction][cumulative_sum]"
+)
+{
+	const std::vector<extent_list_type> shapes = {
+		{ 256, 4096 },
+		{ 4096, 256 },
+		{ 64, 128, 128 }
+	};
+	benchmark_cumulative_sums<float>("float32", shapes);
+	benchmark_cumulative_sums<double>("float64", shapes);
+}
+
+TEST_CASE(
+	"cumulative sums of a million elements in rows of few",
+	"[reduction][cumulative_sum]"
+)
+{
+	const std::vector<extent_list_type> shapes = {
+		{ 16384, 64 },
+		{ 65536, 16 },
+		{ 262144, 4 },
+		{ 524288, 2 }
+	};
+	benchmark_cumulative_sums<float>("float32", shapes);
+	benchmark_cumulative_sums<double>("float64", shapes);
 }
