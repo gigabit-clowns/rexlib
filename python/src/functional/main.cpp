@@ -19,6 +19,7 @@
 #include "reshaping.hpp"
 #include "rounding.hpp"
 #include "selection.hpp"
+#include "sorting.hpp"
 #include "transfer.hpp"
 #include "trigonometric.hpp"
 #include "view.hpp"
@@ -47,6 +48,7 @@ void bind_functional(nb::module_ &m)
 	bind_reshaping(m);
 	bind_rounding(m);
 	bind_selection(m);
+	bind_sorting(m);
 	bind_transfer(m);
 	bind_trigonometric(m);
 	bind_view(m);

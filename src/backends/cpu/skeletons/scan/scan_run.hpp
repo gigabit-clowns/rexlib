@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 
 namespace rexlib
@@ -13,12 +14,17 @@ namespace cpu
  * @brief A stretch of consecutive elements of a slab of a scan, along the
  * innermost axis of the slab.
  *
- * It is where the stretch starts in the result and in the value, from the
- * start of the slab, and its number of elements.
+ * It is where the stretch starts in every operand, from the start of the
+ * slab, and its number of elements.
+ *
+ * @tparam OperandCount The number of operands of the scan.
  */
+template <std::size_t OperandCount>
 class scan_run
 {
 public:
+	using offsets_type = std::array<std::ptrdiff_t, OperandCount>;
+
 	/**
 	 * @brief Construct a run without elements.
 	 */
@@ -27,33 +33,21 @@ public:
 	/**
 	 * @brief Construct a run.
 	 *
-	 * @param result_offset The first element of the run in the result,
-	 * from the start of the slab, in elements.
-	 * @param value_offset The first element of the run in the value, from
+	 * @param offsets The first element of the run in every operand, from
 	 * the start of the slab, in elements.
 	 * @param count The number of elements of the run.
 	 */
-	scan_run(
-		std::ptrdiff_t result_offset,
-		std::ptrdiff_t value_offset,
-		std::size_t count
-	) noexcept;
+	scan_run(const offsets_type &offsets, std::size_t count) noexcept;
 
 	/**
-	 * @brief Get where the run starts in the result.
+	 * @brief Get where the run starts in an operand.
 	 *
+	 * @param operand The index of the operand, below the number of
+	 * operands.
 	 * @return std::ptrdiff_t The offset from the start of the slab, in
 	 * elements.
 	 */
-	std::ptrdiff_t get_result_offset() const noexcept;
-
-	/**
-	 * @brief Get where the run starts in the value.
-	 *
-	 * @return std::ptrdiff_t The offset from the start of the slab, in
-	 * elements.
-	 */
-	std::ptrdiff_t get_value_offset() const noexcept;
+	std::ptrdiff_t get_offset(std::size_t operand) const noexcept;
 
 	/**
 	 * @brief Get the number of elements of the run.
@@ -63,8 +57,7 @@ public:
 	std::size_t get_count() const noexcept;
 
 private:
-	std::ptrdiff_t m_result_offset;
-	std::ptrdiff_t m_value_offset;
+	offsets_type m_offsets;
 	std::size_t m_count;
 };
 

@@ -21,6 +21,7 @@ target_sources(
 		test_reduction.cpp
 		test_rounding.cpp
 		test_selection.cpp
+		test_sorting.cpp
 		test_transfer.cpp
 		test_trigonometric.cpp
 		test_view.cpp

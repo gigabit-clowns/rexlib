@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <vector>
 
 using namespace rexlib;
 using namespace rexlib::ops;
@@ -393,6 +394,83 @@ TEST_CASE(
 	CHECK_THROWS_AS(
 		deduce_shape<indexed_axis_shape_rule>({ { 4, 8 }, { 4, 3 } }, { 0, 1 }),
 		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"bounded_axis_shape_rule should give both outputs the extent the "
+	"operation fixes along the axis",
+	"[shape_rules]"
+)
+{
+	const std::vector<shape_type> kept = { { 4, 3, 16 }, { 4, 3, 16 } };
+	const std::vector<shape_type> whole = { { 8 }, { 8 } };
+	const std::vector<shape_type> none = { { 0, 5 }, { 0, 5 } };
+
+	CHECK(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8, 16 } },
+			{ 1 },
+			false,
+			{ 3 }
+		) == kept
+	);
+	CHECK(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 8 } },
+			{ 0 },
+			false,
+			{ 8 }
+		) == whole
+	);
+	CHECK(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 0, 5 } },
+			{ 0 },
+			false,
+			{ 0 }
+		) == none
+	);
+}
+
+TEST_CASE(
+	"bounded_axis_shape_rule should reject more elements than the input "
+	"holds along the axis, and anything but one axis",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8 } },
+			{ 1 },
+			false,
+			{ 9 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8 } },
+			{ 0, 1 },
+			false,
+			{ 2 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8 } },
+			{ 2 },
+			false,
+			{ 2 }
+		),
+		std::out_of_range
 	);
 }
 

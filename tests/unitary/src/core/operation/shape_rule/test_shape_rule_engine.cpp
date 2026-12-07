@@ -89,6 +89,55 @@ using selecting_rule = operand_shape_rule<
 	named_core<test_axes>
 >;
 
+struct test_count
+{
+};
+
+using bounded_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<>,
+		extent_from_operation_at_most<test_count, 0>
+	>,
+	type_list<core_dimensions<axis_same_as<1>>>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<test_axes>
+>;
+
+using operation_bounded_rule = operand_shape_rule<
+	type_list<
+		extent_pivot<
+			extent_pivot_source::inputs,
+			void,
+			any_extent_domain,
+			1
+		>,
+		extent_from_operation<test_count>
+	>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<test_axes>
+>;
+
+shape_type resolve_bounded_output(
+	const shape_rule_descriptor &rule,
+	const shape_type &value,
+	std::size_t count
+)
+{
+	const extent_list_type axes = { 1 };
+	const extent_list_type counts = { count };
+	const auto inputs = make_shaped_operands({ value });
+	const auto resolution = resolve_shape_rule(
+		shape_rule_test_descriptor(),
+		rule,
+		make_span(axes),
+		make_span(counts),
+		1,
+		make_span(inputs)
+	);
+	return make_output_shape(rule, resolution, make_span(axes), false, 0);
+}
+
 const shape_rule_descriptor& selecting() noexcept
 {
 	return shape_rule_descriptor_of<selecting_rule>::get();
@@ -547,4 +596,55 @@ TEST_CASE(
 	CHECK( resolution.get_batch() == shape_type{ 4, 2 } );
 	CHECK( resolution.get_extent(0) == 7 );
 	CHECK( resolution.get_extent(1) == 3 );
+}
+
+TEST_CASE(
+	"resolve_shape_rule should admit an extent up to the variable that "
+	"bounds it",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule = shape_rule_descriptor_of<bounded_rule>::get();
+
+	CHECK( resolve_bounded_output(rule, { 4, 5 }, 0) == shape_type{ 4, 0 } );
+	CHECK( resolve_bounded_output(rule, { 4, 5 }, 3) == shape_type{ 4, 3 } );
+	CHECK( resolve_bounded_output(rule, { 4, 5 }, 5) == shape_type{ 4, 5 } );
+	CHECK( resolve_bounded_output(rule, { 4, 0 }, 0) == shape_type{ 4, 0 } );
+}
+
+TEST_CASE(
+	"resolve_shape_rule should reject an extent the operation fixes above "
+	"the input extent that bounds it",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule = shape_rule_descriptor_of<bounded_rule>::get();
+
+	CHECK_THROWS_WITH(
+		resolve_bounded_output(rule, { 4, 5 }, 7),
+		ContainsSubstring("the operation fixes an extent of 7, but this "
+			"operation requires at most 5, the extent of axis 1 of input "
+			"operand 'left'.")
+	);
+	CHECK_THROWS_AS(
+		resolve_bounded_output(rule, { 4, 0 }, 1),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"resolve_shape_rule should reject an input extent above the extent of "
+	"the operation that bounds it",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule =
+		shape_rule_descriptor_of<operation_bounded_rule>::get();
+
+	CHECK( resolve_bounded_output(rule, { 4, 5 }, 5) == shape_type{ 4, 5 } );
+	CHECK_THROWS_WITH(
+		resolve_bounded_output(rule, { 4, 7 }, 5),
+		ContainsSubstring("axis 1 of input operand 'left' has extent 7, but "
+			"this operation requires at most 5, which the operation fixes.")
+	);
 }

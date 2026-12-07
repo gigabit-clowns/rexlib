@@ -95,7 +95,7 @@ private:
 
 	template <typename Strides>
 	void scan_runs(
-		span<const scan_run> runs,
+		span<const scan_run<2>> runs,
 		const Strides &strides,
 		Out *result,
 		const In *value
