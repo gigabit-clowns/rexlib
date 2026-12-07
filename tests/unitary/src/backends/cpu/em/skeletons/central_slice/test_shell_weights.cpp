@@ -86,3 +86,39 @@ TEST_CASE(
 
 	CHECK( weights == std::vector<float>{ 2, 3, 4, -1, -1 } );
 }
+
+TEST_CASE(
+	"find_last_shell should give the last shell whose weight is not 0",
+	"[shell_weights]"
+)
+{
+	const std::vector<double> weights = { 1, 0, 2, 0, 0 };
+	const std::vector<double> full = { 1, 1, 1 };
+
+	CHECK( find_last_shell(weights.data(), 1, weights.size()) == 2 );
+	CHECK( find_last_shell(full.data(), 1, full.size()) == 2 );
+}
+
+TEST_CASE(
+	"find_last_shell should give -1 when every weight is 0",
+	"[shell_weights]"
+)
+{
+	const std::vector<float> weights = { 0, 0, 0 };
+
+	CHECK( find_last_shell(weights.data(), 1, weights.size()) == -1 );
+	CHECK( find_last_shell(weights.data(), 1, 0) == -1 );
+}
+
+TEST_CASE(
+	"find_last_shell should read strided weights",
+	"[shell_weights]"
+)
+{
+	const std::vector<double> weights = { 1, 9, 2, 9, 0, 9 };
+	const double one = 1.0;
+
+	CHECK( find_last_shell(weights.data(), 2, 3) == 1 );
+	CHECK( find_last_shell(weights.data() + 4, -2, 3) == 2 );
+	CHECK( find_last_shell(&one, 0, 4) == 3 );
+}

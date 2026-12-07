@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 target_sources(
-	rexlib-cpu-obj
+	rexlib-cpu-programs-obj
 	PRIVATE
 		half_spectrum_radial_average_2d_program.cpp
 		half_spectrum_radial_average_3d_program.cpp
@@ -9,4 +9,5 @@ target_sources(
 		radial_half_spectrum_3d_program.cpp
 )
 
+add_subdirectory(resize_half_spectrum_2d)
 add_subdirectory(translate_half_spectrum_2d)

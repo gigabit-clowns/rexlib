@@ -94,6 +94,28 @@ exceeds(T x, T y) noexcept;
  */
 bool exceeds(bool x, bool y) noexcept;
 
+/**
+ * @brief Whether an element should displace the current largest, answered
+ * without a branch.
+ *
+ * It answers as @ref exceeds does. Every comparison is made whatever the
+ * operands are, so a loop that tests many elements can test several at
+ * once. @ref exceeds is the one for a loop that seldom displaces the
+ * element it holds and carries it from one test to the next.
+ *
+ * @tparam T The element type.
+ * @param x The candidate element.
+ * @param y The element currently held.
+ * @return bool True if @p x should displace @p y.
+ */
+template <typename T>
+typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
+exceeds_branchless(T x, T y) noexcept;
+
+template <typename T>
+typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+exceeds_branchless(T x, T y) noexcept;
+
 template <typename T>
 typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
 precedes(T x, T y) noexcept;

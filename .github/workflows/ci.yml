@@ -67,8 +67,6 @@ jobs:
             os: ubuntu-22.04-arm
             cc: gcc
             cxx: g++
-            # Atomics inlined rather than called in libgcc; see ci.md.
-            cxxflags: -mno-outline-atomics
             vcpkg-triplet: arm64-linux
             python: '3.15'
           - name: macOS 15 arm64, Apple clang
@@ -113,7 +111,6 @@ jobs:
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
-      CXXFLAGS: ${{ matrix.cxxflags }}
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.vcpkg-triplet }}

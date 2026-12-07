@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
 #include <rexlib/em/functional/reconstruction.hpp>
+#include <rexlib/em/ops/parameters/ctf_optics.hpp>
+#include <rexlib/em/ops/parameters/gridding_window.hpp>
 #include <rexlib/em/functional/spectrum.hpp>
 
 #include "../../functional/fixtures/cpu_execution_context_fixture.hpp"
@@ -17,6 +20,7 @@
 #include <rexlib/functional/complex.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/fourier.hpp>
+#include <rexlib/functional/reshaping.hpp>
 #include <rexlib/functional/selection.hpp>
 #include <rexlib/functional/view.hpp>
 
@@ -26,8 +30,13 @@
 #include <complex>
 #include <initializer_list>
 #include <cstddef>
+#include <limits>
+#include <numeric>
+#include <ostream>
 #include <random>
 #include <stdexcept>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -69,6 +78,24 @@ array make_array(
 		data[i] = values[i];
 	}
 	return result;
+}
+
+/**
+ * @brief A shift of zero pixels, for every slice of a call.
+ */
+template <typename T>
+array make_zero_shift(const execution_context &context)
+{
+	return make_array(context, { 2 }, std::vector<T>(2, T(0)));
+}
+
+/**
+ * @brief A weight of 1, for every slice of a call.
+ */
+template <typename T>
+array make_unit_weight(const execution_context &context)
+{
+	return make_array(context, {}, std::vector<T>(1, T(1)));
 }
 
 template <typename T>
@@ -242,6 +269,8 @@ protected:
 			denominator,
 			slices,
 			make_array(context, transform_extents, transforms),
+			make_zero_shift<double>(context),
+			make_unit_weight<double>(context),
 			make_array(context, { h }, std::vector<double>(h, 1.0)),
 			window,
 			context,
@@ -654,8 +683,17 @@ TEST_CASE_METHOD(
 
 	auto whole = make_accumulators();
 	em::insert_slices(
-		whole.first, whole.second, slices, all_transforms, radial, window,
-		context, &whole.first, &whole.second
+		whole.first,
+		whole.second,
+		slices,
+		all_transforms,
+		make_zero_shift<float>(context),
+		make_unit_weight<float>(context),
+		radial,
+		window,
+		context,
+		&whole.first,
+		&whole.second
 	);
 
 	auto split = make_accumulators();
@@ -676,6 +714,8 @@ TEST_CASE_METHOD(
 			split.second,
 			make_array(context, { half, n, h }, part_slices),
 			make_array(context, { half, 3, 4 }, part_transforms),
+			make_zero_shift<float>(context),
+			make_unit_weight<float>(context),
 			radial,
 			window,
 			context,
@@ -689,6 +729,1064 @@ TEST_CASE_METHOD(
 		read_array<std::complex<float>>(whole.first)
 	);
 	CHECK( read_array<float>(split.second) == read_array<float>(whole.second) );
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"insert_slices should insert every image at every transform it "
+	"broadcasts with",
+	"[em_reconstruction][cpu]"
+)
+{
+	const std::size_t n = GENERATE(7, 8);
+	const std::size_t big = 2 * n;
+	const std::size_t image_count = 3;
+	const std::size_t transform_count = 2;
+	const auto window = em::gridding_window::linear();
+	INFO( "n = " << n );
+
+	std::mt19937 engine(29);
+	std::uniform_real_distribution<double> unit(-1.0, 1.0);
+	std::vector<double> images(image_count * n * n);
+	for (auto &value : images)
+	{
+		value = unit(engine);
+	}
+	std::vector<double> transforms;
+	for (std::size_t r = 0; r < transform_count; ++r)
+	{
+		const auto transform = make_transform(
+			random_rotation(engine), unit(engine), unit(engine)
+		);
+		transforms.insert(
+			transforms.end(), transform.begin(), transform.end()
+		);
+	}
+
+	const auto together = insert(
+		images,
+		{ image_count, 1, n, n },
+		transforms,
+		{ transform_count, 3, 4 },
+		big,
+		window
+	);
+
+	std::vector<complex_type> numerator(together.get_numerator().size());
+	std::vector<double> denominator(together.get_denominator().size());
+	for (std::size_t i = 0; i < image_count; ++i)
+	for (std::size_t r = 0; r < transform_count; ++r)
+	{
+		const auto one = insert(
+			std::vector<double>(
+				images.begin() + i * n * n, images.begin() + (i + 1) * n * n
+			),
+			{ n, n },
+			std::vector<double>(
+				transforms.begin() + r * 12, transforms.begin() + (r + 1) * 12
+			),
+			{ 3, 4 },
+			big,
+			window
+		);
+		for (std::size_t v = 0; v < numerator.size(); ++v)
+		{
+			numerator[v] += one.get_numerator()[v];
+			denominator[v] += one.get_denominator()[v];
+		}
+	}
+
+	for (std::size_t v = 0; v < numerator.size(); ++v)
+	{
+		INFO( "element " << v );
+		CHECK( std::abs(together.get_numerator()[v] - numerator[v]) <= 1e-9 );
+		CHECK(
+			std::abs(together.get_denominator()[v] - denominator[v]) <= 1e-12
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	reconstruction_fixture,
+	"insert_slices should give every element of accumulators that repeat "
+	"one volume the bits of its own call",
+	"[em_reconstruction][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const std::size_t big = 12;
+	const std::size_t count = 2;
+	const auto h = n / 2 + 1;
+	const extent_list_type volume = { big, big, big / 2 + 1 };
+	const extent_list_type repeated = { count, big, big, big / 2 + 1 };
+	const auto voxel_count = count_of(volume);
+
+	std::mt19937 engine(23);
+	std::uniform_real_distribution<double> unit(-1.0, 1.0);
+	std::vector<complex_type> numerator_values(voxel_count);
+	std::vector<double> denominator_values(voxel_count);
+	for (std::size_t i = 0; i < voxel_count; ++i)
+	{
+		numerator_values[i] = complex_type(unit(engine), unit(engine));
+		denominator_values[i] = unit(engine);
+	}
+	std::vector<double> images(count * n * n);
+	for (auto &value : images)
+	{
+		value = unit(engine);
+	}
+	std::vector<double> transforms;
+	for (std::size_t b = 0; b < count; ++b)
+	{
+		for (const auto value : make_transform(random_rotation(engine), 0, 0))
+		{
+			transforms.push_back(value);
+		}
+	}
+
+	const auto numerator = make_array(context, volume, numerator_values);
+	const auto denominator = make_array(context, volume, denominator_values);
+	const auto slices =
+		rfft2(make_array(context, { count, n, n }, images), context);
+	const auto radial =
+		make_array(context, { h }, std::vector<double>(h, 1.0));
+	const auto window = em::gridding_window::linear();
+
+	const auto together = em::insert_slices(
+		broadcast_to(numerator, make_span(repeated)),
+		broadcast_to(denominator, make_span(repeated)),
+		slices,
+		make_array(context, { count, 3, 4 }, transforms),
+		make_zero_shift<double>(context),
+		make_unit_weight<double>(context),
+		radial,
+		window,
+		context
+	);
+	const auto together_numerator = read_array<complex_type>(together.first);
+	const auto together_denominator = read_array<double>(together.second);
+	REQUIRE( together_numerator.size() == count * voxel_count );
+	REQUIRE( together_denominator.size() == count * voxel_count );
+
+	const auto slice_values = read_array<complex_type>(slices);
+	for (std::size_t b = 0; b < count; ++b)
+	{
+		INFO( "element " << b );
+		const std::vector<complex_type> own_slice(
+			slice_values.begin() + b * n * h,
+			slice_values.begin() + (b + 1) * n * h
+		);
+		const std::vector<double> own_transform(
+			transforms.begin() + b * 12,
+			transforms.begin() + (b + 1) * 12
+		);
+		const auto alone = em::insert_slices(
+			numerator,
+			denominator,
+			make_array(context, { n, h }, own_slice),
+			make_array(context, { 3, 4 }, own_transform),
+			make_zero_shift<double>(context),
+			make_unit_weight<double>(context),
+			radial,
+			window,
+			context
+		);
+		const auto alone_numerator = read_array<complex_type>(alone.first);
+		const auto alone_denominator = read_array<double>(alone.second);
+
+		CHECK(
+			std::equal(
+				alone_numerator.begin(),
+				alone_numerator.end(),
+				together_numerator.begin() + b * voxel_count
+			)
+		);
+		CHECK(
+			std::equal(
+				alone_denominator.begin(),
+				alone_denominator.end(),
+				together_denominator.begin() + b * voxel_count
+			)
+		);
+	}
+}
+
+namespace
+{
+
+using count_list_type = std::array<std::size_t, 4>;
+using index_list_type = std::vector<std::size_t>;
+using complex_list_type = std::vector<complex_type>;
+
+const double case_pixel_size = 1.5;
+
+em::ctf_optics make_optics()
+{
+	return em::ctf_optics(300, 2.7, 0.1);
+}
+
+/**
+ * @brief Which of the three insertions a table is for.
+ */
+enum class insertion_kind
+{
+	plain,
+	weighted,
+	ctf
+};
+
+std::ostream& operator<<(std::ostream &os, insertion_kind kind)
+{
+	switch (kind)
+	{
+	case insertion_kind::plain: return os << "insert_slices";
+	case insertion_kind::weighted: return os << "insert_weighted_slices";
+	case insertion_kind::ctf: return os << "insert_ctf_slices";
+	}
+	return os;
+}
+
+/**
+ * @brief Every index below a count, in order.
+ */
+index_list_type all_of(std::size_t count)
+{
+	index_list_type result(count);
+	std::iota(result.begin(), result.end(), std::size_t(0));
+	return result;
+}
+
+/**
+ * @brief Copy the blocks of a list that some indices select, in the order
+ * of the indices.
+ */
+template <typename T>
+std::vector<T> take_blocks(
+	const std::vector<T> &values,
+	std::size_t block_size,
+	const index_list_type &indices
+)
+{
+	std::vector<T> result;
+	for (const auto index : indices)
+	{
+		const auto first = values.begin() +
+			static_cast<std::ptrdiff_t>(index * block_size);
+		result.insert(
+			result.end(),
+			first,
+			first + static_cast<std::ptrdiff_t>(block_size)
+		);
+	}
+	return result;
+}
+
+/**
+ * @brief The inputs of the insertion of a table of hypotheses, in double
+ * precision: every image at every transform and shift, into every volume.
+ *
+ * With K volumes, I images, R transforms and S shifts, the weights have
+ * the batch axes (K, I, R, S), the accumulators (K, 1, 1, 1), the slices,
+ * the radial weights and the operand of the kind (I, 1, 1), the transforms
+ * (R, 1) and the shifts (S). The operand of the kind is the spectrum
+ * weights of insert_weighted_slices or the CTF parameters of
+ * insert_ctf_slices.
+ */
+class hypothesis_table
+{
+public:
+	/**
+	 * @param kind The insertion the table is for.
+	 * @param extent The extent n of an image.
+	 * @param counts The numbers K, I, R and S.
+	 * @param seed The seed of the random values.
+	 */
+	hypothesis_table(
+		insertion_kind kind,
+		std::size_t extent,
+		const count_list_type &counts,
+		unsigned seed
+	)
+		: m_kind(kind)
+		, m_extent(extent)
+		, m_counts(counts)
+	{
+		const auto h = extent / 2 + 1;
+		std::mt19937 engine(seed);
+		std::uniform_real_distribution<double> unit(-1.0, 1.0);
+		std::uniform_real_distribution<double> positive(0.5, 1.5);
+
+		m_slices.resize(counts[1] * extent * h);
+		for (auto &value : m_slices)
+		{
+			value = complex_type(unit(engine), unit(engine));
+		}
+
+		m_extra.resize(counts[1] * get_extra_size());
+		if (kind == insertion_kind::weighted)
+		{
+			for (auto &value : m_extra)
+			{
+				value = positive(engine);
+			}
+		}
+		for (std::size_t first = 0;
+			kind == insertion_kind::ctf && first < m_extra.size();
+			first += 4)
+		{
+			m_extra[first] = 16000.0 + 8000.0 * unit(engine);
+			m_extra[first + 1] = 16000.0 + 8000.0 * unit(engine);
+			m_extra[first + 2] = unit(engine);
+			m_extra[first + 3] = 0.25 * positive(engine);
+		}
+
+		for (std::size_t r = 0; r < counts[2]; ++r)
+		{
+			const auto transform = make_transform(
+				random_rotation(engine), unit(engine), unit(engine)
+			);
+			m_transforms.insert(
+				m_transforms.end(), transform.begin(), transform.end()
+			);
+		}
+
+		m_shifts.resize(counts[3] * 2);
+		for (auto &value : m_shifts)
+		{
+			value = 2.0 * unit(engine);
+		}
+
+		m_weights.resize(counts[0] * counts[1] * counts[2] * counts[3]);
+		for (auto &value : m_weights)
+		{
+			value = positive(engine);
+		}
+
+		m_radial.resize(counts[1] * h);
+		for (auto &value : m_radial)
+		{
+			value = positive(engine);
+		}
+	}
+
+	insertion_kind get_kind() const { return m_kind; }
+	std::size_t get_extent() const { return m_extent; }
+	const count_list_type& get_counts() const { return m_counts; }
+
+	/**
+	 * @brief The number of elements of the operand of the kind an image
+	 * has.
+	 */
+	std::size_t get_extra_size() const
+	{
+		switch (m_kind)
+		{
+		case insertion_kind::weighted: return m_extent * (m_extent / 2 + 1);
+		case insertion_kind::ctf: return 4;
+		case insertion_kind::plain: break;
+		}
+		return 0;
+	}
+
+	const complex_list_type& get_slices() const { return m_slices; }
+	const std::vector<double>& get_extra() const { return m_extra; }
+	const std::vector<double>& get_transforms() const { return m_transforms; }
+	const std::vector<double>& get_shifts() const { return m_shifts; }
+	const std::vector<double>& get_weights() const { return m_weights; }
+	const std::vector<double>& get_radial() const { return m_radial; }
+	complex_list_type& get_slices() { return m_slices; }
+	std::vector<double>& get_extra() { return m_extra; }
+	std::vector<double>& get_transforms() { return m_transforms; }
+	std::vector<double>& get_shifts() { return m_shifts; }
+	std::vector<double>& get_weights() { return m_weights; }
+	std::vector<double>& get_radial() { return m_radial; }
+
+	/**
+	 * @brief The table of some of the volumes, images, transforms and
+	 * shifts, each in the order given.
+	 */
+	hypothesis_table select(
+		const index_list_type &volumes,
+		const index_list_type &images,
+		const index_list_type &transforms,
+		const index_list_type &shifts
+	) const
+	{
+		const auto h = m_extent / 2 + 1;
+		hypothesis_table result(
+			m_kind,
+			m_extent,
+			{{
+				volumes.size(), images.size(), transforms.size(), shifts.size()
+			}},
+			0
+		);
+		result.m_slices = take_blocks(m_slices, m_extent * h, images);
+		result.m_extra = take_blocks(m_extra, get_extra_size(), images);
+		result.m_transforms = take_blocks(m_transforms, 12, transforms);
+		result.m_shifts = take_blocks(m_shifts, 2, shifts);
+		result.m_radial = take_blocks(m_radial, h, images);
+
+		result.m_weights.clear();
+		for (const auto k : volumes)
+		for (const auto i : images)
+		for (const auto r : transforms)
+		for (const auto s : shifts)
+		{
+			result.m_weights.push_back(
+				m_weights[
+					((k * m_counts[1] + i) * m_counts[2] + r) * m_counts[3] + s
+				]
+			);
+		}
+		return result;
+	}
+
+private:
+	insertion_kind m_kind;
+	std::size_t m_extent;
+	count_list_type m_counts;
+	complex_list_type m_slices;
+	std::vector<double> m_extra;
+	std::vector<double> m_transforms;
+	std::vector<double> m_shifts;
+	std::vector<double> m_weights;
+	std::vector<double> m_radial;
+};
+
+/**
+ * @brief Random accumulators of a number of elements.
+ */
+accumulators make_accumulators(std::size_t element_count, unsigned seed)
+{
+	std::mt19937 engine(seed);
+	std::uniform_real_distribution<double> unit(-1.0, 1.0);
+	complex_list_type numerator(element_count);
+	std::vector<double> denominator(element_count);
+	for (std::size_t i = 0; i < element_count; ++i)
+	{
+		numerator[i] = complex_type(unit(engine), unit(engine));
+		denominator[i] = unit(engine);
+	}
+	return accumulators(std::move(numerator), std::move(denominator));
+}
+
+/**
+ * @brief The largest difference between the elements of two results.
+ */
+double measure_gap(const accumulators &a, const accumulators &b)
+{
+	REQUIRE( a.get_numerator().size() == b.get_numerator().size() );
+	double result = 0.0;
+	for (std::size_t i = 0; i < a.get_numerator().size(); ++i)
+	{
+		result = std::max(
+			result, std::abs(a.get_numerator()[i] - b.get_numerator()[i])
+		);
+		result = std::max(
+			result, std::abs(a.get_denominator()[i] - b.get_denominator()[i])
+		);
+	}
+	return result;
+}
+
+bool have_same_bits(const accumulators &a, const accumulators &b)
+{
+	return
+		a.get_numerator() == b.get_numerator() &&
+		a.get_denominator() == b.get_denominator();
+}
+
+/**
+ * @brief The position of the shifts among the inputs of an insertion.
+ */
+std::size_t shift_position_of(insertion_kind kind)
+{
+	return kind == insertion_kind::weighted ? 5 : 4;
+}
+
+/**
+ * @brief The position of the weights among the inputs of an insertion.
+ */
+std::size_t weight_position_of(insertion_kind kind)
+{
+	return kind == insertion_kind::plain ? 5 : 6;
+}
+
+class hypothesis_fixture
+	: public reconstruction_fixture
+{
+protected:
+	template <typename T>
+	array make_real(
+		const extent_list_type &extents,
+		const std::vector<double> &values
+	) const
+	{
+		auto result = empty(
+			make_descriptor(extents, numerical_type_of<T>::value),
+			memory_resource_affinity::device,
+			context
+		);
+		auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
+		for (std::size_t i = 0; i < values.size(); ++i)
+		{
+			data[i] = static_cast<T>(values[i]);
+		}
+		return result;
+	}
+
+	template <typename T>
+	array make_complex(
+		const extent_list_type &extents,
+		const complex_list_type &values
+	) const
+	{
+		auto result = empty(
+			make_descriptor(
+				extents, numerical_type_of<std::complex<T>>::value
+			),
+			memory_resource_affinity::device,
+			context
+		);
+		auto *data = static_cast<std::complex<T>*>(
+			result.get_storage()->get_host_ptr()
+		);
+		for (std::size_t i = 0; i < values.size(); ++i)
+		{
+			data[i] = std::complex<T>(
+				static_cast<T>(values[i].real()),
+				static_cast<T>(values[i].imag())
+			);
+		}
+		return result;
+	}
+
+	template <typename T>
+	accumulators read_accumulators(
+		const array &numerator,
+		const array &denominator
+	) const
+	{
+		const auto numerator_values =
+			read_array<std::complex<T>>(numerator);
+		const auto denominator_values = read_array<T>(denominator);
+		return accumulators(
+			complex_list_type(
+				numerator_values.begin(), numerator_values.end()
+			),
+			std::vector<double>(
+				denominator_values.begin(), denominator_values.end()
+			)
+		);
+	}
+
+	/**
+	 * @brief Make the inputs of the insertion of a table, in the order of
+	 * its operation.
+	 *
+	 * @param initial The accumulators of the K volumes.
+	 * @param volume_extent The extent N of a volume.
+	 */
+	template <typename T>
+	std::vector<array> make_inputs(
+		const hypothesis_table &table,
+		const accumulators &initial,
+		std::size_t volume_extent
+	) const
+	{
+		const auto n = table.get_extent();
+		const auto h = n / 2 + 1;
+		const auto &counts = table.get_counts();
+		const extent_list_type volume = {
+			counts[0], 1, 1, 1,
+			volume_extent, volume_extent, volume_extent / 2 + 1
+		};
+		const auto kind = table.get_kind();
+
+		std::vector<array> inputs;
+		inputs.push_back(make_complex<T>(volume, initial.get_numerator()));
+		inputs.push_back(make_real<T>(volume, initial.get_denominator()));
+		inputs.push_back(
+			make_complex<T>({ counts[1], 1, 1, n, h }, table.get_slices())
+		);
+		if (kind == insertion_kind::weighted)
+		{
+			inputs.push_back(
+				make_real<T>({ counts[1], 1, 1, n, h }, table.get_extra())
+			);
+		}
+		inputs.push_back(
+			make_real<T>({ counts[2], 1, 3, 4 }, table.get_transforms())
+		);
+		inputs.push_back(make_real<T>({ counts[3], 2 }, table.get_shifts()));
+		if (kind == insertion_kind::ctf)
+		{
+			inputs.push_back(
+				make_real<T>({ counts[1], 1, 1, 4 }, table.get_extra())
+			);
+		}
+		inputs.push_back(
+			make_real<T>(
+				{ counts[0], counts[1], counts[2], counts[3] },
+				table.get_weights()
+			)
+		);
+		inputs.push_back(
+			make_real<T>({ counts[1], 1, 1, h }, table.get_radial())
+		);
+		return inputs;
+	}
+
+	/**
+	 * @brief Run the insertion of a kind over its inputs.
+	 *
+	 * @param in_place Whether the outputs are the accumulators themselves.
+	 */
+	std::pair<array, array> call(
+		insertion_kind kind,
+		std::vector<array> &inputs,
+		const em::gridding_window &window,
+		bool in_place
+	) const
+	{
+		auto *numerator_out = in_place ? &inputs[0] : nullptr;
+		auto *denominator_out = in_place ? &inputs[1] : nullptr;
+		switch (kind)
+		{
+		case insertion_kind::weighted:
+			return em::insert_weighted_slices(
+				inputs[0],
+				inputs[1],
+				inputs[2],
+				inputs[3],
+				inputs[4],
+				inputs[5],
+				inputs[6],
+				inputs[7],
+				window,
+				context,
+				numerator_out,
+				denominator_out
+			);
+		case insertion_kind::ctf:
+			return em::insert_ctf_slices(
+				inputs[0],
+				inputs[1],
+				inputs[2],
+				inputs[3],
+				inputs[4],
+				inputs[5],
+				inputs[6],
+				inputs[7],
+				window,
+				make_optics(),
+				case_pixel_size,
+				context,
+				numerator_out,
+				denominator_out
+			);
+		case insertion_kind::plain:
+			break;
+		}
+		return em::insert_slices(
+			inputs[0],
+			inputs[1],
+			inputs[2],
+			inputs[3],
+			inputs[4],
+			inputs[5],
+			inputs[6],
+			window,
+			context,
+			numerator_out,
+			denominator_out
+		);
+	}
+
+	/**
+	 * @brief Insert a table into accumulators, in one call.
+	 */
+	template <typename T>
+	accumulators insert_table(
+		const hypothesis_table &table,
+		const accumulators &initial,
+		std::size_t volume_extent,
+		const em::gridding_window &window
+	) const
+	{
+		auto inputs = make_inputs<T>(table, initial, volume_extent);
+		const auto result = call(table.get_kind(), inputs, window, false);
+		return read_accumulators<T>(result.first, result.second);
+	}
+
+	/**
+	 * @brief Insert the hypotheses of a table into accumulators one call
+	 * after another, each without a shift and with a weight of 1.
+	 *
+	 * The shift of a hypothesis is added to the translation of its
+	 * transform, and its weight multiplies its radial weights.
+	 */
+	template <typename T>
+	accumulators insert_folded(
+		const hypothesis_table &table,
+		const accumulators &initial,
+		std::size_t volume_extent,
+		const em::gridding_window &window
+	) const
+	{
+		const auto &counts = table.get_counts();
+		const auto voxel_count = static_cast<std::ptrdiff_t>(
+			volume_extent * volume_extent * (volume_extent / 2 + 1)
+		);
+		auto numerator = initial.get_numerator();
+		auto denominator = initial.get_denominator();
+		for (std::size_t k = 0; k < counts[0]; ++k)
+		{
+			const auto first = static_cast<std::ptrdiff_t>(k) * voxel_count;
+			accumulators current(
+				complex_list_type(
+					numerator.begin() + first,
+					numerator.begin() + first + voxel_count
+				),
+				std::vector<double>(
+					denominator.begin() + first,
+					denominator.begin() + first + voxel_count
+				)
+			);
+			for (std::size_t i = 0; i < counts[1]; ++i)
+			for (std::size_t r = 0; r < counts[2]; ++r)
+			for (std::size_t s = 0; s < counts[3]; ++s)
+			{
+				auto one = table.select({ k }, { i }, { r }, { s });
+				one.get_transforms()[3] += one.get_shifts()[0];
+				one.get_transforms()[7] += one.get_shifts()[1];
+				one.get_shifts() = { 0.0, 0.0 };
+				for (auto &value : one.get_radial())
+				{
+					value *= one.get_weights()[0];
+				}
+				one.get_weights()[0] = 1.0;
+				current = insert_table<T>(one, current, volume_extent, window);
+			}
+			std::copy(
+				current.get_numerator().begin(),
+				current.get_numerator().end(),
+				numerator.begin() + first
+			);
+			std::copy(
+				current.get_denominator().begin(),
+				current.get_denominator().end(),
+				denominator.begin() + first
+			);
+		}
+		return accumulators(std::move(numerator), std::move(denominator));
+	}
+};
+
+template <typename T>
+class typed_hypothesis_fixture
+	: public hypothesis_fixture
+{
+};
+
+} // anonymous namespace
+
+TEMPLATE_TEST_CASE_METHOD(
+	typed_hypothesis_fixture,
+	"the insertions should insert a table of images, transforms and shifts "
+	"as its hypotheses one by one, each with its shift in its transform "
+	"and its weight in its radial weights",
+	"[em_reconstruction][cpu]",
+	double,
+	float
+)
+{
+	const auto kind = GENERATE(
+		insertion_kind::plain, insertion_kind::weighted, insertion_kind::ctf
+	);
+	const std::size_t n = GENERATE(7, 8);
+	const auto window = GENERATE(
+		em::gridding_window::nearest(),
+		em::gridding_window::linear(),
+		em::gridding_window::kaiser_bessel(2.0, 9.0)
+	);
+	// One image and one shift per transform, a table of them, and each of
+	// the two into two volumes.
+	const auto counts = GENERATE(
+		count_list_type{{ 1, 1, 3, 1 }},
+		count_list_type{{ 1, 2, 3, 2 }},
+		count_list_type{{ 2, 1, 3, 1 }},
+		count_list_type{{ 2, 2, 2, 2 }}
+	);
+	INFO(
+		kind << ", n = " << n << ", window " << window.get_profile()
+		<< ", counts (" << counts[0] << ", " << counts[1] << ", "
+		<< counts[2] << ", " << counts[3] << ")"
+	);
+	const std::size_t big = 2 * n;
+	hypothesis_table table(kind, n, counts, 61);
+	table.get_weights()[1] = -0.75;
+	const auto initial =
+		make_accumulators(counts[0] * big * big * (big / 2 + 1), 62);
+
+	const auto result = this->template insert_table<TestType>(
+		table, initial, big, window
+	);
+	const auto expected = this->template insert_folded<TestType>(
+		table, initial, big, window
+	);
+
+	const auto tolerance =
+		std::is_same<TestType, float>::value ? 2e-4 : 1e-10;
+	CHECK( measure_gap(result, expected) < tolerance );
+}
+
+TEST_CASE_METHOD(
+	hypothesis_fixture,
+	"the insertions should not read an image whose weights are all 0, and "
+	"should give the other hypotheses the bits of the call without it",
+	"[em_reconstruction][cpu]"
+)
+{
+	const auto kind = GENERATE(
+		insertion_kind::plain, insertion_kind::weighted, insertion_kind::ctf
+	);
+	INFO( kind );
+	const std::size_t n = 8;
+	const std::size_t h = n / 2 + 1;
+	const std::size_t big = 16;
+	const auto window = em::gridding_window::linear();
+	const auto not_a_number = std::numeric_limits<double>::quiet_NaN();
+	// Three images at two transforms under two shifts. The weights of the
+	// second image are 0, and so is one weight of the first image.
+	hypothesis_table table(kind, n, {{ 1, 3, 2, 2 }}, 63);
+	std::fill_n(table.get_weights().begin() + 4, 4, 0.0);
+	table.get_weights()[1] = 0.0;
+	const auto initial = make_accumulators(big * big * (big / 2 + 1), 64);
+
+	const auto expected = insert_table<float>(
+		table.select({ 0 }, { 0, 2 }, all_of(2), all_of(2)),
+		initial,
+		big,
+		window
+	);
+
+	std::fill_n(
+		table.get_slices().begin() + static_cast<std::ptrdiff_t>(n * h),
+		n * h,
+		complex_type(not_a_number, not_a_number)
+	);
+	std::fill_n(
+		table.get_radial().begin() + static_cast<std::ptrdiff_t>(h),
+		h,
+		not_a_number
+	);
+	std::fill_n(
+		table.get_extra().begin() +
+			static_cast<std::ptrdiff_t>(table.get_extra_size()),
+		table.get_extra_size(),
+		not_a_number
+	);
+	const auto result = insert_table<float>(table, initial, big, window);
+
+	CHECK( have_same_bits(result, expected) );
+}
+
+TEST_CASE_METHOD(
+	hypothesis_fixture,
+	"insert_slices should not read a slice whose weight is 0 when every "
+	"transform has one slice, and should give the others the bits of the "
+	"call without it",
+	"[em_reconstruction][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const std::size_t h = n / 2 + 1;
+	const std::size_t big = 16;
+	const auto window = em::gridding_window::linear();
+	const auto not_a_number = std::numeric_limits<double>::quiet_NaN();
+	// The images, the transforms and the shifts of a table, paired: three
+	// slices, each with its transform, its shift and its radial weights.
+	hypothesis_table data(insertion_kind::plain, n, {{ 1, 3, 3, 3 }}, 65);
+	const std::vector<double> weights = { 1.25, 0.0, -0.5 };
+	const auto initial = make_accumulators(big * big * (big / 2 + 1), 66);
+	const extent_list_type volume = { big, big, big / 2 + 1 };
+
+	const auto insert_paired = [&](
+		const hypothesis_table &slices,
+		const std::vector<double> &slice_weights
+	)
+	{
+		const auto count = slice_weights.size();
+		const auto result = em::insert_slices(
+			make_complex<double>(volume, initial.get_numerator()),
+			make_real<double>(volume, initial.get_denominator()),
+			make_complex<double>({ count, n, h }, slices.get_slices()),
+			make_real<double>({ count, 3, 4 }, slices.get_transforms()),
+			make_real<double>({ count, 2 }, slices.get_shifts()),
+			make_real<double>({ count }, slice_weights),
+			make_real<double>({ count, h }, slices.get_radial()),
+			window,
+			context
+		);
+		return read_accumulators<double>(result.first, result.second);
+	};
+
+	const auto expected = insert_paired(
+		data.select({ 0 }, { 0, 2 }, { 0, 2 }, { 0, 2 }), { 1.25, -0.5 }
+	);
+
+	std::fill_n(
+		data.get_slices().begin() + static_cast<std::ptrdiff_t>(n * h),
+		n * h,
+		complex_type(not_a_number, not_a_number)
+	);
+	std::fill_n(
+		data.get_radial().begin() + static_cast<std::ptrdiff_t>(h),
+		h,
+		not_a_number
+	);
+	const auto result = insert_paired(data, weights);
+
+	CHECK( have_same_bits(result, expected) );
+}
+
+TEST_CASE_METHOD(
+	hypothesis_fixture,
+	"the insertions should leave the accumulators as they are when every "
+	"weight is 0",
+	"[em_reconstruction][cpu]"
+)
+{
+	const auto kind = GENERATE(
+		insertion_kind::plain, insertion_kind::weighted, insertion_kind::ctf
+	);
+	const auto counts = GENERATE(
+		count_list_type{{ 1, 1, 3, 1 }}, count_list_type{{ 2, 2, 3, 2 }}
+	);
+	INFO( kind << ", " << counts[1] << " images" );
+	const std::size_t big = 16;
+	hypothesis_table table(kind, 8, counts, 67);
+	std::fill(table.get_weights().begin(), table.get_weights().end(), 0.0);
+	const auto initial =
+		make_accumulators(counts[0] * big * big * (big / 2 + 1), 68);
+
+	const auto result = insert_table<double>(
+		table, initial, big, em::gridding_window::linear()
+	);
+
+	CHECK( have_same_bits(result, initial) );
+}
+
+TEST_CASE_METHOD(
+	hypothesis_fixture,
+	"the insertions should give the same bits in place, and for a table "
+	"split along its transforms across calls",
+	"[em_reconstruction][cpu]"
+)
+{
+	const auto kind = GENERATE(
+		insertion_kind::plain, insertion_kind::weighted, insertion_kind::ctf
+	);
+	INFO( kind );
+	const std::size_t big = 16;
+	const count_list_type counts = {{ 2, 2, 4, 2 }};
+	const auto window = em::gridding_window::linear();
+	const hypothesis_table table(kind, 8, counts, 69);
+	const auto initial =
+		make_accumulators(counts[0] * big * big * (big / 2 + 1), 70);
+
+	const auto whole = insert_table<float>(table, initial, big, window);
+
+	auto inputs = make_inputs<float>(table, initial, big);
+	call(kind, inputs, window, true);
+	CHECK(
+		have_same_bits(read_accumulators<float>(inputs[0], inputs[1]), whole)
+	);
+
+	auto split = initial;
+	for (const auto &transforms : {
+		index_list_type{ 0, 1 }, index_list_type{ 2, 3 }
+	})
+	{
+		split = insert_table<float>(
+			table.select(all_of(2), all_of(2), transforms, all_of(2)),
+			split,
+			big,
+			window
+		);
+	}
+	CHECK( have_same_bits(split, whole) );
+}
+
+TEST_CASE_METHOD(
+	hypothesis_fixture,
+	"the insertions should reject shifts and weights of the wrong shape or "
+	"precision",
+	"[em_reconstruction][cpu]"
+)
+{
+	const auto kind = GENERATE(
+		insertion_kind::plain, insertion_kind::weighted, insertion_kind::ctf
+	);
+	INFO( kind );
+	const std::size_t big = 8;
+	const auto window = em::gridding_window::linear();
+	const hypothesis_table table(kind, 8, {{ 1, 2, 2, 2 }}, 71);
+	const auto initial = make_accumulators(big * big * (big / 2 + 1), 72);
+	auto inputs = make_inputs<float>(table, initial, big);
+	const auto shift_position = shift_position_of(kind);
+	const auto weight_position = weight_position_of(kind);
+	CHECK_NOTHROW( call(kind, inputs, window, false) );
+
+	SECTION( "shifts without two components" )
+	{
+		inputs[shift_position] = make_real<float>({ 2, 3 }, {});
+		CHECK_THROWS_AS(
+			call(kind, inputs, window, false), std::invalid_argument
+		);
+	}
+
+	SECTION( "shifts that do not broadcast" )
+	{
+		inputs[shift_position] = make_real<float>({ 3, 2 }, {});
+		CHECK_THROWS_AS(
+			call(kind, inputs, window, false), std::invalid_argument
+		);
+	}
+
+	SECTION( "shifts of another precision" )
+	{
+		inputs[shift_position] = make_real<double>({ 2, 2 }, {});
+		CHECK_THROWS_AS(
+			call(kind, inputs, window, false), std::invalid_argument
+		);
+	}
+
+	SECTION( "weights that do not broadcast" )
+	{
+		inputs[weight_position] = make_real<float>({ 1, 3, 2, 2 }, {});
+		CHECK_THROWS_AS(
+			call(kind, inputs, window, false), std::invalid_argument
+		);
+	}
+
+	SECTION( "weights of another precision" )
+	{
+		inputs[weight_position] = make_real<double>({ 1, 2, 2, 2 }, {});
+		CHECK_THROWS_AS(
+			call(kind, inputs, window, false), std::invalid_argument
+		);
+	}
+
+	SECTION( "complex weights" )
+	{
+		inputs[weight_position] = make_complex<float>({ 1, 2, 2, 2 }, {});
+		CHECK_THROWS_AS(
+			call(kind, inputs, window, false), std::invalid_argument
+		);
+	}
 }
 
 namespace

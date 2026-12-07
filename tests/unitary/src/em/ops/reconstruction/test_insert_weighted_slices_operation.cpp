@@ -36,6 +36,8 @@ specification_list make_inputs()
 		operand_specification({ 3, 4, 3 }, complex64),
 		operand_specification({ 3, 4, 3 }, float32),
 		operand_specification({ 3, 3, 4 }, float32),
+		operand_specification({ 3, 2 }, float32),
+		operand_specification({ 3 }, float32),
 		operand_specification({ 3 }, float32)
 	};
 }
@@ -86,7 +88,7 @@ TEST_CASE(
 		"insert_weighted_slices"
 	);
 	CHECK(
-		operation.get_signature().get_arity() == operation_arity(2, 6)
+		operation.get_signature().get_arity() == operation_arity(2, 8)
 	);
 }
 
@@ -103,8 +105,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"insert_weighted_slices_operation should broadcast the weights against "
-	"the slices",
+	"insert_weighted_slices_operation should broadcast the spectrum "
+	"weights against the slices",
 	"[insert_weighted_slices_operation]"
 )
 {
@@ -115,12 +117,12 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"insert_weighted_slices_operation should reject weights of the wrong "
-	"shape or type",
+	"insert_weighted_slices_operation should reject spectrum weights of "
+	"the wrong shape or type",
 	"[insert_weighted_slices_operation]"
 )
 {
-	const auto weight = GENERATE(
+	const auto spectrum_weight = GENERATE(
 		operand_specification({ 3, 4, 4 }, float32),
 		operand_specification({ 3, 5, 3 }, float32),
 		operand_specification({ 3, 4, 3 }, complex64),
@@ -128,7 +130,28 @@ TEST_CASE(
 	);
 
 	auto inputs = make_inputs();
-	inputs[3] = weight;
+	inputs[3] = spectrum_weight;
+
+	CHECK_THROWS_AS( deduce(inputs), std::invalid_argument );
+}
+
+TEST_CASE(
+	"insert_weighted_slices_operation should reject a shift or a weight of "
+	"the wrong shape or type",
+	"[insert_weighted_slices_operation]"
+)
+{
+	const auto replacement = GENERATE(
+		std::make_pair(5, operand_specification({ 3, 3 }, float32)),
+		std::make_pair(5, operand_specification({ 3, 2 }, complex64)),
+		std::make_pair(6, operand_specification({ 2 }, float32)),
+		std::make_pair(
+			6, operand_specification({ 3 }, numerical_type::float64)
+		)
+	);
+
+	auto inputs = make_inputs();
+	inputs[static_cast<std::size_t>(replacement.first)] = replacement.second;
 
 	CHECK_THROWS_AS( deduce(inputs), std::invalid_argument );
 }

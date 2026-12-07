@@ -11,6 +11,7 @@ target_sources(
 		creation.cpp
 		floating_point.cpp
 		fourier.cpp
+		indexing.cpp
 		linalg.cpp
 		logical.cpp
 		main.cpp
@@ -20,6 +21,7 @@ target_sources(
 		reshaping.cpp
 		rounding.cpp
 		selection.cpp
+		sorting.cpp
 		transfer.cpp
 		trigonometric.cpp
 		view.cpp

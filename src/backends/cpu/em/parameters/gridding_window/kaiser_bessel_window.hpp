@@ -37,6 +37,8 @@ public:
 
 	/**
 	 * @brief Number of samples placed at once.
+	 *
+	 * The value is a guess. It is not tuned to any machine.
 	 */
 	static REXLIB_CONST_CONSTEXPR std::size_t block_size = 64;
 

@@ -47,3 +47,25 @@ TEST_CASE(
 
 	CHECK( table::get().data() == extents.data() );
 }
+
+TEST_CASE(
+	"extent_pivot_descriptor_table should lower the variable that bounds "
+	"another",
+	"[extent_pivot_descriptor_table]"
+)
+{
+	using table = extent_pivot_descriptor_table<
+		type_list<
+			extent_from_inputs<>,
+			extent_from_operation_at_most<test_count, 0>
+		>
+	>;
+
+	const auto extents = table::get();
+	REQUIRE( extents.size() == 2 );
+	CHECK_FALSE( extents[0].has_upper_bound() );
+	CHECK( extents[1].get_source() == extent_pivot_source::operation );
+	CHECK( extents[1].get_domain().contains(0) );
+	CHECK( extents[1].has_upper_bound() );
+	CHECK( extents[1].get_upper_bound() == 0 );
+}

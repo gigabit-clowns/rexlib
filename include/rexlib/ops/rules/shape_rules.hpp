@@ -189,6 +189,55 @@ using axiswise_shape_rule = operand_shape_rule<
 >;
 
 /**
+ * @brief Operation along the one axis the operation names, which keeps its
+ * extent.
+ */
+using single_axis_shape_rule = operand_shape_rule<
+	type_list<extent_from_inputs<>>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<axes_of>
+>;
+
+/**
+ * @brief Selection along the one axis the operation names.
+ *
+ * The first input holds the elements to select from, at least one along
+ * the axis. The second holds one position per element selected, and gives
+ * the result its extent along the axis.
+ */
+using indexed_axis_shape_rule = operand_shape_rule<
+	type_list<extent_from_inputs<positive_extent_domain>, extent_from_inputs<>>,
+	type_list<core_dimensions<axis_same_as<1>>>,
+	type_list<
+		core_dimensions<axis_same_as<0>>,
+		core_dimensions<axis_same_as<1>>
+	>,
+	named_core<axes_of>
+>;
+
+/**
+ * @brief Selection of a number of elements along the one axis the
+ * operation names.
+ *
+ * The input holds the elements to select from. The operation fixes how
+ * many of them every output holds along the axis, which is at most as many
+ * as the input holds.
+ */
+using bounded_axis_shape_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<>,
+		extent_from_operation_at_most<count_of, 0>
+	>,
+	type_list<
+		core_dimensions<axis_same_as<1>>,
+		core_dimensions<axis_same_as<1>>
+	>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	named_core<axes_of>
+>;
+
+/**
  * @brief Operation along the axes the operation names that keeps their
  * extents, reading a second input without core axes.
  *

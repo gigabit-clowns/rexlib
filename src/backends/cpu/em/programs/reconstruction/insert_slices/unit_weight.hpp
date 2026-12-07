@@ -55,9 +55,19 @@ public:
 	static REXLIB_CONST_CONSTEXPR std::size_t transform_index = 3;
 
 	/**
+	 * @brief Index of the shifts among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t shift_index = 4;
+
+	/**
+	 * @brief Index of the weights of the slices among the inputs.
+	 */
+	static REXLIB_CONST_CONSTEXPR std::size_t weight_index = 5;
+
+	/**
 	 * @brief Index of the radial weights among the inputs.
 	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 4;
+	static REXLIB_CONST_CONSTEXPR std::size_t radial_index = 6;
 
 	/**
 	 * @brief Indices of the inputs the state of a slice reads. None.

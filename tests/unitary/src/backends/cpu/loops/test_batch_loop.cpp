@@ -97,6 +97,33 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"run_batch_loop should hand the visitor the threads when the work of "
+	"a batch element is a few iterations that cost many operations",
+	"[batch_loop]"
+)
+{
+	thread_pool pool(3);
+	REQUIRE( pool.get_size() > 1 );
+	std::vector<int> values(10, 0);
+	std::atomic<std::size_t> inner_concurrency(0);
+
+	run_batch_loop(
+		[&inner_concurrency] (const loop_schedule &inner, int*)
+		{
+			inner_concurrency = inner.get_concurrency();
+		},
+		make_batch_layout(1),
+		no_index_tag(),
+		loop_schedule(pool, 1),
+		100000000,
+		8,
+		values.data()
+	);
+
+	CHECK( inner_concurrency > 1 );
+}
+
+TEST_CASE(
 	"run_batch_loop should keep the work of a batch element on one thread "
 	"when it cannot be spread",
 	"[batch_loop]"
