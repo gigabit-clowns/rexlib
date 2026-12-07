@@ -858,6 +858,36 @@ def copysign(
 	"""Give x the sign of y, element-wise."""
 	return _raw.copysign(x, y, _resolve_context(context), out)
 
+# -- indexing -----------------------------------------------------------
+
+def take_along_axis(
+	x: Array, indices: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Take the elements of an array at the indices along an axis.
+
+	Along the axis the result has the extent of indices, and x holds n
+	elements, at least one. The other axes of x and indices broadcast.
+
+	An index below zero counts from the end, as index + n. An index that
+	is still outside [0, n) takes the nearest end.
+
+	Args:
+		x: The array to take the elements of.
+		indices: The positions along the axis, an int64 array.
+		axis: The axis to take along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The elements taken, with the type of x.
+	"""
+	return _raw.take_along_axis(
+		x, indices, axis, _resolve_context(context), out
+	)
+
 # -- linalg -------------------------------------------------------------
 
 def matmul(
@@ -1085,6 +1115,33 @@ def log1p(
 ) -> Array:
 	"""Compute log(1 + x) element-wise, exact for small x."""
 	return _raw.log1p(x, _resolve_context(context), out)
+
+def softmax(
+	x: Array,
+	axes: Sequence[int] | None = None,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Divide the exponentials by their sum along the given axes.
+
+	The exponentials are taken relative to the largest element along the
+	axes, so they do not overflow, and the results along the axes add up
+	to one. Where the elements along the axes hold +inf or a NaN, or are
+	all -inf, every result along them is NaN.
+
+	Args:
+		x: The array of scores, of a floating point type.
+		axes: The axes the sum is taken over. Negative values count from
+			the end. Defaults to every axis.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. It may be x.
+
+	Returns:
+		The quotients.
+	"""
+	if axes is None:
+		return _raw.softmax(x, _resolve_context(context), out)
+	return _raw.softmax(x, list(axes), _resolve_context(context), out)
 
 # -- random -------------------------------------------------------------
 
@@ -1399,6 +1456,57 @@ def mean(
 	"""
 	return _reduce(_raw.mean, x, axes, keep_dimensions, context, out)
 
+def logsumexp(
+	x: Array,
+	axes: Sequence[int] | None = None,
+	keep_dimensions: bool = False,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Take the logarithm of the sum of the exponentials along the given axes.
+
+	The result is finite whenever the elements are: the exponentials are
+	taken relative to the largest element, so they do not overflow. An
+	element that is -inf adds nothing, and a reduction over no element
+	gives -inf.
+
+	Args:
+		x: The array, of a floating point type.
+		axes: The axes to reduce over. Negative values count from the end.
+			Defaults to every axis; an empty sequence reduces over none.
+		keep_dimensions: Whether the reduced axes are kept with an extent
+			of one instead of being dropped.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The logarithms of the sums.
+	"""
+	return _reduce(_raw.logsumexp, x, axes, keep_dimensions, context, out)
+
+def cumulative_sum(
+	x: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Add the elements along an axis, keeping every partial sum.
+
+	Element i of the result along the axis is the sum of the elements 0
+	to i of x along it. They are added in that order, in the element type
+	of x, so integers wrap.
+
+	Args:
+		x: The array.
+		axis: The axis to add along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. It may be x.
+
+	Returns:
+		The partial sums, with the shape and the type of x.
+	"""
+	return _raw.cumulative_sum(x, axis, _resolve_context(context), out)
+
 # -- rounding -----------------------------------------------------------
 
 def floor(
@@ -1466,6 +1574,40 @@ def minimum(
 ) -> Array:
 	"""Compute the element-wise minimum of two arrays."""
 	return _raw.minimum(x, y, _resolve_context(context), out)
+
+# -- sorting ------------------------------------------------------------
+
+def top_k(
+	x: Array, k: int,
+	axis: int,
+	context: ExecutionContext | None = None,
+	values_out: Array | None = None,
+	indices_out: Array | None = None
+) -> tuple[Array, Array]:
+	"""Select the largest elements of an array along one axis.
+
+	Along the axis x holds n elements and both results hold k. The values
+	are the k largest elements of x along the axis, in decreasing order.
+	The indices are their positions along the axis.
+
+	Among equal elements the one at the smaller position comes first. A
+	not-a-number counts as larger than every number, as in argmax.
+
+	Args:
+		x: The array to select from. It has any type but a complex one.
+		k: The number of elements to select along the axis, at most n.
+			Zero gives results without elements.
+		axis: The axis to select along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		values_out: An array to write the values into.
+		indices_out: An array to write the indices into.
+
+	Returns:
+		The values, with the type of x, and the indices, an int64 array.
+	"""
+	return _raw.top_k(
+		x, k, axis, _resolve_context(context), values_out, indices_out
+	)
 
 # -- trigonometric ------------------------------------------------------
 

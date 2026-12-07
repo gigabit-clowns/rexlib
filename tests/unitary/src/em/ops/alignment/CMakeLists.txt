@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+target_sources(
+	rexlib-unitary-tests
+	PRIVATE
+		test_correlate_ctf_slices_operation.cpp
+		test_match_ctf_slices_operation.cpp
+)

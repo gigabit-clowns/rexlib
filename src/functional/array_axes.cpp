@@ -6,6 +6,7 @@
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/ndarray/array_descriptor.hpp>
 
+#include <algorithm>
 #include <numeric>
 #include <sstream>
 #include <stdexcept>
@@ -36,6 +37,15 @@ ops::axis_list resolve_axes(
 	}
 
 	return result;
+}
+
+std::size_t resolve_broadcast_axis(
+	const const_array_ref &x,
+	const const_array_ref &y,
+	std::ptrdiff_t axis
+)
+{
+	return sanitize_index(axis, std::max(get_rank(x), get_rank(y)));
 }
 
 ops::axis_list last_axes(const const_array_ref &x, std::size_t count)

@@ -98,8 +98,9 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  * The operation is the adjoint of insert_slices_operation over full
  * spectra. Let X be the half spectra of real images and V the half
  * spectrum of a real volume. With the same window, transforms and radial
- * weights, let P be the numerator insert_slices_operation makes of X, and
- * S the slices this operation extracts from V. Then:
+ * weights, let P be the numerator insert_slices_operation makes of X with
+ * no shift and a weight of 1, and S the slices this operation extracts
+ * from V. Then:
  * - sum over g of m(g) Re(conj(V[g]) P[g]) =
  *   sum over k of m(k) Re(conj(S[k]) X[k])
  *

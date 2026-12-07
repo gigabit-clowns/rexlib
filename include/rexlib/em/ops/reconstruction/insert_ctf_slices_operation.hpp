@@ -23,7 +23,9 @@ REXLIB_DECLARE_OPERATION_TRAITS(
 		"denominator",
 		"slice",
 		"transform",
+		"shift",
 		"ctf",
+		"weight",
 		"radial_weight"
 	),
 	ctf_slice_insertion_shape_rule,
@@ -34,7 +36,7 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * @brief Insert the spectra of projections into the spectrum of a volume,
  * weighted by their contrast transfer function.
  *
- * Works as insert_slices_operation, with one more input after `transform`:
+ * Works as insert_slices_operation, with one more input after `shift`:
  * `ctf`, the four CTF parameters of each slice, with the core axis (4):
  * 1. The defocus D_u along the direction of the angle a, in angstroms.
  * 2. The defocus D_v across that direction, in angstroms.
@@ -43,8 +45,8 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  *
  * A positive defocus is an underfocus. With c(k) the CTF of the frequency
  * k of a slice:
- * - numerator[g] += kappa(g - K) r c(k) v exp(-2 pi i g . C / N)
- * - denominator[g] += kappa(g - K) r c(k)^2
+ * - numerator[g] += w kappa(g - K) r c(k) v exp(-2 pi i g . C / N)
+ * - denominator[g] += w kappa(g - K) r c(k)^2
  *
  * The CTF is
  * c(k) = sin(pi L D s^2 - (pi / 2) Cs L^3 s^4 + f + asin(Q)), where:

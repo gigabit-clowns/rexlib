@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <vector>
 
 using namespace rexlib;
 using namespace rexlib::ops;
@@ -293,6 +294,182 @@ TEST_CASE(
 	);
 	CHECK_THROWS_AS(
 		deduce_shape<axiswise_shape_rule>({ { 4, 8 } }, { 5 }),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
+	"single_axis_shape_rule should leave the shape alone",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8, 16 } }, { 1 }) ==
+		shape_type{ 4, 8, 16 }
+	);
+	CHECK(
+		deduce_shape<single_axis_shape_rule>({ { 4, 0 } }, { 1 }) ==
+		shape_type{ 4, 0 }
+	);
+}
+
+TEST_CASE(
+	"single_axis_shape_rule should reject several axes, no axis and an axis "
+	"beyond the rank",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8, 16 } }, { 1, 2 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8 } }, {}),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<single_axis_shape_rule>({ { 4, 8 } }, { 5 }),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
+	"indexed_axis_shape_rule should give the result the extent of the "
+	"positions along the axis",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 4, 8, 16 }, { 4, 3, 16 } },
+			{ 1 }
+		) == shape_type{ 4, 3, 16 }
+	);
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>({ { 8 }, { 0 } }, { 0 }) ==
+		shape_type{ 0 }
+	);
+}
+
+TEST_CASE(
+	"indexed_axis_shape_rule should broadcast the axes that are not named",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 4, 8 }, { 3 } },
+			{ 1 }
+		) == shape_type{ 4, 3 }
+	);
+	CHECK(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 8, 1 }, { 5, 3, 16 } },
+			{ 1 }
+		) == shape_type{ 5, 3, 16 }
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>(
+			{ { 4, 8 }, { 5, 3 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"indexed_axis_shape_rule should reject a first input without elements "
+	"along the axis, and an input without the axis",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>({ { 4, 0 }, { 4, 3 } }, { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>({ { 4, 8 }, { 3 } }, { 0 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<indexed_axis_shape_rule>({ { 4, 8 }, { 4, 3 } }, { 0, 1 }),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"bounded_axis_shape_rule should give both outputs the extent the "
+	"operation fixes along the axis",
+	"[shape_rules]"
+)
+{
+	const std::vector<shape_type> kept = { { 4, 3, 16 }, { 4, 3, 16 } };
+	const std::vector<shape_type> whole = { { 8 }, { 8 } };
+	const std::vector<shape_type> none = { { 0, 5 }, { 0, 5 } };
+
+	CHECK(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8, 16 } },
+			{ 1 },
+			false,
+			{ 3 }
+		) == kept
+	);
+	CHECK(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 8 } },
+			{ 0 },
+			false,
+			{ 8 }
+		) == whole
+	);
+	CHECK(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 0, 5 } },
+			{ 0 },
+			false,
+			{ 0 }
+		) == none
+	);
+}
+
+TEST_CASE(
+	"bounded_axis_shape_rule should reject more elements than the input "
+	"holds along the axis, and anything but one axis",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8 } },
+			{ 1 },
+			false,
+			{ 9 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8 } },
+			{ 0, 1 },
+			false,
+			{ 2 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shapes<bounded_axis_shape_rule>(
+			2,
+			{ { 4, 8 } },
+			{ 2 },
+			false,
+			{ 2 }
+		),
 		std::out_of_range
 	);
 }

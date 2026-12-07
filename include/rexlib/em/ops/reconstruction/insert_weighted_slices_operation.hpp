@@ -21,8 +21,10 @@ REXLIB_DECLARE_OPERATION_TRAITS(
 		"numerator",
 		"denominator",
 		"slice",
-		"weight",
+		"spectrum_weight",
 		"transform",
+		"shift",
+		"weight",
 		"radial_weight"
 	),
 	weighted_slice_insertion_shape_rule,
@@ -34,11 +36,12 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * with a denominator weight per frequency.
  *
  * Works as insert_slices_operation, with one more input after `slice`:
- * `weight`, a real half spectrum with the core axes (n, n / 2 + 1). With
- * W(k) the weight of the frequency k of a slice, the denominator receives
- * kappa(g - K) r W(k) instead of kappa(g - K) r. The frequency -k that an
- * element also stands for has the same weight. The numerator is unchanged,
- * so a weight it needs is multiplied into the slice beforehand.
+ * `spectrum_weight`, a real half spectrum with the core axes
+ * (n, n / 2 + 1). With W(k) the spectrum weight of the frequency k of a
+ * slice, the denominator receives w kappa(g - K) r W(k) instead of
+ * w kappa(g - K) r. The frequency -k that an element also stands for has
+ * the same spectrum weight. The numerator is unchanged, so a spectrum
+ * weight it needs is multiplied into the slice beforehand.
  *
  * @see insert_slices_operation
  */

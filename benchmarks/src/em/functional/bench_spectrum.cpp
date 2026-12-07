@@ -160,3 +160,45 @@ TEST_CASE(
 		);
 	};
 }
+
+TEST_CASE(
+	"Resizing of a stack of half spectra and of one large half spectrum to "
+	"other extents",
+	"[spectrum]"
+)
+{
+	const cpu_context context;
+
+	// The spectra of each case: how many, their extent and the extent they
+	// are resized to.
+	for (const auto &shape : std::vector<extent_list_type>{
+		{ 256, 256, 64 },
+		{ 256, 64, 256 },
+		{ 256, 256, 256 },
+		{ 1, 4096, 1024 },
+		{ 1, 1024, 4096 }
+	})
+	{
+		const auto count = shape[0];
+		const auto n = shape[1];
+		const auto extent = shape[2];
+		const auto spectra = make_uniform<std::complex<float>>(
+			context.get(), { count, n, n / 2 + 1 }, -1.0F, 1.0F
+		);
+		auto result =
+			em::resize_half_spectrum_2d(spectra, extent, context.get());
+
+		BENCHMARK(
+			"resize_half_spectrum_2d" + describe({ count, n }) + " to " +
+			std::to_string(extent)
+		)
+		{
+			return em::resize_half_spectrum_2d(
+				spectra,
+				extent,
+				context.get(),
+				&result
+			);
+		};
+	}
+}
