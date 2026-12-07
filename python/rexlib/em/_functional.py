@@ -723,6 +723,48 @@ def radial_half_spectrum_3d(
 		out
 	)
 
+def resize_half_spectrum_2d(
+	spectrum: Array,
+	extent: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Sample the half spectra of square images on another extent.
+
+	Every element of the result is the element of `spectrum` at its
+	frequency `(k_y, k_x)`, and 0 when `spectrum` does not hold that
+	frequency, the frequencies being those of `numpy.fft.fftfreq` and
+	`numpy.fft.rfftfreq` times the extent. So a smaller extent drops the
+	high frequencies, a larger one pads with zeros, and the same one
+	copies.
+
+	The elements are not scaled. When the image holds only frequencies
+	that both extents hold, the result times `(extent / n) ** 2` is the
+	half spectrum of the image sampled on `extent` by `extent` pixels.
+
+	For an even extent the row at half of it holds the negative frequency
+	alone. That row is copied as any other: the row of the opposite
+	frequency is neither added to it nor filled from it.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of a complex type, the type of the
+			result.
+		extent: The number of pixels `m` along each axis of a resized
+			image.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The resized half spectra, of shape `(..., m, m // 2 + 1)`.
+	"""
+	return _raw.resize_half_spectrum_2d(
+		spectrum,
+		extent,
+		_resolve_context(context),
+		out
+	)
+
 def translate_half_spectrum_2d(
 	spectrum: Array,
 	shift: Array,
