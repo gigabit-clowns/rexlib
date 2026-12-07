@@ -25,6 +25,7 @@ public:
 	 * @param frame Where the frequencies of the slice land.
 	 * @param last_shell The last frequency shell with a nonzero radial
 	 * weight, or -1 when there is none.
+	 * @param weight The weight of the slice.
 	 * @param slice_offset The offset of the slice in its operand, in
 	 * elements.
 	 * @param radial_offset The offset of the radial weights of the slice in
@@ -35,6 +36,7 @@ public:
 	slice_entry(
 		const slice_frame &frame,
 		std::ptrdiff_t last_shell,
+		double weight,
 		std::ptrdiff_t slice_offset,
 		std::ptrdiff_t radial_offset,
 		std::size_t phase_offset
@@ -42,6 +44,7 @@ public:
 
 	const slice_frame& get_frame() const noexcept;
 	std::ptrdiff_t get_last_shell() const noexcept;
+	double get_weight() const noexcept;
 	std::ptrdiff_t get_slice_offset() const noexcept;
 	std::ptrdiff_t get_radial_offset() const noexcept;
 	std::size_t get_phase_offset() const noexcept;
@@ -59,6 +62,7 @@ private:
 	slice_frame m_frame;
 	volume_frequency m_span;
 	std::ptrdiff_t m_last_shell;
+	double m_weight;
 	std::ptrdiff_t m_slice_offset;
 	std::ptrdiff_t m_radial_offset;
 	std::size_t m_phase_offset;

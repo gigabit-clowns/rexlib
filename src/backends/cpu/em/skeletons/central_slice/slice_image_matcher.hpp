@@ -2,10 +2,10 @@
 
 #pragma once
 
+#include <backends/cpu/em/skeletons/central_slice/shift_selection.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_kernel.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_shifts.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/span.hpp>
@@ -80,7 +80,7 @@ private:
 	reader_type m_reader;
 	slice_match_kernel<T> m_kernel;
 	slice_match_weights<T> m_weights;
-	slice_matching_shifts<T> m_shifts;
+	shift_selection<T> m_shifts;
 	std::vector<double> m_cross;
 	const T *m_radial;
 	joint_cursor m_cursor;

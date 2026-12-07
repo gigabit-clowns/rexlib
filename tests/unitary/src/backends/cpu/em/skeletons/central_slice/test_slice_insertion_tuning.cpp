@@ -24,6 +24,10 @@ TEST_CASE(
 		tuning.get_tiles_per_thread() ==
 		REXLIB_SLICE_INSERTION_TILES_PER_THREAD
 	);
+	CHECK(
+		tuning.get_sum_byte_budget() ==
+		REXLIB_SLICE_INSERTION_SUM_BYTE_BUDGET
+	);
 }
 
 TEST_CASE(
@@ -31,8 +35,9 @@ TEST_CASE(
 	"[slice_insertion_tuning]"
 )
 {
-	const slice_insertion_tuning tuning(4096, 2);
+	const slice_insertion_tuning tuning(4096, 2, 65536);
 
 	CHECK( tuning.get_tile_byte_budget() == 4096 );
 	CHECK( tuning.get_tiles_per_thread() == 2 );
+	CHECK( tuning.get_sum_byte_budget() == 65536 );
 }
