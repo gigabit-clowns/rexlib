@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-benchmarks
 	PRIVATE
+		bench_alignment.cpp
 		bench_optics.cpp
 		bench_preprocessing.cpp
 		bench_projection.cpp

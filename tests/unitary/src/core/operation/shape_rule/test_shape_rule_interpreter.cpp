@@ -152,6 +152,14 @@ using accumulating_rule = operand_shape_rule<
 	output_batch::accumulated
 >;
 
+using scalar_accumulating_rule = operand_shape_rule<
+	type_list<extent_from_inputs<>>,
+	type_list<core_dimensions<>>,
+	type_list<core_dimensions<>, core_dimensions<axis_same_as<0>>>,
+	trailing_core,
+	output_batch::accumulated
+>;
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -659,5 +667,60 @@ TEST_CASE(
 		),
 		ContainsSubstring("has shape (3, 4, 5), but the inputs call for "
 			"(3, 1, 5)")
+	);
+}
+
+TEST_CASE(
+	"shape_rule_interpreter should give an accumulating output without core "
+	"axes the shape of its accumulator",
+	"[shape_rule_interpreter]"
+)
+{
+	CHECK(
+		deduce_shape<scalar_accumulating_rule>({ { 3, 1 }, { 3, 4, 2 } }) ==
+		shape_type{ 3, 1 }
+	);
+	CHECK(
+		deduce_shape<scalar_accumulating_rule>({ { 4 }, { 3, 1, 2 } }) ==
+		shape_type{ 4 }
+	);
+	CHECK(
+		deduce_shape<scalar_accumulating_rule>({ {}, { 3, 4, 2 } }).empty()
+	);
+}
+
+TEST_CASE(
+	"shape_rule_interpreter should require an accumulator without core axes "
+	"to broadcast against the other inputs",
+	"[shape_rule_interpreter]"
+)
+{
+	CHECK_THROWS_WITH(
+		deduce_shape<scalar_accumulating_rule>({ { 2 }, { 3, 5 } }),
+		ContainsSubstring("'left' and 'right' do not broadcast")
+	);
+}
+
+TEST_CASE(
+	"shape_rule_interpreter should accept only an accumulating output "
+	"without core axes of the shape of its accumulator",
+	"[shape_rule_interpreter]"
+)
+{
+	CHECK_NOTHROW(
+		accept_shapes<scalar_accumulating_rule>(
+			{ { 3, 1 } },
+			{ { 3, 1 }, { 3, 4, 2 } }
+		)
+	);
+	CHECK_NOTHROW(
+		accept_shapes<scalar_accumulating_rule>({ {} }, { {}, { 3, 4, 2 } })
+	);
+	CHECK_THROWS_WITH(
+		accept_shapes<scalar_accumulating_rule>(
+			{ { 3, 4 } },
+			{ { 3, 1 }, { 3, 4, 2 } }
+		),
+		ContainsSubstring("has shape (3, 4), but the inputs call for (3, 1)")
 	);
 }

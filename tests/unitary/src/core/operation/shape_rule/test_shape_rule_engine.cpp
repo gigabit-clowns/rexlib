@@ -71,6 +71,14 @@ using accumulating_rule = operand_shape_rule<
 	output_batch::accumulated
 >;
 
+using scalar_accumulating_rule = operand_shape_rule<
+	type_list<extent_from_inputs<>>,
+	type_list<core_dimensions<>>,
+	type_list<core_dimensions<>, core_dimensions<axis_same_as<0>>>,
+	trailing_core,
+	output_batch::accumulated
+>;
+
 const shape_rule_descriptor& keyed() noexcept
 {
 	return shape_rule_descriptor_of<keyed_rule>::get();
@@ -408,5 +416,70 @@ TEST_CASE(
 			0
 		) ==
 		shape_type{ 5 }
+	);
+}
+
+TEST_CASE(
+	"resolve_shape_rule should give an output without core axes the batch of "
+	"its accumulator",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule =
+		shape_rule_descriptor_of<scalar_accumulating_rule>::get();
+	const auto inputs = make_shaped_operands({ { 3, 1 }, { 3, 4, 2 } });
+
+	const auto resolution = resolve_shape_rule(
+		shape_rule_test_descriptor(),
+		rule,
+		span<const std::size_t>(),
+		span<const std::size_t>(),
+		1,
+		make_span(inputs)
+	);
+
+	CHECK( resolution.get_batch() == shape_type{ 3, 4 } );
+	CHECK( resolution.get_accumulator_batch(0) == shape_type{ 3, 1 } );
+	CHECK(
+		make_output_shape(
+			rule,
+			resolution,
+			span<const std::size_t>(),
+			false,
+			0
+		) ==
+		shape_type{ 3, 1 }
+	);
+}
+
+TEST_CASE(
+	"resolve_shape_rule should give an accumulator without axes an output "
+	"without them",
+	"[shape_rule_engine]"
+)
+{
+	const auto &rule =
+		shape_rule_descriptor_of<scalar_accumulating_rule>::get();
+	const auto inputs = make_shaped_operands({ {}, { 3, 4, 2 } });
+
+	const auto resolution = resolve_shape_rule(
+		shape_rule_test_descriptor(),
+		rule,
+		span<const std::size_t>(),
+		span<const std::size_t>(),
+		1,
+		make_span(inputs)
+	);
+
+	CHECK( resolution.get_batch() == shape_type{ 3, 4 } );
+	CHECK( resolution.get_accumulator_batch(0).empty() );
+	CHECK(
+		make_output_shape(
+			rule,
+			resolution,
+			span<const std::size_t>(),
+			false,
+			0
+		).empty()
 	);
 }
