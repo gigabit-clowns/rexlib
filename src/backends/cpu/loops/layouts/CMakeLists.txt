@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
+		axis_operands.cpp
 		batch_frame.cpp
 		batch_prefix.cpp
 		core_layout_kind.cpp
