@@ -24,7 +24,7 @@ def test_insert_slices_places_a_projection_on_the_central_plane(
 		rexlib.from_dlpack(IDENTITY.copy()),
 		rexlib.from_dlpack(numpy.ones(n // 2 + 1)),
 		rexlib.em.GriddingWindow.nearest(),
-		__setup_context
+		context=__setup_context
 	)
 
 	weights = numpy.asarray(denominator)
@@ -52,7 +52,7 @@ def test_insert_slices_accumulates_in_place(__setup_context):
 		rexlib.from_dlpack(transforms),
 		rexlib.from_dlpack(radial),
 		window,
-		__setup_context,
+		context=__setup_context,
 		numerator_out=whole[0],
 		denominator_out=whole[1]
 	)
@@ -65,7 +65,7 @@ def test_insert_slices_accumulates_in_place(__setup_context):
 			rexlib.from_dlpack(numpy.ascontiguousarray(transforms[part])),
 			rexlib.from_dlpack(radial),
 			window,
-			__setup_context,
+			context=__setup_context,
 			numerator_out=split[0],
 			denominator_out=split[1]
 		)
@@ -84,7 +84,7 @@ def test_insert_weighted_slices_weights_the_denominator(__setup_context):
 		rexlib.from_dlpack(IDENTITY.copy()),
 		rexlib.from_dlpack(numpy.ones(n // 2 + 1)),
 		rexlib.em.GriddingWindow.nearest(),
-		__setup_context
+		context=__setup_context
 	)
 
 	inserted = numpy.asarray(denominator) > 0
@@ -103,12 +103,121 @@ def test_insert_ctf_slices_weights_by_the_ctf(__setup_context):
 		rexlib.em.GriddingWindow.nearest(),
 		rexlib.em.CtfOptics(300, 2.7, 0.1),
 		1.5,
-		__setup_context
+		context=__setup_context
 	)
 
 	# The zero frequency carries the amplitude contrast as its CTF.
 	assert numpy.asarray(denominator)[0, 0, 0] == pytest.approx(0.01)
 	assert numpy.asarray(numerator)[0, 0, 0] == pytest.approx(0.1)
+
+@pytest.mark.parametrize("operation", ["plain", "weighted", "ctf"])
+def test_insertions_default_to_no_shift_and_a_unit_weight(
+	operation, __setup_context
+):
+	n = 8
+	rng = numpy.random.default_rng(5)
+	slices = numpy.fft.rfft2(rng.normal(size=(3, n, n)))
+	transforms = numpy.repeat(IDENTITY[None], 3, axis=0)
+	transforms[:, :2, 3] = rng.uniform(-1, 1, size=(3, 2))
+
+	def insert(**hypotheses):
+		return __insert(
+			operation,
+			rexlib.from_dlpack(slices),
+			rexlib.from_dlpack(transforms),
+			context=__setup_context,
+			**hypotheses
+		)
+
+	default = insert()
+	explicit = insert(
+		shifts=rexlib.from_dlpack(numpy.zeros(2)),
+		weights=rexlib.from_dlpack(numpy.ones(()))
+	)
+
+	assert numpy.any(numpy.asarray(default[1]) != 0)
+	assert numpy.array_equal(
+		numpy.asarray(default[0]), numpy.asarray(explicit[0])
+	)
+	assert numpy.array_equal(
+		numpy.asarray(default[1]), numpy.asarray(explicit[1])
+	)
+
+@pytest.mark.parametrize("operation", ["plain", "weighted", "ctf"])
+def test_insertions_take_a_shift_as_a_translation_and_scale_by_a_weight(
+	operation, __setup_context
+):
+	n = 8
+	rng = numpy.random.default_rng(6)
+	slices = rexlib.from_dlpack(numpy.fft.rfft2(rng.normal(size=(n, n))))
+	shift = numpy.array([1.25, -0.5])
+	moved = IDENTITY.copy()
+	moved[:2, 3] = shift
+
+	result = __insert(
+		operation,
+		slices,
+		rexlib.from_dlpack(IDENTITY.copy()),
+		context=__setup_context,
+		shifts=rexlib.from_dlpack(shift),
+		weights=rexlib.from_dlpack(numpy.array(3.0))
+	)
+	expected = __insert(
+		operation, slices, rexlib.from_dlpack(moved), context=__setup_context
+	)
+
+	assert numpy.allclose(
+		numpy.asarray(result[0]), 3 * numpy.asarray(expected[0]), atol=1e-9
+	)
+	assert numpy.allclose(
+		numpy.asarray(result[1]), 3 * numpy.asarray(expected[1]), atol=1e-12
+	)
+
+def test_insert_slices_inserts_a_table_of_weighted_hypotheses(
+	__setup_context
+):
+	n = 8
+	rng = numpy.random.default_rng(7)
+	slices = numpy.fft.rfft2(rng.normal(size=(2, 1, 1, n, n)))
+	transforms = numpy.repeat(IDENTITY[None, None], 3, axis=0)
+	transforms[:, 0, :2, 3] = rng.uniform(-1, 1, size=(3, 2))
+	shifts = rng.uniform(-2, 2, size=(4, 2))
+	weights = rng.uniform(size=(2, 3, 4))
+	radial = rexlib.from_dlpack(numpy.ones(n // 2 + 1))
+	window = rexlib.em.GriddingWindow.linear()
+
+	together = rexlib.em.insert_slices(
+		*__setup_accumulators(n),
+		rexlib.from_dlpack(slices),
+		rexlib.from_dlpack(transforms),
+		radial,
+		window,
+		rexlib.from_dlpack(shifts),
+		rexlib.from_dlpack(weights),
+		__setup_context
+	)
+
+	one_by_one = __setup_accumulators(n)
+	for i, r, s in numpy.ndindex(2, 3, 4):
+		rexlib.em.insert_slices(
+			*one_by_one,
+			rexlib.from_dlpack(numpy.ascontiguousarray(slices[i, 0, 0])),
+			rexlib.from_dlpack(numpy.ascontiguousarray(transforms[r, 0])),
+			radial,
+			window,
+			rexlib.from_dlpack(numpy.ascontiguousarray(shifts[s])),
+			rexlib.from_dlpack(numpy.array(weights[i, r, s])),
+			__setup_context,
+			numerator_out=one_by_one[0],
+			denominator_out=one_by_one[1]
+		)
+
+	assert numpy.allclose(
+		numpy.asarray(together[0]), numpy.asarray(one_by_one[0]), atol=1e-9
+	)
+	assert numpy.allclose(
+		numpy.asarray(together[1]), numpy.asarray(one_by_one[1]), atol=1e-12
+	)
 
 @pytest.mark.parametrize(
 	"window",
@@ -197,6 +306,40 @@ def __window_transform(window, u):
 	root = numpy.sqrt(numpy.abs(argument))
 	value = numpy.where(argument > 0, numpy.sinh(root), numpy.sin(root)) / root
 	return value / (numpy.sinh(beta) / beta)
+
+def __insert(operation, slices, transforms, **arguments):
+	"""Insert slices into zero accumulators with one of the insertions."""
+	n = slices.shape[-2]
+	accumulators = __setup_accumulators(n)
+	radial = rexlib.from_dlpack(numpy.ones(n // 2 + 1))
+	window = rexlib.em.GriddingWindow.linear()
+	if operation == "weighted":
+		spectrum_weights = numpy.full((n, n // 2 + 1), 0.25)
+		return rexlib.em.insert_weighted_slices(
+			*accumulators,
+			slices,
+			rexlib.from_dlpack(spectrum_weights),
+			transforms,
+			radial,
+			window,
+			**arguments
+		)
+	if operation == "ctf":
+		ctf = numpy.array([15000, 14000, 0.5, 0], dtype=numpy.float64)
+		return rexlib.em.insert_ctf_slices(
+			*accumulators,
+			slices,
+			transforms,
+			rexlib.from_dlpack(ctf),
+			radial,
+			window,
+			rexlib.em.CtfOptics(300, 2.7, 0.1),
+			1.5,
+			**arguments
+		)
+	return rexlib.em.insert_slices(
+		*accumulators, slices, transforms, radial, window, **arguments
+	)
 
 def __setup_accumulators(n):
 	shape = (n, n, n // 2 + 1)

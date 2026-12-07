@@ -123,6 +123,7 @@ TEST_CASE(
 		make_span(operands),
 		make_span(operands),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
+		shape_rule_descriptor_of<shape_rule_type>::get().get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
 		no_index_tag()
 	);

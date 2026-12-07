@@ -443,6 +443,70 @@ void write_binding_axis(
 }
 
 /**
+ * @brief Write an extent variable and where its value comes from.
+ */
+void write_extent_origin(
+	std::ostream &os,
+	const operation_descriptor &descriptor,
+	const shape_rule_descriptor &rule,
+	const shape_type &values,
+	const std::vector<axis_list_type> &input_cores,
+	std::size_t pivot
+)
+{
+	if (is_supplied(rule.get_pivots()[pivot]))
+	{
+		os << "the operation fixes an extent of " << values[pivot];
+		return;
+	}
+
+	write_binding_axis(os, descriptor, rule, input_cores, pivot);
+	os << " has extent " << values[pivot];
+}
+
+/**
+ * @brief Check every extent variable against the variable bounding it.
+ */
+void check_extent_bounds(
+	const operation_descriptor &descriptor,
+	const shape_rule_descriptor &rule,
+	const shape_type &values,
+	const std::vector<axis_list_type> &input_cores
+)
+{
+	const auto pivots = rule.get_pivots();
+	for (std::size_t p = 0; p < pivots.size(); ++p)
+	{
+		if (!pivots[p].has_upper_bound())
+		{
+			continue;
+		}
+
+		const auto bound = pivots[p].get_upper_bound();
+		if (values[p] <= values[bound])
+		{
+			continue;
+		}
+
+		std::ostringstream oss;
+		oss << descriptor << ": ";
+		write_extent_origin(oss, descriptor, rule, values, input_cores, p);
+		oss << ", but this operation requires at most " << values[bound];
+		if (is_supplied(pivots[bound]))
+		{
+			oss << ", which the operation fixes";
+		}
+		else
+		{
+			oss << ", the extent of ";
+			write_binding_axis(oss, descriptor, rule, input_cores, bound);
+		}
+		oss << '.';
+		throw std::invalid_argument(oss.str());
+	}
+}
+
+/**
  * @brief Write where the extent a slot requires comes from.
  *
  * An extent read through the identity from a value the operation supplies
@@ -998,6 +1062,7 @@ shape_rule_resolution resolve_shape_rule(
 		inputs,
 		input_cores
 	);
+	check_extent_bounds(descriptor, rule, values, input_cores);
 	auto batch = broadcast_batches(descriptor, inputs, input_cores);
 	auto accumulator_batches = list_accumulator_batches(
 		rule,

@@ -22,7 +22,8 @@ void bind_reconstruction(nb::module_ &m)
 	m.def(
 		"insert_slices", &insert_slices,
 		nb::arg("numerator"), nb::arg("denominator"),
-		nb::arg("slices"), nb::arg("transforms"), nb::arg("radial_weights"),
+		nb::arg("slices"), nb::arg("transforms"), nb::arg("shifts"),
+		nb::arg("weights"), nb::arg("radial_weights"),
 		nb::arg("window"),
 		nb::arg("context"),
 		nb::arg("numerator_out").none() = nb::none(),
@@ -31,7 +32,8 @@ void bind_reconstruction(nb::module_ &m)
 	m.def(
 		"insert_weighted_slices", &insert_weighted_slices,
 		nb::arg("numerator"), nb::arg("denominator"),
-		nb::arg("slices"), nb::arg("weights"), nb::arg("transforms"),
+		nb::arg("slices"), nb::arg("spectrum_weights"),
+		nb::arg("transforms"), nb::arg("shifts"), nb::arg("weights"),
 		nb::arg("radial_weights"),
 		nb::arg("window"),
 		nb::arg("context"),
@@ -41,8 +43,8 @@ void bind_reconstruction(nb::module_ &m)
 	m.def(
 		"insert_ctf_slices", &insert_ctf_slices,
 		nb::arg("numerator"), nb::arg("denominator"),
-		nb::arg("slices"), nb::arg("transforms"), nb::arg("ctf"),
-		nb::arg("radial_weights"),
+		nb::arg("slices"), nb::arg("transforms"), nb::arg("shifts"),
+		nb::arg("ctf"), nb::arg("weights"), nb::arg("radial_weights"),
 		nb::arg("window"), nb::arg("optics"), nb::arg("pixel_size"),
 		nb::arg("context"),
 		nb::arg("numerator_out").none() = nb::none(),

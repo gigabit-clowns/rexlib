@@ -66,6 +66,7 @@ batched_core_layout_plan make_plan(
 		make_span(outputs),
 		make_span(inputs),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
+		core_placement::trailing,
 		span<const std::size_t>(),
 		no_index_tag()
 	);

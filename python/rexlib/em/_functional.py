@@ -14,8 +14,177 @@ from collections.abc import Sequence
 from .._binding.dispatch import ExecutionContext
 from .._binding.em import functional as _raw
 from .._binding.em.ops.parameters import CtfOptics, GriddingWindow
-from .._binding.ndarray import Array
-from .._functional import _resolve_context
+from .._binding.hardware import MemoryResourceAffinity
+from .._binding.ndarray import Array, make_contiguous_array_descriptor
+from .._functional import _resolve_context, ones, zeros
+
+# -- alignment ------------------------------------------------------------
+
+def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
+	cross: Array,
+	power: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	ctf: Array,
+	weights: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	optics: CtfOptics,
+	pixel_size: float,
+	context: ExecutionContext | None = None,
+	cross_out: Array | None = None,
+	power_out: Array | None = None
+) -> tuple[Array, Array]:
+	"""Correlate images with the slices of volumes, shell by shell.
+
+	The hypotheses are those of `match_ctf_slices`, each with a weight.
+	With `P`, `X`, `r` and `m` as `match_ctf_slices` defines them and `w`
+	the weight of a hypothesis, the hypothesis adds
+	`w r sum(m Re(conj(P) X))` to its element of `cross` and
+	`w r sum(m |P|^2)` to its element of `power`, for every shell, the sums
+	being over the frequencies of the shell. The shell of a frequency is
+	its distance to the origin rounded to the nearest integer. See the
+	documentation of `correlate_ctf_slices_operation` for the whole
+	contract.
+
+	Under weights of 1, `2 cross - power` added over the shells is what
+	`match_ctf_slices` adds to a prior. `cross / power` is the scale of
+	the images against their projections.
+
+	The sums along a batch axis that `cross` and `power` lack, or hold with
+	one element, are added up. A hypothesis whose weight is 0 adds nothing
+	and its arguments are not read. Pass `cross` and `power` as `cross_out`
+	and `power_out` to update them in place.
+
+	Args:
+		cross: The sums of each shell the first result adds to, of shape
+			`(..., n // 2 + 1)`. Of float32 or float64, the type of the
+			results.
+		power: The sums of each shell the second result adds to, of the
+			shape of `cross`.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `cross`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`.
+		ctf: The defocus along and across the astigmatism, in angstroms,
+			the angle of the astigmatism from the x axis and the phase
+			shift, in radians, of shape `(..., 4)`.
+		weights: The weight of each hypothesis, of shape `(...)`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. The shells after the last one that does
+			not weigh 0 are not read.
+		window: The window weighing the voxels around a sample.
+		optics: The optics of the microscope.
+		pixel_size: The size of a pixel of the images, in angstroms.
+		context: The execution context. Defaults to the active one.
+		cross_out: An array to write the first result into.
+		power_out: An array to write the second result into.
+
+	Returns:
+		`cross` and `power` plus the sums of the hypotheses.
+	"""
+	return _raw.correlate_ctf_slices(
+		cross,
+		power,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		weights,
+		radial_weights,
+		window,
+		optics,
+		pixel_size,
+		_resolve_context(context),
+		cross_out,
+		power_out
+	)
+
+def match_ctf_slices(  # noqa: PLR0913, PLR0917
+	log_prior: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	ctf: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	optics: CtfOptics,
+	pixel_size: float,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Score images against the slices of volumes, seen through their CTF.
+
+	An image, a volume, a transform, a shift and the parameters of a CTF
+	make a hypothesis: the image is the projection of the volume that the
+	transform and the shift give, seen through the CTF. Every combination
+	of the batch elements of the arguments is a hypothesis, and its score
+	is added to its prior. The score grows as the image and the projection
+	agree.
+
+	With `S` the slice `extract_slices` gives for the transform with
+	`shift` added to its translation and radial weights of 1, `c` the CTF
+	`ctf_2d` gives, `X` the image, `r` the radial weight of the shell of a
+	frequency and `P = c S`, the score is the sum over the half spectrum of
+	`m r (2 Re(conj(P) X) - |P|^2)`. `m` is 1 where the x frequency is 0
+	and 2 elsewhere, so the sum covers the full spectrum. It is
+	`-sum(m r |P - X|^2)` without the term `sum(m r |X|^2)`, which no
+	hypothesis changes. See the documentation of
+	`match_ctf_slices_operation` for the whole contract.
+
+	The scores along a batch axis that `log_prior` lacks, or holds with one
+	element, are summed. A hypothesis whose prior is `-inf` is not scored
+	and stays `-inf`. Pass `log_prior` as `out` to update it in place.
+
+	Args:
+		log_prior: The prior of each hypothesis, of shape `(...)`. Of
+			float32 or float64, the type of the result.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `log_prior`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`. Keep the shifts to search here
+			and not in `transforms`: a slice is then extracted once for all
+			of them.
+		ctf: The defocus along and across the astigmatism, in angstroms,
+			the angle of the astigmatism from the x axis and the phase
+			shift, in radians, of shape `(..., 4)`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. A shell that weighs 0 adds nothing.
+		window: The window weighing the voxels around a sample.
+		optics: The optics of the microscope.
+		pixel_size: The size of a pixel of the images, in angstroms.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The prior plus the scores, of the shape of `log_prior`.
+	"""
+	return _raw.match_ctf_slices(
+		log_prior,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		radial_weights,
+		window,
+		optics,
+		pixel_size,
+		_resolve_context(context),
+		out
+	)
 
 # -- optics ---------------------------------------------------------------
 
@@ -278,6 +447,28 @@ def extract_slices(
 
 # -- reconstruction -------------------------------------------------------
 
+def _resolve_shifts(
+	shifts: Array | None, like: Array, context: ExecutionContext
+) -> Array:
+	if shifts is not None:
+		return shifts
+	return zeros(
+		make_contiguous_array_descriptor([2], like.data_type),
+		MemoryResourceAffinity.device,
+		context
+	)
+
+def _resolve_weights(
+	weights: Array | None, like: Array, context: ExecutionContext
+) -> Array:
+	if weights is not None:
+		return weights
+	return ones(
+		make_contiguous_array_descriptor([], like.data_type),
+		MemoryResourceAffinity.device,
+		context
+	)
+
 def insert_slices(  # noqa: PLR0913, PLR0917
 	numerator: Array,
 	denominator: Array,
@@ -285,6 +476,8 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 	transforms: Array,
 	radial_weights: Array,
 	window: GriddingWindow,
+	shifts: Array | None = None,
+	weights: Array | None = None,
 	context: ExecutionContext | None = None,
 	numerator_out: Array | None = None,
 	denominator_out: Array | None = None
@@ -302,8 +495,14 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 	The transform `[A | t]` of a slice maps the point `p` of the volume,
 	`(x, y, z)` in voxels from its centre, to the point `A p + t`, whose
 	first two coordinates are the `(x, y)` of the image in pixels from its
-	centre. The centre of an extent `m` is the index `m // 2`. See the
+	centre. The centre of an extent `m` is the index `m // 2`. The shift of
+	a slice is added to the first two elements of `t`. See the
 	documentation of `insert_slices_operation` for the whole contract.
+
+	The batch axes of the inputs broadcast, so images `(I, 1, 1, n, h)`,
+	transforms `(R, 1, 3, 4)`, shifts `(T, 2)` and weights `(I, R, T)`
+	insert every image at every transform and shift, each under its weight.
+	The slices that share a transform are summed before they are inserted.
 
 	Args:
 		numerator: The complex accumulator, of shape `(..., N, N, N // 2 + 1)`.
@@ -315,6 +514,10 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 			`(..., n // 2 + 1)`. A frequency whose shell weighs 0 is not
 			inserted.
 		window: The window spreading a sample over the voxels.
+		shifts: The `(x, y)` shifts of the slices, in pixels, of shape
+			`(..., 2)`. Defaults to no shift.
+		weights: The weight of each slice, of shape `(...)`. A slice whose
+			weight is 0 adds nothing and is not read. Defaults to 1.
 		context: The execution context. Defaults to the active one.
 		numerator_out: An array to write the numerator into.
 		denominator_out: An array to write the denominator into.
@@ -322,14 +525,17 @@ def insert_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		The numerator and the denominator.
 	"""
+	context = _resolve_context(context)
 	return _raw.insert_slices(
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		_resolve_shifts(shifts, denominator, context),
+		_resolve_weights(weights, denominator, context),
 		radial_weights,
 		window,
-		_resolve_context(context),
+		context,
 		numerator_out,
 		denominator_out
 	)
@@ -338,31 +544,37 @@ def insert_weighted_slices(  # noqa: PLR0913, PLR0917
 	numerator: Array,
 	denominator: Array,
 	slices: Array,
-	weights: Array,
+	spectrum_weights: Array,
 	transforms: Array,
 	radial_weights: Array,
 	window: GriddingWindow,
+	shifts: Array | None = None,
+	weights: Array | None = None,
 	context: ExecutionContext | None = None,
 	numerator_out: Array | None = None,
 	denominator_out: Array | None = None
 ) -> tuple[Array, Array]:
 	"""Insert slices with a denominator weight per frequency.
 
-	As `insert_slices`, with the denominator receiving the weight of each
-	frequency of a slice rather than 1. A weight the numerator needs is
-	multiplied into the slices beforehand.
+	As `insert_slices`, with the denominator receiving the spectrum weight
+	of each frequency of a slice rather than 1. A weight the numerator needs
+	is multiplied into the slices beforehand.
 
 	Args:
 		numerator: The complex accumulator, of shape `(..., N, N, N // 2 + 1)`.
 		denominator: The real accumulator, of the same shape.
 		slices: The half spectra of the projections, of shape
 			`(..., n, n // 2 + 1)`.
-		weights: The real weight of each frequency of the slices, of shape
-			`(..., n, n // 2 + 1)`.
+		spectrum_weights: The real weight of each frequency of the slices,
+			of shape `(..., n, n // 2 + 1)`.
 		transforms: The 3x4 transforms, of shape `(..., 3, 4)`.
 		radial_weights: The weight of each frequency shell, of shape
 			`(..., n // 2 + 1)`.
 		window: The window spreading a sample over the voxels.
+		shifts: The `(x, y)` shifts of the slices, in pixels, of shape
+			`(..., 2)`. Defaults to no shift.
+		weights: The weight of each slice, of shape `(...)`. A slice whose
+			weight is 0 adds nothing and is not read. Defaults to 1.
 		context: The execution context. Defaults to the active one.
 		numerator_out: An array to write the numerator into.
 		denominator_out: An array to write the denominator into.
@@ -370,15 +582,18 @@ def insert_weighted_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		The numerator and the denominator.
 	"""
+	context = _resolve_context(context)
 	return _raw.insert_weighted_slices(
 		numerator,
 		denominator,
 		slices,
-		weights,
+		spectrum_weights,
 		transforms,
+		_resolve_shifts(shifts, denominator, context),
+		_resolve_weights(weights, denominator, context),
 		radial_weights,
 		window,
-		_resolve_context(context),
+		context,
 		numerator_out,
 		denominator_out
 	)
@@ -393,6 +608,8 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 	window: GriddingWindow,
 	optics: CtfOptics,
 	pixel_size: float,
+	shifts: Array | None = None,
+	weights: Array | None = None,
 	context: ExecutionContext | None = None,
 	numerator_out: Array | None = None,
 	denominator_out: Array | None = None
@@ -417,6 +634,10 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 		window: The window spreading a sample over the voxels.
 		optics: The optics of the microscope.
 		pixel_size: The size of a pixel of the images, in angstroms.
+		shifts: The `(x, y)` shifts of the slices, in pixels, of shape
+			`(..., 2)`. Defaults to no shift.
+		weights: The weight of each slice, of shape `(...)`. A slice whose
+			weight is 0 adds nothing and is not read. Defaults to 1.
 		context: The execution context. Defaults to the active one.
 		numerator_out: An array to write the numerator into.
 		denominator_out: An array to write the denominator into.
@@ -424,17 +645,20 @@ def insert_ctf_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		The numerator and the denominator.
 	"""
+	context = _resolve_context(context)
 	return _raw.insert_ctf_slices(
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		_resolve_shifts(shifts, denominator, context),
 		ctf,
+		_resolve_weights(weights, denominator, context),
 		radial_weights,
 		window,
 		optics,
 		pixel_size,
-		_resolve_context(context),
+		context,
 		numerator_out,
 		denominator_out
 	)
@@ -581,6 +805,48 @@ def radial_half_spectrum_3d(
 	"""
 	return _raw.radial_half_spectrum_3d(
 		profile,
+		extent,
+		_resolve_context(context),
+		out
+	)
+
+def resize_half_spectrum_2d(
+	spectrum: Array,
+	extent: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Sample the half spectra of square images on another extent.
+
+	Every element of the result is the element of `spectrum` at its
+	frequency `(k_y, k_x)`, and 0 when `spectrum` does not hold that
+	frequency, the frequencies being those of `numpy.fft.fftfreq` and
+	`numpy.fft.rfftfreq` times the extent. So a smaller extent drops the
+	high frequencies, a larger one pads with zeros, and the same one
+	copies.
+
+	The elements are not scaled. When the image holds only frequencies
+	that both extents hold, the result times `(extent / n) ** 2` is the
+	half spectrum of the image sampled on `extent` by `extent` pixels.
+
+	For an even extent the row at half of it holds the negative frequency
+	alone. That row is copied as any other: the row of the opposite
+	frequency is neither added to it nor filled from it.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of a complex type, the type of the
+			result.
+		extent: The number of pixels `m` along each axis of a resized
+			image.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The resized half spectra, of shape `(..., m, m // 2 + 1)`.
+	"""
+	return _raw.resize_half_spectrum_2d(
+		spectrum,
 		extent,
 		_resolve_context(context),
 		out

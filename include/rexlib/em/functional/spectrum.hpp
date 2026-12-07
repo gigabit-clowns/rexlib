@@ -101,6 +101,33 @@ array radial_half_spectrum_3d(
 );
 
 /**
+ * @brief Sample the half spectra of square images on another extent.
+ *
+ * Each element of the result holds the element of @p spectrum at its
+ * frequency, and 0 when @p spectrum does not hold that frequency. The
+ * elements are not scaled.
+ *
+ * @param spectrum The half spectra, with the core axes (n, n / 2 + 1). They
+ * have a complex type.
+ * @param extent The number of pixels m along each axis of a resized image.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The resized half spectra, with the core axes
+ * (m, m / 2 + 1) after the batch axes of @p spectrum.
+ *
+ * @throws std::invalid_argument When @p extent is zero.
+ *
+ * @see resize_half_spectrum_2d_operation
+ */
+REXLIB_API
+array resize_half_spectrum_2d(
+	const_array_ref spectrum,
+	std::size_t extent,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
  * @brief Translate square images through their half spectra.
  *
  * @param spectrum The half spectra of the images, with the core axes

@@ -80,11 +80,12 @@ bool has_ctf_parameters(
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
 	"insert_slices dispatches an insert_slices_operation carrying the window "
-	"over the accumulators and the slices",
+	"over the accumulators and the slices, with the shifts and the weights "
+	"after the transforms",
 	"[em_reconstruction]"
 )
 {
-	std::array<std::shared_ptr<mock_buffer>, 5> storages;
+	std::array<std::shared_ptr<mock_buffer>, 7> storages;
 	const array numerator = make_operand(
 		storages[0],
 		numerical_type::complex_float32
@@ -95,7 +96,9 @@ TEST_CASE_METHOD(
 		numerical_type::complex_float32
 	);
 	const array transforms = make_operand(storages[3]);
-	const array radial_weights = make_operand(storages[4]);
+	const array shifts = make_operand(storages[4]);
+	const array weights = make_operand(storages[5]);
+	const array radial_weights = make_operand(storages[6]);
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
 		.WITH( is_operation<insert_slices_operation>(_1) )
@@ -107,7 +110,7 @@ TEST_CASE_METHOD(
 			)
 		)
 		.WITH( _2.size() == 2 )
-		.WITH( _3.size() == 5 )
+		.WITH( _3.size() == 7 )
 		.LR_WITH( in_session(_4) )
 		.WITH( storage_of(_2, 0) == nullptr )
 		.WITH( storage_of(_2, 1) == nullptr )
@@ -115,13 +118,17 @@ TEST_CASE_METHOD(
 		.LR_WITH( storage_of(_3, 1) == storages[1].get() )
 		.LR_WITH( storage_of(_3, 2) == storages[2].get() )
 		.LR_WITH( storage_of(_3, 3) == storages[3].get() )
-		.LR_WITH( storage_of(_3, 4) == storages[4].get() );
+		.LR_WITH( storage_of(_3, 4) == storages[4].get() )
+		.LR_WITH( storage_of(_3, 5) == storages[5].get() )
+		.LR_WITH( storage_of(_3, 6) == storages[6].get() );
 
 	insert_slices(
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		shifts,
+		weights,
 		radial_weights,
 		gridding_window::linear(),
 		context
@@ -134,7 +141,7 @@ TEST_CASE_METHOD(
 	"[em_reconstruction]"
 )
 {
-	std::array<std::shared_ptr<mock_buffer>, 5> storages;
+	std::array<std::shared_ptr<mock_buffer>, 7> storages;
 	array numerator = make_operand(
 		storages[0],
 		numerical_type::complex_float32
@@ -145,7 +152,9 @@ TEST_CASE_METHOD(
 		numerical_type::complex_float32
 	);
 	const array transforms = make_operand(storages[3]);
-	const array radial_weights = make_operand(storages[4]);
+	const array shifts = make_operand(storages[4]);
+	const array weights = make_operand(storages[5]);
+	const array radial_weights = make_operand(storages[6]);
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
 		.WITH( is_operation<insert_slices_operation>(_1) )
@@ -159,6 +168,8 @@ TEST_CASE_METHOD(
 		denominator,
 		slices,
 		transforms,
+		shifts,
+		weights,
 		radial_weights,
 		gridding_window::nearest(),
 		context,
@@ -173,11 +184,12 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
 	"insert_weighted_slices dispatches an insert_weighted_slices_operation "
-	"with the weights after the slices",
+	"with the spectrum weights after the slices, and the shifts and the "
+	"weights after the transforms",
 	"[em_reconstruction]"
 )
 {
-	std::array<std::shared_ptr<mock_buffer>, 6> storages;
+	std::array<std::shared_ptr<mock_buffer>, 8> storages;
 	const array numerator = make_operand(
 		storages[0],
 		numerical_type::complex_float32
@@ -187,9 +199,11 @@ TEST_CASE_METHOD(
 		storages[2],
 		numerical_type::complex_float32
 	);
-	const array weights = make_operand(storages[3]);
+	const array spectrum_weights = make_operand(storages[3]);
 	const array transforms = make_operand(storages[4]);
-	const array radial_weights = make_operand(storages[5]);
+	const array shifts = make_operand(storages[5]);
+	const array weights = make_operand(storages[6]);
+	const array radial_weights = make_operand(storages[7]);
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
 		.WITH( is_operation<insert_weighted_slices_operation>(_1) )
@@ -201,21 +215,25 @@ TEST_CASE_METHOD(
 			)
 		)
 		.WITH( _2.size() == 2 )
-		.WITH( _3.size() == 6 )
+		.WITH( _3.size() == 8 )
 		.LR_WITH( in_session(_4) )
 		.LR_WITH( storage_of(_3, 0) == storages[0].get() )
 		.LR_WITH( storage_of(_3, 1) == storages[1].get() )
 		.LR_WITH( storage_of(_3, 2) == storages[2].get() )
 		.LR_WITH( storage_of(_3, 3) == storages[3].get() )
 		.LR_WITH( storage_of(_3, 4) == storages[4].get() )
-		.LR_WITH( storage_of(_3, 5) == storages[5].get() );
+		.LR_WITH( storage_of(_3, 5) == storages[5].get() )
+		.LR_WITH( storage_of(_3, 6) == storages[6].get() )
+		.LR_WITH( storage_of(_3, 7) == storages[7].get() );
 
 	insert_weighted_slices(
 		numerator,
 		denominator,
 		slices,
-		weights,
+		spectrum_weights,
 		transforms,
+		shifts,
+		weights,
 		radial_weights,
 		gridding_window::nearest(),
 		context
@@ -225,11 +243,12 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
 	"insert_ctf_slices dispatches an insert_ctf_slices_operation carrying "
-	"the optics and the pixel size, with the CTF after the transforms",
+	"the optics and the pixel size, with the CTF after the shifts and the "
+	"weights after the CTF",
 	"[em_reconstruction]"
 )
 {
-	std::array<std::shared_ptr<mock_buffer>, 6> storages;
+	std::array<std::shared_ptr<mock_buffer>, 8> storages;
 	const array numerator = make_operand(
 		storages[0],
 		numerical_type::complex_float32
@@ -240,8 +259,10 @@ TEST_CASE_METHOD(
 		numerical_type::complex_float32
 	);
 	const array transforms = make_operand(storages[3]);
-	const array ctf = make_operand(storages[4]);
-	const array radial_weights = make_operand(storages[5]);
+	const array shifts = make_operand(storages[4]);
+	const array ctf = make_operand(storages[5]);
+	const array weights = make_operand(storages[6]);
+	const array radial_weights = make_operand(storages[7]);
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
 		.WITH( is_operation<insert_ctf_slices_operation>(_1) )
@@ -254,21 +275,25 @@ TEST_CASE_METHOD(
 		)
 		.WITH( has_ctf_parameters(_1, 300, 2.7, 0.1, 1.5) )
 		.WITH( _2.size() == 2 )
-		.WITH( _3.size() == 6 )
+		.WITH( _3.size() == 8 )
 		.LR_WITH( in_session(_4) )
 		.LR_WITH( storage_of(_3, 0) == storages[0].get() )
 		.LR_WITH( storage_of(_3, 1) == storages[1].get() )
 		.LR_WITH( storage_of(_3, 2) == storages[2].get() )
 		.LR_WITH( storage_of(_3, 3) == storages[3].get() )
 		.LR_WITH( storage_of(_3, 4) == storages[4].get() )
-		.LR_WITH( storage_of(_3, 5) == storages[5].get() );
+		.LR_WITH( storage_of(_3, 5) == storages[5].get() )
+		.LR_WITH( storage_of(_3, 6) == storages[6].get() )
+		.LR_WITH( storage_of(_3, 7) == storages[7].get() );
 
 	insert_ctf_slices(
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		shifts,
 		ctf,
+		weights,
 		radial_weights,
 		gridding_window::kaiser_bessel(2.0, 10.0),
 		ctf_optics(300, 2.7, 0.1),
@@ -283,7 +308,7 @@ TEST_CASE_METHOD(
 	"[em_reconstruction]"
 )
 {
-	std::array<std::shared_ptr<mock_buffer>, 6> storages;
+	std::array<std::shared_ptr<mock_buffer>, 8> storages;
 	const array numerator = make_operand(
 		storages[0],
 		numerical_type::complex_float32
@@ -294,8 +319,10 @@ TEST_CASE_METHOD(
 		numerical_type::complex_float32
 	);
 	const array transforms = make_operand(storages[3]);
-	const array ctf = make_operand(storages[4]);
-	const array radial_weights = make_operand(storages[5]);
+	const array shifts = make_operand(storages[4]);
+	const array ctf = make_operand(storages[5]);
+	const array weights = make_operand(storages[6]);
+	const array radial_weights = make_operand(storages[7]);
 
 	CHECK_THROWS_AS(
 		insert_ctf_slices(
@@ -303,7 +330,9 @@ TEST_CASE_METHOD(
 			denominator,
 			slices,
 			transforms,
+			shifts,
 			ctf,
+			weights,
 			radial_weights,
 			gridding_window::linear(),
 			ctf_optics(300, 2.7, 0.1),

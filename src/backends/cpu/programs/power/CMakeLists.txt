@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 target_sources(
-	rexlib-cpu-obj
+	rexlib-cpu-programs-obj
 	PRIVATE
 		cbrt_program.cpp
 		exp2_program.cpp
@@ -16,3 +16,5 @@ target_sources(
 		sqrt_program.cpp
 		square_program.cpp
 )
+
+add_subdirectory(softmax)

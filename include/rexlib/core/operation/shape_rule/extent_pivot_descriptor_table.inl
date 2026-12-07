@@ -23,7 +23,8 @@ extent_pivot_descriptor_table<type_list<Extents...>>::get() noexcept
 	{{
 		extent_pivot_descriptor(
 			Extents::source,
-			make_extent_domain<typename Extents::domain_type>()
+			make_extent_domain<typename Extents::domain_type>(),
+			Extents::upper_bound
 		)...
 	}};
 

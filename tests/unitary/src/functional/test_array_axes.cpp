@@ -68,6 +68,38 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"resolve_broadcast_axis should resolve the axis against the larger "
+	"rank",
+	"[array_axes]"
+)
+{
+	const auto matrix = make_array({ 4, 5 });
+	const auto vector = make_array({ 5 });
+
+	CHECK( resolve_broadcast_axis(matrix, vector, -1) == 1 );
+	CHECK( resolve_broadcast_axis(vector, matrix, -2) == 0 );
+	CHECK( resolve_broadcast_axis(vector, matrix, 1) == 1 );
+}
+
+TEST_CASE(
+	"resolve_broadcast_axis should reject an axis beyond the larger rank",
+	"[array_axes]"
+)
+{
+	const auto matrix = make_array({ 4, 5 });
+	const auto vector = make_array({ 5 });
+
+	CHECK_THROWS_AS(
+		resolve_broadcast_axis(matrix, vector, 2),
+		std::out_of_range
+	);
+	CHECK_THROWS_AS(
+		resolve_broadcast_axis(vector, matrix, -3),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
 	"last_axes should name the last axes in order",
 	"[array_axes]"
 )

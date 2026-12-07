@@ -52,6 +52,8 @@ std::pair<array, array> insert_slices(
 	const_array_ref denominator,
 	const_array_ref slices,
 	const_array_ref transforms,
+	const_array_ref shifts,
+	const_array_ref weights,
 	const_array_ref radial_weights,
 	const gridding_window &window,
 	const execution_context &context,
@@ -59,11 +61,13 @@ std::pair<array, array> insert_slices(
 	array *denominator_out
 )
 {
-	const std::array<const_array_ref, 5> inputs = {
+	const std::array<const_array_ref, 7> inputs = {
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		shifts,
+		weights,
 		radial_weights
 	};
 	return execute_insertion(
@@ -79,8 +83,10 @@ std::pair<array, array> insert_weighted_slices(
 	const_array_ref numerator,
 	const_array_ref denominator,
 	const_array_ref slices,
-	const_array_ref weights,
+	const_array_ref spectrum_weights,
 	const_array_ref transforms,
+	const_array_ref shifts,
+	const_array_ref weights,
 	const_array_ref radial_weights,
 	const gridding_window &window,
 	const execution_context &context,
@@ -88,12 +94,14 @@ std::pair<array, array> insert_weighted_slices(
 	array *denominator_out
 )
 {
-	const std::array<const_array_ref, 6> inputs = {
+	const std::array<const_array_ref, 8> inputs = {
 		numerator,
 		denominator,
 		slices,
-		weights,
+		spectrum_weights,
 		transforms,
+		shifts,
+		weights,
 		radial_weights
 	};
 	return execute_insertion(
@@ -110,7 +118,9 @@ std::pair<array, array> insert_ctf_slices(
 	const_array_ref denominator,
 	const_array_ref slices,
 	const_array_ref transforms,
+	const_array_ref shifts,
 	const_array_ref ctf,
+	const_array_ref weights,
 	const_array_ref radial_weights,
 	const gridding_window &window,
 	const ctf_optics &optics,
@@ -120,12 +130,14 @@ std::pair<array, array> insert_ctf_slices(
 	array *denominator_out
 )
 {
-	const std::array<const_array_ref, 6> inputs = {
+	const std::array<const_array_ref, 8> inputs = {
 		numerator,
 		denominator,
 		slices,
 		transforms,
+		shifts,
 		ctf,
+		weights,
 		radial_weights
 	};
 	return execute_insertion(

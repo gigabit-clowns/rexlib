@@ -3,6 +3,7 @@
 #pragma once
 
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/span.hpp>
 
 #include <array>
 #include <cstddef>
@@ -43,6 +44,18 @@ private:
 	std::array<std::size_t, 3> m_extents;
 	std::array<std::ptrdiff_t, 3> m_strides;
 };
+
+/**
+ * @brief Make a core from the extents and the strides of its axes.
+ *
+ * @param extents The extents of the axes. At most three.
+ * @param strides The strides of the axes, one per extent.
+ * @return operand_core The core.
+ */
+operand_core make_operand_core(
+	span<const std::size_t> extents,
+	span<const std::ptrdiff_t> strides
+) noexcept;
 
 /**
  * @brief Split the trailing axes of a layout off as a core, leaving the rest
