@@ -6,6 +6,7 @@ target_sources(
 		test_boolean_lift.cpp
 		test_extremum_locator_kernel.cpp
 		test_fold_reduction_kernel.cpp
+		test_logsumexp_kernel.cpp
 		test_reduction_layout_plan.cpp
 		test_reduction_program_builder.cpp
 		test_sum_fold.cpp
