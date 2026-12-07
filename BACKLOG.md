@@ -158,19 +158,41 @@ vector form, which all of the above call.
 
 - The result of an element depends on its value alone: not on its
   position in the run, the length of the run, the strides or the threads.
-  The end of a run goes through the same code as the rest of it, never
-  through the C library.
-- An established library evaluates the functions; none is written here.
-  Eigen is already a dependency of the CPU backend. For float32 and
-  float64, on SSE, AVX and NEON, the version in the tree has `exp`,
-  `log`, `pow`, `cbrt`, `atan` and `atanh`, and `sin`, `cos` and `tanh`
-  under its `EIGEN_FAST_MATH`, which is its default. For float32 it also
-  has `asin` and `acos`, and on SSE and AVX `log1p` and `expm1`.
-- A function the library lacks keeps its call per element, and so do
-  float16 and the complex types.
-- The error of each function is stated in units in the last place and
-  tested, over the arguments the callers reach: the phase of a CTF is
-  hundreds of radians.
+  The end of a run is loaded into a partial vector, with `LoadN`, and goes
+  through the same code as the rest of it.
+- Highway evaluates the functions, with `hwy/contrib/math`; none is
+  written here. It is the programming library
+  [backend layout](docs/agents/backend-layout.md) names: the code is
+  compiled once per target, and the target is resolved once, when the
+  program is built. It joins the dependencies as
+  [dependencies](docs/agents/dependencies.md) says, at its release 1.4.0,
+  with `REXLIB_USE_SYSTEM_HIGHWAY`.
+- Release 1.4.0 has, for float32 and float64: `exp`, `exp2`, `expm1`,
+  `log`, `log2`, `log10`, `log1p`, `sin`, `cos`, `sincos`, `sinh`, `tanh`,
+  `asin`, `acos`, `atan`, `atan2`, `asinh`, `acosh`, `atanh` and `hypot`.
+  `tan`, `pow`, `cbrt` and `cosh` are in Highway's master and not in a
+  release; they move over with the release that has them.
+- Highway states the largest error of each function in units in the last
+  place: 1 for `exp` and `sincos`; 2 for `exp2`, `log2`, `log10`,
+  `log1p`, `asin` and `acos`; 3 for `sin`, `cos`, `atan`, `asinh`,
+  `acosh` and `atanh`; 4 for `log`, `expm1`, `sinh`, `tanh` and `hypot`.
+  `atan2` has none. Each is tested against those bounds over the arguments
+  the callers reach: the phase of a CTF is hundreds of radians.
+- Highway also states a valid range for each, such as [-39000, +39000]
+  for `sin`, `cos` and `sincos`, and [0, +max] for `log1p`. An argument
+  outside it, an infinity or a NaN gives what the C library gives for it.
+  Which code an element goes through depends on its value alone.
+- A function Highway lacks keeps its call per element, and so do float16
+  and the complex types.
+- The bits may differ between targets, as between one with FMA and one
+  without. On one machine they do not.
+- Highway asks for C++17. Its per-target sources are the second exception
+  to C++14 that [building](docs/agents/building.md) lists, after
+  `parse_device_index`.
+- Eigen, already a dependency, is not used for this. Its functions on
+  vectors are internal, its width is fixed when it is compiled, and the
+  end of a run goes through the C library. Nor is SLEEF, which has every
+  function within 1 ULP but is a second library beside Highway.
 - The bits of every operation that moves over change once.
 
 ## 9. The examples on any device
