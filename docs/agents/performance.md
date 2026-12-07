@@ -1,0 +1,48 @@
+# Performance
+
+How a performance decision is taken, how a kernel is written and how a
+benchmark is read.
+
+## Deciding
+
+A decision is reasoned from what holds on any machine: the order memory is
+walked in, the number of passes over it, a dependency chain, an instruction
+count, what can run in parallel. A benchmark then confirms the direction
+the reasoning predicted. When it contradicts the reasoning, the reasoning
+is wrong or incomplete and is taken up again; the benchmark never picks the
+value.
+
+Nothing is fitted to one machine, one compiler or one dataset: not a
+constant, not the structure of a loop, not a comment. A choice that suits
+only the shapes of the benchmark is fitted as much as one that suits only
+the caches of the machine it ran on.
+
+A design without a threshold comes first, such as giving the threads to the
+level with more elements to offer. A threshold that cannot be avoided is a
+reasonable guess, and its comment and its pull request say that it is one.
+
+## Kernels
+
+A kernel is the form any compiler handles well: a plain loop over
+contiguous memory, with no call out of line, no branch and no library call
+per element. Its code per element is in a header.
+
+| Write | Instead of |
+|---|---|
+| A loop of its own around `sin`, `exp` and the like | A call to one inside a loop meant to vectorize: without `-ffast-math`, which the library does not use, it has no vector form |
+| A complex product on its real and imaginary parts | `std::complex` multiplication, which calls the library for NaN operands |
+| A later pass that skips the element, or a select between integers | `condition ? expression : 0` on floating point values |
+| A signed 32-bit index where it converts to floating point | `std::size_t` |
+| Scratch in a `std::array` on the stack of the caller | Scratch the compiler cannot prove apart from the operands |
+| A reduction into `unsigned` | A reduction into `bool` |
+| `isgreater(x, y) \| (isnan(x) & !isnan(y))` | A branch on `isnan` |
+
+With gcc, `-fopt-info-vec-all=<file>` says what was vectorized and why not;
+it appends, so each compilation gets a new file.
+
+## Benchmarks
+
+Two variants are compared back to back, one case per process, with a pause
+between them: timings taken at different moments on one machine are not
+comparable. A change to a kernel is backed by instruction counts, from
+callgrind, beside the wall time.

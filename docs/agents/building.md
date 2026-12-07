@@ -32,8 +32,11 @@ what it finds in every header that is neither a system header nor in a
 `third_party/`, so the lint build runs on the dependencies the provider
 builds or on installed ones alike.
 Every test preset fails when it finds no test, runs the tests in a random
-order and gives each ten minutes. Settings of a machine of one's own, such as
-a compiler cache, go in a `CMakeUserPresets.json`, which git ignores.
+order and gives each ten minutes. `CMakePresets.json` holds the standard
+builds and checks and nothing else. What belongs to one machine or one way of
+working, such as a compiler cache, the toolchain file of a package manager,
+a path or an optional mode of development, goes on the command line or in a
+`CMakeUserPresets.json`, which git ignores.
 
 `REXLIB_WARNINGS_AS_ERRORS` makes a warning fail rexlib's own targets. The
 headers of a dependency built with rexlib are not system headers, so its
@@ -52,7 +55,11 @@ public headers do, and `REXLIB_CHECK_HEADERS` holds them to it.
 `VERSION` holds the version of the library and the binding; the CUDA plugin
 has its own in `plugins/cuda/VERSION`. CMake writes it into the public header
 `rexlib/core/version_macros.h`, in `include/` of the build tree, and installs
-it with the other headers; it is the one source file CMake writes.
+it with the other headers; it is the one source file CMake writes. CMake
+writes no other: no header, source or Python module comes from
+`configure_file`, `file(GENERATE)` or `file(WRITE)` unless every alternative,
+a committed file the build reads, a lookup at run time or a compile
+definition on the file that needs it, is worse.
 `get_library_version()` returns the version of the library that is loaded.
 Before 1.0 a minor version may break the ABI, so the SONAME is `0.<minor>`
 (`librexlib.so.0.1`) and `find_package(rexlib)` accepts only the same minor;

@@ -39,6 +39,12 @@ The same top level groups appear on both sides, `core`, `backends`, `ops`,
 `functional` and `em`, but not every directory has a counterpart: a header with
 no implementation of its own lives only under `include/`.
 
+Each component has one namespace: `rexlib` for the core and the functions,
+`rexlib::ops` for the catalog of operations, `rexlib::em` for the Cryo-EM
+and Cryo-ET code, and one per backend, `rexlib::cpu` and `rexlib::cuda`. The
+directories of the core, `hardware`, `dispatch`, `layout`, `ndarray` and the
+rest, are not namespaces.
+
 Image I/O is not part of rexlib. It lives in
 [vitrio](https://github.com/gigabit-clowns/vitrio), a library of its own.
 

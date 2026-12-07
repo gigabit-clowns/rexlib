@@ -44,3 +44,24 @@ are views build a new layout over the storage of their input, as `subarray`
 does, and `reshape` and `flatten` fall back to `copy` when the layout of the
 input cannot be re-strided. "Layout" names `strided_layout` and "view" the
 result of `subarray`, so neither names this family.
+
+## Shared objects
+
+An object without state that every use shares is reached through a static
+function of its class: `get()`, which returns `const X &`, or `get_shared()`,
+which returns `const std::shared_ptr<const X> &`, when those who receive it
+keep it. There is no `get_instance`. The type of the parameter that takes the
+object decides which of the two a class offers, never the reverse.
+
+## Type aliases
+
+In the operation layer, `core/operation/` and what uses it, an alias that
+names a type of values ends in `_type`: `pivot_list_type`,
+`Op::shape_rule_type`. The standard names (`type`, the iterator traits), the
+names in `_t` and `_tag`, and an alias that names an entity, such as a rule
+of the catalog or a domain tag, do not.
+
+## em
+
+`em` stands for electron microscopy, in namespaces, directories and names.
+Nothing else is abbreviated to it: expectation maximization is written out.

@@ -124,6 +124,11 @@ there touches plugins:
 - for programs that run on the CPU's device, `cpu_program` and
   `cpu_program_builder` of `include/rexlib/backends/cpu/`.
 
+The hardware layer is a contract for backends that do not exist yet. A
+change to it has to be implementable on CUDA, Vulkan, Metal and OpenCL
+alike, and says how each would do it. An abstraction of it that was made
+general is not removed because nothing calls it yet.
+
 A change to it takes one of two forms, which its author chooses. Atomic: the
 change, every plugin in the tree and the binding in one pull request, the
 default for a small change. Expand and contract: one pull request adds the new
