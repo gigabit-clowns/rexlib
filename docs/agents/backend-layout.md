@@ -66,12 +66,12 @@ src/backends/cpu/
   dispatch/
   loops/          strides/  indices/  layouts/
   skeletons/      elementwise/  reduction/  reduce_map/  batched_core/
-                  fourier/  matrix_product/  roll/  scan/
+                  lookup/  fourier/  matrix_product/  roll/  scan/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
-                  creation/  floating_point/  fourier/  linalg/  logical/
-                  power/  random/  reduction/  rounding/  selection/
-                  trigonometric/
+                  creation/  floating_point/  fourier/  indexing/  linalg/
+                  logical/  power/  random/  reduction/  rounding/
+                  selection/  trigonometric/
   em/
     parameters/   ctf_optics/  gridding_window/
     skeletons/    half_spectrum_radial/  central_slice/
@@ -151,6 +151,8 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
   of `batched_core/` computes one batch element from the cores placed
   there; one that maps the core, or reduces it and then maps it, takes part
   wrapped in `core_map_kernel_factory` or `core_reduce_map_kernel_factory`.
+  The kernel of `lookup/` is a run kernel over every element of the
+  outputs, handed the start of the core of each input it looks up.
   Its kernels, weights and helpers go beside it, in a directory of its own.
 - **A skeleton.** A directory under `skeletons/`, or `em/skeletons/`, holding
   its program builder and everything its iteration needs. The builder

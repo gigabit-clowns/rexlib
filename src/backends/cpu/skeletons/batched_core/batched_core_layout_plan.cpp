@@ -3,14 +3,13 @@
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
 #include <backends/cpu/loops/layouts/index_operands.hpp>
+#include <backends/cpu/skeletons/batched_core/own_core.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
-#include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
-#include <array>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -48,38 +47,6 @@ bool carries_core(span<const std::size_t> core_inputs, std::size_t input)
 {
 	return std::find(core_inputs.begin(), core_inputs.end(), input) !=
 		core_inputs.end();
-}
-
-/**
- * @brief Split the core of its own off an input, leaving its batch axes.
- */
-strided_layout split_own_core(
-	const strided_layout &layout,
-	const core_dimensions_descriptor &core,
-	operand_core &own_core
-)
-{
-	if (core.has_run())
-	{
-		throw std::invalid_argument(
-			"batched_core_layout_plan: An input with a core of its own cannot "
-			"lead it with a run of axes."
-		);
-	}
-
-	std::vector<std::size_t> batch_extents;
-	std::vector<std::ptrdiff_t> batch_strides;
-	own_core = split_trailing_core(
-		layout,
-		core.get_slots().size(),
-		batch_extents,
-		batch_strides
-	);
-	return strided_layout::make_custom_layout(
-		make_span(batch_extents),
-		make_span(batch_strides),
-		layout.get_offset()
-	);
 }
 
 /**
@@ -213,27 +180,6 @@ std::vector<std::ptrdiff_t> select_core_strides(
 	return frame.select_core(make_span(strides));
 }
 
-/**
- * @brief Make a core of at most three axes from its extents and strides.
- */
-operand_core make_operand_core(
-	span<const std::size_t> extents,
-	span<const std::ptrdiff_t> strides
-) noexcept
-{
-	REXLIB_ASSERT( extents.size() <= 3 );
-	REXLIB_ASSERT( extents.size() == strides.size() );
-
-	std::array<std::size_t, 3> core_extents{};
-	std::array<std::ptrdiff_t, 3> core_strides{};
-	for (std::size_t i = 0; i < extents.size(); ++i)
-	{
-		core_extents[i] = extents[i];
-		core_strides[i] = strides[i];
-	}
-	return operand_core(extents.size(), core_extents, core_strides);
-}
-
 } // anonymous namespace
 
 template <typename CoreIndexing>
@@ -242,6 +188,7 @@ batched_core_layout_plan::batched_core_layout_plan(
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
 	span<const core_dimensions_descriptor> input_cores,
+	core_placement placement,
 	span<const std::size_t> core_inputs,
 	CoreIndexing core_indexing
 )
@@ -289,7 +236,13 @@ batched_core_layout_plan::batched_core_layout_plan(
 		{
 			operand_core own_core;
 			own_core_batches.push_back(
-				split_own_core(layout, input_cores[i], own_core)
+				split_own_core(
+					m_frame,
+					layout,
+					input_cores[i],
+					placement,
+					own_core
+				)
 			);
 			add_batch_operand(
 				m_frame,
@@ -389,6 +342,7 @@ batched_core_layout_plan::get_input_core(std::size_t input) const noexcept
 		span<const operand_descriptor>, \
 		span<const operand_descriptor>, \
 		span<const core_dimensions_descriptor>, \
+		core_placement, \
 		span<const std::size_t>, \
 		indexing \
 	)

@@ -3,6 +3,7 @@
 #include "operand_core.hpp"
 
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
 #include <stdexcept>
 
@@ -42,6 +43,24 @@ std::size_t operand_core::get_extent(std::size_t axis) const noexcept
 std::ptrdiff_t operand_core::get_stride(std::size_t axis) const noexcept
 {
 	return m_strides[axis];
+}
+
+operand_core make_operand_core(
+	span<const std::size_t> extents,
+	span<const std::ptrdiff_t> strides
+) noexcept
+{
+	REXLIB_ASSERT( extents.size() <= 3 );
+	REXLIB_ASSERT( extents.size() == strides.size() );
+
+	std::array<std::size_t, 3> core_extents{};
+	std::array<std::ptrdiff_t, 3> core_strides{};
+	for (std::size_t i = 0; i < extents.size(); ++i)
+	{
+		core_extents[i] = extents[i];
+		core_strides[i] = strides[i];
+	}
+	return operand_core(extents.size(), core_extents, core_strides);
 }
 
 operand_core split_trailing_core(
