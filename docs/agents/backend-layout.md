@@ -131,7 +131,9 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 9. A program is `programs/<category>/<operation>_program.cpp`. A program of
    more than one file gets a directory, `programs/<category>/<operation>/`,
    per element type translation units included. The catalog category decides
-   the directory, never the skeleton the program uses.
+   the directory, never the skeleton the program uses. Its `CMakeLists.txt`
+   adds the sources to `rexlib-cpu-programs-obj`, the component of the
+   programs; the rest of the backend is `rexlib-cpu-obj`.
 10. Tests and benchmarks mirror the tree. A test may include any role. A
     header with a function body has a test file of its own,
     `test_<header>.cpp`. A program has none: the functional tests of its
