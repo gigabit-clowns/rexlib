@@ -207,3 +207,17 @@
 #ifndef REXLIB_SLICE_MATCHING_TRANSFER_BYTE_BUDGET
 	#define REXLIB_SLICE_MATCHING_TRANSFER_BYTE_BUDGET 67108864UL
 #endif
+
+// The bytes the sums of the reduced slices of a slice matching may take at
+// a time. The slices reduced into a kept one are summed apart, as many at a
+// time as fit, and their sums are then added in the order of the slices.
+#ifndef REXLIB_SLICE_MATCHING_SUM_BYTE_BUDGET
+	#define REXLIB_SLICE_MATCHING_SUM_BYTE_BUDGET 67108864UL
+#endif
+
+// The number of reduced slices a slice matching sums at a time per thread,
+// at most. A guess: enough for slices of uneven cost to even out over the
+// threads, and few enough for their sums to stay in the caches.
+#ifndef REXLIB_SLICE_MATCHING_SLICES_PER_THREAD
+	#define REXLIB_SLICE_MATCHING_SLICES_PER_THREAD 8UL
+#endif

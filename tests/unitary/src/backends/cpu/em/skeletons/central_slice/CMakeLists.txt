@@ -3,18 +3,25 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_accumulation_frame.cpp
 		test_alternating_sign.cpp
+		test_ctf_transfer.cpp
+		test_ctf_transfer_evaluator.cpp
+		test_ctf_transfer_reader.cpp
+		test_ctf_transfer_table.cpp
 		test_extraction_row.cpp
 		test_frequency_bounds.cpp
 		test_frequency_interval.cpp
 		test_insertion_chunk.cpp
 		test_make_slice_state.cpp
+		test_reduced_slice_matcher.cpp
 		test_row_extraction_kernel.cpp
 		test_row_insertion_kernel.cpp
 		test_row_interval.cpp
 		test_shell_weights.cpp
 		test_shift_phases.cpp
 		test_shift_selection.cpp
+		test_slice_correlation_kernel.cpp
 		test_slice_disc.cpp
 		test_slice_entry.cpp
 		test_slice_extraction_kernel.cpp
@@ -27,6 +34,7 @@ target_sources(
 		test_slice_insertion_layout_plan.cpp
 		test_slice_insertion_program_builder.cpp
 		test_slice_insertion_tuning.cpp
+		test_slice_match_chunk.cpp
 		test_slice_match_kernel.cpp
 		test_slice_match_weights.cpp
 		test_slice_matching_functor.cpp
@@ -34,7 +42,14 @@ target_sources(
 		test_slice_matching_program_builder.cpp
 		test_slice_matching_task.cpp
 		test_slice_matching_tuning.cpp
+		test_slice_row_reader.cpp
+		test_slice_score_statistic.cpp
+		test_slice_score_tally.cpp
+		test_slice_shell_map.cpp
+		test_slice_shell_statistic.cpp
+		test_slice_shell_tally.cpp
 		test_slice_sum_kernel.cpp
+		test_slice_sum_writer.cpp
 		test_summed_slice.cpp
 		test_summed_slice_run.cpp
 		test_summed_slice_weight.cpp

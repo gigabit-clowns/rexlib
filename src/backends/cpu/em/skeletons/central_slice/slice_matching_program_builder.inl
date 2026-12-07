@@ -16,10 +16,10 @@ namespace rexlib
 namespace cpu
 {
 
-template <typename Op, typename Transfer>
+template <typename Op, typename Transfer, typename Statistic>
 inline
 slice_matching_layout_plan
-slice_matching_program_builder<Op, Transfer>::make_plan(
+slice_matching_program_builder<Op, Transfer, Statistic>::make_plan(
 	const Op&,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -35,17 +35,25 @@ slice_matching_program_builder<Op, Transfer>::make_plan(
 		core_ranks[i] = cores[i].get_slots().size();
 	}
 
+	const std::array<std::size_t, 2> shift_inputs = {{
+		Statistic::shift_index,
+		Statistic::mark_index
+	}};
 	return slice_matching_layout_plan(
 		output_descriptors,
 		input_descriptors,
-		make_span(core_ranks)
+		make_span(core_ranks),
+		Statistic::image_index,
+		Statistic::volume_index,
+		Statistic::transform_index,
+		make_span(shift_inputs)
 	);
 }
 
-template <typename Op, typename Transfer>
+template <typename Op, typename Transfer, typename Statistic>
 template <typename... Outs, typename... Ins>
 std::shared_ptr<program>
-slice_matching_program_builder<Op, Transfer>::make_program(
+slice_matching_program_builder<Op, Transfer, Statistic>::make_program(
 	const Op &operation,
 	slice_matching_layout_plan &plan,
 	type_list<Outs...> output_element_types,
@@ -58,7 +66,7 @@ slice_matching_program_builder<Op, Transfer>::make_program(
 	const auto parameters =
 		Transfer::make_parameters(operation, plan.get_slice_extent());
 	return make_functor_program(
-		slice_matching_functor<real_type, Transfer>(
+		slice_matching_functor<real_type, Transfer, Statistic>(
 			std::move(plan),
 			operation.get_window(),
 			parameters,

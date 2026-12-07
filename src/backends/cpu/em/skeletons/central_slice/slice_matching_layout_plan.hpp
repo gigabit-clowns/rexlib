@@ -6,7 +6,6 @@
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
-#include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -21,14 +20,16 @@ namespace cpu
  * @brief Splits the operands of a slice matching into cores and batch
  * layouts.
  *
- * The inputs are the scores to add to, the images, the volumes, the
- * transforms, the shifts, and then the rest, which belong to an image. The
- * output is the scores. Every operand's trailing core axes are peeled off
- * raw, and the batch prefixes broadcast together into a frame.
+ * The first inputs, as many as the outputs, are the accumulators: an
+ * output is its accumulator plus what the matching adds, and has its core.
+ * Among the other inputs are the images, the volumes, the transforms and
+ * those that belong to a shift. The rest belong to an image. Every
+ * operand's trailing core axes are peeled off raw, and the batch prefixes
+ * broadcast together into a frame.
  *
- * An axis of the frame is kept when the scores to add to have more than
- * one element along it, and reduced into them otherwise. The axes with
- * more than one element split into four groups:
+ * An axis of the frame is kept when the first accumulator has more than
+ * one element along it, and reduced into the accumulators otherwise. The
+ * axes with more than one element split into four groups:
  *
  * - the kept slices: the kept axes along which a volume or a transform
  *   steps;
@@ -39,14 +40,13 @@ namespace cpu
  *
  * Each group has a layout. The layout of the kept slices places the
  * operands at their offsets, and the other three displace a pointer it has
- * placed. They hold, in order: the inputs, the output, the element index
+ * placed. They hold, in order: the inputs, the outputs, the element index
  * and the index of each input.
  *
- * The elements of a kept slice are the scores it holds: the positions
- * along the kept axes of the images and of the shifts. The element layout
- * traverses them. The offsets of the element index in the layouts of the
- * images and of the shifts add up to the position of the element in that
- * traversal.
+ * The elements of a kept slice are the positions it holds along the kept
+ * axes of the images and of the shifts. The element layout traverses them.
+ * The offsets of the element index in the layouts of the images and of the
+ * shifts add up to the position of the element in that traversal.
  *
  * The elements of an input are its positions along the axes it steps
  * along. The layout of an input traverses them. The offsets of the index
@@ -62,38 +62,17 @@ class slice_matching_layout_plan
 {
 public:
 	/**
-	 * @brief Index of the scores to add to among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t score_input = 0;
-
-	/**
-	 * @brief Index of the images among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t image_input = 1;
-
-	/**
-	 * @brief Index of the volumes among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t volume_input = 2;
-
-	/**
-	 * @brief Index of the transforms among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t transform_input = 3;
-
-	/**
-	 * @brief Index of the shifts among the inputs.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t shift_input = 4;
-
-	/**
 	 * @brief Plan the operands of a matching.
 	 *
-	 * @param output_descriptors The scores, with no core axes.
-	 * @param input_descriptors The inputs: the scores to add to, the
-	 * images, the volumes, the transforms, the shifts and the rest.
+	 * @param output_descriptors The outputs. At least one.
+	 * @param input_descriptors The inputs, the accumulators first.
 	 * @param input_core_ranks The number of trailing core axes of each
-	 * input.
+	 * input. An output has those of its accumulator.
+	 * @param image_input Index of the images among the inputs.
+	 * @param volume_input Index of the volumes among the inputs.
+	 * @param transform_input Index of the transforms among the inputs.
+	 * @param shift_inputs Indices of the inputs that belong to a shift. An
+	 * accumulator may be among them.
 	 *
 	 * @throws std::invalid_argument When an operand has fewer axes than its
 	 * core.
@@ -103,7 +82,11 @@ public:
 	slice_matching_layout_plan(
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
-		span<const std::size_t> input_core_ranks
+		span<const std::size_t> input_core_ranks,
+		std::size_t image_input,
+		std::size_t volume_input,
+		std::size_t transform_input,
+		span<const std::size_t> shift_inputs
 	);
 
 	/**
@@ -126,6 +109,29 @@ public:
 	 * @return std::size_t The count.
 	 */
 	std::size_t get_input_count() const noexcept;
+
+	/**
+	 * @brief Get the number of outputs.
+	 *
+	 * @return std::size_t The count.
+	 */
+	std::size_t get_output_count() const noexcept;
+
+	/**
+	 * @brief Get the core of an output.
+	 *
+	 * @param output Index of the output.
+	 * @return const operand_core& The core.
+	 */
+	const operand_core& get_output_core(std::size_t output) const noexcept;
+
+	/**
+	 * @brief Get the number of samples the outputs hold per element.
+	 *
+	 * @return std::size_t The samples of the cores of the outputs, added
+	 * up.
+	 */
+	std::size_t get_element_size() const noexcept;
 
 	/**
 	 * @brief Get the core of an input.
@@ -167,7 +173,7 @@ public:
 	/**
 	 * @brief Get the layout of the elements of a kept slice.
 	 *
-	 * @return const joint_layout& The scores to add to and then the output,
+	 * @return const joint_layout& The accumulators and then the outputs,
 	 * with offsets of zero.
 	 */
 	const joint_layout& get_element_layout() const noexcept;
@@ -181,19 +187,20 @@ public:
 	const joint_layout& get_input_layout(std::size_t input) const noexcept;
 
 	/**
-	 * @brief Tell whether several images add to one score.
+	 * @brief Tell whether several images add to one element.
 	 *
-	 * @return bool True when the scores lack an axis of the images, or
-	 * hold it with one element.
+	 * @return bool True when the accumulators lack an axis of the images,
+	 * or hold it with one element.
 	 */
 	bool reduces_images() const noexcept;
 
 	/**
-	 * @brief Get the position of the output in the group layouts.
+	 * @brief Get the position of an output in the group layouts.
 	 *
+	 * @param output Index of the output.
 	 * @return std::size_t The operand.
 	 */
-	std::size_t get_output_operand() const noexcept;
+	std::size_t get_output_operand(std::size_t output) const noexcept;
 
 	/**
 	 * @brief Get the position of the element index in the group layouts.
@@ -213,6 +220,10 @@ public:
 
 private:
 	std::vector<operand_core> m_input_cores;
+	std::vector<operand_core> m_output_cores;
+	std::size_t m_element_size;
+	std::size_t m_volume_extent;
+	std::size_t m_slice_extent;
 	joint_layout m_kept_slice_layout;
 	joint_layout m_reduced_slice_layout;
 	joint_layout m_image_layout;

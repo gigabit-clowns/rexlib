@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/em/programs/alignment/match_ctf_slices/ctf_transfer_reader.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/ctf_transfer_reader.hpp>
 
 #include <backends/cpu/loops/loop_schedule.hpp>
 

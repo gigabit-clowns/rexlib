@@ -109,7 +109,6 @@ private:
 	parameters_type m_parameters;
 	slice_sum_kernel<T, SampleWeight> m_kernel;
 	shift_selection<T> m_shifts;
-	std::vector<T> m_weights;
 	std::vector<std::ptrdiff_t> m_offsets;
 	joint_cursor m_cursor;
 };

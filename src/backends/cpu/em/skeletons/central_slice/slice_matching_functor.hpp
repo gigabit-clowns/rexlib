@@ -22,19 +22,22 @@ namespace cpu
  *
  * A call finds the last shell any radial weight reaches and makes the
  * transfer images. Then its threads claim the kept slices, each thread
- * with a task of its own. When the images of a kept slice would occupy
- * more threads than the kept slices do, one task runs the kept slices in
- * turn and spreads its inside over the threads instead. So does a call
- * with one kept slice. A score is summed in an order the plan fixes, so
- * the result does not depend on the number of threads.
+ * with a task of its own. When the reduced slices or the images of a
+ * kept slice would occupy more threads than the kept slices do, one task
+ * runs the kept slices in turn and spreads its inside over the threads
+ * instead. So does a call with one kept slice. An element is summed in
+ * an order the plan fixes, so the result does not depend on the number of
+ * threads.
  *
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
+ * @tparam Statistic The statistic of the hypotheses. See
+ * slice_score_statistic.
  *
  * @see slice_matching_task
  * @see em::match_ctf_slices_operation
  */
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 class slice_matching_functor
 {
 public:
@@ -60,7 +63,7 @@ public:
 	 *
 	 * @tparam Outs Element types of the outputs.
 	 * @tparam Ins Element types of the inputs.
-	 * @param outputs The scores.
+	 * @param outputs The outputs.
 	 * @param inputs The inputs.
 	 * @param pool The pool to spread the call over.
 	 */

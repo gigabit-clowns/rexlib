@@ -21,12 +21,11 @@ slice_sum_kernel<T, SampleWeight>::slice_sum_kernel(
 	const operand_core &radial_core
 )
 	: m_extent(extent)
-	, m_row_stride(image_core.get_stride(0))
-	, m_column_stride(image_core.get_stride(1))
 	, m_radial_stride(radial_core.get_stride(0))
 	, m_disc(extent, -1)
-	, m_row(extent / 2 + 1)
+	, m_reader(image_core)
 {
+	REXLIB_ASSERT(image_core.get_extent(1) == extent / 2 + 1);
 }
 
 template <typename T, typename SampleWeight>
@@ -83,7 +82,8 @@ void slice_sum_kernel<T, SampleWeight>::add(
 		}
 
 		const auto k_y = m_disc.get_frequency(row);
-		const auto *samples = read_row(image, row, count);
+		const auto *samples =
+			m_reader.read(image, row, static_cast<std::size_t>(count));
 		auto *numerator = sum.get_numerator() + row * column_count;
 		auto *denominator = sum.get_denominator() + row * column_count;
 		for (std::int32_t first = 0; first < count; first += size)
@@ -125,21 +125,15 @@ void slice_sum_kernel<T, SampleWeight>::add(
 			);
 			weigh_counts(shell_weights, weight, length, counts);
 
-			factors_real.fill(T(0));
-			factors_imaginary.fill(T(0));
-			for (std::size_t i = 0; i < shifts.size(); ++i)
-			{
-				const auto shift = shifts[i];
-				add_factors(
-					phases.get_x_real(shift) + first,
-					phases.get_x_imaginary(shift) + first,
-					weights[i] * phases.get_y_real(shift)[row],
-					weights[i] * phases.get_y_imaginary(shift)[row],
-					length,
-					factors_real,
-					factors_imaginary
-				);
-			}
+			phases.sum_factors(
+				shifts,
+				weights,
+				row,
+				static_cast<std::size_t>(first),
+				static_cast<std::size_t>(length),
+				factors_real.data(),
+				factors_imaginary.data()
+			);
 			multiply_chunk(
 				factors_real, factors_imaginary, length, real, imaginary
 			);
@@ -173,29 +167,6 @@ void slice_sum_kernel<T, SampleWeight>::add(
 
 template <typename T, typename SampleWeight>
 inline
-const typename slice_sum_kernel<T, SampleWeight>::complex_type*
-slice_sum_kernel<T, SampleWeight>::read_row(
-	const complex_type *image,
-	std::size_t row,
-	std::int32_t count
-)
-{
-	const auto *samples =
-		image + static_cast<std::ptrdiff_t>(row) * m_row_stride;
-	if (m_column_stride == 1)
-	{
-		return samples;
-	}
-
-	for (std::int32_t column = 0; column < count; ++column)
-	{
-		m_row[column] = samples[column * m_column_stride];
-	}
-	return m_row.data();
-}
-
-template <typename T, typename SampleWeight>
-inline
 void slice_sum_kernel<T, SampleWeight>::weigh_chunk(
 	const complex_type *samples,
 	const chunk_type &radial,
@@ -210,27 +181,6 @@ void slice_sum_kernel<T, SampleWeight>::weigh_chunk(
 		const auto scale = radial[column] * numerator_weights[column];
 		real[column] = samples[column].real() * scale;
 		imaginary[column] = samples[column].imag() * scale;
-	}
-}
-
-template <typename T, typename SampleWeight>
-inline
-void slice_sum_kernel<T, SampleWeight>::add_factors(
-	const T *x_real,
-	const T *x_imaginary,
-	T y_real,
-	T y_imaginary,
-	std::int32_t count,
-	chunk_type &factors_real,
-	chunk_type &factors_imaginary
-) noexcept
-{
-	for (std::int32_t column = 0; column < count; ++column)
-	{
-		factors_real[column] +=
-			y_real * x_real[column] - y_imaginary * x_imaginary[column];
-		factors_imaginary[column] +=
-			y_real * x_imaginary[column] + y_imaginary * x_real[column];
 	}
 }
 

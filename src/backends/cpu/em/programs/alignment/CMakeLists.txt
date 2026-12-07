@@ -1,3 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
-add_subdirectory(match_ctf_slices)
+target_sources(
+	rexlib-cpu-programs-obj
+	PRIVATE
+		correlate_ctf_slices_program.cpp
+		match_ctf_slices_program.cpp
+)

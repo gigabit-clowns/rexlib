@@ -3,165 +3,218 @@
 #include "slice_matching_task.hpp"
 
 #include <backends/cpu/loops/claimed_loop.hpp>
-#include <backends/cpu/loops/layout_run_walk.hpp>
 
 #include <rexlib/core/span.hpp>
 
 #include <algorithm>
-#include <limits>
+#include <array>
 
 namespace rexlib
 {
 namespace cpu
 {
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-slice_matching_task<T, Transfer>::slice_matching_task(
+slice_matching_task<T, Transfer, Statistic>::slice_matching_task(
 	const slice_matching_layout_plan &plan,
 	const slice_extractor<T> &extractor,
 	const slice_disc &disc,
 	const table_type &table,
+	const slice_matching_tuning &tuning,
 	const loop_schedule &inner
 )
 	: m_plan(&plan)
-	, m_extractor(&extractor)
-	, m_disc(disc)
 	, m_inner(inner)
+	, m_writer(plan)
 	, m_reduced_count(plan.get_reduced_slice_layout().compute_element_count())
 	, m_image_count(plan.get_image_layout().compute_element_count())
-	, m_slice(plan.get_slice_extent() * (plan.get_slice_extent() / 2 + 1))
-	, m_sums(plan.get_element_layout().compute_element_count())
+	, m_sum_count(
+		plan.get_element_layout().compute_element_count() *
+		plan.get_element_size()
+	)
+	, m_round_size(1)
+	, m_spreads_slices(false)
+	, m_sums(m_sum_count)
 {
+	const auto thread_count = inner.get_concurrency();
 	const auto spreads_images = m_image_count > 1 && !plan.reduces_images();
-	const auto matcher_count = spreads_images ? inner.get_concurrency() : 1;
+	const auto sum_bytes = std::max<std::size_t>(
+		1, m_sum_count * sizeof(double)
+	);
+	const auto round_size = std::min(
+		std::min(m_reduced_count, tuning.get_sum_byte_budget() / sum_bytes),
+		thread_count * tuning.get_slices_per_thread()
+	);
+	m_spreads_slices =
+		thread_count > 1 &&
+		round_size > 1 &&
+		(!spreads_images || m_reduced_count >= m_image_count);
+	if (m_spreads_slices)
+	{
+		m_round_size = round_size;
+	}
+
+	const auto matcher_count =
+		m_spreads_slices || spreads_images ? thread_count : 1;
 	m_matchers.reserve(matcher_count);
 	for (std::size_t i = 0; i < matcher_count; ++i)
 	{
-		m_matchers.emplace_back(plan, table);
+		m_matchers.emplace_back(plan, extractor, disc, table);
 	}
+
+	if (m_reduced_count > 1)
+	{
+		m_slice_sums.resize(m_round_size * m_sum_count);
+	}
+	m_is_live.resize(m_round_size);
 }
 
-template <typename T, typename Transfer>
-template <typename... Ins>
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Outs, typename... Ins>
 inline
-void slice_matching_task<T, Transfer>::run(
+void slice_matching_task<T, Transfer, Statistic>::run(
 	std::size_t kept_slice,
-	T *output,
+	const std::tuple<Outs*...> &outputs,
 	const std::tuple<const Ins*...> &inputs
 )
 {
-	using plan_type = slice_matching_layout_plan;
-
 	m_plan->get_kept_slice_layout().seek(m_kept_cursor, kept_slice);
 	const auto kept = m_kept_cursor.get_offsets();
-	const auto *scores =
-		std::get<plan_type::score_input>(inputs) +
-		kept[plan_type::score_input];
-	auto *results = output + kept[m_plan->get_output_operand()];
 
 	std::fill(m_sums.begin(), m_sums.end(), 0.0);
-	if (m_disc.get_last_shell() >= 0 && has_live_score(scores))
+	if (m_matchers.front().may_match(kept, inputs))
 	{
-		const T unit_weight(1);
-		const auto match_image = [&] (matcher_type &matcher, std::size_t image)
-		{
-			matcher.match(
-				m_slice.data(),
-				make_span(m_offsets),
-				image,
-				inputs,
-				m_sums.data()
-			);
-		};
-
-		const auto &reduced_layout = m_plan->get_reduced_slice_layout();
-		for (std::size_t slice = 0; slice < m_reduced_count; ++slice)
-		{
-			reduced_layout.seek(m_reduced_cursor, slice);
-			const auto reduced = m_reduced_cursor.get_offsets();
-			m_offsets.assign(kept.begin(), kept.end());
-			for (std::size_t operand = 0; operand < reduced.size(); ++operand)
-			{
-				m_offsets[operand] += reduced[operand];
-			}
-
-			m_extractor->extract(
-				m_inner,
-				m_slice.data(),
-				std::get<plan_type::volume_input>(inputs) +
-					m_offsets[plan_type::volume_input],
-				std::get<plan_type::transform_input>(inputs) +
-					m_offsets[plan_type::transform_input],
-				&unit_weight,
-				0,
-				m_disc
-			);
-
-			if (m_matchers.size() > 1)
-			{
-				run_claimed_loop(
-					m_inner, m_image_count, make_span(m_matchers), match_image
-				);
-				continue;
-			}
-			for (std::size_t image = 0; image < m_image_count; ++image)
-			{
-				match_image(m_matchers.front(), image);
-			}
-		}
+		add_slices(kept, inputs);
 	}
 
-	write_scores(results, scores);
+	write(kept, outputs, inputs, std::index_sequence_for<Outs...>());
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
 inline
-bool slice_matching_task<T, Transfer>::has_live_score(const T *scores)
-{
-	const auto &layout = m_plan->get_element_layout();
-	for (std::size_t element = 0; element < m_sums.size(); ++element)
-	{
-		layout.seek(m_element_cursor, element);
-		const auto score = scores[m_element_cursor.get_offsets()[0]];
-		if (score != -std::numeric_limits<T>::infinity())
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
-template <typename T, typename Transfer>
-inline
-void slice_matching_task<T, Transfer>::write_scores(
-	T *results,
-	const T *scores
+void slice_matching_task<T, Transfer, Statistic>::add_slices(
+	span<const std::ptrdiff_t> kept,
+	const std::tuple<const Ins*...> &inputs
 )
 {
-	const auto &layout = m_plan->get_element_layout();
-	const auto has_axes = layout.get_rank() > 0;
-	const auto score_stride = has_axes ? layout.get_strides(0)[0] : 0;
-	const auto result_stride = has_axes ? layout.get_strides(1)[0] : 0;
-	walk_layout_runs(
-		layout,
-		m_element_cursor,
-		0,
-		m_sums.size(),
-		[&] (std::size_t element, std::size_t count)
+	for (
+		std::size_t first = 0;
+		first < m_reduced_count;
+		first += m_round_size
+	)
+	{
+		const auto count = std::min(m_round_size, m_reduced_count - first);
+		if (m_spreads_slices)
 		{
-			const auto offsets = m_element_cursor.get_offsets();
-			const auto *run_scores = scores + offsets[0];
-			auto *run_results = results + offsets[1];
-			for (std::size_t i = 0; i < count; ++i)
-			{
-				const auto step = static_cast<std::ptrdiff_t>(i);
-				run_results[step * result_stride] = static_cast<T>(
-					static_cast<double>(run_scores[step * score_stride]) +
-					m_sums[element + i]
-				);
-			}
+			run_claimed_loop(
+				m_inner,
+				count,
+				make_span(m_matchers),
+				[&] (matcher_type &matcher, std::size_t position)
+				{
+					add_slice(matcher, kept, first, position, inputs);
+				}
+			);
 		}
+		else
+		{
+			add_slice(m_matchers.front(), kept, first, 0, inputs);
+		}
+
+		fold_slices(first, count);
+	}
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+void slice_matching_task<T, Transfer, Statistic>::add_slice(
+	matcher_type &matcher,
+	span<const std::ptrdiff_t> kept,
+	std::size_t first_slice,
+	std::size_t position,
+	const std::tuple<const Ins*...> &inputs
+)
+{
+	const auto slice = first_slice + position;
+	m_is_live[position] = matcher.extract(
+		kept, slice, inputs, m_spreads_slices ? m_inner.serial() : m_inner
+	);
+	if (!m_is_live[position])
+	{
+		return;
+	}
+
+	// The first slice adds to the sums of the kept slice, every other one
+	// to sums of its own.
+	auto *sums = m_sums.data();
+	if (slice > 0)
+	{
+		sums = m_slice_sums.data() + position * m_sum_count;
+		std::fill_n(sums, m_sum_count, 0.0);
+	}
+
+	if (!m_spreads_slices && m_matchers.size() > 1)
+	{
+		run_claimed_loop(
+			m_inner,
+			m_image_count,
+			make_span(m_matchers),
+			[&] (matcher_type &image_matcher, std::size_t image)
+			{
+				image_matcher.match_image(matcher, image, inputs, sums);
+			}
+		);
+		return;
+	}
+	matcher.match_images(inputs, sums);
+}
+
+template <typename T, typename Transfer, typename Statistic>
+inline
+void slice_matching_task<T, Transfer, Statistic>::fold_slices(
+	std::size_t first_slice,
+	std::size_t count
+) noexcept
+{
+	for (std::size_t position = 0; position < count; ++position)
+	{
+		if (first_slice + position == 0 || !m_is_live[position])
+		{
+			continue;
+		}
+
+		const auto *slice_sums =
+			m_slice_sums.data() + position * m_sum_count;
+		for (std::size_t i = 0; i < m_sum_count; ++i)
+		{
+			m_sums[i] += slice_sums[i];
+		}
+	}
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Outs, typename... Ins, std::size_t... I>
+inline
+void slice_matching_task<T, Transfer, Statistic>::write(
+	span<const std::ptrdiff_t> kept,
+	const std::tuple<Outs*...> &outputs,
+	const std::tuple<const Ins*...> &inputs,
+	std::index_sequence<I...>
+)
+{
+	const std::array<T*, sizeof...(Outs)> results = {{
+		(std::get<I>(outputs) + kept[m_plan->get_output_operand(I)])...
+	}};
+	const std::array<const T*, sizeof...(Outs)> accumulators = {{
+		(std::get<I>(inputs) + kept[I])...
+	}};
+	m_writer.write(
+		make_span(results),
+		make_span(accumulators),
+		m_sums.data()
 	);
 }
 

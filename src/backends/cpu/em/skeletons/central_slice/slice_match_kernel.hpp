@@ -3,13 +3,13 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/shift_phases.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_match_chunk.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_row_reader.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
-#include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>
 
-#include <array>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -19,15 +19,6 @@ namespace rexlib
 {
 namespace cpu
 {
-
-namespace detail
-{
-
-// Number of samples of a row weighed at a time. The value is a guess. It is
-// not tuned to any machine.
-REXLIB_CONST_CONSTEXPR std::size_t slice_match_chunk_size = 64;
-
-} // namespace detail
 
 /**
  * @brief Matches a slice against an image under a run of shifts.
@@ -85,27 +76,15 @@ public:
 	);
 
 private:
-	using chunk_type = std::array<T, detail::slice_match_chunk_size>;
+	using chunk_type = slice_match_chunk<T>;
 
-	const complex_type* read_row(
-		const complex_type *image,
-		std::size_t row,
+	static double sum_powers(
+		const chunk_type &chunk,
 		std::int32_t count
-	);
-
-	static double weigh_chunk(
-		const complex_type *slice,
-		const complex_type *image,
-		const T *transfer,
-		const T *weights,
-		std::int32_t count,
-		chunk_type &real,
-		chunk_type &imaginary
 	) noexcept;
 
 	static void add_chunk(
-		const chunk_type &real,
-		const chunk_type &imaginary,
+		const chunk_type &chunk,
 		std::int32_t count,
 		T y_real,
 		T y_imaginary,
@@ -122,9 +101,7 @@ private:
 	) noexcept;
 
 	std::size_t m_extent;
-	std::ptrdiff_t m_row_stride;
-	std::ptrdiff_t m_column_stride;
-	std::vector<complex_type> m_row;
+	slice_row_reader<T> m_reader;
 	std::vector<T> m_sums_real;
 	std::vector<T> m_sums_imaginary;
 };

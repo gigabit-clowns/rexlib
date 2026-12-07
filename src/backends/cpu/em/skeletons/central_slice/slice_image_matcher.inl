@@ -2,44 +2,54 @@
 
 #include "slice_image_matcher.hpp"
 
-#include <limits>
-
 namespace rexlib
 {
 namespace cpu
 {
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 inline
-slice_image_matcher<T, Transfer>::slice_image_matcher(
+slice_image_matcher<T, Transfer, Statistic>::slice_image_matcher(
 	const slice_matching_layout_plan &plan,
 	const table_type &table
 )
 	: m_plan(&plan)
 	, m_reader(table)
-	, m_kernel(
-		plan.get_slice_extent(),
-		plan.get_input_core(slice_matching_layout_plan::image_input)
-	)
 	, m_weights(plan.get_slice_extent())
 	, m_shifts(
 		plan.get_shift_layout(),
 		plan.get_slice_extent(),
-		slice_matching_layout_plan::shift_input,
-		plan.get_input_core(slice_matching_layout_plan::shift_input)
-			.get_stride(0),
-		slice_matching_layout_plan::score_input,
-		-std::numeric_limits<T>::infinity()
+		Statistic::shift_index,
+		plan.get_input_core(Statistic::shift_index).get_stride(0),
+		Statistic::mark_index,
+		Statistic::template get_skipping_mark<T>()
 	)
-	, m_cross(m_shifts.get_run_size())
+	, m_tally(plan, Statistic::image_index)
 	, m_radial(nullptr)
 {
 }
 
-template <typename T, typename Transfer>
+template <typename T, typename Transfer, typename Statistic>
 template <typename... Ins>
 inline
-void slice_image_matcher<T, Transfer>::match(
+bool slice_image_matcher<T, Transfer, Statistic>::has_live_shift(
+	span<const std::ptrdiff_t> slice_offsets,
+	std::size_t image,
+	const std::tuple<const Ins*...> &inputs
+)
+{
+	m_plan->get_image_layout().seek(m_cursor, image);
+	return m_shifts.selects_any(
+		std::get<Statistic::mark_index>(inputs) +
+			slice_offsets[Statistic::mark_index] +
+			m_cursor.get_offsets()[Statistic::mark_index]
+	);
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+void slice_image_matcher<T, Transfer, Statistic>::match(
 	const complex_type *slice,
 	span<const std::ptrdiff_t> slice_offsets,
 	std::size_t image,
@@ -47,8 +57,6 @@ void slice_image_matcher<T, Transfer>::match(
 	double *sums
 )
 {
-	using plan_type = slice_matching_layout_plan;
-
 	m_plan->get_image_layout().seek(m_cursor, image);
 	const auto image_offsets = m_cursor.get_offsets();
 	const auto offset_of = [&] (std::size_t operand)
@@ -57,54 +65,45 @@ void slice_image_matcher<T, Transfer>::match(
 	};
 
 	m_shifts.select(
-		std::get<plan_type::shift_input>(inputs) +
-			offset_of(plan_type::shift_input),
-		std::get<plan_type::score_input>(inputs) +
-			offset_of(plan_type::score_input)
+		std::get<Statistic::shift_index>(inputs) +
+			offset_of(Statistic::shift_index),
+		std::get<Statistic::mark_index>(inputs) +
+			offset_of(Statistic::mark_index)
 	);
-	const auto shifts = m_shifts.get_indices();
-	if (shifts.empty())
+	if (m_shifts.get_indices().empty())
 	{
 		return;
 	}
 
 	const auto *radial =
-		std::get<Transfer::radial_index>(inputs) +
-		offset_of(Transfer::radial_index);
+		std::get<Statistic::radial_index>(inputs) +
+		offset_of(Statistic::radial_index);
 	if (radial != m_radial)
 	{
 		m_radial = radial;
 		m_weights.set_radial_weights(
 			radial,
-			m_plan->get_input_core(Transfer::radial_index).get_stride(0)
+			m_plan->get_input_core(Statistic::radial_index).get_stride(0)
 		);
 	}
 
 	const auto *transfer = m_reader.read(
-		std::get<Transfer::parameter_index>(inputs) +
-			offset_of(Transfer::parameter_index),
+		std::get<Statistic::transfer_index>(inputs) +
+			offset_of(Statistic::transfer_index),
 		static_cast<std::size_t>(
-			offset_of(m_plan->get_index_operand(Transfer::parameter_index))
+			offset_of(m_plan->get_index_operand(Statistic::transfer_index))
 		)
 	);
-	const auto power = m_kernel.match(
+	m_tally.add(
 		slice,
-		std::get<plan_type::image_input>(inputs) +
-			offset_of(plan_type::image_input),
+		std::get<Statistic::image_index>(inputs) +
+			offset_of(Statistic::image_index),
 		transfer,
 		m_weights,
-		m_shifts.get_phases(),
-		shifts,
-		m_cross.data()
+		m_shifts,
+		image_offsets[m_plan->get_element_operand()],
+		sums
 	);
-	const auto element_operand = m_plan->get_element_operand();
-	const auto first_element = image_offsets[element_operand];
-	for (std::size_t i = 0; i < shifts.size(); ++i)
-	{
-		const auto element =
-			first_element + m_shifts.get_offset(shifts[i], element_operand);
-		sums[element] += 2.0 * m_cross[i] - power;
-	}
 }
 
 } // namespace cpu

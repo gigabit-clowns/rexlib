@@ -17,6 +17,7 @@ from .._binding.em.ops.parameters import (
 )
 from ._functional import (
 	correct_gridding_3d as correct_gridding_3d,
+	correlate_ctf_slices as correlate_ctf_slices,
 	ctf_1d as ctf_1d,
 	ctf_2d as ctf_2d,
 	extract_slices as extract_slices,
@@ -40,6 +41,7 @@ __all__ = [
 	"GriddingProfile",
 	"GriddingWindow",
 	"correct_gridding_3d",
+	"correlate_ctf_slices",
 	"ctf_1d",
 	"ctf_2d",
 	"extract_slices",

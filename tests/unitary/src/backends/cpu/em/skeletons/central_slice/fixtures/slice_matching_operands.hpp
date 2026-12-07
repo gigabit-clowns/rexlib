@@ -6,6 +6,8 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
@@ -556,6 +558,48 @@ std::vector<operand_descriptor> make_matching_descriptors(
 		);
 	}
 	return result;
+}
+
+/**
+ * @brief Plan operands laid out as the inputs of match_ctf_slices.
+ */
+inline
+cpu::slice_matching_layout_plan make_matching_plan(
+	span<const operand_descriptor> outputs,
+	span<const operand_descriptor> inputs
+)
+{
+	using statistic_type = cpu::slice_score_statistic;
+
+	const std::array<std::size_t, matching_input_count> core_ranks = {{
+		0, 2, 3, 2, 1, 1, 1
+	}};
+	const std::array<std::size_t, 2> shift_inputs = {{
+		statistic_type::shift_index,
+		statistic_type::mark_index
+	}};
+	return cpu::slice_matching_layout_plan(
+		outputs,
+		inputs,
+		make_span(core_ranks),
+		statistic_type::image_index,
+		statistic_type::volume_index,
+		statistic_type::transform_index,
+		make_span(shift_inputs)
+	);
+}
+
+/**
+ * @brief Plan the operands of a case, with the scores as the output.
+ */
+template <typename T>
+cpu::slice_matching_layout_plan make_matching_plan(
+	const matching_case<T> &data
+)
+{
+	const auto descriptors = make_matching_descriptors(data);
+	const std::array<operand_descriptor, 1> outputs = {{ descriptors[0] }};
+	return make_matching_plan(make_span(outputs), make_span(descriptors));
 }
 
 /**

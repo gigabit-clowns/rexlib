@@ -52,12 +52,11 @@ public:
 	/**
 	 * @brief Plan the operands of an insertion.
 	 *
-	 * @param output_descriptors The two accumulated outputs, each with
-	 * three core axes.
+	 * @param output_descriptors The two accumulated outputs.
 	 * @param input_descriptors The inputs: the two accumulators, the slices
 	 * and the rest.
 	 * @param input_core_ranks The number of trailing core axes of each
-	 * input.
+	 * input. An output has those of its accumulator.
 	 * @param transform_input Index of the transforms among the inputs.
 	 * @param shift_inputs Indices of the inputs that belong to a shift.
 	 *

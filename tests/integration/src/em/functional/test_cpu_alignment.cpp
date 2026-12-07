@@ -277,6 +277,97 @@ std::vector<double> make_cut_radial(std::size_t n)
 	return result;
 }
 
+/**
+ * @brief The spectra a reference of a search is computed from, in double
+ * precision.
+ *
+ * With I images, K volumes, R transforms, S shifts and n the extent of an
+ * image, the slices are laid out (K, R, S, n, n / 2 + 1), and the transfer
+ * and the images (I, n, n / 2 + 1).
+ */
+class search_spectra
+{
+public:
+	search_spectra(
+		complex_list_type slices,
+		std::vector<double> transfer,
+		complex_list_type images
+	)
+		: m_slices(std::move(slices))
+		, m_transfer(std::move(transfer))
+		, m_images(std::move(images))
+	{
+	}
+
+	const complex_list_type& get_slices() const { return m_slices; }
+	const std::vector<double>& get_transfer() const { return m_transfer; }
+	const complex_list_type& get_images() const { return m_images; }
+
+private:
+	complex_list_type m_slices;
+	std::vector<double> m_transfer;
+	complex_list_type m_images;
+};
+
+/**
+ * @brief Sums per shell: the cross sums, the power sums, and for each the
+ * sum of the magnitudes of the terms added to it.
+ *
+ * Each list holds the n / 2 + 1 shells of an element after those of the
+ * element before.
+ */
+class shell_sum_table
+{
+public:
+	shell_sum_table(std::size_t element_count, std::size_t shell_count)
+		: m_cross(element_count * shell_count, 0.0)
+		, m_power(element_count * shell_count, 0.0)
+		, m_cross_magnitudes(element_count * shell_count, 0.0)
+		, m_power_magnitudes(element_count * shell_count, 0.0)
+	{
+	}
+
+	std::vector<double>& get_cross() { return m_cross; }
+	const std::vector<double>& get_cross() const { return m_cross; }
+	std::vector<double>& get_power() { return m_power; }
+	const std::vector<double>& get_power() const { return m_power; }
+	std::vector<double>& get_cross_magnitudes()
+	{
+		return m_cross_magnitudes;
+	}
+	const std::vector<double>& get_cross_magnitudes() const
+	{
+		return m_cross_magnitudes;
+	}
+	std::vector<double>& get_power_magnitudes()
+	{
+		return m_power_magnitudes;
+	}
+	const std::vector<double>& get_power_magnitudes() const
+	{
+		return m_power_magnitudes;
+	}
+
+private:
+	std::vector<double> m_cross;
+	std::vector<double> m_power;
+	std::vector<double> m_cross_magnitudes;
+	std::vector<double> m_power_magnitudes;
+};
+
+/**
+ * @brief Values in [-1, 1) that single precision holds exactly.
+ */
+std::vector<double> make_single_values(std::size_t value_count, unsigned seed)
+{
+	auto result = make_values(value_count, seed);
+	for (auto &value : result)
+	{
+		value = static_cast<double>(static_cast<float>(value));
+	}
+	return result;
+}
+
 class alignment_fixture
 	: public cpu_execution_context_fixture
 {
@@ -418,6 +509,53 @@ protected:
 	}
 
 	/**
+	 * @brief The slices of extract_slices, the transfer of ctf_2d and the
+	 * images of a search, in double precision.
+	 *
+	 * A slice is extracted for the transform with the shift added to its
+	 * translation, with a weight of 1 on every shell.
+	 */
+	search_spectra read_spectra(
+		const search_case &data,
+		const em::gridding_window &window
+	) const
+	{
+		const auto n = data.get_extent();
+		const auto h = n / 2 + 1;
+		const auto &counts = data.get_counts();
+		const auto inputs = make_inputs<double>(data);
+		auto slices = read_complex<double>(
+			em::extract_slices(
+				inputs[2],
+				make_array<double>(
+					{ counts[2], counts[3], 3, 4 },
+					data.make_moved_transforms()
+				),
+				make_array<double>({ h }, std::vector<double>(h, 1.0)),
+				n,
+				window,
+				context
+			)
+		);
+		auto transfer = read_real<double>(
+			em::ctf_2d(
+				make_array<double>({ counts[0], 4 }, data.get_ctf()),
+				n,
+				make_optics(),
+				case_pixel_size,
+				context
+			)
+		);
+		auto images = read_complex<double>(inputs[1]);
+		REQUIRE( slices.size() == counts[1] * counts[2] * counts[3] * n * h );
+		REQUIRE( transfer.size() == counts[0] * n * h );
+		REQUIRE( images.size() == counts[0] * n * h );
+		return search_spectra(
+			std::move(slices), std::move(transfer), std::move(images)
+		);
+	}
+
+	/**
 	 * @brief The scores of a search from extract_slices and ctf_2d, in
 	 * double precision.
 	 *
@@ -435,33 +573,10 @@ protected:
 		const auto n = data.get_extent();
 		const auto h = n / 2 + 1;
 		const auto &counts = data.get_counts();
-		const auto inputs = make_inputs<double>(data);
-		const auto slices = read_complex<double>(
-			em::extract_slices(
-				inputs[2],
-				make_array<double>(
-					{ counts[2], counts[3], 3, 4 },
-					data.make_moved_transforms()
-				),
-				make_array<double>({ h }, std::vector<double>(h, 1.0)),
-				n,
-				window,
-				context
-			)
-		);
-		const auto transfer = read_real<double>(
-			em::ctf_2d(
-				make_array<double>({ counts[0], 4 }, data.get_ctf()),
-				n,
-				make_optics(),
-				case_pixel_size,
-				context
-			)
-		);
-		const auto images = read_complex<double>(inputs[1]);
-		REQUIRE( slices.size() == counts[1] * counts[2] * counts[3] * n * h );
-		REQUIRE( transfer.size() == counts[0] * n * h );
-		REQUIRE( images.size() == counts[0] * n * h );
+		const auto spectra = read_spectra(data, window);
+		const auto &slices = spectra.get_slices();
+		const auto &transfer = spectra.get_transfer();
+		const auto &images = spectra.get_images();
 
 		std::vector<double> scores = data.get_scores();
 		std::vector<double> magnitudes(scores.size(), 0.0);
@@ -524,6 +639,255 @@ protected:
 				gap,
 				std::abs(scores[i] - reference.first[i]) /
 					(1.0 + reference.second[i])
+			);
+		}
+		return gap;
+	}
+
+	/**
+	 * @brief Make the nine inputs of the correlation of a search, in the
+	 * order of the operation.
+	 *
+	 * The weights of the hypotheses are the scores of the search, with
+	 * the batch axes (I, K, R, S).
+	 *
+	 * @param data The search.
+	 * @param batch The batch extents of the two accumulators.
+	 * @param start What the accumulators hold, the cross sums and then
+	 * the power sums.
+	 */
+	template <typename T>
+	std::vector<array> make_correlation_inputs(
+		const search_case &data,
+		const extent_list_type &batch,
+		const std::pair<std::vector<double>, std::vector<double>> &start
+	) const
+	{
+		auto matching = make_inputs<T>(data);
+		auto extents = batch;
+		extents.push_back(data.get_extent() / 2 + 1);
+		std::vector<array> inputs;
+		inputs.push_back(make_array<T>(extents, start.first));
+		inputs.push_back(make_array<T>(extents, start.second));
+		for (std::size_t i = 1; i + 1 < matching.size(); ++i)
+		{
+			inputs.push_back(std::move(matching[i]));
+		}
+		inputs.push_back(std::move(matching.front()));
+		inputs.push_back(std::move(matching.back()));
+		return inputs;
+	}
+
+	std::pair<array, array> correlate(
+		const std::vector<array> &inputs,
+		const em::gridding_window &window,
+		array *cross_out = nullptr,
+		array *power_out = nullptr
+	) const
+	{
+		return em::correlate_ctf_slices(
+			inputs[0],
+			inputs[1],
+			inputs[2],
+			inputs[3],
+			inputs[4],
+			inputs[5],
+			inputs[6],
+			inputs[7],
+			inputs[8],
+			window,
+			make_optics(),
+			case_pixel_size,
+			context,
+			cross_out,
+			power_out
+		);
+	}
+
+	template <typename T>
+	std::pair<std::vector<double>, std::vector<double>> read_sums(
+		const std::pair<array, array> &sums
+	) const
+	{
+		return { read_real<T>(sums.first), read_real<T>(sums.second) };
+	}
+
+	/**
+	 * @brief Correlate a search into new outputs.
+	 *
+	 * @return The cross sums and the power sums.
+	 */
+	template <typename T>
+	std::pair<std::vector<double>, std::vector<double>> correlate_case(
+		const search_case &data,
+		const extent_list_type &batch,
+		const std::pair<std::vector<double>, std::vector<double>> &start,
+		const em::gridding_window &window
+	) const
+	{
+		return read_sums<T>(
+			correlate(make_correlation_inputs<T>(data, batch, start), window)
+		);
+	}
+
+	/**
+	 * @brief What the accumulators of some elements start with: values
+	 * that single precision holds exactly.
+	 */
+	std::pair<std::vector<double>, std::vector<double>> make_start(
+		const search_case &data,
+		std::size_t element_count,
+		unsigned seed
+	) const
+	{
+		const auto value_count = element_count * (data.get_extent() / 2 + 1);
+		return {
+			make_single_values(value_count, seed),
+			make_single_values(value_count, seed + 1)
+		};
+	}
+
+	/**
+	 * @brief The shell sums of every hypothesis of a search under a
+	 * weight of 1, from extract_slices and ctf_2d, in double precision.
+	 *
+	 * The elements are the hypotheses, in the order (I, K, R, S).
+	 */
+	shell_sum_table compute_shell_terms(
+		const search_case &data,
+		const em::gridding_window &window
+	) const
+	{
+		const auto n = data.get_extent();
+		const auto h = n / 2 + 1;
+		const auto &counts = data.get_counts();
+		const auto spectra = read_spectra(data, window);
+		const auto &slices = spectra.get_slices();
+		const auto &transfer = spectra.get_transfer();
+		const auto &images = spectra.get_images();
+
+		shell_sum_table terms(data.get_score_count(), h);
+		std::size_t element = 0;
+		for (std::size_t i = 0; i < counts[0]; ++i)
+		for (std::size_t k = 0; k < counts[1]; ++k)
+		for (std::size_t r = 0; r < counts[2]; ++r)
+		for (std::size_t s = 0; s < counts[3]; ++s)
+		{
+			const auto slice_first =
+				((k * counts[2] + r) * counts[3] + s) * n * h;
+			for (std::size_t row = 0; row < n; ++row)
+			for (std::size_t column = 0; column < h; ++column)
+			{
+				const auto k_x = static_cast<std::ptrdiff_t>(column);
+				const auto k_y = frequency_of(row, n);
+				if (!is_extracted(k_x, k_y, n))
+				{
+					continue;
+				}
+
+				const auto position = row * h + column;
+				const auto shell = shell_of(k_x, k_y);
+				const auto weight =
+					(column == 0 ? 1.0 : 2.0) * data.get_radial()[shell];
+				const auto projection =
+					transfer[i * n * h + position] *
+					slices[slice_first + position];
+				const auto sample = images[i * n * h + position];
+				const auto place = element * h + shell;
+				terms.get_cross()[place] +=
+					weight * std::real(std::conj(projection) * sample);
+				terms.get_power()[place] += weight * std::norm(projection);
+				terms.get_cross_magnitudes()[place] +=
+					std::abs(weight) * std::abs(projection) * std::abs(sample);
+				terms.get_power_magnitudes()[place] +=
+					std::abs(weight) * std::norm(projection);
+			}
+			++element;
+		}
+		return terms;
+	}
+
+	/**
+	 * @brief The sums the contract states for accumulators that keep
+	 * some of the batch axes of a search.
+	 *
+	 * @param data The search, whose scores are the weights.
+	 * @param terms The shell sums of every hypothesis under a weight of
+	 * 1.
+	 * @param kept Whether the accumulators keep the axes of the images,
+	 * the volumes, the transforms and the shifts.
+	 * @param start What the accumulators hold.
+	 */
+	shell_sum_table sum_terms(
+		const search_case &data,
+		const shell_sum_table &terms,
+		const std::array<bool, 4> &kept,
+		const std::pair<std::vector<double>, std::vector<double>> &start
+	) const
+	{
+		const auto h = data.get_extent() / 2 + 1;
+		const auto &counts = data.get_counts();
+		const auto &weights = data.get_scores();
+		shell_sum_table result(start.first.size() / h, h);
+		result.get_cross() = start.first;
+		result.get_power() = start.second;
+
+		std::size_t element = 0;
+		for (std::size_t i = 0; i < counts[0]; ++i)
+		for (std::size_t k = 0; k < counts[1]; ++k)
+		for (std::size_t r = 0; r < counts[2]; ++r)
+		for (std::size_t s = 0; s < counts[3]; ++s)
+		{
+			const std::array<std::size_t, 4> position = {{ i, k, r, s }};
+			std::size_t target = 0;
+			for (std::size_t axis = 0; axis < 4; ++axis)
+			{
+				if (kept[axis])
+				{
+					target = target * counts[axis] + position[axis];
+				}
+			}
+
+			for (std::size_t shell = 0; shell < h; ++shell)
+			{
+				const auto from = element * h + shell;
+				const auto to = target * h + shell;
+				const auto weight = weights[element];
+				result.get_cross()[to] += weight * terms.get_cross()[from];
+				result.get_power()[to] += weight * terms.get_power()[from];
+				result.get_cross_magnitudes()[to] +=
+					std::abs(weight) * terms.get_cross_magnitudes()[from];
+				result.get_power_magnitudes()[to] +=
+					std::abs(weight) * terms.get_power_magnitudes()[from];
+			}
+			++element;
+		}
+		return result;
+	}
+
+	/**
+	 * @brief The largest difference between shell sums and their
+	 * reference, relative to one plus the magnitude of the terms of each.
+	 */
+	double measure_shell_gap(
+		const std::pair<std::vector<double>, std::vector<double>> &sums,
+		const shell_sum_table &reference
+	) const
+	{
+		REQUIRE( sums.first.size() == reference.get_cross().size() );
+		REQUIRE( sums.second.size() == reference.get_power().size() );
+		double gap = 0.0;
+		for (std::size_t i = 0; i < sums.first.size(); ++i)
+		{
+			gap = std::max(
+				gap,
+				std::abs(sums.first[i] - reference.get_cross()[i]) /
+					(1.0 + reference.get_cross_magnitudes()[i])
+			);
+			gap = std::max(
+				gap,
+				std::abs(sums.second[i] - reference.get_power()[i]) /
+					(1.0 + reference.get_power_magnitudes()[i])
 			);
 		}
 		return gap;
@@ -1212,6 +1576,651 @@ TEST_CASE_METHOD(
 				inputs[4],
 				inputs[5],
 				inputs[6],
+				window,
+				make_optics(),
+				0.0,
+				context
+			),
+			std::invalid_argument
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should add to the sums of every shell the weight "
+	"of the hypothesis times the sums over the frequencies of the shell of "
+	"Re(conj(P) X) and of |P|^2, with P the slice of extract_slices times "
+	"the image of ctf_2d",
+	"[em_alignment][cpu]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 7, 8);
+	const auto padding = GENERATE(as<std::size_t>(), 1, 2);
+	const auto window = GENERATE(
+		em::gridding_window::nearest(),
+		em::gridding_window::linear(),
+		em::gridding_window::kaiser_bessel(1.5, 6.0)
+	);
+	const count_list_type counts = {{ 2, 2, 2, 3 }};
+	const extent_list_type batch = {
+		counts[0], counts[1], counts[2], counts[3]
+	};
+	search_case data(n, padding * n, counts, 61);
+	data.set_radial(make_cut_radial(n));
+	const auto start = make_start(data, data.get_score_count(), 7);
+
+	const auto expected = sum_terms(
+		data,
+		compute_shell_terms(data, window),
+		{{ true, true, true, true }},
+		start
+	);
+
+	CHECK(
+		measure_shell_gap(
+			correlate_case<double>(data, batch, start, window), expected
+		) < 1e-11
+	);
+	CHECK(
+		measure_shell_gap(
+			correlate_case<float>(data, batch, start, window), expected
+		) < 1e-4
+	);
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should give, under a weight of 1, sums whose "
+	"2 cross - power added over the shells is what match_ctf_slices adds "
+	"to a score",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 2, 2, 2, 3 }};
+	const extent_list_type batch = {
+		counts[0], counts[1], counts[2], counts[3]
+	};
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 2 * n, counts, 67);
+	data.set_radial(make_cut_radial(n));
+	const auto reference = compute_reference(data, window);
+	const auto scores = match_case<double>(data, window);
+	const auto &priors = data.get_scores();
+
+	auto unit = data;
+	unit.set_scores(std::vector<double>(data.get_score_count(), 1.0));
+	const std::vector<double> zero(data.get_score_count() * h, 0.0);
+	const auto sums =
+		correlate_case<double>(unit, batch, { zero, zero }, window);
+
+	REQUIRE( sums.first.size() == scores.size() * h );
+	for (std::size_t element = 0; element < scores.size(); ++element)
+	{
+		double added = 0.0;
+		for (std::size_t shell = 0; shell < h; ++shell)
+		{
+			added +=
+				2.0 * sums.first[element * h + shell] -
+				sums.second[element * h + shell];
+		}
+		INFO( "score " << element );
+		CHECK(
+			std::abs(priors[element] + added - scores[element]) <
+			1e-11 * (1.0 + reference.second[element])
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should sum into its accumulators the batch axes "
+	"they lack or hold with an extent of one",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const count_list_type counts = {{ 2, 2, 3, 2 }};
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 2 * n, counts, 17);
+	data.set_radial(make_cut_radial(n));
+	const auto terms = compute_shell_terms(data, window);
+
+	SECTION( "the volumes" )
+	{
+		const extent_list_type batch = { counts[0], 1, counts[2], counts[3] };
+		const auto start = make_start(data, count_of(batch), 3);
+
+		const auto sums = correlate_case<double>(data, batch, start, window);
+
+		const auto expected =
+			sum_terms(data, terms, {{ true, false, true, true }}, start);
+		CHECK( measure_shell_gap(sums, expected) < 1e-11 );
+	}
+
+	SECTION( "the images and the shifts" )
+	{
+		const extent_list_type batch = { counts[1], counts[2], 1 };
+		const auto start = make_start(data, count_of(batch), 5);
+
+		const auto sums = correlate_case<double>(data, batch, start, window);
+
+		const auto expected =
+			sum_terms(data, terms, {{ false, true, true, false }}, start);
+		CHECK( measure_shell_gap(sums, expected) < 1e-11 );
+	}
+
+	SECTION( "every axis, into accumulators without batch axes" )
+	{
+		const auto start = make_start(data, 1, 9);
+
+		const auto sums = correlate_case<double>(data, {}, start, window);
+
+		const auto expected =
+			sum_terms(data, terms, {{ false, false, false, false }}, start);
+		CHECK( measure_shell_gap(sums, expected) < 1e-11 );
+		CHECK(
+			measure_shell_gap(
+				correlate_case<float>(data, {}, start, window), expected
+			) < 1e-4
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should add nothing for a hypothesis whose weight "
+	"is 0 and read none of its operands",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 2, 2, 2, 3 }};
+	const auto window = em::gridding_window::linear();
+	search_case data(n, n, counts, 71);
+	const search_case unmasked = data;
+	const auto terms = compute_shell_terms(data, window);
+
+	// Every hypothesis of the second volume, every shift of one image and
+	// transform, and one hypothesis more. Half of the weights are -0.
+	auto weights = data.get_scores();
+	std::vector<bool> masked(weights.size(), false);
+	for (std::size_t element = 0; element < weights.size(); ++element)
+	{
+		const auto s = element % counts[3];
+		const auto r = element / counts[3] % counts[2];
+		const auto k = element / (counts[3] * counts[2]) % counts[1];
+		const auto i = element / (counts[3] * counts[2] * counts[1]);
+		masked[element] =
+			k == 1 ||
+			(i == 1 && r == 0) ||
+			(i == 0 && r == 1 && s == 2);
+		if (masked[element])
+		{
+			weights[element] = element % 2 == 0 ? 0.0 : -0.0;
+		}
+	}
+	data.set_scores(weights);
+	data.poison_volume(1);
+
+	SECTION( "with the bits the other hypotheses have without it" )
+	{
+		const extent_list_type batch = {
+			counts[0], counts[1], counts[2], counts[3]
+		};
+		const auto start = make_start(data, data.get_score_count(), 3);
+		const auto plain =
+			correlate_case<float>(unmasked, batch, start, window);
+
+		const auto sums = correlate_case<float>(data, batch, start, window);
+
+		REQUIRE( sums.first.size() == plain.first.size() );
+		for (std::size_t place = 0; place < sums.first.size(); ++place)
+		{
+			INFO( "element " << place / h << ", shell " << place % h );
+			if (masked[place / h])
+			{
+				CHECK( sums.first[place] == start.first[place] );
+				CHECK( sums.second[place] == start.second[place] );
+			}
+			else
+			{
+				CHECK( sums.first[place] == plain.first[place] );
+				CHECK( sums.second[place] == plain.second[place] );
+			}
+		}
+	}
+
+	SECTION( "among the hypotheses summed into an accumulator" )
+	{
+		const extent_list_type batch = { counts[0], 1, counts[2], 1 };
+		const auto start = make_start(data, count_of(batch), 5);
+
+		const auto sums = correlate_case<double>(data, batch, start, window);
+
+		const auto expected =
+			sum_terms(data, terms, {{ true, false, true, false }}, start);
+		CHECK( measure_shell_gap(sums, expected) < 1e-11 );
+	}
+
+	SECTION( "leaving its accumulators as they are when every weight is 0" )
+	{
+		data.set_scores(std::vector<double>(data.get_score_count(), 0.0));
+		data.poison_volume(0);
+		const auto start = make_start(data, 1, 7);
+
+		const auto sums = correlate_case<float>(data, {}, start, window);
+
+		CHECK( sums.first == start.first );
+		CHECK( sums.second == start.second );
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should multiply by a weight that is negative or "
+	"is not a number",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 1, 1, 1, 3 }};
+	const extent_list_type batch = { 3 };
+	const auto window = em::gridding_window::linear();
+	search_case data(n, n, counts, 73);
+	const std::vector<double> zero(3 * h, 0.0);
+	data.set_scores({ 1.0, 1.0, 1.0 });
+	const auto unit =
+		correlate_case<double>(data, batch, { zero, zero }, window);
+
+	data.set_scores(
+		{ std::numeric_limits<double>::quiet_NaN(), -2.0, 1.0 }
+	);
+	const auto sums =
+		correlate_case<double>(data, batch, { zero, zero }, window);
+
+	REQUIRE( sums.first.size() == 3 * h );
+	for (std::size_t shell = 0; shell < h; ++shell)
+	{
+		INFO( "shell " << shell );
+		CHECK( std::isnan(sums.first[shell]) );
+		CHECK( std::isnan(sums.second[shell]) );
+		CHECK( sums.first[h + shell] == -2.0 * unit.first[h + shell] );
+		CHECK( sums.second[h + shell] == -2.0 * unit.second[h + shell] );
+		CHECK( sums.first[2 * h + shell] == unit.first[2 * h + shell] );
+		CHECK( sums.second[2 * h + shell] == unit.second[2 * h + shell] );
+	}
+	CHECK( unit.second[h + 1] > 0.0 );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should give its accumulators when every radial "
+	"weight is 0",
+	"[em_alignment][cpu]"
+)
+{
+	const auto window = em::gridding_window::linear();
+	const count_list_type counts = {{ 2, 1, 2, 2 }};
+	search_case data(8, 8, counts, 31);
+	data.set_radial(std::vector<double>(5, 0.0));
+	const auto start = make_start(data, 4, 11);
+
+	const auto sums =
+		correlate_case<float>(data, { 2, 1, 2, 1 }, start, window);
+
+	CHECK( sums.first == start.first );
+	CHECK( sums.second == start.second );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should give the same sums into the outputs it is "
+	"given and in place",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 2, 2, 2, 2 }};
+	const extent_list_type batch = { counts[0], 1, counts[2], 1 };
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 12, counts, 79);
+	data.set_radial(make_cut_radial(n));
+	const auto start = make_start(data, count_of(batch), 13);
+	auto inputs = make_correlation_inputs<float>(data, batch, start);
+	const auto expected = read_sums<float>(correlate(inputs, window));
+
+	auto cross_out = empty(
+		make_descriptor(
+			{ counts[0], 1, counts[2], 1, h }, numerical_type::float32
+		),
+		memory_resource_affinity::device,
+		context
+	);
+	auto power_out = empty(
+		make_descriptor(
+			{ counts[0], 1, counts[2], 1, h }, numerical_type::float32
+		),
+		memory_resource_affinity::device,
+		context
+	);
+	const auto given = correlate(inputs, window, &cross_out, &power_out);
+
+	REQUIRE( given.first.get_storage() == cross_out.get_storage() );
+	REQUIRE( given.second.get_storage() == power_out.get_storage() );
+	CHECK( read_sums<float>(given) == expected );
+	CHECK( read_real<float>(inputs[0]) == start.first );
+
+	const auto in_place = correlate(inputs, window, &inputs[0], &inputs[1]);
+
+	REQUIRE( in_place.first.get_storage() == inputs[0].get_storage() );
+	REQUIRE( in_place.second.get_storage() == inputs[1].get_storage() );
+	CHECK( read_sums<float>(in_place) == expected );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should give the sums of every element of a batch "
+	"the bits of their own call",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 2, 2, 2, 2 }};
+	const extent_list_type batch = {
+		counts[0], counts[1], counts[2], counts[3]
+	};
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 12, counts, 83);
+	data.set_radial(make_cut_radial(n));
+	const auto start = make_start(data, data.get_score_count(), 15);
+	auto inputs = make_correlation_inputs<float>(data, batch, start);
+	const auto sums = read_sums<float>(correlate(inputs, window));
+
+	std::size_t element = 0;
+	for (std::size_t i = 0; i < counts[0]; ++i)
+	for (std::size_t k = 0; k < counts[1]; ++k)
+	for (std::size_t r = 0; r < counts[2]; ++r)
+	for (std::size_t s = 0; s < counts[3]; ++s)
+	{
+		const auto at = [] (std::size_t position)
+		{
+			return dynamic_subscript(static_cast<std::ptrdiff_t>(position));
+		};
+		const std::array<dynamic_subscript, 5> sum_subscripts = {{
+			at(i), at(k), at(r), at(s), dynamic_subscript(ellipsis())
+		}};
+		const std::array<dynamic_subscript, 4> weight_subscripts = {{
+			at(i), at(k), at(r), at(s)
+		}};
+		const std::array<dynamic_subscript, 2> first_subscripts = {{
+			at(i), dynamic_subscript(ellipsis())
+		}};
+		const std::array<dynamic_subscript, 2> volume_subscripts = {{
+			at(k), dynamic_subscript(ellipsis())
+		}};
+		const std::array<dynamic_subscript, 2> transform_subscripts = {{
+			at(r), dynamic_subscript(ellipsis())
+		}};
+		const std::array<dynamic_subscript, 2> shift_subscripts = {{
+			at(s), dynamic_subscript(ellipsis())
+		}};
+		const std::array<dynamic_subscript, 1> every_subscript = {{
+			dynamic_subscript(ellipsis())
+		}};
+		std::vector<array> single;
+		single.push_back(subarray(inputs[0], make_span(sum_subscripts)));
+		single.push_back(subarray(inputs[1], make_span(sum_subscripts)));
+		single.push_back(subarray(inputs[2], make_span(first_subscripts)));
+		single.push_back(subarray(inputs[3], make_span(volume_subscripts)));
+		single.push_back(subarray(inputs[4], make_span(transform_subscripts)));
+		single.push_back(subarray(inputs[5], make_span(shift_subscripts)));
+		single.push_back(subarray(inputs[6], make_span(first_subscripts)));
+		single.push_back(subarray(inputs[7], make_span(weight_subscripts)));
+		single.push_back(subarray(inputs[8], make_span(every_subscript)));
+
+		const auto own = read_sums<float>(correlate(single, window));
+
+		INFO( "element " << element );
+		REQUIRE( own.first.size() == h );
+		for (std::size_t shell = 0; shell < h; ++shell)
+		{
+			CHECK( own.first[shell] == sums.first[element * h + shell] );
+			CHECK( own.second[shell] == sums.second[element * h + shell] );
+		}
+		++element;
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should keep the axes along which its "
+	"accumulators repeat one element",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 2, 1, 2, 3 }};
+	const extent_list_type batch = {
+		counts[0], counts[1], counts[2], counts[3]
+	};
+	const extent_list_type extents = {
+		counts[0], counts[1], counts[2], counts[3], h
+	};
+	const auto window = em::gridding_window::linear();
+	search_case data(n, n, counts, 47);
+	const std::vector<double> shared = { 0.5, -1.25, 2.0, 0.0, 3.5 };
+	std::vector<double> repeated;
+	for (std::size_t place = 0; place < data.get_score_count() * h; ++place)
+	{
+		repeated.push_back(shared[place % h]);
+	}
+	const auto expected =
+		correlate_case<float>(data, batch, { repeated, repeated }, window);
+
+	auto inputs =
+		make_correlation_inputs<float>(data, batch, { repeated, repeated });
+	auto cross = make_array<float>({ h }, shared);
+	auto power = make_array<float>({ h }, shared);
+	inputs[0] = broadcast_to(cross, make_span(extents));
+	inputs[1] = broadcast_to(power, make_span(extents));
+	const auto sums = read_sums<float>(correlate(inputs, window));
+
+	CHECK( sums == expected );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should read views of every other element of "
+	"larger arrays",
+	"[em_alignment][cpu]"
+)
+{
+	const std::size_t n = 6;
+	const auto h = n / 2 + 1;
+	const count_list_type counts = {{ 2, 1, 2, 2 }};
+	const extent_list_type batch = { 2, 1, 2, 1 };
+	const auto window = em::gridding_window::linear();
+	search_case data(n, n, counts, 53);
+	data.set_radial(make_cut_radial(n));
+	const auto start = make_start(data, 4, 17);
+	const auto expected = correlate_case<double>(data, batch, start, window);
+	auto inputs = make_correlation_inputs<double>(data, batch, start);
+
+	// Accumulators (2, 1, 2, 1, 4) within (2, 1, 2, 1, 8), images
+	// (2, 1, 1, 1, 6, 4) within (2, 1, 1, 1, 12, 8), shifts (2, 2) within
+	// (4, 4), CTF parameters (2, 1, 1, 1, 4) within (2, 1, 1, 1, 8),
+	// weights (2, 1, 2, 2) within (2, 1, 2, 4) and radial weights (4)
+	// within (8).
+	const auto spectra = read_complex<double>(inputs[2]);
+	std::vector<double> wide_cross(4 * 2 * h, 100.0);
+	std::vector<double> wide_power(4 * 2 * h, 100.0);
+	complex_list_type wide_images(2 * 12 * 8, complex_type(100.0));
+	std::vector<double> wide_shifts(4 * 4, 100.0);
+	std::vector<double> wide_ctf(2 * 8, 100.0);
+	std::vector<double> wide_weights(2 * 2 * 4, 100.0);
+	std::vector<double> wide_radial(2 * h, 100.0);
+	for (std::size_t place = 0; place < 4 * h; ++place)
+	{
+		wide_cross[2 * place] = start.first[place];
+		wide_power[2 * place] = start.second[place];
+	}
+	for (std::size_t element = 0; element < 8; ++element)
+	{
+		wide_weights[element / 2 * 4 + 2 * (element % 2)] =
+			data.get_scores()[element];
+		wide_ctf[element / 4 * 8 + 2 * (element % 4)] =
+			data.get_ctf()[element];
+	}
+	for (std::size_t i = 0; i < 2; ++i)
+	for (std::size_t row = 0; row < n; ++row)
+	for (std::size_t column = 0; column < h; ++column)
+	{
+		wide_images[(i * 12 + 2 * row) * 8 + 2 * column] =
+			spectra[(i * n + row) * h + column];
+	}
+	for (std::size_t s = 0; s < 2; ++s)
+	for (std::size_t axis = 0; axis < 2; ++axis)
+	{
+		wide_shifts[2 * s * 4 + 2 * axis] = data.get_shifts()[2 * s + axis];
+	}
+	for (std::size_t shell = 0; shell < h; ++shell)
+	{
+		wide_radial[2 * shell] = data.get_radial()[shell];
+	}
+	auto cross = make_array<double>({ 2, 1, 2, 1, 2 * h }, wide_cross);
+	auto power = make_array<double>({ 2, 1, 2, 1, 2 * h }, wide_power);
+	auto images =
+		make_complex_array<double>({ 2, 1, 1, 1, 12, 8 }, wide_images);
+	auto shifts = make_array<double>({ 4, 4 }, wide_shifts);
+	auto ctf = make_array<double>({ 2, 1, 1, 1, 8 }, wide_ctf);
+	auto weights = make_array<double>({ 2, 1, 2, 4 }, wide_weights);
+	auto radial = make_array<double>({ 2 * h }, wide_radial);
+
+	const std::array<dynamic_subscript, 2> shell_subscripts = {{
+		dynamic_subscript(ellipsis()), slice(0, h, 2)
+	}};
+	const std::array<dynamic_subscript, 3> image_subscripts = {{
+		dynamic_subscript(ellipsis()), slice(0, n, 2), slice(0, h, 2)
+	}};
+	const std::array<dynamic_subscript, 2> shift_subscripts = {{
+		slice(0, 2, 2), slice(0, 2, 2)
+	}};
+	const std::array<dynamic_subscript, 2> ctf_subscripts = {{
+		dynamic_subscript(ellipsis()), slice(0, 4, 2)
+	}};
+	const std::array<dynamic_subscript, 2> weight_subscripts = {{
+		dynamic_subscript(ellipsis()), slice(0, 2, 2)
+	}};
+	inputs[0] = subarray(cross, make_span(shell_subscripts));
+	inputs[1] = subarray(power, make_span(shell_subscripts));
+	inputs[2] = subarray(images, make_span(image_subscripts));
+	inputs[5] = subarray(shifts, make_span(shift_subscripts));
+	inputs[6] = subarray(ctf, make_span(ctf_subscripts));
+	inputs[7] = subarray(weights, make_span(weight_subscripts));
+	inputs[8] = subarray(radial, make_span(shell_subscripts));
+
+	const auto sums = read_sums<double>(correlate(inputs, window));
+
+	CHECK( sums == expected );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should reject operands of the wrong shape or "
+	"precision, and a pixel size that is not positive",
+	"[em_alignment][cpu]"
+)
+{
+	const auto window = em::gridding_window::linear();
+	const search_case data(8, 8, {{ 2, 1, 2, 2 }}, 59);
+	const auto start = make_start(data, 4, 19);
+	auto inputs =
+		make_correlation_inputs<float>(data, { 2, 1, 2, 1 }, start);
+	CHECK_NOTHROW( correlate(inputs, window) );
+
+	SECTION( "accumulators that do not broadcast" )
+	{
+		inputs[0] = make_array<float>({ 3, 1, 2, 1, 5 }, {});
+		inputs[1] = make_array<float>({ 3, 1, 2, 1, 5 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "accumulators without a sum per shell" )
+	{
+		inputs[0] = make_array<float>({ 2, 1, 2, 1, 4 }, {});
+		inputs[1] = make_array<float>({ 2, 1, 2, 1, 4 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "images that are not half spectra" )
+	{
+		inputs[2] = make_complex_array<float>({ 2, 1, 1, 1, 8, 8 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "volumes that are not cubic" )
+	{
+		inputs[3] = make_complex_array<float>({ 8, 6, 5 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "transforms that are not 3x4" )
+	{
+		inputs[4] = make_array<float>({ 2, 1, 4, 4 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "shifts without two components" )
+	{
+		inputs[5] = make_array<float>({ 2, 3 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "CTF parameters without four components" )
+	{
+		inputs[6] = make_array<float>({ 2, 1, 1, 1, 3 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "weights that do not broadcast" )
+	{
+		inputs[7] = make_array<float>({ 2, 1, 2, 3 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "radial weights without a weight per shell" )
+	{
+		inputs[8] = make_array<float>({ 4 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "operands of another precision" )
+	{
+		inputs[7] = make_array<double>({ 2, 1, 2, 2 }, {});
+		CHECK_THROWS_AS( correlate(inputs, window), std::invalid_argument );
+	}
+
+	SECTION( "a pixel size of 0" )
+	{
+		CHECK_THROWS_AS(
+			em::correlate_ctf_slices(
+				inputs[0],
+				inputs[1],
+				inputs[2],
+				inputs[3],
+				inputs[4],
+				inputs[5],
+				inputs[6],
+				inputs[7],
+				inputs[8],
 				window,
 				make_optics(),
 				0.0,

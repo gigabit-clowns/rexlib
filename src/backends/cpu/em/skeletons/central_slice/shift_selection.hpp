@@ -58,6 +58,16 @@ public:
 	void select(const T *shifts, const T *marks);
 
 	/**
+	 * @brief Tell whether a selection of a run would list a shift.
+	 *
+	 * Nothing is selected and no phase factor is filled.
+	 *
+	 * @param marks The marks, at the mark of the first shift of the run.
+	 * @return bool True when the mark of a shift does not skip it.
+	 */
+	bool selects_any(const T *marks) const noexcept;
+
+	/**
 	 * @brief Get the number of shifts of a run.
 	 *
 	 * @return std::size_t The number of shifts.
@@ -71,6 +81,14 @@ public:
 	 * in the run, in increasing order.
 	 */
 	span<const std::size_t> get_indices() const noexcept;
+
+	/**
+	 * @brief Get the marks of the selected shifts.
+	 *
+	 * @return span<const T> The mark of each selected shift when it was
+	 * selected, in the order of the selected shifts.
+	 */
+	span<const T> get_marks() const noexcept;
 
 	/**
 	 * @brief Get the offset of an operand of the layout at a shift.
@@ -102,6 +120,7 @@ private:
 	shift_phases<T> m_phases;
 	std::vector<unsigned char> m_has_phases;
 	std::vector<std::size_t> m_indices;
+	std::vector<T> m_marks;
 	const T *m_run;
 };
 

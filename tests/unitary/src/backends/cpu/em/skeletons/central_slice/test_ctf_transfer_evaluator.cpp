@@ -4,7 +4,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/em/programs/alignment/match_ctf_slices/ctf_transfer_evaluator.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/ctf_transfer_evaluator.hpp>
 
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 

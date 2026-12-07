@@ -5,7 +5,6 @@
 #include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
-#include <array>
 
 namespace rexlib
 {
@@ -19,10 +18,9 @@ slice_match_kernel<T>::slice_match_kernel(
 	const operand_core &image_core
 )
 	: m_extent(extent)
-	, m_row_stride(image_core.get_stride(0))
-	, m_column_stride(image_core.get_stride(1))
-	, m_row(extent / 2 + 1)
+	, m_reader(image_core)
 {
+	REXLIB_ASSERT(image_core.get_extent(1) == extent / 2 + 1);
 }
 
 template <typename T>
@@ -41,8 +39,7 @@ double slice_match_kernel<T>::match(
 	REXLIB_ASSERT(disc.get_extent() == m_extent);
 
 	const auto column_count = m_extent / 2 + 1;
-	const auto chunk_size =
-		static_cast<std::int32_t>(detail::slice_match_chunk_size);
+	const auto chunk_size = static_cast<std::int32_t>(chunk_type::size);
 	m_sums_real.assign(shifts.size() * column_count, T(0));
 	m_sums_imaginary.assign(shifts.size() * column_count, T(0));
 
@@ -59,23 +56,22 @@ double slice_match_kernel<T>::match(
 
 		widest_count = std::max(widest_count, count);
 		const auto *slice_row = slice + row * column_count;
-		const auto *image_row = read_row(image, row, count);
+		const auto *image_row =
+			m_reader.read(image, row, static_cast<std::size_t>(count));
 		const auto *transfer_row = transfer + row * column_count;
 		const auto *weight_row = weights.get_row(row);
 		for (std::int32_t first = 0; first < count; first += chunk_size)
 		{
 			const auto size = std::min(chunk_size, count - first);
-			chunk_type real;
-			chunk_type imaginary;
-			power += weigh_chunk(
+			chunk_type chunk;
+			chunk.weigh(
 				slice_row + first,
 				image_row + first,
 				transfer_row + first,
 				weight_row + first,
-				size,
-				real,
-				imaginary
+				static_cast<std::size_t>(size)
 			);
+			power += sum_powers(chunk, size);
 
 			for (std::size_t i = 0; i < shifts.size(); ++i)
 			{
@@ -83,8 +79,7 @@ double slice_match_kernel<T>::match(
 				const auto offset =
 					i * column_count + static_cast<std::size_t>(first);
 				add_chunk(
-					real,
-					imaginary,
+					chunk,
 					size,
 					phases.get_y_real(shift)[row],
 					phases.get_y_imaginary(shift)[row],
@@ -112,58 +107,12 @@ double slice_match_kernel<T>::match(
 
 template <typename T>
 inline
-const typename slice_match_kernel<T>::complex_type*
-slice_match_kernel<T>::read_row(
-	const complex_type *image,
-	std::size_t row,
+double slice_match_kernel<T>::sum_powers(
+	const chunk_type &chunk,
 	std::int32_t count
-)
-{
-	const auto *samples =
-		image + static_cast<std::ptrdiff_t>(row) * m_row_stride;
-	if (m_column_stride == 1)
-	{
-		return samples;
-	}
-
-	for (std::int32_t column = 0; column < count; ++column)
-	{
-		m_row[column] = samples[column * m_column_stride];
-	}
-	return m_row.data();
-}
-
-template <typename T>
-inline
-double slice_match_kernel<T>::weigh_chunk(
-	const complex_type *slice,
-	const complex_type *image,
-	const T *transfer,
-	const T *weights,
-	std::int32_t count,
-	chunk_type &real,
-	chunk_type &imaginary
 ) noexcept
 {
-	chunk_type powers;
-	for (std::int32_t column = 0; column < count; ++column)
-	{
-		const auto slice_real = slice[column].real();
-		const auto slice_imaginary = slice[column].imag();
-		const auto image_real = image[column].real();
-		const auto image_imaginary = image[column].imag();
-		const auto weight = weights[column] * transfer[column];
-		real[column] = weight * (
-			slice_real * image_real + slice_imaginary * image_imaginary
-		);
-		imaginary[column] = weight * (
-			slice_real * image_imaginary - slice_imaginary * image_real
-		);
-		powers[column] = weight * transfer[column] * (
-			slice_real * slice_real + slice_imaginary * slice_imaginary
-		);
-	}
-
+	const auto &powers = chunk.get_powers();
 	double power = 0.0;
 	for (std::int32_t column = 0; column < count; ++column)
 	{
@@ -175,8 +124,7 @@ double slice_match_kernel<T>::weigh_chunk(
 template <typename T>
 inline
 void slice_match_kernel<T>::add_chunk(
-	const chunk_type &real,
-	const chunk_type &imaginary,
+	const chunk_type &chunk,
 	std::int32_t count,
 	T y_real,
 	T y_imaginary,
@@ -184,6 +132,8 @@ void slice_match_kernel<T>::add_chunk(
 	T *sums_imaginary
 ) noexcept
 {
+	const auto &real = chunk.get_real();
+	const auto &imaginary = chunk.get_imaginary();
 	for (std::int32_t column = 0; column < count; ++column)
 	{
 		sums_real[column] +=

@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <rexlib/core/span.hpp>
+
 #include <complex>
 #include <cstddef>
 #include <vector>
@@ -89,6 +91,32 @@ public:
 	 * @return const T* The n imaginary parts.
 	 */
 	const T* get_y_imaginary(std::size_t index) const noexcept;
+
+	/**
+	 * @brief Sum the weighted factors of some shifts over a run of samples
+	 * of a row.
+	 *
+	 * With w the weight of a shift and p its factor at a sample, the sum
+	 * at a sample is that of w p over the shifts, added in their order.
+	 * No shift gives 0.
+	 *
+	 * @param shifts The shifts.
+	 * @param weights The weight of each of those shifts.
+	 * @param row The row of the samples.
+	 * @param first_column The column of the first sample.
+	 * @param count The number of samples.
+	 * @param real Receives the real part of the sum at each sample.
+	 * @param imaginary Receives its imaginary part.
+	 */
+	void sum_factors(
+		span<const std::size_t> shifts,
+		span<const T> weights,
+		std::size_t row,
+		std::size_t first_column,
+		std::size_t count,
+		T *real,
+		T *imaginary
+	) const noexcept;
 
 private:
 	void fill(T *parts, std::size_t count, double shift) noexcept;

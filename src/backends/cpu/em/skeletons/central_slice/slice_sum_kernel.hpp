@@ -4,6 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/shift_phases.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_row_reader.hpp>
 #include <backends/cpu/em/skeletons/central_slice/summed_slice.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
@@ -14,7 +15,6 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
-#include <vector>
 
 namespace rexlib
 {
@@ -102,12 +102,6 @@ public:
 private:
 	using chunk_type = std::array<T, chunk_size>;
 
-	const complex_type* read_row(
-		const complex_type *image,
-		std::size_t row,
-		std::int32_t count
-	);
-
 	static void weigh_chunk(
 		const complex_type *samples,
 		const chunk_type &radial,
@@ -115,16 +109,6 @@ private:
 		std::int32_t count,
 		chunk_type &real,
 		chunk_type &imaginary
-	) noexcept;
-
-	static void add_factors(
-		const T *x_real,
-		const T *x_imaginary,
-		T y_real,
-		T y_imaginary,
-		std::int32_t count,
-		chunk_type &factors_real,
-		chunk_type &factors_imaginary
 	) noexcept;
 
 	static void multiply_chunk(
@@ -162,11 +146,9 @@ private:
 	) noexcept;
 
 	std::size_t m_extent;
-	std::ptrdiff_t m_row_stride;
-	std::ptrdiff_t m_column_stride;
 	std::ptrdiff_t m_radial_stride;
 	slice_disc m_disc;
-	std::vector<complex_type> m_row;
+	slice_row_reader<T> m_reader;
 };
 
 } // namespace cpu

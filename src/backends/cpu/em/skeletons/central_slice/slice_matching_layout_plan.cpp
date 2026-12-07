@@ -2,15 +2,17 @@
 
 #include "slice_matching_layout_plan.hpp"
 
+#include "accumulation_frame.hpp"
+
 #include <backends/cpu/loops/layouts/batch_frame.hpp>
 #include <backends/cpu/loops/layouts/batch_prefix.hpp>
 #include <backends/cpu/loops/layouts/index_operands.hpp>
 
 #include <rexlib/core/layout/joint_layout_build_flags.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
-#include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace rexlib
@@ -96,21 +98,42 @@ joint_layout build_group_layout(
 }
 
 /**
- * @brief Tell whether the images, or an input after the shifts, step along
- * an axis of a frame.
+ * @brief Tell which inputs belong to an image: every input but the
+ * accumulators, the volumes, the transforms and those of a shift.
  */
-bool steps_with_images(
-	const batch_frame &frame,
+std::vector<unsigned char> find_image_inputs(
 	std::size_t input_count,
+	std::size_t accumulator_count,
+	std::size_t volume_input,
+	std::size_t transform_input,
+	span<const std::size_t> shift_inputs
+)
+{
+	std::vector<unsigned char> result(input_count, 1);
+	std::fill_n(result.begin(), accumulator_count, 0);
+	result[volume_input] = 0;
+	result[transform_input] = 0;
+	for (const auto input : shift_inputs)
+	{
+		result[input] = 0;
+	}
+	return result;
+}
+
+/**
+ * @brief Tell whether one of the listed operands steps along an axis of a
+ * frame.
+ */
+bool steps_with_any(
+	const batch_frame &frame,
+	const std::vector<unsigned char> &listed,
 	std::size_t axis
 )
 {
-	using plan_type = slice_matching_layout_plan;
-
-	auto result = frame.get_operand(plan_type::image_input).steps(axis);
-	for (auto i = plan_type::shift_input + 1; i < input_count; ++i)
+	auto result = false;
+	for (std::size_t i = 0; i < listed.size(); ++i)
 	{
-		result = result || frame.get_operand(i).steps(axis);
+		result = result || (listed[i] && frame.get_operand(i).steps(axis));
 	}
 	return result;
 }
@@ -133,23 +156,43 @@ axis_list find_stepped_axes(const batch_frame &frame, std::size_t operand)
 }
 
 /**
- * @brief Build the layout of two operands of a frame displaced over a
- * group of axes, traversed with the last axis fastest.
+ * @brief Build the layout of the first operands of a frame and of its
+ * last ones, as many of each, displaced over a group of axes and traversed
+ * with the last axis fastest.
  */
-joint_layout build_pair_layout(
+joint_layout build_element_layout(
 	const batch_frame &frame,
 	const axis_list &ascending_axes,
-	std::size_t first,
-	std::size_t second
+	std::size_t count
 )
 {
 	const auto axes = reverse(ascending_axes);
 	const auto extents = frame.select_extents(make_span(axes));
+	const auto first_output = frame.get_operand_count() - count;
 	joint_layout_builder builder;
 	builder.set_extents(make_span(extents));
-	frame.add_displacement(builder, first, make_span(axes));
-	frame.add_displacement(builder, second, make_span(axes));
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		frame.add_displacement(builder, i, make_span(axes));
+	}
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		frame.add_displacement(builder, first_output + i, make_span(axes));
+	}
 	return builder.build(joint_layout_build_flags());
+}
+
+/**
+ * @brief Count the samples of a core.
+ */
+std::size_t count_samples(const operand_core &core)
+{
+	std::size_t result = 1;
+	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
+	{
+		result *= core.get_extent(axis);
+	}
+	return result;
 }
 
 /**
@@ -175,34 +218,49 @@ joint_layout build_operand_layout(
 slice_matching_layout_plan::slice_matching_layout_plan(
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
-	span<const std::size_t> input_core_ranks
+	span<const std::size_t> input_core_ranks,
+	std::size_t image_input,
+	std::size_t volume_input,
+	std::size_t transform_input,
+	span<const std::size_t> shift_inputs
 )
-	: m_reduces_images(false)
+	: m_element_size(0)
+	, m_volume_extent(0)
+	, m_slice_extent(0)
+	, m_reduces_images(false)
 {
-	REXLIB_ASSERT(output_descriptors.size() == 1);
-	REXLIB_ASSERT(input_descriptors.size() == input_core_ranks.size());
-	REXLIB_ASSERT(input_descriptors.size() > shift_input);
+	REXLIB_ASSERT(!output_descriptors.empty());
+	REXLIB_ASSERT(image_input < input_descriptors.size());
+	REXLIB_ASSERT(volume_input < input_descriptors.size());
+	REXLIB_ASSERT(transform_input < input_descriptors.size());
 
 	const auto input_count = input_descriptors.size();
-	std::vector<strided_layout> layouts;
-	std::vector<std::size_t> core_ranks;
-	layouts.reserve(input_count + 1);
-	core_ranks.reserve(input_count + 1);
-	for (std::size_t i = 0; i < input_count; ++i)
-	{
-		layouts.push_back(input_descriptors[i].get_layout());
-		core_ranks.push_back(input_core_ranks[i]);
-	}
-	layouts.push_back(output_descriptors[0].get_layout());
-	core_ranks.push_back(0);
-
-	const batch_frame frame(make_span(layouts), make_span(core_ranks));
+	const auto output_count = output_descriptors.size();
+	const auto frame = make_accumulation_frame(
+		output_descriptors, input_descriptors, input_core_ranks
+	);
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
 		m_input_cores.push_back(frame.get_operand(i).get_core());
 	}
+	for (std::size_t i = 0; i < output_count; ++i)
+	{
+		const auto &core = frame.get_operand(input_count + i).get_core();
+		m_output_cores.push_back(core);
+		m_element_size += count_samples(core);
+	}
 
-	const auto &scores = frame.get_operand(score_input);
+	m_volume_extent = m_input_cores[volume_input].get_extent(0);
+	m_slice_extent = m_input_cores[image_input].get_extent(0);
+
+	const auto image_inputs = find_image_inputs(
+		input_count,
+		output_count,
+		volume_input,
+		transform_input,
+		shift_inputs
+	);
+	const auto &accumulators = frame.get_operand(0);
 	const auto &volumes = frame.get_operand(volume_input);
 	const auto &transforms = frame.get_operand(transform_input);
 	axis_list kept_slice_axes;
@@ -217,14 +275,14 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 			continue;
 		}
 
-		const auto kept = scores.spans(axis);
+		const auto kept = accumulators.spans(axis);
 		if (volumes.steps(axis) || transforms.steps(axis))
 		{
 			(kept ? kept_slice_axes : reduced_slice_axes).push_back(axis);
 			continue;
 		}
 
-		const auto of_image = steps_with_images(frame, input_count, axis);
+		const auto of_image = steps_with_any(frame, image_inputs, axis);
 		(of_image ? image_axes : shift_axes).push_back(axis);
 		if (kept)
 		{
@@ -254,7 +312,7 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	m_shift_layout = build_group_layout(frame, shift_axes, false, indices);
 
 	m_element_layout =
-		build_pair_layout(frame, element_axes, score_input, input_count);
+		build_element_layout(frame, element_axes, output_count);
 
 	m_input_layouts.reserve(input_count);
 	for (std::size_t i = 0; i < input_count; ++i)
@@ -267,17 +325,34 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 
 std::size_t slice_matching_layout_plan::get_volume_extent() const noexcept
 {
-	return m_input_cores[volume_input].get_extent(0);
+	return m_volume_extent;
 }
 
 std::size_t slice_matching_layout_plan::get_slice_extent() const noexcept
 {
-	return m_input_cores[image_input].get_extent(0);
+	return m_slice_extent;
 }
 
 std::size_t slice_matching_layout_plan::get_input_count() const noexcept
 {
 	return m_input_cores.size();
+}
+
+std::size_t slice_matching_layout_plan::get_output_count() const noexcept
+{
+	return m_output_cores.size();
+}
+
+const operand_core& slice_matching_layout_plan::get_output_core(
+	std::size_t output
+) const noexcept
+{
+	return m_output_cores[output];
+}
+
+std::size_t slice_matching_layout_plan::get_element_size() const noexcept
+{
+	return m_element_size;
 }
 
 const operand_core& slice_matching_layout_plan::get_input_core(
@@ -329,21 +404,23 @@ bool slice_matching_layout_plan::reduces_images() const noexcept
 	return m_reduces_images;
 }
 
-std::size_t slice_matching_layout_plan::get_output_operand() const noexcept
+std::size_t slice_matching_layout_plan::get_output_operand(
+	std::size_t output
+) const noexcept
 {
-	return m_input_cores.size();
+	return m_input_cores.size() + output;
 }
 
 std::size_t slice_matching_layout_plan::get_element_operand() const noexcept
 {
-	return m_input_cores.size() + 1;
+	return m_input_cores.size() + m_output_cores.size();
 }
 
 std::size_t slice_matching_layout_plan::get_index_operand(
 	std::size_t input
 ) const noexcept
 {
-	return m_input_cores.size() + 2 + input;
+	return m_input_cores.size() + m_output_cores.size() + 1 + input;
 }
 
 } // namespace cpu

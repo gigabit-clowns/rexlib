@@ -10,6 +10,8 @@
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
 
+#include <nanobind/stl/pair.h>
+
 namespace rexlib
 {
 namespace em
@@ -27,6 +29,17 @@ void bind_alignment(nb::module_ &m)
 		nb::arg("window"), nb::arg("optics"), nb::arg("pixel_size"),
 		nb::arg("context"),
 		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"correlate_ctf_slices", &correlate_ctf_slices,
+		nb::arg("cross"), nb::arg("power"),
+		nb::arg("images"), nb::arg("volumes"), nb::arg("transforms"),
+		nb::arg("shifts"), nb::arg("ctf"), nb::arg("weights"),
+		nb::arg("radial_weights"),
+		nb::arg("window"), nb::arg("optics"), nb::arg("pixel_size"),
+		nb::arg("context"),
+		nb::arg("cross_out").none() = nb::none(),
+		nb::arg("power_out").none() = nb::none()
 	);
 }
 

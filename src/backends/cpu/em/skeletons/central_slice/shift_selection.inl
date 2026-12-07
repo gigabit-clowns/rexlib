@@ -33,6 +33,7 @@ shift_selection<T>::shift_selection(
 	const auto run_size = m_has_phases.size();
 	m_phases.resize(run_size);
 	m_indices.reserve(run_size);
+	m_marks.reserve(run_size);
 	m_offsets.reserve(run_size * m_operand_count);
 
 	joint_cursor cursor;
@@ -55,14 +56,17 @@ void shift_selection<T>::select(const T *shifts, const T *marks)
 	}
 
 	m_indices.clear();
+	m_marks.clear();
 	for (std::size_t shift = 0; shift < m_has_phases.size(); ++shift)
 	{
-		if (marks[get_offset(shift, m_mark_operand)] == m_skipping_mark)
+		const auto mark = marks[get_offset(shift, m_mark_operand)];
+		if (mark == m_skipping_mark)
 		{
 			continue;
 		}
 
 		m_indices.push_back(shift);
+		m_marks.push_back(mark);
 		if (!m_has_phases[shift])
 		{
 			const auto *value = shifts + get_offset(shift, m_shift_operand);
@@ -78,6 +82,20 @@ void shift_selection<T>::select(const T *shifts, const T *marks)
 
 template <typename T>
 inline
+bool shift_selection<T>::selects_any(const T *marks) const noexcept
+{
+	for (std::size_t shift = 0; shift < m_has_phases.size(); ++shift)
+	{
+		if (marks[get_offset(shift, m_mark_operand)] != m_skipping_mark)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+template <typename T>
+inline
 std::size_t shift_selection<T>::get_run_size() const noexcept
 {
 	return m_has_phases.size();
@@ -88,6 +106,13 @@ inline
 span<const std::size_t> shift_selection<T>::get_indices() const noexcept
 {
 	return make_span(m_indices);
+}
+
+template <typename T>
+inline
+span<const T> shift_selection<T>::get_marks() const noexcept
+{
+	return make_span(m_marks);
 }
 
 template <typename T>
