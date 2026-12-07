@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-em-obj
 	PRIVATE
+		alignment.cpp
 		optics.cpp
 		preprocessing.cpp
 		projection.cpp

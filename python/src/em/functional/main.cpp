@@ -2,6 +2,7 @@
 
 #include "main.hpp"
 
+#include "alignment.hpp"
 #include "optics.hpp"
 #include "preprocessing.hpp"
 #include "projection.hpp"
@@ -17,6 +18,7 @@ namespace nb = nanobind;
 
 void bind_functional(nb::module_ &m)
 {
+	bind_alignment(m);
 	bind_optics(m);
 	bind_preprocessing(m);
 	bind_projection(m);

@@ -65,17 +65,19 @@ src/backends/cpu/
   hardware/
   dispatch/
   loops/          strides/  indices/  layouts/
-  skeletons/      elementwise/  reduction/  batched_core/  fourier/
-                  matrix_product/  roll/
+  skeletons/      elementwise/  reduction/  reduce_map/  batched_core/
+                  lookup/  fourier/  matrix_product/  roll/  scan/
+                  top_selection/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
-                  creation/  floating_point/  fourier/  linalg/  logical/
-                  power/  random/  reduction/  rounding/  selection/
-                  trigonometric/
+                  creation/  floating_point/  fourier/  indexing/  linalg/
+                  logical/  power/  random/  reduction/  rounding/
+                  selection/  sorting/  trigonometric/
   em/
     parameters/   ctf_optics/  gridding_window/
     skeletons/    half_spectrum_radial/  central_slice/
-    programs/     optics/ctf_1d/
+    programs/     alignment/
+                  optics/ctf_1d/
                   optics/ctf_2d/
                   preprocessing/standardize_background/
                   projection/
@@ -84,6 +86,7 @@ src/backends/cpu/
                   reconstruction/insert_weighted_slices/
                   reconstruction/insert_ctf_slices/
                   spectrum/
+                  spectrum/resize_half_spectrum_2d/
                   spectrum/translate_half_spectrum_2d/
 ```
 
@@ -131,7 +134,9 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
 9. A program is `programs/<category>/<operation>_program.cpp`. A program of
    more than one file gets a directory, `programs/<category>/<operation>/`,
    per element type translation units included. The catalog category decides
-   the directory, never the skeleton the program uses.
+   the directory, never the skeleton the program uses. Its `CMakeLists.txt`
+   adds the sources to `rexlib-cpu-programs-obj`, the component of the
+   programs; the rest of the backend is `rexlib-cpu-obj`.
 10. Tests and benchmarks mirror the tree. A test may include any role. A
     header with a function body has a test file of its own,
     `test_<header>.cpp`. A program has none: the functional tests of its
@@ -148,6 +153,8 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
   of `batched_core/` computes one batch element from the cores placed
   there; one that maps the core, or reduces it and then maps it, takes part
   wrapped in `core_map_kernel_factory` or `core_reduce_map_kernel_factory`.
+  The kernel of `lookup/` is a run kernel over every element of the
+  outputs, handed the start of the core of each input it looks up.
   Its kernels, weights and helpers go beside it, in a directory of its own.
 - **A skeleton.** A directory under `skeletons/`, or `em/skeletons/`, holding
   its program builder and everything its iteration needs. The builder

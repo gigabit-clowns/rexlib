@@ -123,6 +123,7 @@ TEST_CASE(
 		make_span(inputs),
 		shape_rule_descriptor_of<ops::matrix_multiply_shape_rule>::get()
 			.get_input_cores(),
+		core_placement::trailing,
 		span<const std::size_t>(),
 		no_index_tag()
 	);
@@ -180,6 +181,7 @@ TEST_CASE(
 		make_span(inputs),
 		shape_rule_descriptor_of<ops::keyed_axiswise_shape_rule>::get()
 			.get_input_cores(),
+		core_placement::named,
 		make_span(core_inputs),
 		linear_index_tag()
 	);

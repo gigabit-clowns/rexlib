@@ -42,6 +42,12 @@ void bind_spectrum(nb::module_ &m)
 		nb::arg("out").none() = nb::none()
 	);
 	m.def(
+		"resize_half_spectrum_2d", &resize_half_spectrum_2d,
+		nb::arg("spectrum"), nb::arg("extent"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
 		"translate_half_spectrum_2d", &translate_half_spectrum_2d,
 		nb::arg("spectrum"), nb::arg("shift"),
 		nb::arg("context"),

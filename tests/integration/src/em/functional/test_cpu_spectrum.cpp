@@ -10,16 +10,20 @@
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/layout/dynamic_subscript.hpp>
 #include <rexlib/core/layout/slice.hpp>
+#include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/numerical/fixed_width_float.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/fourier.hpp>
 #include <rexlib/functional/view.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <complex>
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -170,6 +174,69 @@ complex_list_type reference_translation(
 		translated[position] = spectrum[position] * std::polar(1.0, angle);
 	}
 	return translated;
+}
+
+/**
+ * @brief The half spectrum of extent m that holds the elements of a half
+ * spectrum of extent n at their frequencies, and 0 at the others.
+ */
+complex_list_type reference_resize(
+	const complex_list_type &spectrum,
+	std::size_t n,
+	std::size_t m
+)
+{
+	const auto columns = m / 2 + 1;
+	const auto source_columns = n / 2 + 1;
+	const auto copied_columns = std::min(columns, source_columns);
+
+	complex_list_type resized(m * columns);
+	for (std::size_t row = 0; row < m; ++row)
+	{
+		const auto k_y = frequency_of(row, m);
+		const bool is_held =
+			k_y >= -static_cast<double>(n / 2) &&
+			k_y <= static_cast<double>((n - 1) / 2);
+		if (!is_held)
+		{
+			continue;
+		}
+
+		const auto source_row = static_cast<std::size_t>(
+			k_y < 0.0 ? k_y + static_cast<double>(n) : k_y
+		);
+		for (std::size_t column = 0; column < copied_columns; ++column)
+		{
+			resized[row * columns + column] =
+				spectrum[source_row * source_columns + column];
+		}
+	}
+	return resized;
+}
+
+/**
+ * @brief An image of n by n pixels sampled from a periodic function whose
+ * frequencies are all 3 or less along each axis.
+ */
+std::vector<double> make_band_limited_image(std::size_t n)
+{
+	const double turn = 2.0 * 3.141592653589793;
+
+	std::vector<double> image(n * n);
+	for (std::size_t position = 0; position < image.size(); ++position)
+	{
+		const auto u =
+			static_cast<double>(position % n) / static_cast<double>(n);
+		const auto v =
+			static_cast<double>(position / n) / static_cast<double>(n);
+		image[position] =
+			1.5 +
+			2.0 * std::cos(turn * u) +
+			0.5 * std::cos(turn * (3.0 * u - 2.0 * v) + 0.3) -
+			1.25 * std::sin(turn * (2.0 * u + 3.0 * v)) +
+			0.75 * std::cos(turn * -3.0 * v + 1.1);
+	}
+	return image;
 }
 
 class spectrum_fixture
@@ -540,6 +607,363 @@ TEST_CASE_METHOD(
 	{
 		CHECK( std::abs(average[shell] - profile[shell]) < 1e-12 );
 	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should give every element the element of the "
+	"spectrum at its frequency, or 0",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto pair = GENERATE(
+		std::make_pair(std::size_t(8), std::size_t(6)),
+		std::make_pair(std::size_t(8), std::size_t(5)),
+		std::make_pair(std::size_t(7), std::size_t(4)),
+		std::make_pair(std::size_t(7), std::size_t(5)),
+		std::make_pair(std::size_t(6), std::size_t(8)),
+		std::make_pair(std::size_t(5), std::size_t(8)),
+		std::make_pair(std::size_t(6), std::size_t(9)),
+		std::make_pair(std::size_t(5), std::size_t(9)),
+		std::make_pair(std::size_t(8), std::size_t(8)),
+		std::make_pair(std::size_t(7), std::size_t(7)),
+		std::make_pair(std::size_t(1), std::size_t(1)),
+		std::make_pair(std::size_t(1), std::size_t(4)),
+		std::make_pair(std::size_t(4), std::size_t(1))
+	);
+	const auto n = pair.first;
+	const auto m = pair.second;
+	const auto core_count = count_of(half_spectrum_extents(2, n));
+	const auto resized_count = count_of(half_spectrum_extents(2, m));
+	const auto values = make_complex_values(2 * 3 * core_count);
+
+	const auto resized = em::resize_half_spectrum_2d(
+		make_complex_array<double>({ 2, 3, n, n / 2 + 1 }, values),
+		m,
+		context
+	);
+
+	extent_list_type extents;
+	resized.get_descriptor().get_layout().get_extents(extents);
+	REQUIRE( extents == extent_list_type{ 2, 3, m, m / 2 + 1 } );
+	CHECK(
+		resized.get_descriptor().get_data_type() ==
+		numerical_type::complex_float64
+	);
+
+	const auto result = read_complex<double>(resized);
+	for (std::size_t element = 0; element < 6; ++element)
+	{
+		const auto first =
+			values.begin() + static_cast<std::ptrdiff_t>(element * core_count);
+		const auto expected = reference_resize(
+			complex_list_type(
+				first,
+				first + static_cast<std::ptrdiff_t>(core_count)
+			),
+			n,
+			m
+		);
+		for (std::size_t i = 0; i < resized_count; ++i)
+		{
+			INFO(
+				"n " << n << ", m " << m << ", spectrum " << element <<
+				", element " << i
+			);
+			CHECK( result[element * resized_count + i] == expected[i] );
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should return the spectrum when it is given "
+	"the extent of the spectrum",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 8, 7);
+	const auto extents = half_spectrum_extents(2, n);
+	const auto values = make_complex_values(count_of(extents));
+
+	const auto resized = em::resize_half_spectrum_2d(
+		make_complex_array<double>(extents, values), n, context
+	);
+
+	CHECK( read_complex<double>(resized) == values );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should return the spectrum when it is resized "
+	"to a larger extent and back",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 8, 7);
+	const auto m = GENERATE(as<std::size_t>(), 12, 11);
+	const auto extents = half_spectrum_extents(2, n);
+	const auto values = make_complex_values(count_of(extents));
+
+	const auto padded = em::resize_half_spectrum_2d(
+		make_complex_array<double>(extents, values), m, context
+	);
+	const auto restored = em::resize_half_spectrum_2d(padded, n, context);
+
+	INFO( "n " << n << ", m " << m );
+	CHECK( read_complex<double>(restored) == values );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should give the spectrum of a band limited "
+	"image sampled on the extent once scaled by the squared ratio of the "
+	"extents",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto pair = GENERATE(
+		std::make_pair(std::size_t(16), std::size_t(8)),
+		std::make_pair(std::size_t(15), std::size_t(9)),
+		std::make_pair(std::size_t(8), std::size_t(16)),
+		std::make_pair(std::size_t(9), std::size_t(14))
+	);
+	const auto n = pair.first;
+	const auto m = pair.second;
+	const auto ratio = static_cast<double>(m) / static_cast<double>(n);
+
+	const auto resized = read_complex<double>(
+		em::resize_half_spectrum_2d(
+			rfft2(
+				make_array<double>({ n, n }, make_band_limited_image(n)),
+				context
+			),
+			m,
+			context
+		)
+	);
+
+	const auto expected = read_complex<double>(
+		rfft2(
+			make_array<double>({ m, m }, make_band_limited_image(m)),
+			context
+		)
+	);
+	REQUIRE( resized.size() == expected.size() );
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		INFO( "n " << n << ", m " << m << ", element " << i );
+		CHECK( std::abs(ratio * ratio * resized[i] - expected[i]) < 1e-10 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should resize in float32, into the output it "
+	"is given",
+	"[em_spectrum][cpu]"
+)
+{
+	const std::size_t n = 12;
+	const std::size_t m = 6;
+	const auto extents = half_spectrum_extents(2, n);
+	const auto resized_extents = half_spectrum_extents(2, m);
+	const auto values = make_complex_values(count_of(extents));
+	auto out = make_complex_array<float>(
+		resized_extents, complex_list_type(count_of(resized_extents), -1.0)
+	);
+
+	const auto resized = em::resize_half_spectrum_2d(
+		make_complex_array<float>(extents, values), m, context, &out
+	);
+
+	CHECK( resized.get_storage() == out.get_storage() );
+	CHECK(
+		resized.get_descriptor().get_data_type() ==
+		numerical_type::complex_float32
+	);
+	CHECK( read_complex<float>(out) == reference_resize(values, n, m) );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should resize half precision spectra",
+	"[em_spectrum][cpu]"
+)
+{
+	using element_type = std::complex<float16_t>;
+	const std::size_t n = 4;
+	const std::size_t m = 6;
+	const auto count = count_of(half_spectrum_extents(2, n));
+	auto spectrum = empty(
+		make_descriptor(
+			half_spectrum_extents(2, n),
+			numerical_type::complex_float16
+		),
+		memory_resource_affinity::device,
+		context
+	);
+	auto *data =
+		static_cast<element_type*>(spectrum.get_storage()->get_host_ptr());
+	complex_list_type values(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		const auto real = static_cast<float>(i) + 1.0F;
+		data[i] = element_type(float16_t(real), float16_t(-0.5F * real));
+		values[i] = std::complex<double>(real, -0.5F * real);
+	}
+
+	const auto resized = em::resize_half_spectrum_2d(spectrum, m, context);
+
+	REQUIRE(
+		resized.get_descriptor().get_data_type() ==
+		numerical_type::complex_float16
+	);
+	const auto expected = reference_resize(values, n, m);
+	const auto result = read_host<element_type>(resized, expected.size());
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		INFO( "element " << i );
+		CHECK( static_cast<float>(result[i].real()) == expected[i].real() );
+		CHECK( static_cast<float>(result[i].imag()) == expected[i].imag() );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should resize a view of every other element "
+	"of a larger array into a reversed view",
+	"[em_spectrum][cpu]"
+)
+{
+	const std::size_t n = 6;
+	const auto m = GENERATE(as<std::size_t>(), 4, 9);
+	const extent_list_type extents = { 6, 4 };
+	const auto values = make_complex_values(count_of(extents));
+
+	// The half spectrum takes every other row and column of the array.
+	const extent_list_type wide = { 12, 8 };
+	complex_list_type spread(count_of(wide), -100.0);
+	for (std::size_t position = 0; position < values.size(); ++position)
+	{
+		const auto y = position / 4;
+		const auto x = position % 4;
+		spread[2 * y * 8 + 2 * x] = values[position];
+	}
+	auto whole = make_complex_array<double>(wide, spread);
+	const std::array<dynamic_subscript, 2> subscripts = {{
+		slice(0, 6, 2), slice(0, 4, 2)
+	}};
+
+	// The output starts at the last element of its storage and goes back.
+	const auto resized_extents = half_spectrum_extents(2, m);
+	const auto resized_count = count_of(resized_extents);
+	auto storage = make_complex_array<double>(
+		resized_extents, complex_list_type(resized_count, -1.0)
+	);
+	const std::vector<std::ptrdiff_t> strides = {
+		-static_cast<std::ptrdiff_t>(m / 2 + 1), -1
+	};
+	array out(
+		storage.share_storage(),
+		array_descriptor(
+			strided_layout::make_custom_layout(
+				make_span(resized_extents),
+				make_span(strides),
+				static_cast<std::ptrdiff_t>(resized_count) - 1
+			),
+			numerical_type::complex_float64
+		)
+	);
+
+	em::resize_half_spectrum_2d(
+		subarray(whole, make_span(subscripts)), m, context, &out
+	);
+
+	auto expected = reference_resize(values, n, m);
+	std::reverse(expected.begin(), expected.end());
+	INFO( "m " << m );
+	CHECK( read_complex<double>(storage) == expected );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should resize spectra large enough to be "
+	"spread over the threads",
+	"[em_spectrum][cpu]"
+)
+{
+	const auto batch = GENERATE(as<std::size_t>(), 1, 48);
+	const auto enlarges = GENERATE(false, true);
+	const std::size_t n = batch == 1 ? 700 : 48;
+	const std::size_t m = enlarges ? 3 * n / 2 : n / 2;
+	const auto core_count = count_of(half_spectrum_extents(2, n));
+	const auto resized_count = count_of(half_spectrum_extents(2, m));
+	const auto values = make_complex_values(batch * core_count);
+
+	const auto result = read_complex<double>(
+		em::resize_half_spectrum_2d(
+			make_complex_array<double>({ batch, n, n / 2 + 1 }, values),
+			m,
+			context
+		)
+	);
+
+	REQUIRE( result.size() == batch * resized_count );
+	for (std::size_t element = 0; element < batch; ++element)
+	{
+		const auto first =
+			values.begin() + static_cast<std::ptrdiff_t>(element * core_count);
+		const auto expected = reference_resize(
+			complex_list_type(
+				first,
+				first + static_cast<std::ptrdiff_t>(core_count)
+			),
+			n,
+			m
+		);
+		const bool equal = std::equal(
+			expected.begin(),
+			expected.end(),
+			result.begin() +
+				static_cast<std::ptrdiff_t>(element * resized_count)
+		);
+		INFO( "batch " << batch << ", m " << m << ", spectrum " << element );
+		CHECK( equal );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_2d should reject an extent of 0 and an operand "
+	"that is not the half spectrum of a square image",
+	"[em_spectrum][cpu]"
+)
+{
+	CHECK_THROWS_AS(
+		em::resize_half_spectrum_2d(
+			make_complex_array<float>({ 8, 5 }, {}), 0, context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::resize_half_spectrum_2d(
+			make_complex_array<float>({ 8, 8 }, {}), 6, context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::resize_half_spectrum_2d(
+			make_complex_array<float>({ 5 }, {}), 6, context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::resize_half_spectrum_2d(
+			make_array<float>({ 8, 5 }, {}), 6, context
+		),
+		std::invalid_argument
+	);
 }
 
 TEST_CASE_METHOD(
