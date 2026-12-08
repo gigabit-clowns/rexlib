@@ -7,11 +7,34 @@
 #include <rexlib/functional/power.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
+#include <rexlib/core/span.hpp>
+
+#include <nanobind/stl/vector.h>
+
+#include <cstddef>
+#include <vector>
 
 namespace rexlib
 {
 
 namespace nb = nanobind;
+
+namespace
+{
+
+using axis_list = std::vector<std::ptrdiff_t>;
+
+array py_softmax(
+	const_array_ref x,
+	const axis_list &axes,
+	const execution_context &context,
+	array *out
+)
+{
+	return softmax(x, make_span(axes), context, out);
+}
+
+} // anonymous namespace
 
 void bind_power(nb::module_ &m)
 {
@@ -73,6 +96,23 @@ void bind_power(nb::module_ &m)
 	m.def(
 		"log1p", &rexlib::log1p,
 		nb::arg("x"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"softmax", &py_softmax,
+		nb::arg("x"), nb::arg("axes"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"softmax",
+		nb::overload_cast<
+			const_array_ref,
+			const execution_context&,
+			array*
+		>(&softmax),
+		nb::arg("x"),
+		nb::arg("context"),
 		nb::arg("out").none() = nb::none()
 	);
 }

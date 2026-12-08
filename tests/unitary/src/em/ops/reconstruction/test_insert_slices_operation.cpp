@@ -35,6 +35,8 @@ specification_list make_inputs()
 		operand_specification({ 8, 8, 5 }, float32),
 		operand_specification({ 3, 4, 3 }, complex64),
 		operand_specification({ 3, 3, 4 }, float32),
+		operand_specification({ 3, 2 }, float32),
+		operand_specification({ 3 }, float32),
 		operand_specification({ 3 }, float32)
 	};
 }
@@ -99,7 +101,7 @@ TEST_CASE(
 		"insert_slices"
 	);
 	CHECK(
-		operation.get_signature().get_arity() == operation_arity(2, 5)
+		operation.get_signature().get_arity() == operation_arity(2, 7)
 	);
 }
 
@@ -125,6 +127,8 @@ TEST_CASE(
 		operand_specification({ 7, 7, 4 }, float32),
 		operand_specification({ 5, 3 }, complex64),
 		operand_specification({ 3, 4 }, float32),
+		operand_specification({ 2 }, float32),
+		operand_specification({}, float32),
 		operand_specification({ 3 }, float32)
 	};
 
@@ -144,6 +148,8 @@ TEST_CASE(
 		operand_specification({ 8, 8, 5 }, numerical_type::float64),
 		operand_specification({ 4, 3 }, numerical_type::complex_float64),
 		operand_specification({ 3, 4 }, numerical_type::float64),
+		operand_specification({ 2 }, numerical_type::float64),
+		operand_specification({}, numerical_type::float64),
 		operand_specification({ 3 }, numerical_type::float64)
 	};
 
@@ -170,6 +176,8 @@ TEST_CASE(
 		operand_specification({ 2, 1, 8, 8, 5 }, float32),
 		operand_specification({ 3, 4, 3 }, complex64),
 		operand_specification({ 2, 3, 3, 4 }, float32),
+		operand_specification({ 2 }, float32),
+		operand_specification({}, float32),
 		operand_specification({ 3 }, float32)
 	};
 
@@ -179,6 +187,29 @@ TEST_CASE(
 		outputs[0] == operand_specification({ 2, 1, 8, 8, 5 }, complex64)
 	);
 	CHECK( outputs[1] == operand_specification({ 2, 1, 8, 8, 5 }, float32) );
+}
+
+TEST_CASE(
+	"insert_slices_operation should broadcast images, transforms and "
+	"shifts into a table with a weight per element",
+	"[insert_slices_operation]"
+)
+{
+	// 5 images at 6 transforms and 7 shifts.
+	const specification_list inputs = {
+		operand_specification({ 8, 8, 5 }, complex64),
+		operand_specification({ 8, 8, 5 }, float32),
+		operand_specification({ 5, 1, 1, 4, 3 }, complex64),
+		operand_specification({ 6, 1, 3, 4 }, float32),
+		operand_specification({ 7, 2 }, float32),
+		operand_specification({ 5, 6, 7 }, float32),
+		operand_specification({ 3 }, float32)
+	};
+
+	const auto outputs = deduce(inputs);
+
+	CHECK( outputs[0] == operand_specification({ 8, 8, 5 }, complex64) );
+	CHECK( outputs[1] == operand_specification({ 8, 8, 5 }, float32) );
 }
 
 TEST_CASE(
@@ -226,8 +257,14 @@ TEST_CASE(
 		std::make_pair(2, operand_specification({ 3, 4, 4 }, complex64)),
 		// A 3x3 transform.
 		std::make_pair(3, operand_specification({ 3, 3, 3 }, float32)),
+		// A shift with three elements.
+		std::make_pair(4, operand_specification({ 3, 3 }, float32)),
+		// A shift without its core axis.
+		std::make_pair(4, operand_specification({}, float32)),
+		// A weight whose batch does not broadcast.
+		std::make_pair(5, operand_specification({ 2 }, float32)),
 		// A radial weight for slices of another extent.
-		std::make_pair(4, operand_specification({ 4 }, float32)),
+		std::make_pair(6, operand_specification({ 4 }, float32)),
 		// A batch that does not broadcast.
 		std::make_pair(3, operand_specification({ 2, 3, 4 }, float32))
 	);
@@ -254,6 +291,13 @@ TEST_CASE(
 		),
 		// A real slice.
 		std::make_pair(2, operand_specification({ 3, 4, 3 }, float32)),
+		// A shift of another precision.
+		std::make_pair(
+			4,
+			operand_specification({ 3, 2 }, numerical_type::float64)
+		),
+		// A complex weight.
+		std::make_pair(5, operand_specification({ 3 }, complex64)),
 		// A complex denominator.
 		std::make_pair(1, operand_specification({ 8, 8, 5 }, complex64)),
 		// A half precision denominator.

@@ -38,6 +38,23 @@ void fill_shell_weights(
 	T *weights
 ) noexcept;
 
+/**
+ * @brief Find the last shell whose radial weight is not 0.
+ *
+ * @tparam T The type of the weights.
+ * @param radial The weight of the shell 0.
+ * @param radial_stride The distance between the weights of two shells, in
+ * elements.
+ * @param shell_count The number of shells.
+ * @return std::ptrdiff_t The shell, or -1 when every weight is 0.
+ */
+template <typename T>
+std::ptrdiff_t find_last_shell(
+	const T *radial,
+	std::ptrdiff_t radial_stride,
+	std::size_t shell_count
+) noexcept;
+
 } // namespace cpu
 } // namespace rexlib
 

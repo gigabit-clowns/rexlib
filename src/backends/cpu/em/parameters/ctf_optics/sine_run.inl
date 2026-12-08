@@ -20,6 +20,7 @@ template <typename T, typename Phase, typename Output>
 inline
 void evaluate_sine_run(const Phase &phase, std::size_t count, Output values)
 {
+	// A guess. It is not tuned to any machine.
 	REXLIB_CONST_CONSTEXPR std::size_t block_size = 64;
 
 	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)

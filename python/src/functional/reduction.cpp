@@ -84,6 +84,13 @@ void bind_reduction(nb::module_ &m)
 		m, "count_nonzero"
 	);
 	def_reduction<&rexlib::mean, &rexlib::mean>(m, "mean");
+	def_reduction<&rexlib::logsumexp, &rexlib::logsumexp>(m, "logsumexp");
+	m.def(
+		"cumulative_sum", &rexlib::cumulative_sum,
+		nb::arg("x"), nb::arg("axis"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
 }
 
 } // namespace rexlib

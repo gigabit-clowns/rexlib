@@ -27,7 +27,11 @@ row_extraction_kernel<T, Window, VolumePhase>::row_extraction_kernel(
 	, m_lowest_mirrored(
 		volume_extent % 2 == 0 ? 1 - m_half_extent : -m_half_extent
 	)
-	, m_volume_core(volume_core)
+	, m_volume_strides({{
+		volume_core.get_stride(0),
+		volume_core.get_stride(1),
+		volume_core.get_stride(2)
+	}})
 	, m_volume(volume)
 {
 	for (auto &weights : m_window_weights)
@@ -209,9 +213,9 @@ void row_extraction_kernel<T, Window, VolumePhase>::add_row(
 	const auto stored_y = get_stored(y);
 	const auto stored_z = get_stored(z);
 	const auto *row = m_volume +
-		stored_z * m_volume_core.get_stride(0) +
-		stored_y * m_volume_core.get_stride(1);
-	const auto x_stride = m_volume_core.get_stride(2);
+		stored_z * m_volume_strides[0] +
+		stored_y * m_volume_strides[1];
+	const auto x_stride = m_volume_strides[2];
 	const auto *windows_x = m_window_weights[0].data();
 	const auto stride = static_cast<std::ptrdiff_t>(chunk_size);
 

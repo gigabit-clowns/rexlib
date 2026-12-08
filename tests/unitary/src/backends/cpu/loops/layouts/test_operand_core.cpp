@@ -67,6 +67,39 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"make_operand_core makes a core of the extents and strides of its axes",
+	"[operand_core]"
+)
+{
+	const std::vector<std::size_t> extents = { 8, 5 };
+	const std::vector<std::ptrdiff_t> strides = { -10, 2 };
+
+	const auto core = make_operand_core(
+		rexlib::make_span(extents),
+		rexlib::make_span(strides)
+	);
+
+	CHECK( core.get_rank() == 2 );
+	CHECK( core.get_extent(0) == 8 );
+	CHECK( core.get_extent(1) == 5 );
+	CHECK( core.get_stride(0) == -10 );
+	CHECK( core.get_stride(1) == 2 );
+}
+
+TEST_CASE(
+	"make_operand_core makes a core without axes of no extent",
+	"[operand_core]"
+)
+{
+	const auto core = make_operand_core(
+		rexlib::span<const std::size_t>(),
+		rexlib::span<const std::ptrdiff_t>()
+	);
+
+	CHECK( core.get_rank() == 0 );
+}
+
+TEST_CASE(
 	"split_trailing_core peels the trailing axes off and keeps the rest as "
 	"the batch",
 	"[operand_core]"

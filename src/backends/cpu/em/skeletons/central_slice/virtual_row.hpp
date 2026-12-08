@@ -43,6 +43,7 @@ public:
 	 * @param radial_weights The radial weights of the slice, at shell 0.
 	 * @param radial_stride The stride between shells, in elements.
 	 * @param last_shell The last shell with a nonzero radial weight.
+	 * @param weight The weight of the slice.
 	 */
 	virtual_row(
 		bool negated,
@@ -56,7 +57,8 @@ public:
 		complex_type y_phase,
 		const T *radial_weights,
 		std::ptrdiff_t radial_stride,
-		std::ptrdiff_t last_shell
+		std::ptrdiff_t last_shell,
+		T weight
 	) noexcept;
 
 	bool is_negated() const noexcept;
@@ -71,6 +73,7 @@ public:
 	const T* get_radial_weights() const noexcept;
 	std::ptrdiff_t get_radial_stride() const noexcept;
 	std::ptrdiff_t get_last_shell() const noexcept;
+	T get_weight() const noexcept;
 
 private:
 	bool m_negated;
@@ -85,6 +88,7 @@ private:
 	const T *m_radial_weights;
 	std::ptrdiff_t m_radial_stride;
 	std::ptrdiff_t m_last_shell;
+	T m_weight;
 };
 
 } // namespace cpu

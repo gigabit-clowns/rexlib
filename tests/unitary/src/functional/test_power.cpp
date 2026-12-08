@@ -14,14 +14,21 @@
 #include <rexlib/ops/power/log2_operation.hpp>
 #include <rexlib/ops/power/power_operation.hpp>
 #include <rexlib/ops/power/reciprocal_operation.hpp>
+#include <rexlib/ops/power/softmax_operation.hpp>
 #include <rexlib/ops/power/sqrt_operation.hpp>
 #include <rexlib/ops/power/square_operation.hpp>
 
 #include "fixtures/verb_dispatch_fixture.hpp"
 
+#include <cstddef>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::verb_dispatch_fixture;
+using trompeloeil::_;
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
@@ -129,4 +136,69 @@ TEST_CASE_METHOD(
 )
 {
 	check_unary_verb<log1p_operation>(log1p);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"softmax dispatches a softmax_operation carrying the resolved axes",
+	"[array_power]"
+)
+{
+	std::shared_ptr<mock_buffer> x_storage;
+	const array x_array = make_operand(x_storage);
+	const const_array_ref x = x_array;
+
+	const std::vector<std::ptrdiff_t> axes = { -1 };
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<softmax_operation>(_1) )
+		.WITH( _2.size() == 1 )
+		.WITH( _3.size() == 1 )
+		.LR_WITH( in_session(_4) )
+		.WITH(
+			axes_of<softmax_operation>(_1) == std::vector<std::size_t>{ 1 }
+		);
+
+	softmax(x, make_span(axes), context, nullptr);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"softmax without axes names every one of them",
+	"[array_power]"
+)
+{
+	std::shared_ptr<mock_buffer> x_storage;
+	const array x_array = make_operand(x_storage);
+	const const_array_ref x = x_array;
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<softmax_operation>(_1) )
+		.WITH( _2.size() == 1 )
+		.WITH( _3.size() == 1 )
+		.LR_WITH( in_session(_4) )
+		.WITH(
+			axes_of<softmax_operation>(_1) ==
+				std::vector<std::size_t>{ 0, 1 }
+		);
+
+	softmax(x, context, nullptr);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"softmax rejects an axis that names none",
+	"[array_power]"
+)
+{
+	std::shared_ptr<mock_buffer> x_storage;
+	const array x_array = make_operand(x_storage);
+	const const_array_ref x = x_array;
+
+	const std::vector<std::ptrdiff_t> axes = { 7 };
+
+	CHECK_THROWS_AS(
+		softmax(x, make_span(axes), context, nullptr),
+		std::out_of_range
+	);
 }

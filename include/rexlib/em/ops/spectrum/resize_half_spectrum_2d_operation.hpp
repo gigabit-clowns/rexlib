@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+#include <rexlib/core/operation/operation_declaration_macros.hpp>
+#include <rexlib/em/em_component.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_resize_rules.hpp>
+#include <rexlib/ops/parameters/signal_extent.hpp>
+
+namespace rexlib
+{
+namespace em
+{
+
+/**
+ * @brief Sample the half spectra of square images on another extent.
+ *
+ * `spectrum` has the core axes (n, n / 2 + 1), the half spectrum of an
+ * image of n by n pixels as rfft2 returns it. `resized` has the core axes
+ * (m, m / 2 + 1) and the batch axes of `spectrum`.
+ *
+ * Each element of `resized` holds the element of `spectrum` at its
+ * frequency, and 0 when `spectrum` does not hold that frequency. So a
+ * smaller m drops the high frequencies, a larger m pads with zeros, and
+ * m = n copies.
+ *
+ * The elements are not scaled. When the image holds only frequencies that
+ * both extents hold, `resized` times (m / n)^2 is the half spectrum of the
+ * image sampled on m by m pixels.
+ *
+ * The operation is constructed from the extent m. It throws
+ * std::invalid_argument when the extent is zero.
+ *
+ * @par Frequencies
+ * A frequency is a signed index: numpy.fft.fftfreq times the extent along
+ * the y axis, and numpy.fft.rfftfreq times the extent along the x axis,
+ * the last one. So `spectrum` holds the frequencies k_y from -(n / 2) to
+ * (n - 1) / 2 and k_x from 0 to n / 2, with integer divisions.
+ *
+ * For an even extent the row at half of it holds the negative frequency
+ * alone. That row is copied as any other: the row of the opposite
+ * frequency is neither added to it nor filled from it.
+ */
+REXLIB_DECLARE_PARAMETRIC_OPERATION(
+	resize_half_spectrum_2d,
+	em_component,
+	REXLIB_OPERANDS("resized"),
+	REXLIB_OPERANDS("spectrum"),
+	half_spectrum_resize_2d_shape_rule,
+	ops::signal_extent,
+	half_spectrum_resize_type_rule
+);
+
+} // namespace em
+} // namespace rexlib

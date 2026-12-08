@@ -443,6 +443,8 @@ protected:
 			denominator,
 			images,
 			transforms,
+			make_array<T>({ 2 }, { 0.0, 0.0 }),
+			make_array<T>({}, { 1.0 }),
 			radial_weights,
 			window,
 			context,

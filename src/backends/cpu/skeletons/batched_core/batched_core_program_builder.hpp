@@ -27,7 +27,8 @@ namespace cpu
  * The shape rule of the operation gives every operand a core, and the rest
  * of its axes are batch axes, broadcast across the operands. The core axes
  * of the outputs are the ones the operation names, or its trailing ones. An
- * input carries that core, or has a core of its own in its trailing axes.
+ * input carries that core, or has a core of its own, which lies where
+ * split_own_core says.
  * The program visits every batch element and hands the kernel the operands
  * placed there. The batch elements are spread over the threads, or, when
  * they are too few, the kernel is handed the threads to spread its own

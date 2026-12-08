@@ -29,6 +29,8 @@ class insertion_chunk
 public:
 	/**
 	 * @brief Number of samples a chunk holds.
+	 *
+	 * The value is a guess. It is not tuned to any machine.
 	 */
 	static REXLIB_CONST_CONSTEXPR std::size_t size = 64;
 

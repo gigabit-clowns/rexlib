@@ -48,6 +48,8 @@ public:
 
 	/**
 	 * @brief Number of samples a pass covers.
+	 *
+	 * The value is a guess. It is not tuned to any machine.
 	 */
 	static REXLIB_CONST_CONSTEXPR std::size_t chunk_size = 64;
 
@@ -127,7 +129,7 @@ private:
 	std::ptrdiff_t m_extent;
 	std::ptrdiff_t m_half_extent;
 	std::ptrdiff_t m_lowest_mirrored;
-	operand_core m_volume_core;
+	std::array<std::ptrdiff_t, 3> m_volume_strides;
 	const complex_type *m_volume;
 	std::array<std::vector<T>, 3> m_window_weights;
 };

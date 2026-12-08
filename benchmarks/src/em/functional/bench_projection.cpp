@@ -170,6 +170,38 @@ void benchmark_extraction(
 	};
 }
 
+/**
+ * @brief One section per extraction of the grid, each extracting once.
+ */
+void extract_grid_once(const execution_context &context)
+{
+	const std::size_t batch = 64;
+	for (const std::size_t n : { 64u, 128u })
+	{
+		for (const auto &window : {
+			em::gridding_window::linear(),
+			em::gridding_window::kaiser_bessel(2.0, 9.0)
+		})
+		{
+			DYNAMIC_SECTION(
+				"extract_slices, n = " << n << ", N = " << 2 * n
+				<< ", B = " << batch << ", " << window.get_profile()
+			)
+			{
+				const auto h = n / 2 + 1;
+				const auto volume = make_volume(context, 2 * n);
+				const auto transforms = make_transforms(context, batch);
+				const auto radial = make_array(
+					context, { h }, std::vector<float>(h, 1.0F)
+				);
+				em::extract_slices(
+					volume, transforms, radial, n, window, context
+				);
+			}
+		}
+	}
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -205,4 +237,14 @@ TEST_CASE(
 	benchmark_extraction(
 		context.get(), volume, n, 1, em::gridding_window::linear()
 	);
+}
+
+TEST_CASE(
+	"slice extraction of a fixed amount of work, one call per section",
+	"[.slice_extraction_fixed_work]"
+)
+{
+	// One extraction per section, which -c selects.
+	const cpu_context context;
+	extract_grid_once(context.get());
 }

@@ -132,6 +132,21 @@ target_link_libraries(
 		Boost::headers # Math
 )
 
+# The registrations of the CPU programs, one translation unit per
+# operation. Each instantiates the kernels of its operation for every type
+# it supports, and nothing outside refers to any of them.
+rexlib_add_component(rexlib-cpu-programs-obj)
+target_link_libraries(
+	rexlib-cpu-programs-obj
+	PUBLIC
+		Threads::Threads
+		spdlog::spdlog_header_only
+		half::half
+		pocketfft::pocketfft
+		Eigen3::Eigen
+		Boost::headers # Math
+)
+
 rexlib_add_component(rexlib-em-obj)
 target_link_libraries(
 	rexlib-em-obj
@@ -169,6 +184,7 @@ target_link_libraries(
 		rexlib-ops-obj
 		rexlib-functional-obj
 		rexlib-cpu-obj
+		rexlib-cpu-programs-obj
 		rexlib-em-obj
 )
 # Before 1.0 a minor version may break compatibility, so the SONAME is

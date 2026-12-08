@@ -3,6 +3,7 @@
 target_sources(
 	_binding
 	PRIVATE
+		alignment.cpp
 		main.cpp
 		optics.cpp
 		preprocessing.cpp
