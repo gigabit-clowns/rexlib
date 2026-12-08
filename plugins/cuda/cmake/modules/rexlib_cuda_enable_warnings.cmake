@@ -14,6 +14,9 @@ function(rexlib_cuda_enable_warnings TARGET)
 	elseif(REXLIB_CUDA_SPIKE_WARNINGS STREQUAL "per-language")
 		# A0 spike: -Wpedantic kept away from nvcc, whose generated source
 		# cannot pass it, and nvcc's own -Werror, which takes a value.
+		set(as_errors "$<BOOL:${REXLIB_CUDA_WARNINGS_AS_ERRORS}>")
+		set(cxx_errors "$<AND:${as_errors},$<COMPILE_LANGUAGE:CXX>>")
+		set(cuda_errors "$<AND:${as_errors},$<COMPILE_LANGUAGE:CUDA>>")
 		target_compile_options(
 			${TARGET}
 			PRIVATE
@@ -21,9 +24,9 @@ function(rexlib_cuda_enable_warnings TARGET)
 				-Wextra
 				-Wundef
 				$<$<COMPILE_LANGUAGE:CXX>:-Wpedantic>
-				$<$<AND:$<BOOL:${REXLIB_CUDA_WARNINGS_AS_ERRORS}>,$<COMPILE_LANGUAGE:CXX>>:-Werror>
-				"$<$<AND:$<BOOL:${REXLIB_CUDA_WARNINGS_AS_ERRORS}>,$<COMPILE_LANGUAGE:CUDA>>:SHELL:-Werror all-warnings>"
-				$<$<AND:$<BOOL:${REXLIB_CUDA_WARNINGS_AS_ERRORS}>,$<COMPILE_LANGUAGE:CUDA>>:-Xcompiler=-Werror>
+				$<${cxx_errors}:-Werror>
+				"$<${cuda_errors}:SHELL:-Werror all-warnings>"
+				$<${cuda_errors}:-Xcompiler=-Werror>
 		)
 	else()
 		target_compile_options(

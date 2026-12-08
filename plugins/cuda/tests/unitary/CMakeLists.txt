@@ -31,7 +31,11 @@ if(WIN32)
 endif()
 
 # A0 spike: a device link step for the executable too.
-option(REXLIB_CUDA_SPIKE_TEST_DEVICE_LINK "Resolve device symbols in the tests" OFF)
+option(
+	REXLIB_CUDA_SPIKE_TEST_DEVICE_LINK
+	"Resolve device symbols in the tests"
+	OFF
+)
 if(REXLIB_CUDA_SPIKE_TEST_DEVICE_LINK)
 	set_target_properties(
 		rexlib-cuda-unitary-tests

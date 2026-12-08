@@ -158,11 +158,15 @@ int check_type(const char *name, bool integral, bool plant)
 		host[i] = portable::floor_divide_functor()(x[i], y[i]);
 		reference[i] = cpu::floor_div(x[i], y[i]);
 	}
-	std::snprintf(label, sizeof(label), "floor_div %s: device against host", name);
+	std::snprintf(
+		label, sizeof(label), "floor_div %s: device against host", name
+	);
 	failures += spike::report(
 		label, spike::count_bit_differences(device, host), x.size()
 	);
-	std::snprintf(label, sizeof(label), "floor_div %s: device against CPU", name);
+	std::snprintf(
+		label, sizeof(label), "floor_div %s: device against CPU", name
+	);
 	failures += spike::report(
 		label, spike::count_bit_differences(device, reference), x.size()
 	);

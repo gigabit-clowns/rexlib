@@ -16,23 +16,26 @@ set(
 	REXLIB_CUDA_SPIKE_MACROS "definition" CACHE STRING
 	"definition, include or configuration"
 )
+set(cuda_only "$<COMPILE_LANGUAGE:CUDA>")
+set(configuration ${CMAKE_CURRENT_SOURCE_DIR}/cuda/portable_configuration.hpp)
+set(header_name <spike/cuda/portable_configuration.hpp$<ANGLE-R>)
 if(REXLIB_CUDA_SPIKE_MACROS STREQUAL "definition")
 	target_compile_definitions(
 		rexlib-cuda-objects
 		PRIVATE
-			"$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_PORTABLE_FUNCTION=__host__ __device__>"
-			$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_KERNEL_ENTRY=__global__>
+			"$<${cuda_only}:REXLIB_PORTABLE_FUNCTION=__host__ __device__>"
+			$<${cuda_only}:REXLIB_KERNEL_ENTRY=__global__>
 	)
 elseif(REXLIB_CUDA_SPIKE_MACROS STREQUAL "include")
 	target_compile_options(
 		rexlib-cuda-objects
 		PRIVATE
-			"$<$<COMPILE_LANGUAGE:CUDA>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/cuda/portable_configuration.hpp>"
+			"$<${cuda_only}:SHELL:-include ${configuration}>"
 	)
 else()
 	target_compile_definitions(
 		rexlib-cuda-objects
 		PRIVATE
-			"$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_PORTABLE_CONFIGURATION=<spike/cuda/portable_configuration.hpp$<ANGLE-R>>"
+			"$<${cuda_only}:REXLIB_PORTABLE_CONFIGURATION=${header_name}>"
 	)
 endif()
