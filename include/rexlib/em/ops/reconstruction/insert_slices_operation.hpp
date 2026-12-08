@@ -62,9 +62,10 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * with an extent of 1, are summed. For example, accumulators of batch
  * (K, 1) and transforms of batch (K, B) insert B slices into each of K
  * volumes. Every element of the broadcast batch is a slice: an image
- * inserted with a transform, a shift and a weight. For example, slices of batch (I, 1, 1), transforms of batch
- * (R, 1) and shifts and weights of batch (I, R, T) insert each of I images
- * at each of R transforms under each of T shifts.
+ * inserted with a transform, a shift and a weight. For example, slices of
+ * batch (I, 1, 1), transforms of batch (R, 1) and shifts and weights of
+ * batch (I, R, T) insert each of I images at each of R transforms under
+ * each of T shifts.
  *
  * @par Coordinates
  * The x axis is the last axis, y the one before it and z the one before
