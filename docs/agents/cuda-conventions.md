@@ -1,8 +1,15 @@
 # CUDA conventions
 
 What the code of the CUDA plugin, under `plugins/cuda/`, follows beyond
-[code-style](code-style.md) and [naming](naming.md): C++20, required rather
-than preferred, and everything in `namespace rexlib::cuda`.
+[code-style](code-style.md) and [naming](naming.md): everything in
+`namespace rexlib::cuda`, C++20 in a `.cpp` and C++17 in a `.cu`, each
+required rather than preferred (see [building](building.md#the-cuda-plugin)).
+
+A header that a `.cu` includes, directly or not, is written to C++17. A type
+that a `.cpp` and a `.cu` both see is plain, with no member whose layout could
+differ between the two dialects. A `.cu` holds kernels and what launches them;
+host code with logic of its own lives in a `.cpp`, where the coverage build
+measures it.
 
 A class that implements one of rexlib's interfaces is named
 `<qualifier>_<interface>`, as in rexlib, the qualifier saying which one it is:

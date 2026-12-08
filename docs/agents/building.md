@@ -216,35 +216,67 @@ cmake -S plugins/cuda -B build/cuda -Drexlib_ROOT=build/rexlib-install
 cmake --build build/cuda --parallel
 ```
 
-With CMake 3.21 or newer the presets of `plugins/cuda/` do the same, run from
-that directory: `cmake --preset debug`, `cmake --build --preset debug`, `ctest
---preset debug`, which build into `plugins/cuda/build/debug`. There are
-`release`, `sanitize` (the address and undefined behaviour sanitizers),
-`sanitize-thread` and `coverage` presets too; the two sanitizer presets are not
-offered on Windows, and `coverage` only on Linux. The `sanitize` test preset
-sets `ASAN_OPTIONS=protect_shadow_gap=0`, without which the address sanitizer
-and the CUDA runtime fight over the same memory. The `sanitize-thread` one
-points `TSAN_OPTIONS` at `tests/tsan.supp`, which leaves out the lock cycles
-that go through trompeloeil's own lock: a mocked call holds it through its
-actions, and a case that calls back into the code under test from one takes
-that code's lock under it. What only one machine has, such as `rexlib_ROOT`,
-the CUDA paths or a compiler cache, goes in a `CMakeUserPresets.json`, which
-git ignores.
+The presets of `plugins/cuda/` do the same, run from that directory: `cmake
+--preset debug`, `cmake --build --preset debug`, `ctest --preset debug`, which
+build into `plugins/cuda/build/debug`. There are `release`, `sanitize` (the
+address and undefined behaviour sanitizers), `sanitize-thread` and `coverage`
+presets too; the two sanitizer presets are not offered on Windows, and
+`coverage` only on Linux. The `sanitize` test preset sets
+`ASAN_OPTIONS=protect_shadow_gap=0`, without which the address sanitizer and
+the CUDA runtime fight over the same memory. The `sanitize-thread` one points
+`TSAN_OPTIONS` at `tests/tsan.supp`, which leaves out the lock cycles that go
+through trompeloeil's own lock: a mocked call holds it through its actions, and
+a case that calls back into the code under test from one takes that code's lock
+under it. The sanitizer presets instrument the host code of the CUDA sources
+too, through `-Xcompiler` in `CMAKE_CUDA_FLAGS`, one sanitizer per flag since
+`-Xcompiler` splits its value at commas, and name the sanitizer in
+`CMAKE_EXE_LINKER_FLAGS`, without which CMake's check of the CUDA compiler
+cannot link. Device memory is not theirs to see: `compute-sanitizer` checks it.
+`coverage` instruments the C++ sources only: gcovr cannot read what nvcc
+reports for a CUDA source, whose host code would be measured against a
+temporary file nvcc has already deleted, so host code that is worth covering
+lives in a `.cpp`. What only one machine has, such as `rexlib_ROOT`, the CUDA
+paths or a compiler cache, goes in a `CMakeUserPresets.json`, which git
+ignores.
 
-A CUDA toolkit of 11 or newer is required. Unless `CMAKE_CUDA_ARCHITECTURES`
+A CUDA toolkit of 12 or newer is required. Unless `CMAKE_CUDA_ARCHITECTURES`
 or the environment's `CUDAARCHS` names them, the architectures are CMake's
 `all-major`: the oldest of each major family the toolkit supports as SASS,
-plus the PTX of the newest. CUDA is enabled with `enable_language` after that,
-not in `project()`.
+plus the PTX of the newest. That is 50, 60, 70, 80, 90, 100 and 120 under
+CUDA 12.9 and 75, 80, 90, 100, 110 and 120 under CUDA 13, and the wheels
+are built the same way. SASS runs on the later members of its own major family
+under any driver that supports the toolkit. PTX is compiled by the driver at
+load, and only a driver at least as new as the toolkit accepts it: a CUDA 12.9
+build on driver 535 runs only through SASS, so a local build names its card's
+architecture (`-DCMAKE_CUDA_ARCHITECTURES=86`) or `all-major`, never an older
+family whose PTX the card would have to compile. Each architecture adds a
+copy of every kernel to the module. CUDA is enabled with `enable_language`
+after that, not in `project()`.
 
-nvcc accepts only the host compilers its release supports, and the C library
-headers of their time: a GCC or glibc newer than the toolkit fails as soon as
-CUDA is enabled, before any source is compiled. `CUDAHOSTCXX` names another
-host compiler, as the wheel builds do; a glibc too new needs a newer toolkit.
+nvcc's host compiler is the C++ compiler, unless `CMAKE_CUDA_HOST_COMPILER`
+or the environment's `CUDAHOSTCXX` names another: all host code of the module
+then comes from one compiler, with one ABI and one sanitizer or coverage
+runtime. A new host compiler is ignored in an existing build directory; it is
+named at the first configure. nvcc accepts only the host compilers its release
+supports, and the C library headers of their time: a compiler or glibc newer
+than the toolkit fails as soon as CUDA is enabled, before any source is
+compiled. `CUDAHOSTCXX` then names one it supports; a glibc too new needs a
+newer toolkit.
 
-CMake 3.24 is the minimum, the first with `all-major`. The plugin is C++20,
-and CMake requires that standard rather than preferring it, so that nothing
-newer gets in unnoticed.
+CMake 3.24 is the minimum, the first with `all-major`. The host sources are
+C++20 and the CUDA sources C++17, both required rather than preferred, so
+that nothing newer gets in unnoticed. CMake 3.24 has no flag that asks nvcc
+for C++20, and fails to generate a target with a CUDA source that needs it;
+so a header a `.cu` includes is C++17 at most, and a type passed between a
+`.cpp` and a `.cu` is plain (see [CUDA conventions](cuda-conventions.md)).
+
+Each language gets its own warnings. A CUDA source goes without `-Wpedantic`,
+which warns on every line directive of the source nvcc hands the host
+compiler. `REXLIB_CUDA_WARNINGS_AS_ERRORS` sets CMake's
+`COMPILE_WARNING_AS_ERROR`, which makes nvcc's own warnings errors
+(`-Werror all-warnings`), and adds `-Xcompiler=-Werror` for the host
+compiler's. nvcc's note that architectures before 75 are deprecated, which
+CUDA 12's `all-major` prints, is not among them.
 
 Options:
 
@@ -253,14 +285,22 @@ Options:
 | `REXLIB_CUDA_BUILD_TESTING` | `ON` while `BUILD_TESTING` is on, forced `OFF` otherwise | Builds the test suites |
 | `REXLIB_CUDA_REGISTER_TESTS_PER_BINARY` | `OFF` | Registers one CTest entry per test executable instead of one per Catch2 case |
 | `REXLIB_CUDA_INSTALL` | `ON` | Generates the install rules |
-| `REXLIB_CUDA_WARNINGS_AS_ERRORS` | `OFF` | Makes a compiler warning fail the plugin's own targets (`-Werror`, `/WX`) |
+| `REXLIB_CUDA_WARNINGS_AS_ERRORS` | `OFF` | Makes a compiler warning fail the plugin's own targets: `COMPILE_WARNING_AS_ERROR`, and the host compiler's warnings in CUDA sources |
 
 The sources are compiled once, into the object library `rexlib-cuda-objects`,
 which both the plugin and the unitary tests are built from: a `MODULE` cannot
 be linked against. Their usage requirements travel through the interface
 target `rexlib-cuda-deps`, because `$<TARGET_OBJECTS:>` carries only the
-objects. Device code is compiled separately and linked into the module, so a
-kernel may be called across translation units.
+objects. Each CUDA source carries its own device code: there is no separable
+compilation and no device link, since no kernel is called from another
+translation unit, at the cost of a kernel instantiated in two of them existing
+twice. The runtime is the shared one, which the wheels take from NVIDIA's.
+
+The plugin is built with hidden visibility, inline functions included, and
+links its static dependencies with `--exclude-libs,ALL` on ELF, so that it
+exports its two entry points, the type information of rexlib's interfaces and
+the instantiations of the standard library's templates, which libstdc++
+declares visible.
 
 Its CMakeLists.txt files name their sources as the library's do (see
 [layout](layout.md)).

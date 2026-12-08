@@ -40,11 +40,8 @@ include(Catch)
 # slow tool wants, since it starts the executable once. The label goes on
 # either registration, so that ctest -L selects a suite whichever way its
 # cases were registered.
-#
-# Catch2 lists the cases through CMake's JSON support, which CMake 3.18 does
-# not have, so there the single test is the only choice.
 function(rexlib_cuda_register_tests TARGET LABEL)
-	if(REXLIB_CUDA_REGISTER_TESTS_PER_BINARY OR CMAKE_VERSION VERSION_LESS 3.19)
+	if(REXLIB_CUDA_REGISTER_TESTS_PER_BINARY)
 		add_test(NAME ${TARGET} COMMAND ${TARGET})
 		set_tests_properties(
 			${TARGET}

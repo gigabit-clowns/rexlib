@@ -68,21 +68,36 @@ cmake_dependent_option(
 	ON
 )
 
-# The plugin is C++20. The standard is required rather than preferred, so
-# that nothing newer gets in unnoticed.
+# The plugin is C++20, its CUDA sources C++17. Each standard is required
+# rather than preferred, so that nothing newer gets in unnoticed.
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CUDA_STANDARD 17)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+set(CMAKE_CUDA_EXTENSIONS OFF)
+
+set(CMAKE_CUDA_RUNTIME_LIBRARY Shared)
 
 # CUDA is enabled here rather than in project() because the architectures have
 # to be settled first: enable_language() would otherwise pick the compiler's
 # default. Unless the build or CUDAARCHS names them, they are every major
 # architecture the toolkit supports, the oldest of each as SASS, plus the PTX
 # of the newest.
-find_package(CUDAToolkit 11 REQUIRED)
+find_package(CUDAToolkit 12 REQUIRED)
 
 if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES AND NOT DEFINED ENV{CUDAARCHS})
 	set(CMAKE_CUDA_ARCHITECTURES all-major)
+endif()
+
+# nvcc's host compiler is the C++ compiler, unless the build or CUDAHOSTCXX
+# names another. Visual Studio always makes it so.
+if(
+	NOT CMAKE_GENERATOR MATCHES "^Visual Studio"
+	AND NOT DEFINED CMAKE_CUDA_HOST_COMPILER
+	AND NOT DEFINED ENV{CUDAHOSTCXX}
+)
+	set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
 endif()
 
 enable_language(CUDA)
