@@ -813,6 +813,7 @@ jobs:
         with:
           name: sdist
           path: dist/*.tar.gz
+          retention-days: 1
 
       # What the wheels' tests install, with the hash of each file.
       - name: Export the tests' requirements
@@ -825,6 +826,7 @@ jobs:
         with:
           name: test-requirements
           path: test-requirements.txt
+          retention-days: 1
 
   # The wheels of every platform one is shipped for, each built by
   # cibuildwheel from the source distribution: one per CPython before 3.12,
@@ -925,6 +927,7 @@ jobs:
         with:
           name: wheels-${{ matrix.platform }}
           path: wheelhouse/*.whl
+          retention-days: 1
 
       # The sample plugin of the install test, built as a wheel against the
       # abi3 wheel just built, as a third party builds one, and loaded
@@ -1024,6 +1027,7 @@ jobs:
         with:
           name: cuda${{ matrix.cuda }}-wheel-linux-${{ matrix.arch }}
           path: wheelhouse/*.whl
+          retention-days: 1
 
   # Report only: the exported symbols of librexlib against those of the latest
   # release, compared by abidiff in the abi3 wheels of Linux x86_64, on pushes
@@ -1106,6 +1110,7 @@ jobs:
         with:
           name: documentation
           path: build/docs/docs/doxygen/html
+          retention-days: 1
 
   # The static checks: the lockfile of the actions, then, through the lint
   # preset, clang-tidy, pinned, on rexlib's own sources as they are built,
