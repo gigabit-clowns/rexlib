@@ -26,7 +26,8 @@ enum class output_batch
 	 * Each output has the shape of its accumulator. The batch axes of all
 	 * inputs broadcast together, and the broadcast batch axes an
 	 * accumulator lacks, or holds with an extent of one, are reduced into
-	 * it.
+	 * it. The accumulators of a rule with several outputs have the same
+	 * batch axes.
 	 */
 	accumulated
 };
