@@ -197,6 +197,16 @@ backends, such as how a function is marked for a device, is a macro or a
 type that each backend's build supplies, and a backend not yet written
 could supply its own.
 
+Such code lives under `include/rexlib/backends/portable/`, installed so that
+a plugin reaches it. `annotations.hpp` holds the two marks it needs:
+`REXLIB_PORTABLE_FUNCTION` on a function the host and a kernel may both
+call, and `REXLIB_KERNEL_ENTRY` on a kernel. Each is empty unless the build
+defines it. A backend whose kernels are C++ defines both for the sources it
+compiles for its device, as compile definitions; CUDA and HIP define
+`__host__ __device__` and `__global__`. A backend whose kernels are not C++
+(Metal, Vulkan, OpenCL) cannot include portable code, and rewrites it in its
+own language.
+
 `random/` must draw the same bits on every backend (see
 [random numbers](random-numbers.md)). It, `default_kernel_factory` and the
 plans of the skeletons do not depend on the backend either. They stay in the
