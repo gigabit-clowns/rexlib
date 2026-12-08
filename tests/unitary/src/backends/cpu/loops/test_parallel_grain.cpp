@@ -97,3 +97,22 @@ TEST_CASE(
 	CHECK( count_inner_chunks(0, 0, 8) == 1 );
 	CHECK( count_inner_chunks(1, 1, 8) == 1 );
 }
+
+TEST_CASE(
+	"should_split_inner_space should measure the work by the cost of the "
+	"outer iterations when it is given one",
+	"[parallel_grain]"
+)
+{
+	const auto grain = get_parallel_grain_size();
+
+	CHECK( should_split_inner_space(1, 8, 4, grain) );
+	CHECK( should_split_inner_space(7, 8, 4, grain) );
+	CHECK_FALSE( should_split_inner_space(1, 7, 4, grain) );
+	CHECK_FALSE( should_split_inner_space(8, 8, 4, grain) );
+	CHECK_FALSE( should_split_inner_space(1, grain + 8, 4, 0) );
+	if (grain > 1)
+	{
+		CHECK_FALSE( should_split_inner_space(1, grain + 8, 4, grain - 1) );
+	}
+}

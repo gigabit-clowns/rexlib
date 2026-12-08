@@ -67,6 +67,30 @@ bool should_split_inner_space(
 ) noexcept;
 
 /**
+ * @brief Whether to share out the inner space of a nested loop whose outer
+ * iterations have a known cost, rather than its outer space.
+ *
+ * As the overload without a cost, which takes an inner iteration for one
+ * elementwise operation. Here the work of the loop is the cost of its
+ * outer iterations, so an inner space of few iterations that each cost
+ * many operations is split too.
+ *
+ * @param outer_count The iterations of the outer space.
+ * @param inner_count The iterations of the inner space, for each outer one.
+ * @param workers The number of threads available.
+ * @param outer_cost What one outer iteration costs, in elementwise
+ * operations.
+ * @return true The inner space is worth splitting.
+ * @return false The outer space is to be split, or nothing is.
+ */
+bool should_split_inner_space(
+	std::size_t outer_count,
+	std::size_t inner_count,
+	std::size_t workers,
+	std::size_t outer_cost
+) noexcept;
+
+/**
  * @brief Get the number of chunks to cut the inner space of a nested loop
  * into.
  *

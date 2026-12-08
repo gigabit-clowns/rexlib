@@ -44,10 +44,10 @@
 	#define REXLIB_REDUCTION_FOLD_LANE_BUDGET 256UL
 #endif
 
-// Bounds on the resulting lane count. The maximum is where the measurement
-// above stops improving; past it the seeding and the merge cost more than
-// the extra independence buys. The minimum keeps the arithmetic meaningful
-// for a kernel whose accumulators exceed the budget on their own.
+// Bounds on the resulting lane count. Past the maximum the seeding and the
+// merge of the lanes cost more than the independence they add. The minimum
+// keeps the arithmetic meaningful for a kernel whose accumulators exceed the
+// budget on their own. The budget and the two bounds are guesses.
 #ifndef REXLIB_MAXIMUM_REDUCTION_FOLD_LANES
 	#define REXLIB_MAXIMUM_REDUCTION_FOLD_LANES 16UL
 #endif
@@ -71,6 +71,7 @@
 	#define REXLIB_REDUCTION_STRIP_BLOCK_BUDGET 128UL
 #endif
 
+// Bounds on the resulting block. Both values are guesses.
 #ifndef REXLIB_MAXIMUM_REDUCTION_STRIP_BLOCK
 	#define REXLIB_MAXIMUM_REDUCTION_STRIP_BLOCK 32UL
 #endif
@@ -86,6 +87,7 @@
 // it costs is the read of the input, which becomes a walk of a block's width
 // down the reduced axis rather than one stretch of the strip. Over a short
 // run that walk never gets going, and the block loses more than it saves.
+// The value is a guess.
 #ifndef REXLIB_MINIMUM_REDUCTION_STRIP_BLOCK_RUN
 	#define REXLIB_MINIMUM_REDUCTION_STRIP_BLOCK_RUN 16UL
 #endif
@@ -168,7 +170,7 @@
 // How much elementwise work a thread has to be given for waking it to pay for
 // itself: the hand-off, the cache line the two threads either side of a chunk
 // boundary share, and the join. A loop below one of these runs on the calling
-// thread alone.
+// thread alone. The value is a guess.
 //
 // Stated in elementwise operations, so that a loop whose iteration costs more
 // than one of them divides it down rather than inventing a unit of its own: a
@@ -184,12 +186,13 @@
 
 // The bytes of the accumulators one tile of a slice insertion may take: a
 // tile is the part of the volume a thread holds while it inserts into it.
+// The value is a guess.
 #ifndef REXLIB_SLICE_INSERTION_TILE_BYTE_BUDGET
 	#define REXLIB_SLICE_INSERTION_TILE_BYTE_BUDGET 1048576UL
 #endif
 
 // The number of tiles a slice insertion cuts the volume into per thread, at
-// least.
+// least. The value is a guess.
 #ifndef REXLIB_SLICE_INSERTION_TILES_PER_THREAD
 	#define REXLIB_SLICE_INSERTION_TILES_PER_THREAD 8UL
 #endif

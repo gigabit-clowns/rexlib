@@ -930,6 +930,33 @@ std::vector<shape_type> list_accumulator_batches(
 	return result;
 }
 
+/**
+ * @brief Check that every accumulator has the batch axes of the first.
+ */
+void check_accumulator_batches(
+	const operation_descriptor &descriptor,
+	const std::vector<shape_type> &batches
+)
+{
+	for (std::size_t o = 1; o < batches.size(); ++o)
+	{
+		if (batches[o] != batches.front())
+		{
+			std::ostringstream oss;
+			oss << descriptor << ": input operands "
+				<< describe_operand(descriptor, 0, false) << " and "
+				<< describe_operand(descriptor, o, false)
+				<< " accumulate the outputs and need the same batch axes, "
+				"but theirs have the shapes ";
+			write_shape(oss, batches.front());
+			oss << " and ";
+			write_shape(oss, batches[o]);
+			oss << ".";
+			throw std::invalid_argument(oss.str());
+		}
+	}
+}
+
 void check_exact_outputs(
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
@@ -1070,6 +1097,7 @@ shape_rule_resolution resolve_shape_rule(
 		inputs,
 		input_cores
 	);
+	check_accumulator_batches(descriptor, accumulator_batches);
 
 	return shape_rule_resolution(
 		std::move(batch),

@@ -213,6 +213,21 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"insert_slices_operation should reject accumulators whose batch axes "
+	"differ",
+	"[insert_slices_operation]"
+)
+{
+	auto inputs = make_inputs();
+	const auto batched = GENERATE(0, 1);
+	const auto type = batched == 0 ? complex64 : float32;
+	inputs[static_cast<std::size_t>(batched)] =
+		operand_specification({ 3, 8, 8, 5 }, type);
+
+	CHECK_THROWS_AS( deduce(inputs), std::invalid_argument );
+}
+
+TEST_CASE(
 	"insert_slices_operation should accept the accumulators as its outputs",
 	"[insert_slices_operation]"
 )
