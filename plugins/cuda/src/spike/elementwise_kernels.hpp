@@ -66,7 +66,9 @@ __device__ inline void apply_linear(
 {
 	store(
 		result + i,
-		Functor()(load(xs + i * static_cast<std::size_t>(steps.values[Is + 1]))...)
+		Functor()(
+			load(xs + i * static_cast<std::size_t>(steps.values[Is + 1]))...
+		)
 	);
 }
 

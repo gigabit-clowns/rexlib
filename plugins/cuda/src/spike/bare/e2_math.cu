@@ -311,7 +311,9 @@ void run_reals(const char *type)
 	run_binary<fmax_functor, T>("fmax", type, wide, other);
 	run_binary<multiply_functor, T>("multiply", type, wide, other);
 	run_binary<divide_functor, T>("divide", type, wide, positive);
-	run_binary<floor_mod_like_functor, T>("x-floor(x/y)*y", type, wide, positive);
+	run_binary<floor_mod_like_functor, T>(
+		"x-floor(x/y)*y", type, wide, positive
+	);
 	run_binary<rexlib::portable::floor_divide_functor, T>(
 		"floor_div", type, wide, positive
 	);
