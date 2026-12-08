@@ -30,9 +30,16 @@ operation is up to the implementation.
 An operation takes no mode flag and returns no list of outputs shaped by
 one caller. Where fusing would need either, it stops.
 
+A fused operation is right on every layout the library defines. One whose
+plain form gives a wrong answer on one of them, as a plain sum of squares
+does on a half spectrum, is not proposed.
+
 ## Hot paths stay in the library
 
 Every step of a hot path is an operation, the small ones included. A step
 done outside the library moves its data off the device and back, and the
 time goes into the transfer. When a hot path needs a step the library
 lacks, the step is added as an operation.
+
+Work done once, at the start or the end of a run and on the host, is not a
+hot path, however many programs repeat it, and is not an operation.

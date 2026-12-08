@@ -22,6 +22,13 @@ library member warns with C4251, and `REXLIB_STD_MEMBER_INTERFACE` on the line
 above silences it for that member alone, leaving the warning active elsewhere.
 `REXLIB_STD_BASE_INTERFACE` does the same for C4275 on a base class.
 
+Where `REXLIB_API` goes depends on the kind of class. Some are exported
+whole and others member by member, as what keeps MSVC quiet differs between
+a class with standard library members or bases, an abstract class and an
+empty one; the two forms side by side are not an inconsistency. A
+polymorphic class whose `typeid`, virtual table or constructor a consumer
+reaches through a template of a header is exported whole.
+
 An operator defined in a class body is implicitly inline and needs no
 `REXLIB_API`.
 

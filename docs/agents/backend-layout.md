@@ -10,7 +10,8 @@ scheme as its programs arrive.
 
 The roles are a closed set. A file sits in the directory of its role, and a
 role includes only the roles above it in this table. `config.hpp` is a leaf
-that any role may include, and the plugin class at the root is the bottom,
+that any role may include, holding every tunable of the backend as a macro
+the build may override, and the plugin class at the root is the bottom,
 composing everything.
 
 | Role | Holds | On CUDA |
@@ -141,6 +142,14 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
     header with a function body has a test file of its own,
     `test_<header>.cpp`. A program has none: the functional tests of its
     operation test it.
+11. A program is compiled once per element type and, for an elementwise
+    one, once per combination of the strides of its operands, three to the
+    power of their number. An operation of many operands widens a type in
+    its function rather than through one more pivot, and a program whose
+    grid is heavy gets a translation unit per element type.
+12. A joint layout built without reordering walks its first axis fastest. A
+    plan that wants the last axis innermost and must keep the order builds
+    the layout over the axes reversed.
 
 ## Adding
 
@@ -181,6 +190,12 @@ it: `rule_program_builder` and `make_output_core_frame` in `core/dispatch/`,
 `rule_type_dispatch` in `core/operation/type_rule/`, `core_input_indices`
 in `core/operation/shape_rule/`, `core_frame` in `core/layout/` and
 `make_index_array` in `core/meta/`.
+
+Code that backends share is written for any of them, not for the two that
+exist. It names no backend and tests for none: what differs between
+backends, such as how a function is marked for a device, is a macro or a
+type that each backend's build supplies, and a backend not yet written
+could supply its own.
 
 `random/` must draw the same bits on every backend (see
 [random numbers](random-numbers.md)). It, `default_kernel_factory` and the

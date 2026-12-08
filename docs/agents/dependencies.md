@@ -29,7 +29,19 @@ fetches the history behind a commit that is not the tip of its repository's
 default branch, and `git clone --recurse-submodules --shallow-submodules`
 does so for some of them. `actions/checkout` passes the depth. The source
 distribution carries them, without their tests, documentation and examples,
-so it builds with nothing downloaded.
+so it builds with nothing downloaded, nothing installed beforehand and
+nothing written to the user's home, and needs no configuration file of the
+project's to do so.
+
+No `CMakeLists.txt`, and no module one includes, calls a package manager,
+includes a dependency provider or downloads anything. Whoever builds may
+add such a step from outside: a toolchain file, or
+`CMAKE_PROJECT_TOP_LEVEL_INCLUDES`, on the command line or in a preset of
+their own.
+
+An established library provides a platform service or a numerical function,
+as Boost does the file system and Boost.Math the special functions. Code
+written here does not replace one to shorten the list of dependencies.
 
 ## The library
 

@@ -6,7 +6,7 @@ holds.
 ## The binding's modules
 
 The submodules follow rexlib's directories, not its namespaces. rexlib has
-four namespaces — `rexlib`, `ops`, `em` and `backends::cpu` — and none of
+four namespaces — `rexlib`, `ops`, `em` and `cpu` — and none of
 `hardware`, `dispatch`, `layout`, `ndarray`, `numerical` or `functional` is one of
 them: everything under those directories is flat in `namespace rexlib`,
 `rexlib::device` and `rexlib::array` and `rexlib::add` alike. The paths are

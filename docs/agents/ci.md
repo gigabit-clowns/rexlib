@@ -9,6 +9,9 @@ among the repository's own, that matches what it changes: `bug` for a fix,
 `enhancement` for something new, `documentation` when only documentation
 changes, and so on.
 
+The description of a pull request, like an issue, is written in paragraphs
+that the page wraps: no line is broken at 80 columns. A commit message is.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and every push to
@@ -20,6 +23,15 @@ failed row of a matrix cancels the rest of it, as a fix reruns them all anyway,
 and a newer push to a pull request cancels the run it supersedes; any other
 run is grouped by its commit, so that a run on `main` is never cancelled nor,
 while pending, replaced by a later one, as GitHub does within one group.
+
+Every check that can fail gates the pull request, so that `main` is never
+broken: no job is allowed to fail, none runs only after the merge unless it
+only reports, and there is no merge queue. A new check is first tried as a
+preset or as a CTest test, which a developer runs too, and becomes a step of
+its own only when it cannot be either. A step uses what its tool offers, a
+flag, a standard CMake module or a setting of `pyproject.toml`, before a
+script written for it. A step is named and commented for what it produces,
+never for the job that uses it.
 
 A workflow names each action by its full version, and
 `.github/workflows/actions.lock` locks that version, and what the action
@@ -148,6 +160,9 @@ virtual environment that the later steps see. `uv sync --locked
 `uv.lock` pins it, and CMake's FindPython finds that interpreter first. The
 Lint job takes uv the same way and installs the `lint` group alone, with
 `--only-group`; the coverage job adds the `coverage` group to `dev`.
+
+SonarCloud's quality gate fails on any duplicated line of new code, so what
+two files would repeat is factored before it is pushed.
 
 The branch rules require All checks and SonarCloud's quality gate. All checks
 runs whatever happened before it, because a job that a failure skipped would
@@ -285,6 +300,9 @@ release is built and tested by the jobs every pull request runs, and then:
   the ABI report compares against;
 - once the distributions are on PyPI, deploys the documentation CI built to
   GitHub Pages, from the environment `github-pages`.
+
+There is no changelog file: the notes of the GitHub release are the record
+of what changed.
 
 Run by hand (`workflow_dispatch`), it runs CI and checks the versions, and
 publishes nothing: the dry run before a tag. GitHub offers it only for a

@@ -17,9 +17,24 @@ carries its name as a CTest label, so `ctest -L unitary` and
 cases were registered. Under CMake 3.18 each suite is a single test, since
 listing the cases needs the JSON support of CMake 3.19.
 
-The unitary suite embeds the objects of the library without the CPU
-programs, so a case of it finds no program registered. The integration
-suite runs the programs through the library.
+The unitary suite tests one component from the inside: it sees `src/` and
+embeds the objects of the library without the CPU programs, so a case of it
+finds no program registered. The integration suite tests the components
+together through the public headers, linked to the shared library and to
+nothing else of it: it runs the programs through the library, and since it
+does not link Boost, its tests use no Boost.Math constant.
+
+The test tree mirrors the source tree. Every header that has a function with
+a body, public or under `src/`, has one test file, `test_<header>.cpp` at the
+mirrored path, which tests that header and no other: a feature that spans
+several headers is tested in the file of each. A header of pure interfaces
+has none; every interface has a mock (see [test-doubles](test-doubles.md)),
+and every class that implements one has a test file. A program is the
+exception, as [backend layout](backend-layout.md) says.
+
+A unit test that builds the program of a skeleton restricts the builder to
+one element type with a support predicate, so that the test instantiates one
+kernel and not one per type.
 
 `REXLIB_REGISTER_TESTS_PER_BINARY` registers one test per executable rather
 than one per case, because a memory checker pays its start-up on every test
@@ -34,7 +49,18 @@ the unit it exercises, in `snake_case`: the class or function, as in
 `[strided_axis]`, `[array_<module>]` for an operation of `functional/` and
 `[em_<module>]` for one of `em/functional/`. A case of the integration suite
 adds the tag of the backend it runs on, `[cpu]`. A tag selects the cases of
-one unit: `rexlib-unitary-tests "[strided_axis]"`.
+one unit: `rexlib-unitary-tests "[strided_axis]"`. A name used as a filter
+has its commas escaped, `\,`.
+
+`TEST_CASE(` opens a line of its own, the name and the tag follow on an
+indented line each, and `)` closes on its own line. Objects of a test are
+`const` where they can be, and a blank line separates the arrangement from
+the assertions.
+
+A name in the anonymous namespace of a test never equals a parameter or a
+local of a template the test instantiates: MSVC reports it as C4459, which
+fails the build, and neither gcc nor clang sees it. `extent`, `index` and
+`image_size` are the usual clashes.
 
 An assertion is a `CHECK`, so that a failing case reports everything that is
 wrong with it. A `REQUIRE` guards what follows it: a size or a rank before an
@@ -50,6 +76,11 @@ value on every iteration, so each independent input gets a `GENERATE` of its
 own. Two generators produce the cartesian product of their values. Common
 arrangement is a fixture class and `TEST_CASE_METHOD`, or `SECTION`s that
 share the body before them.
+
+Catch2 enters one `SECTION` of each nesting level per run. Two groups of
+sibling `SECTION`s with shared code between them therefore never combine: a
+run that reaches the second group entered none of the first. What a case
+varies is a `GENERATE`, written before any `SECTION`.
 
 On Windows the library and the test executables are built into one
 directory, `bin/` of the build tree, unless `CMAKE_RUNTIME_OUTPUT_DIRECTORY`

@@ -19,7 +19,67 @@ Every source file, the CMake files included, starts with
 `SPDX-License-Identifier: GPL-3.0-only`.
 
 Declarations go in a `.hpp`, definitions that must be visible go in an `.inl`
-the header includes at its end, and everything else goes in a `.cpp`.
+the header includes at its end, and everything else goes in a `.cpp`. A class
+defines its members out of line, all of them in its `.inl` or all of them in
+its `.cpp`, never some in each: when one definition must be visible, the
+whole class is `.hpp` and `.inl`. `inline` is written on the definitions of
+an `.inl`, never on a declaration, and a header includes its `.inl`, or a
+sibling header that is not public, with quotes.
+
+A header holds one class or one interface and carries its name. An interface
+and its implementations, or several small classes, are never grouped in one
+header; a helper that is an entity of its own gets its own files.
+
+## Classes
+
+A type that holds data is a `class` with private `m_` members, a constructor
+that takes the values and `get_*` accessors. `struct` is for what has no
+state, such as functors, tags and traits, and for a mirror of a layout an
+operating system defines.
+
+A parameter of class type is a const reference, and so is what a getter
+returns of a stored member. A constructor or setter that stores a sequence
+takes a `std::vector` by value and moves it in; a `span` is for a sequence
+the function only reads, and a getter of a stored sequence returns one.
+
+There are no C arrays. A fixed sequence is a `std::array`, passed as
+`make_span(values)` or `values.data()`. A string literal and a buffer handed
+to a C interface of the operating system are the exceptions.
+
+An owning pointer is made with `std::make_unique` or `std::make_shared`,
+never with `new`. An object every use shares is a function-local static,
+destroyed at exit, never one leaked with `new`.
+
+`constexpr` is written through `rexlib/core/platform/constexpr.hpp`:
+`REXLIB_CONSTEXPR` on a declaration and `REXLIB_INLINE_CONSTEXPR` on its
+definition in an `.inl`.
+
+A header under `src/` includes the headers of a dependency it needs and
+holds the dependency's objects by value. Forward declarations, an
+implementation behind a pointer and a wrapper that only hides a dependency
+are for the public headers, where no dependency may appear.
+
+## Templates
+
+Code that depends on a type is an overload set, a tag dispatch on
+`std::true_type` and `std::false_type` with short names, or `std::enable_if`
+over the standard traits. There is no `if constexpr` and no trait struct made
+for one use. A trait of the project has no `_t` or `_v` alias: its use spells
+`typename trait<T>::type`. An overload that rejects its arguments names a
+concrete return type, never a `decltype` of the call it rejects. A count
+known when compiling travels in a `std::array<T, N>` or a span of fixed
+extent, so that it is deduced.
+
+## Errors
+
+A class of the public headers checks what its callers pass and throws
+`std::invalid_argument` or `std::out_of_range`, documented with `@throws`,
+from a method that is not `noexcept`. `REXLIB_ASSERT` is for code under
+`src/`.
+
+`std::runtime_error`, `std::logic_error` and `std::exception` are never
+thrown as such. A failure has a type of its own that derives from
+`std::runtime_error`, as `unsupported_operation_error` and `file_error` do.
 
 ## Comments
 
@@ -29,6 +89,36 @@ understands the line without the comment, the comment does not go in.
 
 There is not a single `TODO` in the repository. Unfinished work is an issue,
 not a comment.
+
+A documentation comment states the contract: what the class or function
+does, its parameters, what it guarantees and how it fails. It names no
+caller, no particular implementation and no class that does not exist yet.
+Every declaration has a comment of its own, each overload included.
+
+Its brief is one plain sentence that starts with a verb or a concrete noun,
+such as "Get the number of slots." The body says only what the brief and the
+parameters do not, in short sentences with the subject first, and keeps the
+preconditions, what a value means at its edges and the thread safety. An
+axis is named by its position, "the first axis", never by how fast it varies,
+which the strides decide.
+
+A class that implements an interface documents itself and its constructor,
+not the methods it overrides: the comment of the interface is their
+contract. What is particular to the implementation goes in the comment of
+its class.
+
+## Compiler pitfalls
+
+What one of CI's compilers rejects and the others accept.
+
+| Write | Because |
+|---|---|
+| `const widget value{};` for an object of a class with data members | MSVC C4269 |
+| An explicit cast where a value narrows, such as a `float` into `T` | MSVC C4244 |
+| `this->` before a member a generic lambda calls | clang `-Wunused-lambda-capture` |
+| Logic without branches on `unsigned` values, never `\|` and `&` on `bool` | clang `-Wbitwise-instead-of-logical` |
+| A name for a span before a reference into one of its elements | gcc 13 `-Wdangling-reference` |
+| A definition outside the class for a `static constexpr` member bound to a reference | C++14 |
 
 ## clang-tidy
 

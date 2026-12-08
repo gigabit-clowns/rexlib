@@ -6,10 +6,14 @@ backends are plugins loaded at run time: the CPU backend is built into the
 library, the CUDA plugin is in `plugins/cuda/`, and a third party writes its
 own against the installed library.
 
+rexlib is a C++ library first: its default build is the library alone, the
+binding is an option of it, and a plugin is written in C++.
+
 This file is a map; the detail lives in `docs/agents/`. Keep both true. When a
 change makes something in them wrong or missing — a moved directory, a new
 convention, a dependency, a workflow — update them in the same pull request
-that causes it.
+that causes it. A rule goes in the doc whose "Read it before" matches it; only
+a rule that binds every change is listed under Always.
 
 ## Building
 
@@ -68,8 +72,11 @@ installed rexlib, as a third party's does; see
 | [tests.md](docs/agents/tests.md) | Running the suites, adding or moving a test, or adding a test requirement |
 | [test-doubles.md](docs/agents/test-doubles.md) | Writing a test that stands in for an interface, or touching a `mock/` directory |
 | [code-style.md](docs/agents/code-style.md) | Writing any code or comment |
+| [design.md](docs/agents/design.md) | Proposing a class, an interface or a refactor |
+| [performance.md](docs/agents/performance.md) | Writing a kernel, choosing a threshold or reading a benchmark |
 | [naming.md](docs/agents/naming.md) | Naming a class that implements an interface, or a function of a fixed number of axes |
 | [operations.md](docs/agents/operations.md) | Adding an operation, or deciding what one computes and how much goes into it |
+| [em-conventions.md](docs/agents/em-conventions.md) | Writing or changing an operation of `rexlib::em` |
 | [random-numbers.md](docs/agents/random-numbers.md) | Writing or changing an operation that draws random numbers, or a function on keys |
 | [operators-and-exports.md](docs/agents/operators-and-exports.md) | Overloading an operator, marking something `REXLIB_API` or changing how the library links |
 | [arrays-and-commands.md](docs/agents/arrays-and-commands.md) | Touching the memory of an array, a dispatcher, an allocator or a view over another array |
@@ -80,6 +87,7 @@ installed rexlib, as a third party's does; see
 | [type-stubs.md](docs/agents/type-stubs.md) | Changing a bound signature, or how the stubs are generated |
 | [memory-across-the-border.md](docs/agents/memory-across-the-border.md) | Touching the buffer protocol, DLPack or `dlpack_buffer` |
 | [cuda-conventions.md](docs/agents/cuda-conventions.md) | Writing or reviewing code of the CUDA plugin |
+| [examples.md](docs/agents/examples.md) | Writing or checking a program under `examples/` |
 | [ci.md](docs/agents/ci.md) | Opening a pull request, changing `.github/workflows/` or how wheels are built, or making a release |
 
 The operations the library lacks and the work on its CPU backend and on the

@@ -22,3 +22,12 @@ Three rules follow for anything that touches the memory of an array:
 - Memory an allocator hands out comes with a token. Whoever allocates gives it
   to the tracker of the new array, or to the dependencies of the command when
   the buffer belongs to no array.
+
+## The array classes
+
+An array is one of four classes with no common base. `array` and
+`const_array` own their memory and move but do not copy; `array_ref` and
+`const_array_ref` own nothing and are what a function takes. A conversion is
+implicit only from owning to not owning and from mutable to read-only. A
+second owner of the same memory is asked for by name, with `share()` or
+`share_const()`.
