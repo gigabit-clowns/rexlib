@@ -4,8 +4,10 @@
 
 #include "caching_allocator/cuda_buffer.hpp"
 #include "device_guard.hpp"
+#include "device_profile.hpp"
 #include "error.hpp"
 #include "event_recorder.hpp"
+#include "launch_context.hpp"
 #include "stream_program.hpp"
 #include "stream_timeline.hpp"
 
@@ -58,12 +60,21 @@ void record_use(
 
 cuda_command_queue::cuda_command_queue(
 	int ordinal,
-	std::shared_ptr<event_recorder> recorder
+	std::shared_ptr<event_recorder> recorder,
+	std::shared_ptr<const device_profile> profile
 )
 	: m_timeline(std::make_shared<stream_timeline>(std::move(recorder)))
+	, m_profile(std::move(profile))
 	, m_stream(nullptr)
 	, m_ordinal(ordinal)
 {
+	if (!m_profile)
+	{
+		throw std::invalid_argument(
+			"cuda_command_queue: Expected the profile of its device."
+		);
+	}
+
 	// Non-blocking, so that queues are only ever ordered against each other
 	// through events and never implicitly through the legacy default stream.
 	const device_guard guard(ordinal);
@@ -120,6 +131,10 @@ command_token cuda_command_queue::submit(command cmd)
 		);
 	}
 
+	// The device of the stream is the current one while the command is
+	// waited for, launched and tracked.
+	const device_guard guard(m_ordinal);
+
 	for (const auto &dependency : cmd.get_dependencies())
 	{
 		wait_for(dependency);
@@ -131,7 +146,7 @@ command_token cuda_command_queue::submit(command cmd)
 			cmd.get_outputs(),
 			cmd.get_inputs(),
 			cmd.get_scratch(),
-			m_stream
+			launch_context(m_stream, m_profile)
 		);
 
 		return track(cmd);

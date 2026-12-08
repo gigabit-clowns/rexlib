@@ -13,6 +13,7 @@ namespace rexlib
 namespace cuda
 {
 
+class device_profile;
 class event_recorder;
 class stream_timeline;
 
@@ -26,6 +27,10 @@ class stream_timeline;
  * A command runs @ref stream_program objects only. Its buffers can be of any
  * kind: a buffer this backend did not allocate has nobody to keep its memory
  * until the work ends, so a command that holds one is finished before
+ * @ref submit returns.
+ *
+ * A command is waited for, launched and tracked with the queue's device
+ * current, whichever was current before; that one is current again when
  * @ref submit returns.
  *
  * Thread safe. Commands submitted at the same time may each end up waiting
@@ -43,11 +48,17 @@ public:
 	 * @param ordinal Ordinal of the device.
 	 * @param recorder Captures the points of the stream that say when a
 	 * command has finished. Must serve the same device. Can not be nullptr.
+	 * @param profile The profile of the device, handed to the programs it
+	 * launches. Can not be nullptr.
 	 *
-	 * @throws std::invalid_argument If @p recorder is nullptr.
+	 * @throws std::invalid_argument If @p recorder or @p profile is nullptr.
 	 * @throws error If the stream could not be created.
 	 */
-	cuda_command_queue(int ordinal, std::shared_ptr<event_recorder> recorder);
+	cuda_command_queue(
+		int ordinal,
+		std::shared_ptr<event_recorder> recorder,
+		std::shared_ptr<const device_profile> profile
+	);
 	cuda_command_queue(const cuda_command_queue &other) = delete;
 	cuda_command_queue(cuda_command_queue &&other) = delete;
 	~cuda_command_queue() override;
@@ -99,6 +110,7 @@ public:
 
 private:
 	std::shared_ptr<stream_timeline> m_timeline;
+	std::shared_ptr<const device_profile> m_profile;
 	handle m_stream;
 	int m_ordinal;
 

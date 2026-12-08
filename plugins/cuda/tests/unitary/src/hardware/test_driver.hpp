@@ -2,10 +2,14 @@
 
 #pragma once
 
+#include <memory>
+
 namespace rexlib
 {
 namespace cuda
 {
+
+class device_profile;
 
 /**
  * @brief Check whether the tests can reach a CUDA device.
@@ -17,6 +21,15 @@ namespace cuda
  * @return false There is none, or the driver could not be asked.
  */
 bool has_test_device() noexcept;
+
+/**
+ * @brief Get the profile of the first device, for the queues of the tests.
+ *
+ * Needs a device.
+ *
+ * @return std::shared_ptr<const device_profile> The profile. Never null.
+ */
+std::shared_ptr<const device_profile> make_test_device_profile();
 
 } // namespace cuda
 } // namespace rexlib

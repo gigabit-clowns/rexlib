@@ -4,7 +4,12 @@
 
 #include <hardware/pinned_memory_resource.hpp>
 
+#include "test_driver.hpp"
+
 #include <rexlib/core/hardware/memory_allocator.hpp>
+#include <rexlib/core/hardware/memory_resource_kind.hpp>
+
+#include <cuda_runtime.h>
 
 using namespace rexlib;
 
@@ -31,18 +36,34 @@ TEST_CASE(
 
 	CHECK( is_host_accessible(kind) );
 
-	// Staging for a transfer, unless the devices share the host's memory, in
-	// which case it is what they compute out of and saying otherwise would be
-	// describing hardware that is not there.
-	CHECK(
-		(
-			kind == memory_resource_kind::host_staging ||
-			kind == memory_resource_kind::unified
-		)
-	);
-	if (kind == memory_resource_kind::unified)
+	// Staging for a transfer only where no device shares an address space with
+	// the host. Otherwise the devices reach it, over the bus or as the memory
+	// they compute out of.
+	int unified_addressing = 0;
+	if (cuda::has_test_device())
 	{
+		REQUIRE(
+			cudaDeviceGetAttribute(
+				&unified_addressing,
+				cudaDevAttrUnifiedAddressing,
+				0
+			) == cudaSuccess
+		);
+	}
+
+	if (unified_addressing)
+	{
+		CHECK(
+			(
+				kind == memory_resource_kind::device_mapped ||
+				kind == memory_resource_kind::unified
+			)
+		);
 		CHECK( is_device_accessible(kind) );
+	}
+	else
+	{
+		CHECK( kind == memory_resource_kind::host_staging );
 	}
 }
 

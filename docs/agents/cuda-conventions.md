@@ -18,6 +18,13 @@ name. The name stands on its own: `namespace rexlib::cuda` keeps the plugin's
 symbols apart from those of other backends, and is never what tells an
 implementation from its interface, so inside it a plain `device` is rexlib's.
 
+A program of the plugin is a `stream_program`. Its `launch` issues its work
+on the stream of the `launch_context` it is handed, with the device of that
+stream current, and returns without waiting for it. What a launch is sized
+by, such as the number of multiprocessors, comes from the context's
+`device_profile`, which each device asks the driver for once and shares with
+its queues.
+
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.
 

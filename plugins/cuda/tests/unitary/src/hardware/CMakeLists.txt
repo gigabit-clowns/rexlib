@@ -7,9 +7,11 @@ target_sources(
 		test_cuda_device.cpp
 		test_cuda_device_backend.cpp
 		test_device_memory_resource.cpp
+		test_device_profile.cpp
 		test_driver.cpp
 		test_error.cpp
 		test_event.cpp
+		test_launch_context.cpp
 		test_pinned_memory_resource.cpp
 		test_pooled_event_recorder.cpp
 		test_stream_blocker.cpp
