@@ -2,11 +2,14 @@
 
 #pragma once
 
-#include <complex>
+#include "../annotations.hpp"
+#include "is_complex_value.hpp"
+
+#include <type_traits>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -18,6 +21,7 @@ namespace cpu
  * @return T The sum, wrapped to the element type.
  */
 template <typename T>
+REXLIB_PORTABLE_FUNCTION
 T sum_of(T x, T y) noexcept;
 
 /**
@@ -27,6 +31,7 @@ T sum_of(T x, T y) noexcept;
  * @param y The second addend.
  * @return bool The disjunction of both, the only sum a boolean holds.
  */
+REXLIB_PORTABLE_FUNCTION
 bool sum_of(bool x, bool y) noexcept;
 
 /**
@@ -38,6 +43,7 @@ bool sum_of(bool x, bool y) noexcept;
  * @return T The difference, wrapped to the element type.
  */
 template <typename T>
+REXLIB_PORTABLE_FUNCTION
 T difference_of(T x, T y) noexcept;
 
 /**
@@ -47,6 +53,7 @@ T difference_of(T x, T y) noexcept;
  * @param y The subtrahend.
  * @return bool The exclusive disjunction of both.
  */
+REXLIB_PORTABLE_FUNCTION
 bool difference_of(bool x, bool y) noexcept;
 
 /**
@@ -58,6 +65,7 @@ bool difference_of(bool x, bool y) noexcept;
  * @return T The product, wrapped to the element type.
  */
 template <typename T>
+REXLIB_PORTABLE_FUNCTION
 T product_of(T x, T y) noexcept;
 
 /**
@@ -67,26 +75,36 @@ T product_of(T x, T y) noexcept;
  * @param y The second factor.
  * @return bool The conjunction of both.
  */
+REXLIB_PORTABLE_FUNCTION
 bool product_of(bool x, bool y) noexcept;
 
 /**
- * @brief Multiply the conjugate of an element by another element.
+ * @brief Multiply the conjugate of a real element by another element.
  *
  * @tparam T The element type.
  * @param x The factor to conjugate. A real element is its own conjugate.
  * @param y The other factor.
+ * @return T The product, as @ref product_of multiplies them.
+ */
+template <typename T>
+REXLIB_PORTABLE_FUNCTION
+typename std::enable_if<!is_complex_value<T>::value, T>::type
+conjugated_product_of(T x, T y) noexcept;
+
+/**
+ * @brief Multiply the conjugate of a complex element by another element.
+ *
+ * @tparam T The element type.
+ * @param x The factor to conjugate.
+ * @param y The other factor.
  * @return T The product.
  */
 template <typename T>
-T conjugated_product_of(T x, T y) noexcept;
+REXLIB_PORTABLE_FUNCTION
+typename std::enable_if<is_complex_value<T>::value, T>::type
+conjugated_product_of(const T &x, const T &y) noexcept;
 
-template <typename T>
-std::complex<T> conjugated_product_of(
-	const std::complex<T> &x,
-	const std::complex<T> &y
-) noexcept;
-
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "arithmetic.inl"

@@ -2,12 +2,14 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/numerical/arithmetic.hpp>
+#include <rexlib/backends/portable/numerical/arithmetic.hpp>
+
+#include "../fixtures/stand_in_complex.hpp"
 
 #include <complex>
 #include <cstdint>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"sum_of, difference_of and product_of should compute with elements",
@@ -88,4 +90,18 @@ TEST_CASE(
 	// (1 - 2i)(3 - i) = 1 - 7i
 	CHECK( conjugated_product_of(x, y) == std::complex<double>(1.0, -7.0) );
 	CHECK( conjugated_product_of(x, x) == std::complex<double>(5.0, 0.0) );
+}
+
+TEST_CASE(
+	"conjugated_product_of should conjugate a complex element of another "
+	"library",
+	"[arithmetic]"
+)
+{
+	using complex = rexlib::test::stand_in_complex<double>;
+	const complex x(1.0, 2.0);
+	const complex y(3.0, -1.0);
+
+	// (1 - 2i)(3 - i) = 1 - 7i
+	CHECK( conjugated_product_of(x, y) == complex(1.0, -7.0) );
 }

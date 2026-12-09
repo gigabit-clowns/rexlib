@@ -2,14 +2,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/numerical/sign.hpp>
+#include <rexlib/backends/portable/numerical/sign.hpp>
+
+#include "../fixtures/stand_in_complex.hpp"
 
 #include <cmath>
 #include <complex>
 #include <cstdint>
 #include <limits>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"sign_of should return a boolean as it is",
@@ -84,4 +86,16 @@ TEST_CASE(
 	const std::complex<float> zero(0.0F, 0.0F);
 
 	CHECK( sign_of(zero) == zero );
+}
+
+TEST_CASE(
+	"sign_of should divide a complex element of another library by its "
+	"magnitude",
+	"[sign]"
+)
+{
+	using complex = rexlib::test::stand_in_complex<double>;
+
+	CHECK( sign_of(complex(3.0, -4.0)) == complex(0.6, -0.8) );
+	CHECK( sign_of(complex(0.0, 0.0)) == complex(0.0, 0.0) );
 }

@@ -2,7 +2,7 @@
 
 #include "sum_fold.hpp"
 
-#include <backends/cpu/numerical/arithmetic.hpp>
+#include <rexlib/backends/portable/numerical/arithmetic.hpp>
 
 namespace rexlib
 {
@@ -13,7 +13,7 @@ template <typename T>
 inline
 T sum_fold::operator()(const T &accumulator, const T &value) const noexcept
 {
-	return sum_of(accumulator, value);
+	return portable::sum_of(accumulator, value);
 }
 
 template <typename T>

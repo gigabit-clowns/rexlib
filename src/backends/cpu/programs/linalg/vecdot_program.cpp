@@ -6,9 +6,9 @@
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
-#include <backends/cpu/numerical/arithmetic.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
+#include <rexlib/backends/portable/numerical/arithmetic.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 #include <complex>
@@ -51,7 +51,8 @@ struct vecdot_kernel
 		const T *right
 	) const noexcept
 	{
-		accumulator = conjugated_product_of(load(left), load(right));
+		accumulator =
+			portable::conjugated_product_of(load(left), load(right));
 	}
 
 	template <typename Accumulator, typename T>
@@ -61,7 +62,8 @@ struct vecdot_kernel
 		const T *right
 	) const noexcept
 	{
-		accumulator += conjugated_product_of(load(left), load(right));
+		accumulator +=
+			portable::conjugated_product_of(load(left), load(right));
 	}
 
 	template <typename Accumulator>

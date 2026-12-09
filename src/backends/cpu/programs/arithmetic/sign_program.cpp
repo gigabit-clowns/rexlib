@@ -7,7 +7,8 @@
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/numerical/sign.hpp>
+
+#include <rexlib/backends/portable/numerical/sign.hpp>
 
 namespace rexlib
 {
@@ -22,7 +23,7 @@ struct sign_kernel
 	template <typename T>
 	void operator()(T *result, const T *x) const noexcept
 	{
-		store(result, sign_of(load(x)));
+		store(result, portable::sign_of(load(x)));
 	}
 };
 

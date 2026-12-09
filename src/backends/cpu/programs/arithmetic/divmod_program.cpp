@@ -6,8 +6,9 @@
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/floor_division.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
+
+#include <rexlib/backends/portable/numerical/floor_division.hpp>
 
 namespace rexlib
 {
@@ -32,8 +33,8 @@ struct divmod_kernel
 	{
 		const auto dividend = load(x);
 		const auto divisor = load(y);
-		store(quotient, floor_div(dividend, divisor));
-		store(remainder, floor_mod(dividend, divisor));
+		store(quotient, portable::floor_div(dividend, divisor));
+		store(remainder, portable::floor_mod(dividend, divisor));
 	}
 };
 

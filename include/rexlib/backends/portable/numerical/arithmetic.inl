@@ -4,64 +4,63 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T sum_of(T x, T y) noexcept
 {
 	return static_cast<T>(x + y);
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool sum_of(bool x, bool y) noexcept
 {
 	return x || y;
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T difference_of(T x, T y) noexcept
 {
 	return static_cast<T>(x - y);
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool difference_of(bool x, bool y) noexcept
 {
 	return x != y;
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T product_of(T x, T y) noexcept
 {
 	return static_cast<T>(x * y);
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool product_of(bool x, bool y) noexcept
 {
 	return x && y;
 }
 
 template <typename T>
-inline
-T conjugated_product_of(T x, T y) noexcept
+REXLIB_PORTABLE_FUNCTION inline
+typename std::enable_if<!is_complex_value<T>::value, T>::type
+conjugated_product_of(T x, T y) noexcept
 {
 	return product_of(x, y);
 }
 
 template <typename T>
-inline
-std::complex<T> conjugated_product_of(
-	const std::complex<T> &x,
-	const std::complex<T> &y
-) noexcept
+REXLIB_PORTABLE_FUNCTION inline
+typename std::enable_if<is_complex_value<T>::value, T>::type
+conjugated_product_of(const T &x, const T &y) noexcept
 {
-	return std::conj(x) * y;
+	return conj(x) * y;
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

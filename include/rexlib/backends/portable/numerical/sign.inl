@@ -6,17 +6,17 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool sign_of(bool value) noexcept
 {
 	return value;
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_unsigned<T>::value,
 	T
@@ -27,7 +27,7 @@ sign_of(T value) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_signed<T>::value,
 	T
@@ -40,11 +40,12 @@ sign_of(T value) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<std::is_floating_point<T>::value, T>::type
 sign_of(T value) noexcept
 {
-	if (std::isnan(value))
+	using std::isnan;
+	if (isnan(value))
 	{
 		return value;
 	}
@@ -55,11 +56,13 @@ sign_of(T value) noexcept
 }
 
 template <typename T>
-inline
-std::complex<T> sign_of(const std::complex<T> &value) noexcept
+REXLIB_PORTABLE_FUNCTION inline
+typename std::enable_if<is_complex_value<T>::value, T>::type
+sign_of(const T &value) noexcept
 {
-	const auto magnitude = std::abs(value);
-	if (magnitude == T(0))
+	using std::abs;
+	const auto magnitude = abs(value);
+	if (magnitude == typename T::value_type(0))
 	{
 		return value;
 	}
@@ -67,5 +70,5 @@ std::complex<T> sign_of(const std::complex<T> &value) noexcept
 	return value / magnitude;
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

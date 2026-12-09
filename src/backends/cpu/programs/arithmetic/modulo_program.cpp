@@ -6,8 +6,9 @@
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/floor_division.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
+
+#include <rexlib/backends/portable/numerical/floor_division.hpp>
 
 namespace rexlib
 {
@@ -22,7 +23,7 @@ struct modulo_kernel
 	template <typename T>
 	void operator()(T *result, const T *x, const T *y) const noexcept
 	{
-		store(result, floor_mod(load(x), load(y)));
+		store(result, portable::floor_mod(load(x), load(y)));
 	}
 };
 

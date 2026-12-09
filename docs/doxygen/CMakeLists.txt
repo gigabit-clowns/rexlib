@@ -33,6 +33,15 @@ inputs, shape, parameters, ...)=class op##_operation : public \
 ::rexlib::parametric_operation<op##_operation, op##_operation_traits> {}"
 )
 
+# The marks of portable code are expanded as their header defines them,
+# which is to nothing. Predefining them would hide the definitions that
+# their comments document.
+set(
+	DOXYGEN_EXPAND_AS_DEFINED
+	REXLIB_PORTABLE_FUNCTION
+	REXLIB_KERNEL_ENTRY
+)
+
 # Every operation derives from rexlib::operation, so its inheritance graph
 # holds them all.
 set(DOXYGEN_DOT_GRAPH_MAX_NODES 200)

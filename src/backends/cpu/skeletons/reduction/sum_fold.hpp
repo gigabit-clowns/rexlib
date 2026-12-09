@@ -18,7 +18,7 @@ struct sum_fold
 	 * @tparam T The accumulator type.
 	 * @param accumulator The accumulator.
 	 * @param value The element.
-	 * @return T Their sum, as @ref sum_of adds them.
+	 * @return T Their sum, as @ref portable::sum_of adds them.
 	 */
 	template <typename T>
 	T operator()(const T &accumulator, const T &value) const noexcept;
