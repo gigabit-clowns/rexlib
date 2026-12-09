@@ -20,6 +20,5 @@ target_sources(
 		test_cpu_rounding.cpp
 		test_cpu_selection.cpp
 		test_cpu_sorting.cpp
-		test_cpu_transfer.cpp
 		test_cpu_trigonometric.cpp
 )

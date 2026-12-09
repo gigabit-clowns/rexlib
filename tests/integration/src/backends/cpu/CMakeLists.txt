@@ -5,3 +5,5 @@ target_sources(
 	PRIVATE
 		test_cpu_plugin.cpp
 )
+
+add_subdirectory(functional)
