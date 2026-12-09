@@ -184,3 +184,104 @@ device is present, which is always the case in CI.
 
 On Windows the rexlib DLL is copied beside each test executable, since nothing
 else puts it on the loader's search path.
+
+### The differential harness
+
+`plugins/cuda/tests/integration/src/differential/` runs an operation on two
+execution contexts through the public API and compares what they write: the
+CPU, whose results are the library's, as the reference, and CUDA as the
+subject. Nothing in it names CUDA, so a later backend is tested the same way.
+It checks agreement over random values and layouts; what an operation should
+compute, its edge cases and its rejections are tested against expected
+values, as in the library.
+
+A run draws the inputs once, from a seed, then gives each context bases of
+its own built from the same bytes: what one side writes in place never
+reaches the other. A base is larger than the view the operation sees, and
+holds a sentinel where the view does not reach, so a write outside the view
+shows. The reference runs first. If it throws `unsupported_operation_error`
+the subject must throw it too; any other exception from the reference means
+the case is written wrong, and fails it. Each output's whole base is then read
+back from both sides and compared.
+
+| Class | Is |
+|---|---|
+| `value_domain` | The interval an operand's values are drawn from, per component, or automatic |
+| `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow |
+| `operand_placement` | A layout and a memory: the base an operand lies in and its view over it |
+| `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
+| `tolerance` | How two outputs must agree: exactly, or within a number of ULPs |
+| `comparison_report` | The elements of two bases that disagree under a tolerance, as a message |
+| `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output |
+| `placement_assignment` | A placement per operand of a case, or an output left for the library to allocate |
+| `differential_run` | Runs a case under an assignment on both contexts and gives its `differential_outcome` |
+
+`make_layout_sweep` gives the assignments a case is run under: the outputs
+allocated by the library where the case lets it deduce them, every operand
+contiguous on the device, every layout on one operand at a time with the
+others contiguous, and every layout on every operand it applies to, in each
+memory asked for. The layouts are contiguous, every other element
+(`strided`), every axis reversed, the odd axes reversed (`alternating`, which
+no coalescing merges), behind a leading axis (`offset`), the axes reversed
+(`transposed`) and, for inputs only, broadcast along an axis. The memories are
+the subject's `device` and `host` memory and, for an operation that reads
+pageable memory such as `copy`, the reference's (`foreign_host`).
+
+The draws are portable: `std::mt19937_64`, mapped to values and permuted by
+hand, since `<random>`'s distributions and `std::shuffle` differ between
+standard libraries. A seed printed by a failure reproduces it anywhere.
+Integers are distinct while the domain is wide enough; reals are stratified
+over the domain, one value per cell, then permuted. A domain defaults to
+`[-8, 8]` for reals and, for integers, to an interval around zero, or from
+zero when unsigned, at least as wide as the element count. A case narrows it
+where an operation is undefined outside it, such as a converting `copy`,
+which draws in the intersection of both types' ranges
+(`value_domain::make_type_range`): a float out of an integer's range converts
+to an undefined value on either backend.
+
+#### Writing a differential case
+
+A case builds a `differential_case`, its sweep and a `differential_run` with
+`cuda_fixture`'s CPU context as the reference and its CUDA context as the
+subject, skipping itself without a device. `check_agreement` makes one
+`CHECK` per assignment, whose message names the case, the assignment, the
+seed and up to eight elements that disagree, and returns how many runs compared
+outputs; the case `CHECK`s that it is not zero, so that a case that only ever
+meets "unsupported on both" does not pass in silence. The runs loop inside
+one test case rather than one `GENERATE` value each, so that the plugin is
+loaded once.
+
+The outputs are deduced from the inputs. An operation whose rule leaves an
+output's type free, or that has no inputs, such as `fill`, gives its outputs
+whole, and they are never left to the library.
+
+The sweep is for small shapes. A strided base doubles every axis, so the
+sweep of a shape of 17 axes would allocate 4^17 elements: a shape of many
+elements or many axes runs under a few assignments of its own, made with
+`make_uniform_assignment`. `copy` and `fill` run 2^17 elements contiguous and
+strided, so that a thread of the grid takes several, and 17 alternating axes,
+so that the host walks the axes past a kernel's.
+
+The self-tests of the harness run the CPU against itself and need no GPU, so
+they carry `[cpu]` and run in hosted CI.
+
+#### Tolerance
+
+An output is compared exactly unless its case says otherwise: integers,
+booleans and keys always, and floats where both backends round correctly,
+which are `+`, `-`, `*`, `/`, `sqrt`, `floor`, `fmod` and the conversions to
+and from half precision. Exact compares bits, a NaN matching any NaN of its
+type.
+
+A case may bound the distance between floats in ULPs, per real component,
+and states the reason beside it: a citation, or a measurement such as A0's,
+which found every real transcendental of CUDA 12.9 within 3 ULP of the CPU.
+A bound is never widened until a case passes. A bound of 0 ULP is not exact:
+`-0` and `0` are 0 ULP apart. An infinity agrees only with itself, and
+outside the view the bases are compared exactly whatever the tolerance.
+
+This differs from the relative tolerance of the library's tests
+(`verb_type_sweep.hpp`) because they compare with a value worked out by hand,
+in which the rounding of the computation is unknown, while the harness
+compares two implementations of the same arithmetic, whose rounding can be
+bounded.

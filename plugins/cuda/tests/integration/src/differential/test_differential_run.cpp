@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "../test_fixture.hpp"
+#include "check_agreement.hpp"
+#include "differential_case.hpp"
+#include "differential_run.hpp"
+#include "operand_placement.hpp"
+#include "placement_assignment.hpp"
+#include "placement_sweep.hpp"
+#include "tolerance.hpp"
+#include "value_domain.hpp"
+
+#include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/operation/operand_specification.hpp>
+#include <rexlib/core/span.hpp>
+#include <rexlib/ops/arithmetic/add_operation.hpp>
+#include <rexlib/ops/assignment/copy_operation.hpp>
+#include <rexlib/ops/power/exp_operation.hpp>
+#include <rexlib/ops/reduction/sum_operation.hpp>
+
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+using namespace rexlib;
+using rexlib::cuda::differential_case;
+using rexlib::cuda::differential_outcome;
+using rexlib::cuda::differential_run;
+using rexlib::cuda::operand_placement;
+using rexlib::cuda::placement_assignment;
+using rexlib::cuda::tolerance;
+using rexlib::cuda::value_domain;
+
+namespace
+{
+
+using placement_memory = operand_placement::memory;
+
+/// Check that the CPU agrees with itself over the layouts of a case.
+void check_on_cpu(const differential_case &test)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const std::vector<placement_memory> memories = {
+		placement_memory::device,
+		placement_memory::host,
+		placement_memory::foreign_host,
+	};
+	const auto assignments =
+		cuda::make_layout_sweep(test, make_span(memories));
+
+	const auto compared = cuda::check_agreement(
+		runner,
+		test,
+		make_span(assignments),
+		1
+	);
+
+	CHECK( compared == assignments.size() );
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+	"differential_run should find the CPU in agreement with itself on add",
+	"[differential_run][cpu]"
+)
+{
+	check_on_cpu(
+		differential_case(
+			std::make_shared<ops::add_operation>(),
+			{
+				operand_specification({ 3, 5 }, numerical_type::int32),
+				operand_specification({ 5 }, numerical_type::int32),
+			},
+			{ value_domain(), value_domain() },
+			{ tolerance() }
+		)
+	);
+}
+
+TEST_CASE(
+	"differential_run should find the CPU in agreement with itself on exp",
+	"[differential_run][cpu]"
+)
+{
+	check_on_cpu(
+		differential_case(
+			std::make_shared<ops::exp_operation>(),
+			{ operand_specification({ 4, 3, 5 }, numerical_type::float64) },
+			{ value_domain() },
+			{ tolerance::make_within_ulps(0) }
+		)
+	);
+}
+
+TEST_CASE(
+	"differential_run should find the CPU in agreement with itself on sum",
+	"[differential_run][cpu]"
+)
+{
+	check_on_cpu(
+		differential_case(
+			std::make_shared<ops::sum_operation>(ops::axis_list{ 1 }),
+			{ operand_specification({ 4, 3, 5 }, numerical_type::float32) },
+			{ value_domain() },
+			{ tolerance() }
+		)
+	);
+}
+
+TEST_CASE(
+	"differential_run should find the CPU in agreement with itself on a "
+	"converting copy",
+	"[differential_run][cpu]"
+)
+{
+	check_on_cpu(
+		differential_case(
+			std::make_shared<ops::copy_operation>(),
+			{ operand_specification({ 3, 5 }, numerical_type::float16) },
+			{ operand_specification({ 3, 5 }, numerical_type::int32) },
+			{ value_domain::make_type_range(numerical_type::float16) },
+			{ tolerance() }
+		)
+	);
+}
+
+TEST_CASE(
+	"differential_run should tell when neither context has a program",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	// The CPU does not convert a complex value into a real one.
+	const differential_case test(
+		std::make_shared<ops::copy_operation>(),
+		{ operand_specification({ 3 }, numerical_type::float32) },
+		{ operand_specification({ 3 }, numerical_type::complex_float32) },
+		{ value_domain() },
+		{ tolerance() }
+	);
+
+	const auto outcome = runner.run(
+		test,
+		cuda::make_uniform_assignment(
+			test,
+			operand_placement(
+				operand_placement::layout::contiguous,
+				placement_memory::device
+			)
+		),
+		1
+	);
+
+	CHECK( outcome.get_kind() == differential_outcome::kind::unsupported );
+	CHECK( outcome.agrees() );
+}
+
+TEST_CASE(
+	"differential_run should reject an assignment that does not fit the "
+	"case",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const operand_placement contiguous(
+		operand_placement::layout::contiguous,
+		placement_memory::device
+	);
+	const differential_case test(
+		std::make_shared<ops::copy_operation>(),
+		{ operand_specification({ 3 }, numerical_type::float64) },
+		{ operand_specification({ 3 }, numerical_type::int32) },
+		{ value_domain() },
+		{ tolerance() }
+	);
+
+	CHECK_THROWS_AS(
+		runner.run(test, placement_assignment({ contiguous }, {}), 1),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		runner.run(
+			test,
+			placement_assignment({ std::nullopt }, { contiguous }),
+			1
+		),
+		std::invalid_argument
+	);
+}

@@ -295,7 +295,8 @@ TEST_CASE(
 
 	cuda::cuda_command_queue queue(
 		0,
-		std::make_shared<cuda::pooled_event_recorder>(0)
+		std::make_shared<cuda::pooled_event_recorder>(0),
+		cuda::make_test_device_profile()
 	);
 
 	// Declared after the allocator, so that the stream is let go before the

@@ -3,6 +3,7 @@
 #include "cuda_device_backend.hpp"
 
 #include "cuda_device.hpp"
+#include "device_profile.hpp"
 #include "error.hpp"
 
 #include "../config.hpp"
@@ -133,7 +134,10 @@ cuda_device_backend::create_device(std::size_t id) const
 		throw std::invalid_argument("Invalid device id");
 	}
 
-	return std::make_shared<cuda_device>(ordinal);
+	return std::make_shared<cuda_device>(
+		ordinal,
+		std::make_shared<const device_profile>(device_profile::query(ordinal))
+	);
 }
 
 bool cuda_device_backend::register_at(rexlib::device_service &devices)

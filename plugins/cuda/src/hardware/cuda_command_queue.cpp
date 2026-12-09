@@ -4,8 +4,11 @@
 
 #include "caching_allocator/cuda_buffer.hpp"
 #include "device_guard.hpp"
+#include "device_profile.hpp"
 #include "error.hpp"
 #include "event_recorder.hpp"
+#include "host_step.hpp"
+#include "launch_context.hpp"
 #include "stream_program.hpp"
 #include "stream_timeline.hpp"
 
@@ -31,8 +34,9 @@ namespace
 template <typename Buffer>
 bool are_own_buffers(span<const std::shared_ptr<Buffer>> operands) noexcept
 {
-	return std::ranges::all_of(
-		operands,
+	return std::all_of(
+		operands.begin(),
+		operands.end(),
 		[] (const auto &operand) noexcept
 		{
 			return dynamic_cast<const cuda_buffer*>(operand.get()) != nullptr;
@@ -57,12 +61,21 @@ void record_use(
 
 cuda_command_queue::cuda_command_queue(
 	int ordinal,
-	std::shared_ptr<event_recorder> recorder
+	std::shared_ptr<event_recorder> recorder,
+	std::shared_ptr<const device_profile> profile
 )
 	: m_timeline(std::make_shared<stream_timeline>(std::move(recorder)))
+	, m_profile(std::move(profile))
 	, m_stream(nullptr)
 	, m_ordinal(ordinal)
 {
+	if (!m_profile)
+	{
+		throw std::invalid_argument(
+			"cuda_command_queue: Expected the profile of its device."
+		);
+	}
+
 	// Non-blocking, so that queues are only ever ordered against each other
 	// through events and never implicitly through the legacy default stream.
 	const device_guard guard(ordinal);
@@ -97,6 +110,7 @@ cuda_command_queue::get_timeline() const noexcept
 void cuda_command_queue::synchronize() const
 {
 	REXLIB_CUDA_CHECK( cudaStreamSynchronize(m_stream) );
+	observe_finished_host_steps();
 }
 
 command_token cuda_command_queue::submit(command cmd)
@@ -119,6 +133,10 @@ command_token cuda_command_queue::submit(command cmd)
 		);
 	}
 
+	// The device of the stream is the current one while the command is
+	// waited for, launched and tracked.
+	const device_guard guard(m_ordinal);
+
 	for (const auto &dependency : cmd.get_dependencies())
 	{
 		wait_for(dependency);
@@ -130,7 +148,7 @@ command_token cuda_command_queue::submit(command cmd)
 			cmd.get_outputs(),
 			cmd.get_inputs(),
 			cmd.get_scratch(),
-			m_stream
+			launch_context(m_stream, m_profile)
 		);
 
 		return track(cmd);
@@ -140,13 +158,14 @@ command_token cuda_command_queue::submit(command cmd)
 		// Work may have been issued that nothing keeps track of, so it is
 		// finished before anyone can drop the memory it runs on.
 		REXLIB_CUDA_CHECK_NO_THROW( cudaStreamSynchronize(m_stream) );
+		observe_finished_host_steps();
 		throw;
 	}
 }
 
 cuda_command_queue& cuda_command_queue::cast(command_queue &queue)
 {
-	auto *result = dynamic_cast<cuda_command_queue*>(&queue);
+	auto *result = try_cast(queue);
 	if (!result)
 	{
 		throw std::invalid_argument(
@@ -159,7 +178,7 @@ cuda_command_queue& cuda_command_queue::cast(command_queue &queue)
 
 const cuda_command_queue& cuda_command_queue::cast(const command_queue &queue)
 {
-	const auto *result = dynamic_cast<const cuda_command_queue*>(&queue);
+	const auto *result = try_cast(queue);
 	if (!result)
 	{
 		throw std::invalid_argument(
@@ -168,6 +187,18 @@ const cuda_command_queue& cuda_command_queue::cast(const command_queue &queue)
 	}
 
 	return *result;
+}
+
+cuda_command_queue* cuda_command_queue::try_cast(command_queue &queue) noexcept
+{
+	return dynamic_cast<cuda_command_queue*>(&queue);
+}
+
+const cuda_command_queue* cuda_command_queue::try_cast(
+	const command_queue &queue
+) noexcept
+{
+	return dynamic_cast<const cuda_command_queue*>(&queue);
 }
 
 void cuda_command_queue::wait_for(const command_token &dependency) const

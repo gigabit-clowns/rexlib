@@ -66,6 +66,21 @@ public:
 		return ite2->get();
 	}
 
+	bool is_supported(
+		const operation &operation,
+		span<const operand_descriptor> output_descriptors,
+		span<const operand_descriptor> input_descriptors,
+		command_queue &queue
+	) const
+	{
+		return get_most_suitable_builder(
+			operation,
+			output_descriptors,
+			input_descriptors,
+			queue
+		) != nullptr;
+	}
+
 	std::shared_ptr<program> build(
 		const operation &operation,
 		span<const operand_descriptor> output_descriptors,
@@ -119,6 +134,21 @@ bool program_service::register_builder(
 	}
 
 	return create_if_null().register_builder(std::move(builder));
+}
+
+bool program_service::is_supported(
+	const operation &operation,
+	span<const operand_descriptor> output_descriptors,
+	span<const operand_descriptor> input_descriptors,
+	command_queue &queue
+) const
+{
+	return get_implementation().is_supported(
+		operation,
+		output_descriptors,
+		input_descriptors,
+		queue
+	);
 }
 
 std::shared_ptr<program>

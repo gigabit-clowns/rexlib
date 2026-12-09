@@ -135,6 +135,12 @@ change to it has to be implementable on CUDA, Vulkan, Metal and OpenCL
 alike, and says how each would do it. An abstraction of it that was made
 general is not removed because nothing calls it yet.
 
+What a backend supports is what its builders' `get_suitability` says:
+`program_service::is_supported` answers from it without building, and its
+answer is the one `build` acts on. So a builder reports `unsupported` for
+every operand set its `build` cannot serve, and leaves to `build` only the
+rejection of invalid arguments, with `std::invalid_argument`.
+
 A change to it takes one of two forms, which its author chooses. Atomic: the
 change, every plugin in the tree and the binding in one pull request, the
 default for a small change. Expand and contract: one pull request adds the new

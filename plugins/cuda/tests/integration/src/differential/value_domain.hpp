@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+#include <rexlib/core/numerical/numerical_type.hpp>
+
+#include <string>
+
+namespace rexlib
+{
+namespace cuda
+{
+
+/**
+ * @brief The values the elements of an operand are drawn from.
+ *
+ * A domain is either automatic, which leaves the interval to the draw, or
+ * the closed interval between two finite bounds. The bounds hold for every
+ * component of a complex element.
+ */
+class value_domain
+{
+public:
+	/**
+	 * @brief Construct an automatic domain.
+	 */
+	value_domain() noexcept;
+
+	/**
+	 * @brief Construct the domain of the values between two bounds.
+	 *
+	 * @param low The least value, included.
+	 * @param high The greatest value, included.
+	 * @throws std::invalid_argument If a bound is not finite or @p low is
+	 * greater than @p high.
+	 */
+	value_domain(double low, double high);
+
+	value_domain(const value_domain &other) = default;
+	value_domain(value_domain &&other) noexcept = default;
+	~value_domain() = default;
+
+	value_domain& operator=(const value_domain &other) = default;
+	value_domain& operator=(value_domain &&other) noexcept = default;
+
+	/**
+	 * @brief Get the finite values of a type, as an interval.
+	 *
+	 * Every value of the interval converts to the type without leaving its
+	 * range: the bounds of the 64 bit integers are the doubles nearest to
+	 * them inside the range. A complex type gives the interval of its
+	 * components.
+	 *
+	 * @param type The element type.
+	 * @return value_domain The interval.
+	 * @throws std::invalid_argument If @p type is not an element type.
+	 */
+	static value_domain make_type_range(numerical_type type);
+
+	/**
+	 * @brief Check whether the domain is automatic.
+	 *
+	 * @return true The draw picks the interval.
+	 * @return false The domain is an interval.
+	 */
+	bool is_automatic() const noexcept;
+
+	/**
+	 * @brief Get the least value.
+	 *
+	 * @return double The lower bound, included.
+	 * @pre The domain is not automatic.
+	 */
+	double get_low() const noexcept;
+
+	/**
+	 * @brief Get the greatest value.
+	 *
+	 * @return double The upper bound, included.
+	 * @pre The domain is not automatic.
+	 */
+	double get_high() const noexcept;
+
+	/**
+	 * @brief Restrict the domain to the values another one holds too.
+	 *
+	 * An automatic domain holds every value, so it gives the other one.
+	 *
+	 * @param other The other domain.
+	 * @return value_domain The values both hold.
+	 * @throws std::invalid_argument If they share no value.
+	 */
+	value_domain intersect(const value_domain &other) const;
+
+	/**
+	 * @brief Describe the domain, as "[low, high]" or "automatic".
+	 *
+	 * @return std::string The description.
+	 */
+	std::string describe() const;
+
+private:
+	bool m_automatic;
+	double m_low;
+	double m_high;
+};
+
+} // namespace cuda
+} // namespace rexlib
