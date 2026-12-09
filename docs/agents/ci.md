@@ -173,11 +173,23 @@ requests that pass apart but fail together cannot both merge untested.
 Each job keeps its compiler cache through `hendrikmuhs/ccache-action`, capped
 at 500 MB unless the job sets another size, and cleared of what the job did not
 use. The action installs its own ccache binary on every runner, the version its
-pinned commit names, and reports the cache's hit rate in the job summary. The
-packages vcpkg builds are cached per runner image, compiler and triplet, keyed
-on the image's version and its manifest; a new key starts from the newest such
-cache, and vcpkg builds only what changed. setup-uv caches what uv downloads, keyed on `uv.lock` and
-every `pyproject.toml`.
+pinned commit names, and reports the cache's hit rate in the job summary.
+
+On Windows that install rests on a hack, to delete with its step once
+`hendrikmuhs/ccache-action#487` is fixed. The action unpacks ccache's release
+with the `unzip` of Git for Windows, which 2.56.1.windows.2 no longer ships,
+and the runner images of December 2026 carry that Git. The step "Stand in for
+the unzip that Git for Windows dropped" runs before the action in the two jobs
+that have Windows rows and puts a script named `unzip` on the `PATH`. It
+unpacks with Windows' own `tar` and refuses any call but
+`unzip <archive> -d <directory>`, the action's, so a change in the action
+fails in the script instead of unpacking something else. It names itself in
+the log each time it is used.
+
+The packages vcpkg builds are cached per runner image, compiler and triplet,
+keyed on the image's version and its manifest; a new key starts from the newest
+such cache, and vcpkg builds only what changed. setup-uv caches what uv
+downloads, keyed on `uv.lock` and every `pyproject.toml`.
 
 Only runs on `main` save caches, as the workflow's `SAVE_CACHES` says; every
 other run restores them and saves none. A pull request therefore starts from
