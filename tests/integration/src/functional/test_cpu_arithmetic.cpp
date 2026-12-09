@@ -212,6 +212,37 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
+	"divmod computes both results when its outputs are its inputs",
+	"[array_arithmetic][cpu]"
+)
+{
+	// Each result is written over an operand the other result is computed
+	// from, so both operands have to be read before either is written.
+	const auto descriptor = make_descriptor({ 2, 3 });
+
+	auto x = full(
+		descriptor, memory_resource_affinity::device,
+		scalar_value(-7.0f), context
+	);
+	auto y = full(
+		descriptor, memory_resource_affinity::device,
+		scalar_value(3.0f), context
+	);
+
+	divmod(x, y, context, &x, &y);
+
+	for (const auto value : read_host<float>(x, 6))
+	{
+		CHECK( value == -3.0f );
+	}
+	for (const auto value : read_host<float>(y, 6))
+	{
+		CHECK( value == 2.0f );
+	}
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
 	"sign reports the sign of each element",
 	"[array_arithmetic][cpu]"
 )

@@ -4,12 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
 
-#include <complex>
-#include <type_traits>
+#include <rexlib/backends/portable/programs/arithmetic/abs_functor.hpp>
 
 namespace rexlib
 {
@@ -19,28 +18,8 @@ namespace cpu
 namespace
 {
 
-struct abs_kernel
+struct abs_kernel : functor_elementwise_kernel<portable::abs_functor>
 {
-	template <typename T>
-	typename std::enable_if<std::is_unsigned<T>::value, void>::type
-	operator()(T *result, const T *x) const noexcept
-	{
-		store(result, load(x));
-	}
-
-	template <typename T>
-	typename std::enable_if<!std::is_unsigned<T>::value, void>::type
-	operator()(T *result, const T *x) const noexcept
-	{
-		using std::abs;
-		store(result, abs(load(x)));
-	}
-
-	template <typename T>
-	void operator()(T *result, const std::complex<T> *x) const noexcept
-	{
-		store(result, std::abs(load(x)));
-	}
 };
 
 } // anonymous namespace
