@@ -130,6 +130,28 @@ jobs:
         with:
           arch: ${{ matrix.msvc }}
 
+      # HACK, to delete once hendrikmuhs/ccache-action#487 is fixed. On
+      # Windows the action unpacks ccache's release with the unzip of Git for
+      # Windows, which 2.56.1.windows.2 no longer ships, and the action then
+      # fails before anything is built. This puts a stand-in named unzip on
+      # the PATH, which unpacks with Windows' own tar and refuses any call
+      # that is not the action's, so that a change in the action fails here
+      # instead of unpacking something else.
+      - name: Stand in for the unzip that Git for Windows dropped
+        if: runner.os == 'Windows'
+        run: |
+          mkdir -p "$RUNNER_TEMP/unzip-stand-in"
+          cat > "$RUNNER_TEMP/unzip-stand-in/unzip" <<'EOF'
+          #!/bin/sh
+          if [ "$#" -ne 3 ] || [ "$2" != -d ]; then
+            echo "unzip stand-in: expected <archive> -d <directory>" >&2
+            exit 2
+          fi
+          echo "unzip stand-in: unpacking $1 with Windows' tar" >&2
+          exec /c/Windows/System32/tar.exe -xf "$1" -C "$3"
+          EOF
+          cygpath -w "$RUNNER_TEMP/unzip-stand-in" >> "$GITHUB_PATH"
+
       - name: Set up the compiler cache
         uses: hendrikmuhs/ccache-action@v1.2.26
         with:
@@ -885,6 +907,28 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1.13.0
         with:
           arch: ${{ matrix.msvc }}
+
+      # HACK, to delete once hendrikmuhs/ccache-action#487 is fixed. On
+      # Windows the action unpacks ccache's release with the unzip of Git for
+      # Windows, which 2.56.1.windows.2 no longer ships, and the action then
+      # fails before anything is built. This puts a stand-in named unzip on
+      # the PATH, which unpacks with Windows' own tar and refuses any call
+      # that is not the action's, so that a change in the action fails here
+      # instead of unpacking something else.
+      - name: Stand in for the unzip that Git for Windows dropped
+        if: runner.os == 'Windows'
+        run: |
+          mkdir -p "$RUNNER_TEMP/unzip-stand-in"
+          cat > "$RUNNER_TEMP/unzip-stand-in/unzip" <<'EOF'
+          #!/bin/sh
+          if [ "$#" -ne 3 ] || [ "$2" != -d ]; then
+            echo "unzip stand-in: expected <archive> -d <directory>" >&2
+            exit 2
+          fi
+          echo "unzip stand-in: unpacking $1 with Windows' tar" >&2
+          exec /c/Windows/System32/tar.exe -xf "$1" -C "$3"
+          EOF
+          cygpath -w "$RUNNER_TEMP/unzip-stand-in" >> "$GITHUB_PATH"
 
       - name: Set up the compiler cache
         uses: hendrikmuhs/ccache-action@v1.2.26
