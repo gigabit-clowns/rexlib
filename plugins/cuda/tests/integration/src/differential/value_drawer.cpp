@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "value_drawer.hpp"
+
+#include <rexlib/core/dispatch/execution_context.hpp>
+#include <rexlib/core/hardware/memory_resource_affinity.hpp>
+#include <rexlib/core/ndarray/array_descriptor.hpp>
+#include <rexlib/core/ndarray/array_ref.hpp>
+#include <rexlib/core/ndarray/host_access.hpp>
+#include <rexlib/functional/complex.hpp>
+#include <rexlib/functional/creation.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <stdexcept>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace rexlib
+{
+namespace cuda
+{
+
+namespace
+{
+
+/// The least bound of an automatic interval of integers.
+constexpr double minimum_integer_bound = 8.0;
+/// The bound of an automatic interval of reals.
+constexpr double real_bound = 8.0;
+/// How many more values than drawn an interval of integers may hold for
+/// all of them to be listed and permuted rather than drawn one by one.
+constexpr std::uint64_t listing_factor = 4;
+
+std::size_t count_elements(span<const std::size_t> extents) noexcept
+{
+	std::size_t result = 1;
+	for (const auto extent : extents)
+	{
+		result *= extent;
+	}
+
+	return result;
+}
+
+/// A value in [0, count), every one as likely.
+std::uint64_t draw_below(std::mt19937_64 &engine, std::uint64_t count)
+{
+	// The least output that keeps every value equally likely.
+	const auto threshold =
+		(std::numeric_limits<std::uint64_t>::max() - count + 1) % count;
+	for (;;)
+	{
+		const auto value = engine();
+		if (value >= threshold)
+		{
+			return value % count;
+		}
+	}
+}
+
+/// A value in [0, 1), from the 53 high bits of an output.
+double draw_unit(std::mt19937_64 &engine)
+{
+	return std::ldexp(static_cast<double>(engine() >> 11), -53);
+}
+
+template <typename T>
+void permute(std::vector<T> &values, std::mt19937_64 &engine)
+{
+	for (auto i = values.size(); i > 1; --i)
+	{
+		const auto j = static_cast<std::size_t>(draw_below(engine, i));
+		std::swap(values[i - 1], values[j]);
+	}
+}
+
+/// Values in [0, width], distinct while there are enough of them.
+std::vector<std::uint64_t> draw_offsets(
+	std::mt19937_64 &engine,
+	std::uint64_t width,
+	std::size_t count
+)
+{
+	std::vector<std::uint64_t> result;
+	result.reserve(count);
+	if (count == 0)
+	{
+		return result;
+	}
+
+	if (width < listing_factor * count)
+	{
+		std::vector<std::uint64_t> all(width + 1);
+		for (std::uint64_t i = 0; i <= width; ++i)
+		{
+			all[i] = i;
+		}
+		while (result.size() < count)
+		{
+			permute(all, engine);
+			const auto taken = std::min(all.size(), count - result.size());
+			result.insert(result.end(), all.begin(), all.begin() + taken);
+		}
+		return result;
+	}
+
+	std::unordered_set<std::uint64_t> seen;
+	while (result.size() < count)
+	{
+		const auto value = draw_below(engine, width + 1);
+		if (seen.insert(value).second)
+		{
+			result.push_back(value);
+		}
+	}
+
+	return result;
+}
+
+/// The bits of an integer value, as the 64 bit integer of its type holds it.
+std::uint64_t to_bits(double value, bool is_unsigned)
+{
+	if (is_unsigned)
+	{
+		return static_cast<std::uint64_t>(value);
+	}
+
+	return static_cast<std::uint64_t>(static_cast<std::int64_t>(value));
+}
+
+/// Convert a contiguous host array to a type, through a copy.
+array convert(
+	array drawn,
+	numerical_type type,
+	span<const std::size_t> extents,
+	const execution_context &context
+)
+{
+	if (drawn.get_descriptor().get_data_type() == type)
+	{
+		return drawn;
+	}
+
+	auto result = empty(
+		make_contiguous_array_descriptor(extents, type),
+		memory_resource_affinity::host,
+		context
+	);
+	copy(drawn, context, &result);
+	return result;
+}
+
+/// Write values into a contiguous host array of the same element size.
+template <typename T>
+void write(array &destination, const std::vector<T> &values)
+{
+	if (values.empty())
+	{
+		return;
+	}
+
+	std::memcpy(
+		get_host_data(array_ref(destination)),
+		values.data(),
+		values.size() * sizeof(T)
+	);
+}
+
+} // anonymous namespace
+
+value_drawer::value_drawer(std::uint64_t seed)
+	: m_engine(seed)
+{
+}
+
+array value_drawer::draw(
+	numerical_type type,
+	span<const std::size_t> extents,
+	const value_domain &domain,
+	const execution_context &context
+)
+{
+	switch (get_category(type))
+	{
+	case numerical_type_category::boolean:
+	case numerical_type_category::character:
+	case numerical_type_category::signed_integer:
+	case numerical_type_category::unsigned_integer:
+		return draw_integer(type, extents, domain, context);
+	case numerical_type_category::floating_point:
+		return draw_real(type, extents, domain, context);
+	case numerical_type_category::complex:
+		return draw_complex(type, extents, domain, context);
+	default:
+		throw std::invalid_argument(
+			"value_drawer::draw: Expected an element type."
+		);
+	}
+}
+
+array value_drawer::draw_real(
+	numerical_type type,
+	span<const std::size_t> extents,
+	const value_domain &domain,
+	const execution_context &context
+)
+{
+	const auto range = value_domain::make_type_range(type);
+	const auto interval = domain.is_automatic() ?
+		value_domain(-real_bound, real_bound).intersect(range) :
+		domain.intersect(range);
+	const auto low = interval.get_low();
+	const auto high = interval.get_high();
+
+	const auto count = count_elements(extents);
+	std::vector<double> values(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		const auto t =
+			(static_cast<double>(i) + draw_unit(m_engine)) /
+			static_cast<double>(count);
+		values[i] = std::clamp(low * (1.0 - t) + high * t, low, high);
+	}
+	permute(values, m_engine);
+
+	auto drawn = empty(
+		make_contiguous_array_descriptor(extents, numerical_type::float64),
+		memory_resource_affinity::host,
+		context
+	);
+	write(drawn, values);
+	return convert(std::move(drawn), type, extents, context);
+}
+
+array value_drawer::draw_integer(
+	numerical_type type,
+	span<const std::size_t> extents,
+	const value_domain &domain,
+	const execution_context &context
+)
+{
+	const auto count = count_elements(extents);
+	const auto range = value_domain::make_type_range(type);
+	const bool is_unsigned = range.get_low() == 0.0;
+
+	auto interval = domain;
+	if (domain.is_automatic())
+	{
+		const auto bound = std::max(
+			minimum_integer_bound,
+			std::ceil(static_cast<double>(count) / 2.0)
+		);
+		interval = is_unsigned ?
+			value_domain(0.0, 2.0 * bound) :
+			value_domain(-bound, bound);
+	}
+	interval = interval.intersect(range);
+
+	const auto low = std::ceil(interval.get_low());
+	const auto high = std::floor(interval.get_high());
+	if (low > high)
+	{
+		throw std::invalid_argument(
+			"value_drawer::draw: The domain holds no integer."
+		);
+	}
+
+	const auto base = to_bits(low, is_unsigned);
+	const auto width = to_bits(high, is_unsigned) - base;
+	auto values = draw_offsets(m_engine, width, count);
+	for (auto &value : values)
+	{
+		value += base;
+	}
+
+	auto drawn = empty(
+		make_contiguous_array_descriptor(
+			extents,
+			type == numerical_type::uint64 ?
+				numerical_type::uint64 :
+				numerical_type::int64
+		),
+		memory_resource_affinity::host,
+		context
+	);
+	write(drawn, values);
+	return convert(std::move(drawn), type, extents, context);
+}
+
+array value_drawer::draw_complex(
+	numerical_type type,
+	span<const std::size_t> extents,
+	const value_domain &domain,
+	const execution_context &context
+)
+{
+	const auto component_type = make_real(type);
+	auto result = empty(
+		make_contiguous_array_descriptor(extents, type),
+		memory_resource_affinity::host,
+		context
+	);
+
+	const auto real_part = draw_real(component_type, extents, domain, context);
+	auto real_view = real(result);
+	copy(real_part, context, &real_view);
+
+	const auto imaginary_part =
+		draw_real(component_type, extents, domain, context);
+	auto imaginary_view = imag(result);
+	copy(imaginary_part, context, &imaginary_view);
+
+	return result;
+}
+
+} // namespace cuda
+} // namespace rexlib

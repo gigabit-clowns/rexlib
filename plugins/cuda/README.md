@@ -29,7 +29,9 @@ It runs `fill`, and so `full`, `zeros` and `ones`, on arrays in the device's
 memory and in page locked host memory, and `copy`, converting between element
 types as the CPU does, between any of those and the CPU's memory: so
 `to_device`, `to_host` and their `_copy` forms work on a CUDA context. Every
-other operation is still the CPU's alone.
+other operation is still the CPU's alone. The integration tests check, on a
+GPU, that each of them writes the CPU's bits, over random values and every
+layout and memory it accepts.
 
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).
