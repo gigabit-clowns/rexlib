@@ -206,14 +206,15 @@ back from both sides and compared.
 
 | Class | Is |
 |---|---|
-| `value_domain` | The interval an operand's values are drawn from, per component, or automatic |
-| `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow |
+| `value_domain` | The interval an operand's values are drawn from, per component, or automatic; or the notable values of its type, all or those in an interval |
+| `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow; hands out the notable ones in a set order |
 | `operand_placement` | A layout and a memory: the base an operand lies in and its view over it |
 | `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
-| `tolerance` | How two outputs must agree: exactly, or within a number of ULPs |
+| `tolerance` | How two outputs must agree: exactly, within a number of ULPs, or within a number of epsilons of the modulus |
 | `comparison_report` | The elements of two bases that disagree under a tolerance, as a message |
 | `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output |
-| `placement_assignment` | A placement per operand of a case, or an output left for the library to allocate |
+| `output_placement` | Where an output lies: left to the library, in a base of its own, or on an input |
+| `placement_assignment` | A placement per input of a case and an `output_placement` per output |
 | `differential_run` | Runs a case under an assignment on both contexts and gives its `differential_outcome` |
 
 `make_layout_sweep` gives the assignments a case is run under: the outputs
@@ -227,6 +228,15 @@ no coalescing merges), behind a leading axis (`offset`), the axes reversed
 the subject's `device` and `host` memory and, for an operation that reads
 pageable memory such as `copy`, the reference's (`foreign_host`).
 
+`make_in_place_assignments` gives the assignments under which an operation
+writes where it reads: each output on an input of its type and extents, or
+in a base of its own, in every combination with at least one output on an
+input and no two on the same one. `divmod` of two arrays gets six: both
+outputs on both inputs in either pairing, and each output alone on each
+input. The output is then the input's view, and what is compared is the
+input's whole base. An input placed broadcast takes no output. A case of an
+elementwise operation that admits it runs these besides its sweep.
+
 The draws are portable: `std::mt19937_64`, mapped to values and permuted by
 hand, since `<random>`'s distributions and `std::shuffle` differ between
 standard libraries. A seed printed by a failure reproduces it anywhere.
@@ -238,6 +248,22 @@ where an operation is undefined outside it, such as a converting `copy`,
 which draws in the intersection of both types' ranges
 (`value_domain::make_type_range`): a float out of an integer's range converts
 to an undefined value on either backend.
+
+Random values rarely meet the values where arithmetic changes regime, so a
+case also runs on the notable values of its types
+(`value_domain::make_notable`), which are not drawn but handed out in order
+(`notable_values.hpp`): for a float both zeros and, of either sign, the
+smallest subnormal and normal values, 1, the largest finite value and
+infinity, then a NaN; for an integer its bounds, 0, 1 and -1; both booleans.
+A part of a complex element takes both zeros, 1 and infinity of either sign
+and a NaN, in every pair: the values for which C's Annex G sets the class of
+a result. `make_notable_case` lays each input along an axis of its own, with
+one element per notable value, so that the inputs broadcast to every
+combination. It runs contiguous, since a broadcast placement keeps one value
+of an input. A case intersects the notable domain with an interval to leave
+out what is undefined, never what disagrees: an interval excludes the NaN,
+and integer bounds are compared with it as integers, so the lowest 64 bit
+integer can be left out without its neighbour in `double`.
 
 #### Writing a differential case
 
@@ -279,6 +305,22 @@ which found every real transcendental of CUDA 12.9 within 3 ULP of the CPU.
 A bound is never widened until a case passes. A bound of 0 ULP is not exact:
 `-0` and `0` are 0 ULP apart. An infinity agrees only with itself, and
 outside the view the bases are compared exactly whatever the tolerance.
+
+A bound per component cannot hold where a component cancels: the real part
+of a complex product is a difference of two products, and when they nearly
+cancel, two correct implementations share none of its digits. Such an
+output takes `tolerance::make_within_modulus(n)`: the modulus of the
+difference of the two elements is at most `n` epsilons of the modulus of the
+reference's, which is how the error of such a formula is bounded. The
+modulus is taken as at least the smallest normal value, so the bound stays
+an absolute one among subnormal results, and it is computed scaled, so it
+does not overflow near the largest finite value. An element with a part
+that is not finite has no such distance: its parts agree as within 0 ULP.
+`n` comes from the error analysis of the formula on both sides, written
+beside the bound with its sources, and is then checked against a
+measurement: `comparison_report::get_greatest_distance` tells how much of a
+bound the results use. A measurement never sets `n`; one above the analysis
+means the analysis, or an implementation, is wrong.
 
 This differs from the relative tolerance of the library's tests
 (`verb_type_sweep.hpp`) because they compare with a value worked out by hand,

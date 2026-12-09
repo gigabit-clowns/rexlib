@@ -12,11 +12,13 @@
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/ops/arithmetic/add_operation.hpp>
+#include <rexlib/ops/arithmetic/divmod_operation.hpp>
 #include <rexlib/ops/assignment/copy_operation.hpp>
 
 #include <cstddef>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using namespace rexlib;
@@ -57,6 +59,18 @@ differential_case make_scalar_copy()
 	);
 }
 
+/// A division with its remainder, whose operands are all alike.
+differential_case make_division()
+{
+	const operand_specification operand({ 3, 5 }, numerical_type::int32);
+	return differential_case(
+		std::make_shared<ops::divmod_operation>(),
+		{ operand, operand },
+		{ value_domain(), value_domain() },
+		{ tolerance(), tolerance() }
+	);
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -77,7 +91,7 @@ TEST_CASE(
 	);
 
 	CHECK(
-		transposed.get_outputs()[0]->get_layout() ==
+		transposed.get_outputs()[0].get_placement().get_layout() ==
 		placement_layout::transposed
 	);
 	CHECK(
@@ -88,7 +102,7 @@ TEST_CASE(
 	);
 	CHECK( transposed.get_inputs()[1].get_memory() == placement_memory::host );
 	CHECK(
-		broadcast.get_outputs()[0]->get_layout() ==
+		broadcast.get_outputs()[0].get_placement().get_layout() ==
 		placement_layout::contiguous
 	);
 	CHECK(
@@ -103,12 +117,72 @@ TEST_CASE(
 {
 	const auto assignment = cuda::make_allocated_assignment(make_addition());
 
-	CHECK_FALSE( assignment.get_outputs()[0].has_value() );
+	CHECK( assignment.get_outputs()[0].is_allocated() );
 	CHECK( assignment.get_inputs().size() == 2 );
 	CHECK_THROWS_AS(
 		cuda::make_allocated_assignment(make_scalar_copy()),
 		std::invalid_argument
 	);
+}
+
+TEST_CASE(
+	"make_in_place_assignments should place each output on each input of "
+	"its type and extents",
+	"[placement_sweep][cpu]"
+)
+{
+	const operand_placement strided(
+		placement_layout::strided,
+		placement_memory::device
+	);
+
+	const auto assignments =
+		cuda::make_in_place_assignments(make_division(), strided);
+
+	// The quotient on either input or apart, and the remainder likewise,
+	// but for both on one input and both apart.
+	REQUIRE( assignments.size() == 6 );
+	const std::vector<std::string> expected = {
+		"on input 0, on input 1",
+		"on input 0, strided in device memory",
+		"on input 1, on input 0",
+		"on input 1, strided in device memory",
+		"strided in device memory, on input 0",
+		"strided in device memory, on input 1",
+	};
+	for (std::size_t i = 0; i < assignments.size(); ++i)
+	{
+		CHECK(
+			assignments[i].describe() ==
+			"inputs: strided in device memory, strided in device memory; "
+			"outputs: " + expected[i]
+		);
+	}
+}
+
+TEST_CASE(
+	"make_in_place_assignments should keep an output off an input that "
+	"differs from it or is broadcast",
+	"[placement_sweep][cpu]"
+)
+{
+	const operand_placement contiguous(
+		placement_layout::contiguous,
+		placement_memory::device
+	);
+	const operand_placement broadcast(
+		placement_layout::broadcast,
+		placement_memory::device
+	);
+	// The sum of a matrix and a row has the extents of the matrix alone.
+	const auto addition = make_addition();
+
+	const auto apart = cuda::make_in_place_assignments(addition, contiguous);
+	const auto repeated = cuda::make_in_place_assignments(addition, broadcast);
+
+	REQUIRE( apart.size() == 1 );
+	CHECK( apart[0].get_outputs()[0].get_input() == 0 );
+	CHECK( repeated.empty() );
 }
 
 TEST_CASE(
@@ -132,13 +206,17 @@ TEST_CASE(
 	CHECK( sweep.size() == 2 + 15 + 6 );
 	// Host memory adds as many, with the contiguous layout among them.
 	CHECK( wider.size() == sweep.size() + 3 + 15 + 1 + 6 );
-	CHECK_FALSE( sweep[0].get_outputs()[0].has_value() );
+	CHECK( sweep[0].get_outputs()[0].is_allocated() );
 	for (const auto &assignment : wider)
 	{
 		const auto outputs = assignment.get_outputs();
 		const auto &output = outputs[0];
 		CHECK(
-			(!output || output->get_layout() != placement_layout::broadcast)
+			(
+				output.is_allocated() ||
+				output.get_placement().get_layout() !=
+				placement_layout::broadcast
+			)
 		);
 	}
 }
@@ -156,7 +234,8 @@ TEST_CASE(
 	// Contiguous; each operand at an offset; both of them at an offset.
 	REQUIRE( sweep.size() == 4 );
 	CHECK(
-		sweep[3].get_outputs()[0]->get_layout() == placement_layout::offset
+		sweep[3].get_outputs()[0].get_placement().get_layout() ==
+		placement_layout::offset
 	);
 	CHECK( sweep[3].get_inputs()[0].get_layout() == placement_layout::offset );
 }

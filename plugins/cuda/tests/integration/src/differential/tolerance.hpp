@@ -17,8 +17,10 @@ namespace cuda
  * in units in the last place applies to each floating point component: two
  * NaN agree, a NaN agrees with nothing else, an infinity only with itself,
  * and two finite values when as many representable values or fewer lie
- * between them, `-0` and `0` being none apart. Integers, booleans and
- * characters always agree exactly.
+ * between them, `-0` and `0` being none apart. A bound relative to the
+ * modulus applies to the floating point element as a whole (see
+ * @ref make_within_modulus). Integers, booleans and characters always agree
+ * exactly.
  */
 class tolerance
 {
@@ -46,6 +48,26 @@ public:
 	static tolerance make_within_ulps(std::uint64_t ulps) noexcept;
 
 	/**
+	 * @brief Make a bound relative to the modulus of the expected element.
+	 *
+	 * Two finite elements agree when the modulus of their difference is at
+	 * most so many epsilons of the modulus of the expected one, which is
+	 * taken as at least the smallest normal value of the type so that the
+	 * bound does not vanish among subnormal values. The epsilon is that of
+	 * the type of the element, or of its parts. An element with a part that
+	 * is not finite has no such distance, and its parts agree as within 0
+	 * units in the last place.
+	 *
+	 * This is the bound of an operation whose error analysis is relative to
+	 * the modulus, such as the product of two complex elements, a part of
+	 * which may cancel and lose every digit.
+	 *
+	 * @param epsilons The greatest distance allowed.
+	 * @return tolerance The tolerance.
+	 */
+	static tolerance make_within_modulus(std::uint64_t epsilons) noexcept;
+
+	/**
 	 * @brief Check whether agreement is exact.
 	 *
 	 * @return true Bits are compared.
@@ -54,25 +76,50 @@ public:
 	bool is_exact() const noexcept;
 
 	/**
+	 * @brief Check whether the bound is relative to the modulus.
+	 *
+	 * @return true Finite elements are compared by the modulus of their
+	 * difference.
+	 * @return false Components are compared one by one.
+	 */
+	bool is_relative_to_modulus() const noexcept;
+
+	/**
 	 * @brief Get the bound in units in the last place.
 	 *
 	 * @return std::uint64_t The greatest distance allowed.
-	 * @pre The tolerance is not exact.
+	 * @pre The tolerance is a bound in units in the last place.
 	 */
 	std::uint64_t get_ulps() const noexcept;
 
 	/**
-	 * @brief Describe the tolerance, as "exact" or "within 3 ULP".
+	 * @brief Get the bound in epsilons of the modulus.
+	 *
+	 * @return std::uint64_t The greatest distance allowed.
+	 * @pre The tolerance is relative to the modulus.
+	 */
+	std::uint64_t get_epsilons() const noexcept;
+
+	/**
+	 * @brief Describe the tolerance, as "exact", "within 3 ULP" or
+	 * "within 3 epsilons of the modulus".
 	 *
 	 * @return std::string The description.
 	 */
 	std::string describe() const;
 
 private:
-	bool m_exact;
-	std::uint64_t m_ulps;
+	enum class kind
+	{
+		exact,
+		ulps,
+		modulus,
+	};
 
-	tolerance(bool exact, std::uint64_t ulps) noexcept;
+	kind m_kind;
+	std::uint64_t m_bound;
+
+	tolerance(kind bound_kind, std::uint64_t bound) noexcept;
 };
 
 } // namespace cuda

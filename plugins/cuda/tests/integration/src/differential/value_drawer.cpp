@@ -2,6 +2,8 @@
 
 #include "value_drawer.hpp"
 
+#include "notable_values.hpp"
+
 #include <rexlib/core/dispatch/execution_context.hpp>
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array_descriptor.hpp>
@@ -170,6 +172,146 @@ void write(array &destination, const std::vector<T> &values)
 	);
 }
 
+/// Make an array of a boolean, character or integer type from the bits of
+/// 64 bit integers.
+array make_integers(
+	const std::vector<std::uint64_t> &values,
+	numerical_type type,
+	span<const std::size_t> extents,
+	const execution_context &context
+)
+{
+	auto drawn = empty(
+		make_contiguous_array_descriptor(
+			extents,
+			type == numerical_type::uint64 ?
+				numerical_type::uint64 :
+				numerical_type::int64
+		),
+		memory_resource_affinity::host,
+		context
+	);
+	write(drawn, values);
+	return convert(std::move(drawn), type, extents, context);
+}
+
+/// Make an array of a floating point type from double precision values.
+array make_reals(
+	const std::vector<double> &values,
+	numerical_type type,
+	span<const std::size_t> extents,
+	const execution_context &context
+)
+{
+	auto drawn = empty(
+		make_contiguous_array_descriptor(extents, numerical_type::float64),
+		memory_resource_affinity::host,
+		context
+	);
+	write(drawn, values);
+	return convert(std::move(drawn), type, extents, context);
+}
+
+/// Make an array of a complex type from its two parts.
+array make_complex(
+	const array &real_part,
+	const array &imaginary_part,
+	numerical_type type,
+	span<const std::size_t> extents,
+	const execution_context &context
+)
+{
+	auto result = empty(
+		make_contiguous_array_descriptor(extents, type),
+		memory_resource_affinity::host,
+		context
+	);
+
+	auto real_view = real(result);
+	copy(real_part, context, &real_view);
+	auto imaginary_view = imag(result);
+	copy(imaginary_part, context, &imaginary_view);
+
+	return result;
+}
+
+/// The values of a list handed out over and over, each one held for a
+/// number of elements.
+template <typename T>
+std::vector<T> repeat(
+	const std::vector<T> &list,
+	std::size_t count,
+	std::size_t held
+)
+{
+	if (list.empty() && count > 0)
+	{
+		throw std::invalid_argument(
+			"value_drawer::draw: The domain holds no notable value."
+		);
+	}
+
+	std::vector<T> result(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		result[i] = list[(i / held) % list.size()];
+	}
+
+	return result;
+}
+
+/// Make the array of a notable domain.
+array make_notable(
+	numerical_type type,
+	span<const std::size_t> extents,
+	const value_domain &domain,
+	const execution_context &context
+)
+{
+	const auto count = count_elements(extents);
+	switch (get_category(type))
+	{
+	case numerical_type_category::boolean:
+	case numerical_type_category::character:
+	case numerical_type_category::signed_integer:
+	case numerical_type_category::unsigned_integer:
+		return make_integers(
+			repeat(list_notable_integers(type, domain), count, 1),
+			type,
+			extents,
+			context
+		);
+	case numerical_type_category::floating_point:
+		return make_reals(
+			repeat(list_notable_reals(type, domain), count, 1),
+			type,
+			extents,
+			context
+		);
+	case numerical_type_category::complex:
+	{
+		const auto parts = list_notable_reals(type, domain);
+		const auto part_type = make_real(type);
+		return make_complex(
+			make_reals(
+				repeat(parts, count, parts.size()),
+				part_type,
+				extents,
+				context
+			),
+			make_reals(repeat(parts, count, 1), part_type, extents, context),
+			type,
+			extents,
+			context
+		);
+	}
+	default:
+		throw std::invalid_argument(
+			"value_drawer::draw: Expected an element type."
+		);
+	}
+}
+
 } // anonymous namespace
 
 value_drawer::value_drawer(std::uint64_t seed)
@@ -184,6 +326,11 @@ array value_drawer::draw(
 	const execution_context &context
 )
 {
+	if (domain.is_notable())
+	{
+		return make_notable(type, extents, domain, context);
+	}
+
 	switch (get_category(type))
 	{
 	case numerical_type_category::boolean:
@@ -227,13 +374,7 @@ array value_drawer::draw_real(
 	}
 	permute(values, m_engine);
 
-	auto drawn = empty(
-		make_contiguous_array_descriptor(extents, numerical_type::float64),
-		memory_resource_affinity::host,
-		context
-	);
-	write(drawn, values);
-	return convert(std::move(drawn), type, extents, context);
+	return make_reals(values, type, extents, context);
 }
 
 array value_drawer::draw_integer(
@@ -277,18 +418,7 @@ array value_drawer::draw_integer(
 		value += base;
 	}
 
-	auto drawn = empty(
-		make_contiguous_array_descriptor(
-			extents,
-			type == numerical_type::uint64 ?
-				numerical_type::uint64 :
-				numerical_type::int64
-		),
-		memory_resource_affinity::host,
-		context
-	);
-	write(drawn, values);
-	return convert(std::move(drawn), type, extents, context);
+	return make_integers(values, type, extents, context);
 }
 
 array value_drawer::draw_complex(
@@ -299,22 +429,11 @@ array value_drawer::draw_complex(
 )
 {
 	const auto component_type = make_real(type);
-	auto result = empty(
-		make_contiguous_array_descriptor(extents, type),
-		memory_resource_affinity::host,
-		context
-	);
-
 	const auto real_part = draw_real(component_type, extents, domain, context);
-	auto real_view = real(result);
-	copy(real_part, context, &real_view);
-
 	const auto imaginary_part =
 		draw_real(component_type, extents, domain, context);
-	auto imaginary_view = imag(result);
-	copy(imaginary_part, context, &imaginary_view);
 
-	return result;
+	return make_complex(real_part, imaginary_part, type, extents, context);
 }
 
 } // namespace cuda

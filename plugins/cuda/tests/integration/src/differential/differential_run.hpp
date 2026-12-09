@@ -58,8 +58,9 @@ public:
 	 * @param seed The seed of the inputs' values.
 	 * @return differential_outcome What became of the run.
 	 * @throws std::invalid_argument If @p assignment does not have a
-	 * placement for every operand of @p test, or leaves an output to the
-	 * library that the case gave.
+	 * placement for every operand of @p test, leaves an output to the
+	 * library that the case gave, or has an output on an input of another
+	 * type or of other extents.
 	 */
 	differential_outcome run(
 		const differential_case &test,

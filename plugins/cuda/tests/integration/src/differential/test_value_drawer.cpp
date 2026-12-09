@@ -13,6 +13,7 @@
 #include <rexlib/core/span.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,7 @@
 #include <limits>
 #include <set>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -301,6 +303,186 @@ TEST_CASE(
 			numerical_type::int32,
 			{ 4 },
 			value_domain(0.25, 0.75),
+			fixture.get_cpu_context()
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"value_drawer should hand out the notable values of a type in their "
+	"order, over and over",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+
+	const auto values = read_values<std::int16_t>(
+		draw(
+			13,
+			numerical_type::int16,
+			{ 7 },
+			value_domain::make_notable(),
+			fixture.get_cpu_context()
+		)
+	);
+	const auto other_seed = read_values<std::int16_t>(
+		draw(
+			14,
+			numerical_type::int16,
+			{ 7 },
+			value_domain::make_notable(),
+			fixture.get_cpu_context()
+		)
+	);
+
+	CHECK(
+		values ==
+		std::vector<std::int16_t>{ -32768, -1, 0, 1, 32767, -32768, -1 }
+	);
+	CHECK( other_seed == values );
+}
+
+TEST_CASE(
+	"value_drawer should give the bounds of 64 bit integers exactly",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+
+	const auto signed_values = read_values<std::int64_t>(
+		draw(
+			15,
+			numerical_type::int64,
+			{ 5 },
+			value_domain::make_notable(),
+			fixture.get_cpu_context()
+		)
+	);
+	const auto unsigned_values = read_values<std::uint64_t>(
+		draw(
+			15,
+			numerical_type::uint64,
+			{ 3 },
+			value_domain::make_notable(),
+			fixture.get_cpu_context()
+		)
+	);
+
+	CHECK(
+		signed_values ==
+		std::vector<std::int64_t>{
+			std::numeric_limits<std::int64_t>::lowest(),
+			-1,
+			0,
+			1,
+			std::numeric_limits<std::int64_t>::max(),
+		}
+	);
+	CHECK(
+		unsigned_values ==
+		std::vector<std::uint64_t>{
+			0, 1, std::numeric_limits<std::uint64_t>::max()
+		}
+	);
+}
+
+TEST_CASE(
+	"value_drawer should give the notable values of a floating point type",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+
+	const auto values = read_values<float>(
+		draw(
+			16,
+			numerical_type::float32,
+			{ 13 },
+			value_domain::make_notable(),
+			fixture.get_cpu_context()
+		)
+	);
+	const auto halves = read_values<std::uint16_t>(
+		draw(
+			16,
+			numerical_type::float16,
+			{ 13 },
+			value_domain::make_notable(),
+			fixture.get_cpu_context()
+		)
+	);
+
+	REQUIRE( values.size() == 13 );
+	CHECK( values[0] == -std::numeric_limits<float>::infinity() );
+	CHECK( values[1] == -std::numeric_limits<float>::max() );
+	CHECK( values[4] == -std::numeric_limits<float>::denorm_min() );
+	CHECK( (values[5] == 0.0F && std::signbit(values[5])) );
+	CHECK( (values[6] == 0.0F && !std::signbit(values[6])) );
+	CHECK( values[8] == std::numeric_limits<float>::min() );
+	CHECK( std::isnan(values[12]) );
+	REQUIRE( halves.size() == 13 );
+	// Minus infinity, the smallest subnormal value, the smallest normal one
+	// and the largest finite one, in half precision.
+	CHECK( halves[0] == 0xFC00U );
+	CHECK( halves[7] == 0x0001U );
+	CHECK( halves[8] == 0x0400U );
+	CHECK( halves[10] == 0x7BFFU );
+}
+
+TEST_CASE(
+	"value_drawer should pair every notable value of the parts of a "
+	"complex type",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto domain =
+		value_domain::make_notable().intersect(value_domain(0.0, 1.0));
+
+	const auto values = read_values<float>(
+		draw(
+			17,
+			numerical_type::complex_float32,
+			{ 9 },
+			domain,
+			fixture.get_cpu_context()
+		)
+	);
+
+	// The parts take -0, 0 and 1; the imaginary one varies fastest.
+	REQUIRE( values.size() == 18 );
+	std::set<std::pair<std::uint32_t, std::uint32_t>> pairs;
+	for (std::size_t i = 0; i < values.size(); i += 2)
+	{
+		std::uint32_t real = 0;
+		std::uint32_t imaginary = 0;
+		std::memcpy(&real, &values[i], sizeof(real));
+		std::memcpy(&imaginary, &values[i + 1], sizeof(imaginary));
+		pairs.emplace(real, imaginary);
+	}
+	CHECK( pairs.size() == 9 );
+	CHECK( std::signbit(values[0]) );
+	CHECK( std::signbit(values[1]) );
+	CHECK( (std::signbit(values[2]) && !std::signbit(values[3])) );
+	CHECK( values[5] == 1.0F );
+	CHECK( values[16] == 1.0F );
+	CHECK( values[17] == 1.0F );
+}
+
+TEST_CASE(
+	"value_drawer should reject a notable domain that holds no value",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+
+	CHECK_THROWS_AS(
+		draw(
+			18,
+			numerical_type::uint8,
+			{ 4 },
+			value_domain::make_notable().intersect(value_domain(2.0, 100.0)),
 			fixture.get_cpu_context()
 		),
 		std::invalid_argument

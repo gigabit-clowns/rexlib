@@ -41,6 +41,26 @@ placement_assignment make_uniform_assignment(
 placement_assignment make_allocated_assignment(const differential_case &test);
 
 /**
+ * @brief Make the assignments of a case that place outputs on inputs.
+ *
+ * The inputs lie as @ref make_uniform_assignment places them. An output is
+ * on an input of its type and extents that is not broadcast and that no
+ * other output is on, or lies as the uniform assignment places it. The
+ * assignments are every such choice with an output on an input: outputs
+ * vary from the last to the first, each over the inputs in order and then
+ * over its own placement.
+ *
+ * @param test The case.
+ * @param placement The placement of the operands it applies to.
+ * @return std::vector<placement_assignment> The assignments, none if no
+ * output can be on an input.
+ */
+std::vector<placement_assignment> make_in_place_assignments(
+	const differential_case &test,
+	const operand_placement &placement
+);
+
+/**
  * @brief Make the assignments that sweep the layouts of a case.
  *
  * They are, in order: the outputs allocated by the library, if they are

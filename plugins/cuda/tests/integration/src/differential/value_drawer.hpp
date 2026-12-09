@@ -34,6 +34,11 @@ namespace cuda
  * the other integers, and [-8, 8] for floating point types. Any domain is
  * restricted to the range of the type.
  *
+ * A notable domain is not drawn: its values (see @ref list_notable_reals
+ * and @ref list_notable_integers) are handed out in their order, over and
+ * over, along the elements of the array. A complex array takes every pair
+ * of them, the imaginary part varying fastest.
+ *
  * The draws map the output of `std::mt19937_64` to values without the
  * distributions of the standard library, so a seed gives the same values
  * with every implementation of it. Successive draws continue the sequence.
@@ -68,8 +73,9 @@ public:
 	 * @param context The context whose host memory holds the result and
 	 * which converts the values.
 	 * @return array The array.
-	 * @throws std::invalid_argument If @p type is not an element type, or
-	 * if the domain holds no value of an integer type.
+	 * @throws std::invalid_argument If @p type is not an element type, if
+	 * the domain holds no value of an integer type, or if a notable domain
+	 * holds no value for an array that has elements.
 	 */
 	array draw(
 		numerical_type type,
