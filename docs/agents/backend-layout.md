@@ -259,6 +259,14 @@ all of it:
    whose element depends on more than the values of its inputs, has no
    functor until portable code has a form for it: its kernel stays the
    backend's own.
+8. Integer arithmetic wraps to the element type, on every backend alike.
+   The operators do not: the overflow of a signed integer is undefined,
+   and so is that of an unsigned one that promotes to `int`, such as the
+   product of two `uint16`. A sum, a difference or a product that may not
+   fit is therefore computed with `sum_of`, `difference_of` and
+   `product_of`, or in the type `to_wrapping` converts to, and its test
+   holds the bounds of the 32 and 64 bit types, which the suite built with
+   the sanitizers then checks.
 
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it and stores what it

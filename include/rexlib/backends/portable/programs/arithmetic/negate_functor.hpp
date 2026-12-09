@@ -4,6 +4,8 @@
 
 #include "../../annotations.hpp"
 
+#include <type_traits>
+
 namespace rexlib
 {
 namespace portable
@@ -17,15 +19,29 @@ namespace portable
 struct negate_functor
 {
 	/**
-	 * @brief Negate an element.
+	 * @brief Negate an integer.
 	 *
 	 * @tparam T The type the element is computed in.
 	 * @param x The element.
-	 * @return T The element with its sign changed, wrapped to its type.
+	 * @return T The element subtracted from zero, as @ref difference_of
+	 * subtracts them: the lowest signed integer is its own opposite.
 	 */
 	template <typename T>
 	REXLIB_PORTABLE_FUNCTION
-	T operator()(T x) const noexcept;
+	typename std::enable_if<std::is_integral<T>::value, T>::type
+	operator()(T x) const noexcept;
+
+	/**
+	 * @brief Negate an element that is not an integer.
+	 *
+	 * @tparam T The type the element is computed in.
+	 * @param x The element.
+	 * @return T The element with its sign changed.
+	 */
+	template <typename T>
+	REXLIB_PORTABLE_FUNCTION
+	typename std::enable_if<!std::is_integral<T>::value, T>::type
+	operator()(T x) const noexcept;
 };
 
 } // namespace portable

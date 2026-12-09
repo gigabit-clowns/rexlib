@@ -2,8 +2,11 @@
 
 #include "abs_functor.hpp"
 
+#include "../../numerical/arithmetic.hpp"
+
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 
 namespace rexlib
 {
@@ -21,7 +24,26 @@ abs_functor::operator()(T x) const noexcept
 template <typename T>
 REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
-	!std::is_unsigned<T>::value && !is_complex_value<T>::value,
+	std::is_integral<T>::value
+		&& std::is_signed<T>::value
+		&& sizeof(T) >= sizeof(int),
+	T
+>::type
+abs_functor::operator()(T x) const noexcept
+{
+	// All ones for a negative element, whose opposite is its complement
+	// plus one, and zero for any other.
+	const auto sign = to_wrapping(x >> std::numeric_limits<T>::digits);
+
+	return static_cast<T>((to_wrapping(x) ^ sign) - sign);
+}
+
+template <typename T>
+REXLIB_PORTABLE_FUNCTION inline
+typename std::enable_if<
+	!std::is_unsigned<T>::value
+		&& !is_complex_value<T>::value
+		&& !(std::is_integral<T>::value && sizeof(T) >= sizeof(int)),
 	T
 >::type
 abs_functor::operator()(T x) const noexcept

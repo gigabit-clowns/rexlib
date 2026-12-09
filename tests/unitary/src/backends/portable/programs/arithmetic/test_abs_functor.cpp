@@ -45,8 +45,13 @@ TEST_CASE(
 {
 	const abs_functor abs;
 
+	const auto lowest32 = std::numeric_limits<std::int32_t>::lowest();
+	const auto lowest64 = std::numeric_limits<std::int64_t>::lowest();
+
 	CHECK( abs(std::int8_t(-128)) == std::int8_t(-128) );
 	CHECK( abs(std::int16_t(-32768)) == std::int16_t(-32768) );
+	CHECK( abs(lowest32) == lowest32 );
+	CHECK( abs(lowest64) == lowest64 );
 }
 
 TEST_CASE(

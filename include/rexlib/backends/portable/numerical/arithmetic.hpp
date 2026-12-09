@@ -13,6 +13,39 @@ namespace portable
 {
 
 /**
+ * @brief Convert an integer to the type its arithmetic wraps in.
+ *
+ * The sum, the difference and the product of two signed integers are
+ * undefined when they do not fit their promoted type, and so is the product
+ * of two unsigned integers that promote to a signed one. In the unsigned
+ * type of the promotion the three are defined for every value, and
+ * converted back to the element type they are the result wrapped to it.
+ *
+ * @tparam T The element type, an integer.
+ * @param x The element.
+ * @return The element in the unsigned type of its promotion.
+ */
+template <typename T>
+REXLIB_PORTABLE_FUNCTION
+typename std::make_unsigned<
+	typename std::enable_if<std::is_integral<T>::value, decltype(+T())>::type
+>::type
+to_wrapping(T x) noexcept;
+
+/**
+ * @brief Convert an element that is not an integer to the type its
+ * arithmetic is computed in.
+ *
+ * @tparam T The element type.
+ * @param x The element.
+ * @return T The element itself.
+ */
+template <typename T>
+REXLIB_PORTABLE_FUNCTION
+typename std::enable_if<!std::is_integral<T>::value, T>::type
+to_wrapping(const T &x) noexcept;
+
+/**
  * @brief Add two elements.
  *
  * @tparam T The element type.

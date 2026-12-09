@@ -8,6 +8,7 @@
 
 #include <complex>
 #include <cstdint>
+#include <limits>
 
 using namespace rexlib::portable;
 
@@ -33,6 +34,10 @@ TEST_CASE(
 
 	CHECK( add(std::uint8_t(200), std::uint8_t(100)) == std::uint8_t(44) );
 	CHECK( add(std::int8_t(127), std::int8_t(1)) == std::int8_t(-128) );
+	CHECK(
+		add(std::numeric_limits<std::int32_t>::max(), std::int32_t(1))
+			== std::numeric_limits<std::int32_t>::lowest()
+	);
 }
 
 TEST_CASE(

@@ -9,9 +9,27 @@ namespace portable
 
 template <typename T>
 REXLIB_PORTABLE_FUNCTION inline
+typename std::make_unsigned<
+	typename std::enable_if<std::is_integral<T>::value, decltype(+T())>::type
+>::type
+to_wrapping(T x) noexcept
+{
+	return static_cast<typename std::make_unsigned<decltype(+x)>::type>(x);
+}
+
+template <typename T>
+REXLIB_PORTABLE_FUNCTION inline
+typename std::enable_if<!std::is_integral<T>::value, T>::type
+to_wrapping(const T &x) noexcept
+{
+	return x;
+}
+
+template <typename T>
+REXLIB_PORTABLE_FUNCTION inline
 T sum_of(T x, T y) noexcept
 {
-	return static_cast<T>(x + y);
+	return static_cast<T>(to_wrapping(x) + to_wrapping(y));
 }
 
 REXLIB_PORTABLE_FUNCTION inline
@@ -24,7 +42,7 @@ template <typename T>
 REXLIB_PORTABLE_FUNCTION inline
 T difference_of(T x, T y) noexcept
 {
-	return static_cast<T>(x - y);
+	return static_cast<T>(to_wrapping(x) - to_wrapping(y));
 }
 
 REXLIB_PORTABLE_FUNCTION inline
@@ -37,7 +55,7 @@ template <typename T>
 REXLIB_PORTABLE_FUNCTION inline
 T product_of(T x, T y) noexcept
 {
-	return static_cast<T>(x * y);
+	return static_cast<T>(to_wrapping(x) * to_wrapping(y));
 }
 
 REXLIB_PORTABLE_FUNCTION inline

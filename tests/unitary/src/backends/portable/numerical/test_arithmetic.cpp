@@ -8,6 +8,8 @@
 
 #include <complex>
 #include <cstdint>
+#include <limits>
+#include <type_traits>
 
 using namespace rexlib::portable;
 
@@ -35,6 +37,80 @@ TEST_CASE(
 	CHECK( sum_of(large, small) == std::uint8_t(44) );
 	CHECK( difference_of(small, large) == std::uint8_t(156) );
 	CHECK( product_of(large, small) == std::uint8_t(32) );
+}
+
+TEST_CASE(
+	"sum_of, difference_of and product_of should wrap a signed integer at "
+	"the bounds of its type",
+	"[arithmetic]"
+)
+{
+	const auto lowest32 = std::numeric_limits<std::int32_t>::lowest();
+	const auto highest32 = std::numeric_limits<std::int32_t>::max();
+	const auto lowest64 = std::numeric_limits<std::int64_t>::lowest();
+	const auto highest64 = std::numeric_limits<std::int64_t>::max();
+
+	CHECK( sum_of(highest32, std::int32_t(1)) == lowest32 );
+	CHECK( difference_of(lowest32, std::int32_t(1)) == highest32 );
+	CHECK( product_of(highest32, std::int32_t(2)) == std::int32_t(-2) );
+	CHECK( product_of(lowest32, std::int32_t(-1)) == lowest32 );
+	CHECK( sum_of(highest64, std::int64_t(1)) == lowest64 );
+	CHECK( difference_of(lowest64, std::int64_t(1)) == highest64 );
+	CHECK( product_of(highest64, std::int64_t(2)) == std::int64_t(-2) );
+	CHECK( product_of(lowest64, std::int64_t(-1)) == lowest64 );
+}
+
+TEST_CASE(
+	"product_of should wrap unsigned integers that promote to a signed "
+	"one",
+	"[arithmetic]"
+)
+{
+	const std::uint16_t highest = 65535;
+
+	CHECK( product_of(highest, highest) == std::uint16_t(1) );
+}
+
+TEST_CASE(
+	"to_wrapping should convert an integer to the unsigned type of its "
+	"promotion",
+	"[arithmetic]"
+)
+{
+	using unsigned64 = std::uint64_t;
+
+	CHECK(
+		std::is_same<decltype(to_wrapping(std::int8_t(1))), unsigned>::value
+	);
+	CHECK(
+		std::is_same<decltype(to_wrapping(std::uint16_t(1))), unsigned>::value
+	);
+	CHECK(
+		std::is_same<decltype(to_wrapping(std::int64_t(1))), unsigned64>::value
+	);
+	CHECK(
+		std::is_same<decltype(to_wrapping(unsigned64(1))), unsigned64>::value
+	);
+	CHECK(
+		to_wrapping(std::int8_t(-1)) == std::numeric_limits<unsigned>::max()
+	);
+	CHECK(
+		to_wrapping(std::int64_t(-1))
+			== std::numeric_limits<unsigned64>::max()
+	);
+	CHECK( to_wrapping(std::uint16_t(65535)) == 65535U );
+}
+
+TEST_CASE(
+	"to_wrapping should return an element that is not an integer as it is",
+	"[arithmetic]"
+)
+{
+	const std::complex<double> z(1.0, -2.0);
+
+	CHECK( std::is_same<decltype(to_wrapping(1.5F)), float>::value );
+	CHECK( to_wrapping(1.5F) == 1.5F );
+	CHECK( to_wrapping(z) == z );
 }
 
 TEST_CASE(
