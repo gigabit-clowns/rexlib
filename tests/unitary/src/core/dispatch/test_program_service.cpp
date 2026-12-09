@@ -391,3 +391,205 @@ TEST_CASE(
 		unsupported_operation_error
 	);
 }
+
+TEST_CASE(
+	"program_service::is_supported is true when a builder is suitable, "
+	"without building",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_a op;
+	const std::array<operand_descriptor, 2> output_descriptors;
+	const std::array<operand_descriptor, 4> input_descriptors;
+	mock_command_queue queue;
+
+	// No expectation on build: calling it fails the test.
+	auto builder = std::make_unique<mock_program_builder>();
+	REQUIRE_CALL(*builder, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.RETURN(backend_priority::fallback);
+
+	REQUIRE( programs.register_builder(std::move(builder)) );
+
+	CHECK(
+		programs.is_supported(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		)
+	);
+}
+
+TEST_CASE(
+	"program_service::is_supported is true when one of several builders "
+	"is suitable",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_a op;
+	const std::array<operand_descriptor, 2> output_descriptors;
+	const std::array<operand_descriptor, 4> input_descriptors;
+	mock_command_queue queue;
+
+	auto builder1 = std::make_unique<mock_program_builder>();
+	auto builder2 = std::make_unique<mock_program_builder>();
+
+	REQUIRE_CALL(*builder1, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder1,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.RETURN(backend_priority::unsupported);
+
+	REQUIRE_CALL(*builder2, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder2,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.RETURN(backend_priority::normal);
+
+	REQUIRE( programs.register_builder(std::move(builder1)) );
+	REQUIRE( programs.register_builder(std::move(builder2)) );
+
+	CHECK(
+		programs.is_supported(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		)
+	);
+}
+
+TEST_CASE(
+	"program_service::is_supported is false without builders",
+	"[program_service]"
+)
+{
+	const program_service programs;
+
+	const mock_operation_a op;
+	const std::array<operand_descriptor, 2> output_descriptors;
+	const std::array<operand_descriptor, 4> input_descriptors;
+	mock_command_queue queue;
+
+	CHECK_FALSE(
+		programs.is_supported(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		)
+	);
+}
+
+TEST_CASE(
+	"program_service::is_supported is false when no builder handles the "
+	"operation",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_b op;
+	const std::array<operand_descriptor, 2> output_descriptors;
+	const std::array<operand_descriptor, 4> input_descriptors;
+	mock_command_queue queue;
+
+	// Registered for a different op id: must not be consulted.
+	auto builder = std::make_unique<mock_program_builder>();
+	REQUIRE_CALL(*builder, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+
+	REQUIRE( programs.register_builder(std::move(builder)) );
+
+	CHECK_FALSE(
+		programs.is_supported(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		)
+	);
+}
+
+TEST_CASE(
+	"program_service::is_supported is false when every candidate reports "
+	"unsupported",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_a op;
+	const std::array<operand_descriptor, 2> output_descriptors;
+	const std::array<operand_descriptor, 4> input_descriptors;
+	mock_command_queue queue;
+
+	auto builder1 = std::make_unique<mock_program_builder>();
+	auto builder2 = std::make_unique<mock_program_builder>();
+
+	REQUIRE_CALL(*builder1, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder1,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.RETURN(backend_priority::unsupported);
+
+	REQUIRE_CALL(*builder2, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder2,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.RETURN(backend_priority::unsupported);
+
+	REQUIRE( programs.register_builder(std::move(builder1)) );
+	REQUIRE( programs.register_builder(std::move(builder2)) );
+
+	CHECK_FALSE(
+		programs.is_supported(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		)
+	);
+}

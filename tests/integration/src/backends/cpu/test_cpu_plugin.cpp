@@ -52,3 +52,58 @@ TEST_CASE(
 
 	CHECK( program != nullptr );
 }
+
+TEST_CASE(
+	"the program service of a catalog with the CPU plugin tells which "
+	"operands the CPU supports",
+	"[cpu_plugin][cpu]"
+)
+{
+	service_catalog catalog;
+	const auto session =
+		catalog.get_service<device_service>()->create_device_session(
+			device_index("cpu", 0)
+		);
+	const auto &host_resource =
+		session->get_allocator(memory_resource_affinity::host)
+			->get_memory_resource();
+	const auto programs = catalog.get_service<program_service>();
+	const ops::fill_operation fill(scalar_value(1.0F));
+	auto &queue = *session->get_default_queue();
+
+	SECTION("in host memory")
+	{
+		const std::vector<operand_descriptor> outputs {
+			operand_descriptor(
+				strided_layout(),
+				numerical_type::float32,
+				&host_resource
+			)
+		};
+
+		CHECK(
+			programs->is_supported(
+				fill,
+				make_span(outputs),
+				span<const operand_descriptor>(),
+				queue
+			)
+		);
+	}
+
+	SECTION("without memory")
+	{
+		const std::vector<operand_descriptor> outputs {
+			operand_descriptor(strided_layout(), numerical_type::float32)
+		};
+
+		CHECK_FALSE(
+			programs->is_supported(
+				fill,
+				make_span(outputs),
+				span<const operand_descriptor>(),
+				queue
+			)
+		);
+	}
+}
