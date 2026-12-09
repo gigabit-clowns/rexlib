@@ -11,3 +11,4 @@ target_sources(
 		test_queue.cpp
 		test_views.cpp
 )
+add_subdirectory(differential)

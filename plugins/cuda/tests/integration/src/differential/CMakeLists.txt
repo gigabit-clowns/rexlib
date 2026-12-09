@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+target_sources(
+	rexlib-cuda-integration-tests
+	PRIVATE
+		check_agreement.cpp
+		comparison_report.cpp
+		differential_case.cpp
+		differential_outcome.cpp
+		differential_run.cpp
+		operand_placement.cpp
+		placed_operand.cpp
+		placement_assignment.cpp
+		placement_sweep.cpp
+		tolerance.cpp
+		value_domain.cpp
+		value_drawer.cpp
+		test_comparison_report.cpp
+		test_differential_case.cpp
+		test_differential_outcome.cpp
+		test_differential_run.cpp
+		test_operand_placement.cpp
+		test_placed_operand.cpp
+		test_placement_assignment.cpp
+		test_placement_sweep.cpp
+		test_tolerance.cpp
+		test_value_domain.cpp
+		test_value_drawer.cpp
+)
