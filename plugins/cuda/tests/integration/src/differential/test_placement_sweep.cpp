@@ -135,7 +135,8 @@ TEST_CASE(
 	CHECK_FALSE( sweep[0].get_outputs()[0].has_value() );
 	for (const auto &assignment : wider)
 	{
-		const auto &output = assignment.get_outputs()[0];
+		const auto outputs = assignment.get_outputs();
+		const auto &output = outputs[0];
 		CHECK(
 			(!output || output->get_layout() != placement_layout::broadcast)
 		);

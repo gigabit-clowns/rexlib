@@ -48,11 +48,12 @@ std::vector<placed_operand> execute_on(
 	}
 
 	const auto outputs = test.get_outputs();
+	const auto output_placements = assignment.get_outputs();
 	std::vector<std::optional<placed_operand>> placed_outputs;
 	std::vector<array> output_views;
 	for (std::size_t i = 0; i < outputs.size(); ++i)
 	{
-		const auto &placement = assignment.get_outputs()[i];
+		const auto &placement = output_placements[i];
 		if (!placement)
 		{
 			placed_outputs.emplace_back();

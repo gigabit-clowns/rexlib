@@ -166,16 +166,18 @@ std::vector<placement_assignment> make_layout_sweep(
 		)
 	);
 
-	const auto output_count = test.get_outputs().size();
-	const auto operand_count = output_count + test.get_inputs().size();
+	const auto outputs = test.get_outputs();
+	const auto inputs = test.get_inputs();
+	const auto output_count = outputs.size();
+	const auto operand_count = output_count + inputs.size();
 	for (const auto memory_kind : memories)
 	{
 		for (std::size_t operand = 0; operand < operand_count; ++operand)
 		{
 			const bool is_output = operand < output_count;
 			const auto &specification = is_output ?
-				test.get_outputs()[operand] :
-				test.get_inputs()[operand - output_count];
+				outputs[operand] :
+				inputs[operand - output_count];
 			for (const auto layout_kind : all_layouts)
 			{
 				const operand_placement placement(layout_kind, memory_kind);
