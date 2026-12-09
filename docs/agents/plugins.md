@@ -124,9 +124,11 @@ there touches plugins:
 - for programs that run on the CPU's device, `cpu_program` and
   `cpu_program_builder` of `include/rexlib/backends/cpu/`.
 - the portable code of `include/rexlib/backends/portable/`, which a
-  backend's kernels may compile (see
-  [backend layout](backend-layout.md#shared-between-backends)). A change to
-  it rebuilds every backend that includes it.
+  backend's kernels may compile: the two marks, the helpers of `numerical/`
+  and the functors of `programs/` (see
+  [backend layout](backend-layout.md#portable-code)). A change to it
+  rebuilds every backend that includes it, and changes what every backend
+  computes.
 
 The hardware layer is a contract for backends that do not exist yet. A
 change to it has to be implementable on CUDA, Vulkan, Metal and OpenCL

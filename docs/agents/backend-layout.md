@@ -16,7 +16,7 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, truthiness, the arithmetic of booleans, the sign, integer powers, division and half rounding, the ordering of unordered values. Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, truthiness, integer powers, half rounding, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign and floor division, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
@@ -37,8 +37,10 @@ Nothing else adds a directory to the root.
 A helper is code that a program or a skeleton uses but that is neither of
 them. It has exactly one of five homes:
 
-1. It defines how a single value behaves: `numerical/`. A constant or a
-   special function is Boost.Math's, not a helper.
+1. It defines how a single value behaves: `numerical/`, of the backend when
+   it touches storage or needs a dependency, and of
+   [portable code](#portable-code) otherwise. A constant or a special
+   function is Boost.Math's, not a helper.
 2. It draws or derives random bits: `random/`.
 3. It evaluates a catalog parameter type: `parameters/<type>/`, as
    `em/parameters/ctf_optics/` evaluates `em::ctf_optics`.
@@ -158,7 +160,16 @@ The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
   registers a skeleton's builder, instantiated with its kernel factory,
   through `REXLIB_REGISTER_CPU_PROGRAM_BUILDER`. A skeleton takes run
   kernels; a kernel that computes one element takes part wrapped in
-  `elementwise_element_adaptor` or `reduction_element_adaptor`. The kernel
+  `elementwise_element_adaptor` or `reduction_element_adaptor`. An
+  elementwise operation that is a function of the values of its inputs
+  writes no kernel: its `<operation>_functor` is
+  [portable code](#portable-code), and its kernel is a struct that derives
+  from `functor_elementwise_kernel` over that functor and adds nothing.
+  Written or derived, the kernel of a program is declared in the anonymous
+  namespace of its file: the loops instantiated over a type local to a file
+  are that file's own, and a compiler inlines each into its only caller
+  whatever its size. Over a type that files share they are not, and the
+  kernel becomes a call per element. The kernel
   of `batched_core/` computes one batch element from the cores placed
   there; one that maps the core, or reduces it and then maps it, takes part
   wrapped in `core_map_kernel_factory` or `core_reduce_map_kernel_factory`.
@@ -206,6 +217,57 @@ compiles for its device, as compile definitions; CUDA and HIP define
 `__host__ __device__` and `__global__`. A backend whose kernels are not C++
 (Metal, Vulkan, OpenCL) cannot include portable code, and rewrites it in its
 own language.
+
+### Portable code
+
+The tree has the roles of a backend, for what a backend does not decide:
+
+```
+include/rexlib/backends/portable/
+  annotations.hpp
+  numerical/              how a single value behaves
+  programs/<category>/    <operation>_functor: what an operation computes
+                          for one element
+```
+
+Everything is in `namespace rexlib::portable`, and these rules hold for
+all of it:
+
+1. It is C++14 over the standard library and nothing else: a public header
+   has no dependency, and an assertion would be one.
+2. Every function carries `REXLIB_PORTABLE_FUNCTION`, on its declaration
+   and on its definition.
+3. A functor is a stateless `struct` whose `operator()` is the function of
+   the operation for one element: it takes the value of each input and
+   returns the value of the output. It sees no storage, so no pointer, no
+   `load` and no `store`, and an output may therefore be an input.
+4. An operation with several outputs has one functor, which returns them
+   together in the operation's order, as a `std::pair` or a `std::tuple`.
+   Such an operation exists because its outputs are computed at once, so
+   it is never one functor per output.
+5. The values are in the types the backend computes in, which are not its
+   storage types: half precision is computed in `float`, and a complex is
+   whatever complex type the backend's kernels have. Portable code
+   therefore never names `std::complex`. An overload for complex values is
+   selected with `is_complex_value`, the type of the parts of a complex
+   `T` is `T::value_type`, and a function of a complex is called
+   unqualified, as `conj(x)`, or after `using std::abs;` where a real
+   value takes the same path.
+6. A functor computes with the helpers of `numerical/`, and a program may
+   use the functor of another operation.
+7. An operation that moves storage instead of computing with values, or
+   whose element depends on more than the values of its inputs, has no
+   functor until portable code has a form for it: its kernel stays the
+   backend's own.
+
+Each backend makes its kernel from a functor: on the CPU,
+`functor_elementwise_kernel` loads the inputs, calls it and stores what it
+returns. A CUDA build has to compile portable code with
+`--expt-relaxed-constexpr`, without which a kernel may not unpack a pair.
+
+The tests of portable code are host tests of the unitary suite, at the
+mirrored path under `tests/unitary/src/backends/portable/` (see
+[tests](tests.md)).
 
 `random/` must draw the same bits on every backend (see
 [random numbers](random-numbers.md)). It, `default_kernel_factory` and the

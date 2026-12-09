@@ -32,6 +32,14 @@ has none; every interface has a mock (see [test-doubles](test-doubles.md)),
 and every class that implements one has a test file. A program is the
 exception, as [backend layout](backend-layout.md) says.
 
+The portable code of `include/rexlib/backends/portable/` is tested on the
+host, under `tests/unitary/src/backends/portable/`. A test of a functor
+covers the types its operation admits and no other, since the functor
+promises nothing about the rest. A helper or a functor that takes a complex
+value is also tested with `stand_in_complex`, of `fixtures/` there: a
+complex type that is not the standard library's, with which code that names
+`std::complex` or qualifies a call such as `std::conj` does not compile.
+
 A unit test that builds the program of a skeleton restricts the builder to
 one element type with a support predicate, so that the test instantiates one
 kernel and not one per type.
