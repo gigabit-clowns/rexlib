@@ -213,12 +213,12 @@ private:
 		std::size_t scratch = 0;
 
 		const void *kernel_source = nullptr;
-		if (m_plan.stages_source())
+		if (const auto *gather = m_plan.get_gather_layout())
 		{
 			auto &staged = cuda_buffer::cast(*scratch_operands[scratch++]);
 			enqueue_host_copy(
 				stream,
-				m_plan.get_gather_layout(),
+				*gather,
 				m_plan.get_source_element_size(),
 				staged.get_host_ptr(),
 				source.get_host_ptr()
@@ -230,9 +230,10 @@ private:
 			kernel_source = get_reachable_data(source);
 		}
 
+		const auto *scatter = m_plan.get_scatter_layout();
 		cuda_buffer *staged_destination = nullptr;
 		void *kernel_destination = nullptr;
-		if (m_plan.stages_destination())
+		if (scatter)
 		{
 			staged_destination =
 				&cuda_buffer::cast(*scratch_operands[scratch++]);
@@ -243,7 +244,7 @@ private:
 			kernel_destination = get_reachable_data(destination);
 		}
 
-		const auto &layout = m_plan.get_kernel_layout();
+		const auto &layout = *m_plan.get_kernel_layout();
 		const auto geometry = make_launch_geometry(
 			layout.get_kernel_element_count(),
 			context.get_profile()
@@ -260,11 +261,11 @@ private:
 			);
 		}
 
-		if (staged_destination)
+		if (scatter)
 		{
 			enqueue_host_copy(
 				stream,
-				m_plan.get_scatter_layout(),
+				*scatter,
 				m_plan.get_destination_element_size(),
 				destination.get_host_ptr(),
 				staged_destination->get_host_ptr()

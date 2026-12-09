@@ -91,47 +91,31 @@ public:
 	std::size_t get_source_element_size() const noexcept;
 
 	/**
-	 * @brief Tell whether the source is gathered into scratch before the
-	 * kernel.
-	 *
-	 * @return bool True if it is.
-	 */
-	bool stages_source() const noexcept;
-
-	/**
-	 * @brief Tell whether the destination is scattered from scratch after the
-	 * kernel.
-	 *
-	 * @return bool True if it is.
-	 */
-	bool stages_destination() const noexcept;
-
-	/**
 	 * @brief Get the walk the kernel copies over: each side as it is, or its
 	 * scratch where it is staged.
 	 *
-	 * @return const kernel_layout& The layout, destination first.
-	 * @throws std::logic_error Unless the strategy is
-	 * @ref copy_strategy::kernel.
+	 * @return const kernel_layout* The layout, destination first, or nullptr
+	 * unless the strategy is @ref copy_strategy::kernel.
 	 */
-	const kernel_layout& get_kernel_layout() const;
+	const kernel_layout* get_kernel_layout() const noexcept;
 
 	/**
-	 * @brief Get the walk that gathers the source into its scratch.
+	 * @brief Get the walk that gathers the source into its scratch before
+	 * the kernel.
 	 *
-	 * @return const kernel_layout& The layout: the scratch, then the source.
-	 * @throws std::logic_error Unless @ref stages_source is true.
+	 * @return const kernel_layout* The layout, the scratch and then the
+	 * source, or nullptr if the source is not staged.
 	 */
-	const kernel_layout& get_gather_layout() const;
+	const kernel_layout* get_gather_layout() const noexcept;
 
 	/**
-	 * @brief Get the walk that scatters the destination from its scratch.
+	 * @brief Get the walk that scatters the destination from its scratch
+	 * after the kernel.
 	 *
-	 * @return const kernel_layout& The layout: the destination, then the
-	 * scratch.
-	 * @throws std::logic_error Unless @ref stages_destination is true.
+	 * @return const kernel_layout* The layout, the destination and then the
+	 * scratch, or nullptr if the destination is not staged.
 	 */
-	const kernel_layout& get_scatter_layout() const;
+	const kernel_layout* get_scatter_layout() const noexcept;
 
 	/**
 	 * @brief Get the scratch the copy needs: the source's, then the

@@ -17,7 +17,6 @@
 #include <array>
 #include <cstddef>
 #include <memory>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -131,7 +130,7 @@ TEST_CASE_METHOD(
 
 		CHECK( plan.get_strategy() == cuda::copy_strategy::memory_copy );
 		CHECK( plan.get_scratch_requirements().empty() );
-		CHECK_THROWS_AS( plan.get_kernel_layout(), std::logic_error );
+		CHECK( plan.get_kernel_layout() == nullptr );
 	}
 
 	SECTION( "a scalar" )
@@ -187,11 +186,10 @@ TEST_CASE_METHOD(
 		);
 
 		REQUIRE( plan.get_strategy() == cuda::copy_strategy::kernel );
-		CHECK_FALSE( plan.stages_source() );
-		CHECK_FALSE( plan.stages_destination() );
+		CHECK( plan.get_kernel_layout() != nullptr );
+		CHECK( plan.get_gather_layout() == nullptr );
+		CHECK( plan.get_scatter_layout() == nullptr );
 		CHECK( plan.get_scratch_requirements().empty() );
-		CHECK_THROWS_AS( plan.get_gather_layout(), std::logic_error );
-		CHECK_THROWS_AS( plan.get_scatter_layout(), std::logic_error );
 	}
 
 	SECTION( "strided in the device's memory" )
@@ -232,8 +230,8 @@ TEST_CASE_METHOD(
 		);
 
 		REQUIRE( plan.get_strategy() == cuda::copy_strategy::kernel );
-		CHECK( plan.stages_source() );
-		CHECK_FALSE( plan.stages_destination() );
+		REQUIRE( plan.get_gather_layout() != nullptr );
+		CHECK( plan.get_scatter_layout() == nullptr );
 		REQUIRE( plan.get_scratch_requirements().size() == 1 );
 
 		const auto &requirement = plan.get_scratch_requirements()[0];
@@ -242,8 +240,8 @@ TEST_CASE_METHOD(
 		CHECK( requirement.get_alignment() >= 16 );
 
 		// The kernel reads the scratch densely, as the gather wrote it.
-		CHECK( plan.get_kernel_layout().compute_offset(1, 0) == 0 );
-		CHECK( plan.get_gather_layout().compute_offset(0, 0) == 0 );
+		CHECK( plan.get_kernel_layout()->compute_offset(1, 0) == 0 );
+		CHECK( plan.get_gather_layout()->compute_offset(0, 0) == 0 );
 	}
 
 	SECTION( "a pageable destination scattered after" )
@@ -254,8 +252,8 @@ TEST_CASE_METHOD(
 		);
 
 		REQUIRE( plan.get_strategy() == cuda::copy_strategy::kernel );
-		CHECK_FALSE( plan.stages_source() );
-		CHECK( plan.stages_destination() );
+		CHECK( plan.get_gather_layout() == nullptr );
+		CHECK( plan.get_scatter_layout() != nullptr );
 		REQUIRE( plan.get_scratch_requirements().size() == 1 );
 		CHECK( plan.get_scratch_requirements()[0].get_size() == 20 * 8 );
 	}
@@ -268,8 +266,8 @@ TEST_CASE_METHOD(
 		);
 
 		REQUIRE( plan.get_strategy() == cuda::copy_strategy::kernel );
-		CHECK( plan.stages_source() );
-		CHECK( plan.stages_destination() );
+		CHECK( plan.get_gather_layout() != nullptr );
+		CHECK( plan.get_scatter_layout() != nullptr );
 		REQUIRE( plan.get_scratch_requirements().size() == 2 );
 		CHECK( plan.get_scratch_requirements()[0].get_size() == 20 * 2 );
 		CHECK( plan.get_scratch_requirements()[1].get_size() == 20 * 8 );

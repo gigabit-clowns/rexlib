@@ -10,7 +10,6 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 
 #include <array>
-#include <stdexcept>
 
 namespace rexlib
 {
@@ -111,50 +110,19 @@ std::size_t copy_plan::get_source_element_size() const noexcept
 	return m_source_element_size;
 }
 
-bool copy_plan::stages_source() const noexcept
+const kernel_layout* copy_plan::get_kernel_layout() const noexcept
 {
-	return m_gather_layout.has_value();
+	return m_kernel_layout ? &*m_kernel_layout : nullptr;
 }
 
-bool copy_plan::stages_destination() const noexcept
+const kernel_layout* copy_plan::get_gather_layout() const noexcept
 {
-	return m_scatter_layout.has_value();
+	return m_gather_layout ? &*m_gather_layout : nullptr;
 }
 
-const kernel_layout& copy_plan::get_kernel_layout() const
+const kernel_layout* copy_plan::get_scatter_layout() const noexcept
 {
-	if (!m_kernel_layout)
-	{
-		throw std::logic_error(
-			"copy_plan::get_kernel_layout: There is no such layout: "
-			"the strategy is not kernel."
-		);
-	}
-	return *m_kernel_layout;
-}
-
-const kernel_layout& copy_plan::get_gather_layout() const
-{
-	if (!m_gather_layout)
-	{
-		throw std::logic_error(
-			"copy_plan::get_gather_layout: There is no such layout: "
-			"the source is not staged."
-		);
-	}
-	return *m_gather_layout;
-}
-
-const kernel_layout& copy_plan::get_scatter_layout() const
-{
-	if (!m_scatter_layout)
-	{
-		throw std::logic_error(
-			"copy_plan::get_scatter_layout: There is no such layout: "
-			"the destination is not staged."
-		);
-	}
-	return *m_scatter_layout;
+	return m_scatter_layout ? &*m_scatter_layout : nullptr;
 }
 
 const std::vector<program_scratch_requirement>&
