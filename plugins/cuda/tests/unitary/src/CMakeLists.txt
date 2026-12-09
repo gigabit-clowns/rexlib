@@ -6,3 +6,6 @@ target_sources(
 		test_cuda_plugin.cpp
 )
 add_subdirectory(hardware)
+if(REXLIB_CUDA_SPIKE)
+	add_subdirectory(spike)
+endif()

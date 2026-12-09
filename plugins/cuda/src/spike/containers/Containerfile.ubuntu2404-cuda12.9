@@ -1,0 +1,12 @@
+# A0 spike. The toolchain of CI's "Ubuntu 24.04 x86_64, CUDA 12" row: the
+# distribution's g++ and the two packages CI installs from NVIDIA's
+# repository, nothing else.
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl g++ \
+ && curl --proto '=https' -fsSLO https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb \
+ && dpkg -i cuda-keyring_1.1-1_all.deb \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends cuda-nvcc-12-9 cuda-cudart-dev-12-9 \
+ && rm -rf /var/lib/apt/lists/*
+ENV PATH=/usr/local/cuda-12.9/bin:$PATH
