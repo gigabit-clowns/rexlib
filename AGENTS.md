@@ -36,8 +36,8 @@ installed rexlib, as a third party's does; see
 ## Always
 
 - C++14 in the library's sources and public headers; anything newer goes
-  through the `REXLIB_*` feature macros. The binding and the CUDA plugin are
-  C++20, the plugin's `.cu` sources C++17. [building](docs/agents/building.md)
+  through the `REXLIB_*` feature macros. The binding is C++20 and the CUDA
+  plugin C++17. [building](docs/agents/building.md)
 - Every source file, the CMake files included, starts with
   `SPDX-License-Identifier: GPL-3.0-only`. [code style](docs/agents/code-style.md)
 - Tabs, 80 columns, naming as `.clang-tidy` says. [code style](docs/agents/code-style.md)

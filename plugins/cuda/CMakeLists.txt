@@ -68,9 +68,9 @@ cmake_dependent_option(
 	ON
 )
 
-# The plugin is C++20, its CUDA sources C++17. Each standard is required
+# The plugin is C++17, its CUDA sources included. The standard is required
 # rather than preferred, so that nothing newer gets in unnoticed.
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CUDA_STANDARD 17)

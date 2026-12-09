@@ -263,12 +263,14 @@ than the toolkit fails as soon as CUDA is enabled, before any source is
 compiled. `CUDAHOSTCXX` then names one it supports; a glibc too new needs a
 newer toolkit.
 
-CMake 3.24 is the minimum, the first with `all-major`. The host sources are
-C++20 and the CUDA sources C++17, both required rather than preferred, so
-that nothing newer gets in unnoticed. CMake 3.24 has no flag that asks nvcc
-for C++20, and fails to generate a target with a CUDA source that needs it;
-so a header a `.cu` includes is C++17 at most, and a type passed between a
-`.cpp` and a `.cu` is plain (see [CUDA conventions](cuda-conventions.md)).
+CMake 3.24 is the minimum, the first with `all-major`. The plugin is C++17,
+its CUDA sources included, and CMake requires that standard rather than
+preferring it, so that nothing newer gets in unnoticed. C++17 is the floor
+and the ceiling of its device code: CUDA 13's libcu++, cub and thrust refuse
+anything older, and CMake 3.24 knows no flag that asks nvcc for C++20. The
+host sources share it, so that the module is built in one dialect and a header
+or type serves a `.cpp` and a `.cu` alike. rexlib's public headers are C++14,
+so its abstractions ask for nothing newer.
 
 Each language gets its own warnings. A CUDA source goes without `-Wpedantic`,
 which warns on every line directive of the source nvcc hands the host
