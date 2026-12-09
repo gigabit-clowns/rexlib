@@ -162,7 +162,7 @@ command_token cuda_command_queue::submit(command cmd)
 
 cuda_command_queue& cuda_command_queue::cast(command_queue &queue)
 {
-	auto *result = dynamic_cast<cuda_command_queue*>(&queue);
+	auto *result = try_cast(queue);
 	if (!result)
 	{
 		throw std::invalid_argument(
@@ -175,7 +175,7 @@ cuda_command_queue& cuda_command_queue::cast(command_queue &queue)
 
 const cuda_command_queue& cuda_command_queue::cast(const command_queue &queue)
 {
-	const auto *result = dynamic_cast<const cuda_command_queue*>(&queue);
+	const auto *result = try_cast(queue);
 	if (!result)
 	{
 		throw std::invalid_argument(
@@ -184,6 +184,18 @@ const cuda_command_queue& cuda_command_queue::cast(const command_queue &queue)
 	}
 
 	return *result;
+}
+
+cuda_command_queue* cuda_command_queue::try_cast(command_queue &queue) noexcept
+{
+	return dynamic_cast<cuda_command_queue*>(&queue);
+}
+
+const cuda_command_queue* cuda_command_queue::try_cast(
+	const command_queue &queue
+) noexcept
+{
+	return dynamic_cast<const cuda_command_queue*>(&queue);
 }
 
 void cuda_command_queue::wait_for(const command_token &dependency) const

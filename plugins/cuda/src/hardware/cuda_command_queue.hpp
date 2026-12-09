@@ -108,6 +108,26 @@ public:
 	 */
 	static const cuda_command_queue& cast(const command_queue &queue);
 
+	/**
+	 * @brief Downcast a queue to this backend's implementation, if it is one.
+	 *
+	 * @param queue The queue to be cast.
+	 * @return cuda_command_queue* The same queue, as a CUDA queue, or nullptr
+	 * if this backend did not create it.
+	 */
+	static cuda_command_queue* try_cast(command_queue &queue) noexcept;
+
+	/**
+	 * @brief Downcast a queue to this backend's implementation, if it is one.
+	 *
+	 * @param queue The queue to be cast.
+	 * @return const cuda_command_queue* The same queue, as a CUDA queue, or
+	 * nullptr if this backend did not create it.
+	 */
+	static const cuda_command_queue* try_cast(
+		const command_queue &queue
+	) noexcept;
+
 private:
 	std::shared_ptr<stream_timeline> m_timeline;
 	std::shared_ptr<const device_profile> m_profile;

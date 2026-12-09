@@ -25,5 +25,9 @@ cmake --build build/cuda --parallel
 cmake --install build/cuda --prefix build/rexlib-install
 ```
 
+It runs `fill`, and so `full`, `zeros` and `ones`, on arrays in the device's
+memory and in page locked host memory. Every other operation is still the
+CPU's alone.
+
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).

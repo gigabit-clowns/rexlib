@@ -92,7 +92,16 @@ src/backends/cpu/
 ```
 
 The CUDA plugin has `config.hpp`, `cuda_plugin`, `logger.hpp` and
-`plugin_hook.cpp` at its root, and `hardware/` below it.
+`plugin_hook.cpp` at its root, and below it the roles its programs have
+needed so far:
+
+```
+plugins/cuda/src/
+  hardware/
+  dispatch/
+  loops/
+  programs/       assignment/fill/
+```
 
 ## Rules
 

@@ -25,6 +25,26 @@ by, such as the number of multiprocessors, comes from the context's
 `device_profile`, which each device asks the driver for once and shares with
 its queues.
 
+A builder derives from `cuda_program_builder`, through core's
+`rule_program_builder`, and registers itself with
+`REXLIB_REGISTER_CUDA_PROGRAM_BUILDER` from `dispatch/`. The base is
+suitable for a CUDA queue whose device reaches every operand: its own
+memory, or page locked memory across the bus, as `reach_memory` tells. A
+program that cannot work on memory reached across the bus narrows that in a
+base of its own.
+
+The builder resolves the element types in a `.cpp` and picks a launcher from
+a launch table: an array of plain function pointers that a header declares
+and a `.cu` defines, indexed by what the builder worked out, such as the size
+of the element. The launcher is what instantiates the kernels. A kernel walks
+a `flat_layout`, extents and per operand an offset and strides in bytes,
+through `launch_elementwise` in `loops/`: a grid-stride loop over a linear
+index, the linear path for at most one axis after coalescing and the strided
+path otherwise, sized by `make_launch_geometry` from the `device_profile`.
+`kernel_layout` splits a joint layout into the innermost
+`REXLIB_CUDA_MAX_KERNEL_RANK` axes, which a kernel walks, and the rest, which
+the host walks one launch per position. Nothing is launched for no elements.
+
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.
 
