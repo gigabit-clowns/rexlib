@@ -39,10 +39,16 @@ include(Catch)
 # as a single test that runs them all. The single test is what a run under a
 # slow tool wants, since it starts the executable once. The label goes on
 # either registration, so that ctest -L selects a suite whichever way its
-# cases were registered.
+# cases were registered. A test runs in the directory of its executable,
+# where the integration tests find the plugin, and which a generator of
+# several configurations does not make the directory of its sources.
 function(rexlib_cuda_register_tests TARGET LABEL)
 	if(REXLIB_CUDA_REGISTER_TESTS_PER_BINARY)
-		add_test(NAME ${TARGET} COMMAND ${TARGET})
+		add_test(
+			NAME ${TARGET}
+			COMMAND ${TARGET}
+			WORKING_DIRECTORY $<TARGET_FILE_DIR:${TARGET}>
+		)
 		set_tests_properties(
 			${TARGET}
 			PROPERTIES
@@ -50,7 +56,11 @@ function(rexlib_cuda_register_tests TARGET LABEL)
 				LABELS ${LABEL}
 		)
 	else()
-		catch_discover_tests(${TARGET} PROPERTIES LABELS ${LABEL})
+		catch_discover_tests(
+			${TARGET}
+			WORKING_DIRECTORY $<TARGET_FILE_DIR:${TARGET}>
+			PROPERTIES LABELS ${LABEL}
+		)
 	endif()
 endfunction()
 
