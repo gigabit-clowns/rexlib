@@ -111,8 +111,8 @@ which SonarCloud tells new code from old. Its C and C++ analysis reads one
 compilation database, so the job merges the library's and the plugin's into
 `build/compile_commands.json`. Its quality gate is a required check beside
 All checks. The binding's C++ is left out of the coverage, as no build
-instruments it, and so is the plugin's code that only runs on a GPU, which
-the runners lack.
+instruments it, and so are the plugin's code that only runs on a GPU, which
+the runners lack, and the A0 spike, which no job runs.
 
 A job is named by platform, toolchain and purpose, in that order, each left out
 when it says nothing. A job that builds and tests on a runner names the
