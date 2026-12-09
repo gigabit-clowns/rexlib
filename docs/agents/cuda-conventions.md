@@ -73,6 +73,13 @@ converts, with a side out of the device's reach staged whole in page
 locked scratch by a host step. Copies between two devices are not
 supported, nor are operands that overlap other than exactly.
 
+A program is done when its differential case passes on a GPU: it agrees
+with the CPU over random values and over the layouts and the memories of the
+sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
+integration suite's test file of its operation, beside the cases of what
+only the plugin does, such as waiting for the CPU or copying an array onto
+itself.
+
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.
 

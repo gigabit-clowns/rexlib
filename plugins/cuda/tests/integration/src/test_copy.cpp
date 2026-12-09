@@ -4,38 +4,113 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
 
+#include "differential/check_agreement.hpp"
+#include "differential/comparison_report.hpp"
+#include "differential/differential_case.hpp"
+#include "differential/differential_run.hpp"
+#include "differential/operand_placement.hpp"
+#include "differential/placement_assignment.hpp"
+#include "differential/placement_sweep.hpp"
+#include "differential/tolerance.hpp"
+#include "differential/value_domain.hpp"
 #include "test_fixture.hpp"
-#include "test_views.hpp"
 
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
-#include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/ndarray/array_descriptor.hpp>
 #include <rexlib/core/ndarray/array_ref.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/ndarray/host_access.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/scalar_value.hpp>
+#include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/functional/creation.hpp>
-#include <rexlib/functional/reshaping.hpp>
 #include <rexlib/functional/transfer.hpp>
 #include <rexlib/ops/assignment/copy_operation.hpp>
 
-#include <cmath>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
+#include <numeric>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
+using rexlib::cuda::differential_case;
+using rexlib::cuda::differential_run;
+using rexlib::cuda::operand_placement;
+using rexlib::cuda::placement_assignment;
 
 namespace
 {
 
+using placement_layout = operand_placement::layout;
+using placement_memory = operand_placement::memory;
+
 constexpr auto type_count = static_cast<std::size_t>(numerical_type::count);
+
+/// Every memory an operand of copy may lie in.
+const std::vector<placement_memory> every_memory = {
+	placement_memory::device,
+	placement_memory::host,
+	placement_memory::foreign_host,
+};
+
+/// Make the case of a copy between two types, over values both types hold.
+differential_case make_copy_case(
+	numerical_type from,
+	numerical_type to,
+	const std::vector<std::size_t> &extents
+)
+{
+	const auto domain = cuda::value_domain::make_type_range(from).intersect(
+		cuda::value_domain::make_type_range(to)
+	);
+	return differential_case(
+		std::make_shared<ops::copy_operation>(),
+		{ operand_specification(extents, to) },
+		{ operand_specification(extents, from) },
+		{ domain },
+		{ cuda::tolerance() }
+	);
+}
+
+/// The pairs of types whose copies sweep the layouts: one of each element
+/// size copied to its own type, and conversions that widen an integer, narrow
+/// a float and truncate a float to an integer.
+std::vector<std::pair<numerical_type, numerical_type>> make_layout_pairs()
+{
+	return {
+		{ numerical_type::uint8, numerical_type::uint8 },
+		{ numerical_type::float16, numerical_type::float16 },
+		{ numerical_type::int32, numerical_type::int32 },
+		{ numerical_type::complex_float32, numerical_type::complex_float32 },
+		{ numerical_type::complex_float64, numerical_type::complex_float64 },
+		{ numerical_type::int32, numerical_type::float64 },
+		{ numerical_type::float32, numerical_type::float16 },
+		{ numerical_type::float64, numerical_type::int16 },
+	};
+}
+
+/// Make a contiguous array in host memory.
+array make_host_array(
+	const std::vector<std::size_t> &extents,
+	numerical_type type,
+	const execution_context &context
+)
+{
+	return empty(
+		make_contiguous_array_descriptor(make_span(extents), type),
+		memory_resource_affinity::host,
+		context
+	);
+}
 
 /// Get the number of elements of an array's buffer, from its descriptor.
 std::size_t count_elements(const array &arr)
@@ -79,14 +154,18 @@ array copy_as(
 {
 	std::vector<std::size_t> extents;
 	source.get_descriptor().get_layout().get_extents(extents);
-	array result[] = {
-		empty(cuda::make_descriptor(extents, type), affinity, context)
+	std::array<array, 1> result = {
+		empty(
+			make_contiguous_array_descriptor(make_span(extents), type),
+			affinity,
+			context
+		)
 	};
-	const const_array_ref inputs[] = { const_array_ref(source) };
+	const std::array<const_array_ref, 1> inputs = { const_array_ref(source) };
 	execute(
 		ops::copy_operation(),
-		make_span(result, 1),
-		make_span(inputs, 1),
+		make_span(result),
+		make_span(inputs),
 		context
 	);
 	return std::move(result[0]);
@@ -115,299 +194,195 @@ array make_source(
 	return copy_as(seed, type, memory_resource_affinity::host, cpu_context);
 }
 
-/// Whether half precision bits are a NaN.
-bool is_half_nan(const unsigned char *bytes) noexcept
-{
-	std::uint16_t bits = 0;
-	std::memcpy(&bits, bytes, sizeof(bits));
-	return (bits & 0x7C00U) == 0x7C00U && (bits & 0x03FFU) != 0;
-}
-
-/// Whether a real floating point element is a NaN.
-bool is_nan(numerical_type type, const unsigned char *bytes) noexcept
-{
-	switch (type)
-	{
-	case numerical_type::float16:
-		return is_half_nan(bytes);
-	case numerical_type::float32:
-	{
-		float value = 0;
-		std::memcpy(&value, bytes, sizeof(value));
-		return std::isnan(value);
-	}
-	case numerical_type::float64:
-	{
-		double value = 0;
-		std::memcpy(&value, bytes, sizeof(value));
-		return std::isnan(value);
-	}
-	default:
-		return false;
-	}
-}
-
-/// The type of each component of an element.
-numerical_type get_component_type(numerical_type type) noexcept
-{
-	switch (type)
-	{
-	case numerical_type::complex_float16:
-		return numerical_type::float16;
-	case numerical_type::complex_float32:
-		return numerical_type::float32;
-	case numerical_type::complex_float64:
-		return numerical_type::float64;
-	default:
-		return type;
-	}
-}
-
-/// Count the elements that differ, a NaN matching any NaN.
-std::size_t count_differences(
-	numerical_type type,
-	const std::vector<unsigned char> &actual,
-	const std::vector<unsigned char> &expected
-)
-{
-	REQUIRE( actual.size() == expected.size() );
-
-	const auto component_type = get_component_type(type);
-	const auto component_size = get_size(component_type);
-	std::size_t result = 0;
-	for (std::size_t i = 0; i < actual.size(); i += component_size)
-	{
-		const bool both_nan =
-			is_nan(component_type, actual.data() + i) &&
-			is_nan(component_type, expected.data() + i);
-		const bool equal = std::memcmp(
-			actual.data() + i,
-			expected.data() + i,
-			component_size
-		) == 0;
-		result += !(both_nan || equal);
-	}
-
-	return result;
-}
-
-/// The bytes of the elements a layout reaches in a buffer, in the order a
-/// contiguous copy holds them.
-std::vector<unsigned char> gather_bytes(
-	const std::vector<unsigned char> &buffer,
-	const strided_layout &layout,
-	std::size_t element_size
-)
-{
-	std::vector<unsigned char> result;
-	for (const auto position : cuda::list_elements(layout))
-	{
-		const auto *element = buffer.data() + position * element_size;
-		result.insert(result.end(), element, element + element_size);
-	}
-
-	return result;
-}
-
 } // anonymous namespace
 
 TEST_CASE(
-	"to_device and to_host should move every type from pageable and page "
-	"locked memory",
+	"copy should convert between every pair of types as the CPU does",
 	"[cuda][copy]"
 )
 {
-	cuda::cuda_fixture fixture;
+	const cuda::cuda_fixture fixture;
 	if (!fixture.has_device())
 	{
 		SKIP( "No CUDA capable device is available." );
 	}
 
-	const auto type = static_cast<numerical_type>(
-		GENERATE(range(std::size_t(0), type_count))
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
 	);
-	const bool page_locked = GENERATE(false, true);
-	INFO( to_string(type) );
-	INFO( (page_locked ? "page locked" : "pageable") );
-	const auto &source_context = page_locked ?
-		fixture.get_context() :
-		fixture.get_cpu_context();
-	const auto element_size = get_size(type);
-
-	for (auto &test : cuda::make_view_cases())
+	const std::vector<std::size_t> extents = { 4, 3, 5 };
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (std::size_t from = 0; from < type_count; ++from)
 	{
-		INFO( test.name );
-
-		auto base = empty(
-			cuda::make_descriptor(test.extents, type),
-			memory_resource_affinity::host,
-			source_context
-		);
-		write_pattern(base);
-		auto view = test.make_view(base);
-
-		auto on_device = to_device(view, fixture.get_context());
-		auto back = to_host(on_device, fixture.get_context());
-
-		CHECK(
-			read_bytes(back) ==
-			gather_bytes(
-				read_bytes(base),
-				view.get_descriptor().get_layout(),
-				element_size
-			)
-		);
-	}
-}
-
-TEST_CASE(
-	"copy should write a view of pageable memory from the device",
-	"[cuda][copy]"
-)
-{
-	cuda::cuda_fixture fixture;
-	if (!fixture.has_device())
-	{
-		SKIP( "No CUDA capable device is available." );
-	}
-
-	const auto type = static_cast<numerical_type>(
-		GENERATE(range(std::size_t(0), type_count))
-	);
-	INFO( to_string(type) );
-	const auto element_size = get_size(type);
-
-	for (auto &test : cuda::make_view_cases())
-	{
-		INFO( test.name );
-
-		auto base = zeros(
-			cuda::make_descriptor(test.extents, type),
-			memory_resource_affinity::host,
-			fixture.get_cpu_context()
-		);
-		const auto before = read_bytes(base);
-		array outputs[] = { test.make_view(base) };
-
-		std::vector<std::size_t> extents;
-		outputs[0].get_descriptor().get_layout().get_extents(extents);
-		auto source = empty(
-			cuda::make_descriptor(extents, type),
-			memory_resource_affinity::host,
-			fixture.get_cpu_context()
-		);
-		write_pattern(source);
-		auto on_device = to_device(source, fixture.get_context());
-
-		const const_array_ref inputs[] = { const_array_ref(on_device) };
-		execute(
-			ops::copy_operation(),
-			make_span(outputs, 1),
-			make_span(inputs, 1),
-			fixture.get_context()
-		);
-
-		// What the view reaches holds the source; the rest is untouched.
-		const auto &layout = outputs[0].get_descriptor().get_layout();
-		auto expected = before;
-		const auto values = read_bytes(source);
-		const auto positions = cuda::list_elements(layout);
-		for (std::size_t i = 0; i < positions.size(); ++i)
+		for (std::size_t to = 0; to < type_count; ++to)
 		{
-			std::memcpy(
-				expected.data() + positions[i] * element_size,
-				values.data() + i * element_size,
-				element_size
+			const auto test = make_copy_case(
+				static_cast<numerical_type>(from),
+				static_cast<numerical_type>(to),
+				extents
 			);
+			// Contiguous, then in layouts that no coalescing merges.
+			const std::vector<placement_assignment> assignments = {
+				cuda::make_uniform_assignment(
+					test,
+					operand_placement(
+						placement_layout::contiguous,
+						placement_memory::device
+					)
+				),
+				placement_assignment(
+					{
+						operand_placement(
+							placement_layout::strided,
+							placement_memory::device
+						)
+					},
+					{
+						operand_placement(
+							placement_layout::alternating,
+							placement_memory::device
+						)
+					}
+				),
+			};
+
+			compared += cuda::check_agreement(
+				runner,
+				test,
+				make_span(assignments),
+				seed
+			);
+			seed += assignments.size();
 		}
-		CHECK( read_bytes(base) == expected );
 	}
+
+	CHECK( compared > 0 );
 }
 
 TEST_CASE(
-	"copy should convert as the CPU does, wherever its operands are",
+	"copy should agree with the CPU wherever its operands lie",
 	"[cuda][copy]"
 )
 {
-	cuda::cuda_fixture fixture;
+	const cuda::cuda_fixture fixture;
 	if (!fixture.has_device())
 	{
 		SKIP( "No CUDA capable device is available." );
 	}
 
-	const auto from = static_cast<numerical_type>(
-		GENERATE(range(std::size_t(0), type_count))
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
 	);
-	INFO( "from " << to_string(from) );
-
-	// Values that every type holds, so that no conversion is out of range.
-	const auto seed = arange(
-		0.0,
-		120.0,
-		0.75,
-		numerical_type::float64,
-		memory_resource_affinity::host,
-		fixture.get_cpu_context()
-	);
-	const auto source = make_source(seed, from, fixture.get_cpu_context());
-	auto on_device = to_device_copy(source, fixture.get_context());
-
-	for (std::size_t to_index = 0; to_index < type_count; ++to_index)
+	const std::vector<std::vector<std::size_t>> shapes = {
+		{},
+		{ 0, 4 },
+		{ 3, 5 },
+		{ 4, 3, 5 },
+	};
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto &pair : make_layout_pairs())
 	{
-		const auto to = static_cast<numerical_type>(to_index);
-		INFO( "to " << to_string(to) );
-
-		bool supported = true;
-		std::vector<unsigned char> expected;
-		try
+		for (const auto &extents : shapes)
 		{
-			expected = read_bytes(
-				copy_as(
-					source,
-					to,
-					memory_resource_affinity::host,
-					fixture.get_cpu_context()
+			const auto test = make_copy_case(pair.first, pair.second, extents);
+			const auto assignments =
+				cuda::make_layout_sweep(test, make_span(every_memory));
+
+			compared += cuda::check_agreement(
+				runner,
+				test,
+				make_span(assignments),
+				seed
+			);
+			seed += assignments.size();
+		}
+	}
+
+	CHECK( compared > 0 );
+}
+
+TEST_CASE(
+	"copy should agree with the CPU on arrays that fill the grid and on axes "
+	"beyond a kernel's",
+	"[cuda][copy]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	// More elements than the grid of a launch has threads, so that a thread
+	// takes several; and more axes than a kernel walks, none of which merge
+	// when they alternate, so that the host walks the rest.
+	const std::vector<std::size_t> long_extents = { std::size_t(1) << 17 };
+	const std::vector<std::size_t> deep_extents(17, 2);
+	const std::vector<numerical_type> types = {
+		numerical_type::uint8,
+		numerical_type::float16,
+		numerical_type::int32,
+		numerical_type::complex_float32,
+		numerical_type::complex_float64,
+	};
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto type : types)
+	{
+		const auto long_test = make_copy_case(type, type, long_extents);
+		const std::vector<placement_assignment> long_assignments = {
+			cuda::make_uniform_assignment(
+				long_test,
+				operand_placement(
+					placement_layout::contiguous,
+					placement_memory::device
+				)
+			),
+			cuda::make_uniform_assignment(
+				long_test,
+				operand_placement(
+					placement_layout::strided,
+					placement_memory::device
+				)
+			),
+		};
+		compared += cuda::check_agreement(
+			runner,
+			long_test,
+			make_span(long_assignments),
+			seed
+		);
+		seed += long_assignments.size();
+
+		const auto deep_test = make_copy_case(type, type, deep_extents);
+		std::vector<placement_assignment> deep_assignments;
+		for (const auto memory : every_memory)
+		{
+			deep_assignments.push_back(
+				cuda::make_uniform_assignment(
+					deep_test,
+					operand_placement(placement_layout::alternating, memory)
 				)
 			);
 		}
-		catch (const unsupported_operation_error&)
-		{
-			supported = false;
-		}
-
-		if (!supported)
-		{
-			CHECK_THROWS_AS(
-				copy_as(
-					on_device,
-					to,
-					memory_resource_affinity::device,
-					fixture.get_context()
-				),
-				unsupported_operation_error
-			);
-			continue;
-		}
-
-		// Within the device's memory.
-		auto converted = copy_as(
-			on_device,
-			to,
-			memory_resource_affinity::device,
-			fixture.get_context()
+		compared += cuda::check_agreement(
+			runner,
+			deep_test,
+			make_span(deep_assignments),
+			seed
 		);
-		auto back = to_host(converted, fixture.get_context());
-		CHECK( count_differences(to, read_bytes(back), expected) == 0 );
-
-		// From pageable memory into page locked memory.
-		const auto staged = copy_as(
-			source,
-			to,
-			memory_resource_affinity::host,
-			fixture.get_context()
-		);
-		CHECK( count_differences(to, read_bytes(staged), expected) == 0 );
+		seed += deep_assignments.size();
 	}
+
+	CHECK( compared > 0 );
 }
 
 TEST_CASE(
@@ -416,7 +391,7 @@ TEST_CASE(
 	"[cuda][copy]"
 )
 {
-	cuda::cuda_fixture fixture;
+	const cuda::cuda_fixture fixture;
 	if (!fixture.has_device())
 	{
 		SKIP( "No CUDA capable device is available." );
@@ -440,9 +415,9 @@ TEST_CASE(
 		-0.0,
 		0.5,
 	};
-	auto seed = empty(
-		cuda::make_descriptor({ values.size() }, numerical_type::float64),
-		memory_resource_affinity::host,
+	auto seed = make_host_array(
+		{ values.size() },
+		numerical_type::float64,
 		fixture.get_cpu_context()
 	);
 	std::memcpy(
@@ -452,6 +427,8 @@ TEST_CASE(
 	);
 	const auto source = make_source(seed, from, fixture.get_cpu_context());
 	auto on_device = to_device_copy(source, fixture.get_context());
+	std::vector<std::size_t> positions(values.size());
+	std::iota(positions.begin(), positions.end(), std::size_t(0));
 
 	for (const auto to : floating)
 	{
@@ -485,58 +462,18 @@ TEST_CASE(
 			memory_resource_affinity::device,
 			fixture.get_context()
 		);
-		auto back = to_host(converted, fixture.get_context());
-		CHECK( count_differences(to, read_bytes(back), expected) == 0 );
+		const auto actual = read_bytes(to_host(converted, fixture.get_context()));
+		const cuda::comparison_report report(
+			to,
+			cuda::tolerance(),
+			make_span(expected),
+			make_span(actual),
+			make_span(positions)
+		);
+
+		INFO( report.describe() );
+		CHECK( report.agrees() );
 	}
-}
-
-TEST_CASE(
-	"copy should move between pageable arrays through a CUDA context",
-	"[cuda][copy]"
-)
-{
-	cuda::cuda_fixture fixture;
-	if (!fixture.has_device())
-	{
-		SKIP( "No CUDA capable device is available." );
-	}
-
-	const auto to = GENERATE(numerical_type::int32, numerical_type::float64);
-	INFO( to_string(to) );
-
-	auto base = empty(
-		cuda::make_descriptor({ 3, 8 }, numerical_type::int32),
-		memory_resource_affinity::host,
-		fixture.get_cpu_context()
-	);
-	write_pattern(base);
-	const auto source = transpose(base);
-
-	const auto expected = copy_as(
-		source,
-		to,
-		memory_resource_affinity::host,
-		fixture.get_cpu_context()
-	);
-	// Through the CUDA context, into pageable memory.
-	array outputs[] = {
-		empty(
-			cuda::make_descriptor({ 8, 3 }, to),
-			memory_resource_affinity::host,
-			fixture.get_cpu_context()
-		)
-	};
-	const const_array_ref inputs[] = { const_array_ref(source) };
-	execute(
-		ops::copy_operation(),
-		make_span(outputs, 1),
-		make_span(inputs, 1),
-		fixture.get_context()
-	);
-
-	CHECK(
-		count_differences(to, read_bytes(outputs[0]), read_bytes(expected)) == 0
-	);
 }
 
 TEST_CASE(
@@ -544,7 +481,7 @@ TEST_CASE(
 	"[cuda][copy]"
 )
 {
-	cuda::cuda_fixture fixture;
+	const cuda::cuda_fixture fixture;
 	if (!fixture.has_device())
 	{
 		SKIP( "No CUDA capable device is available." );
@@ -553,9 +490,9 @@ TEST_CASE(
 	const bool on_device = GENERATE(false, true);
 	INFO( (on_device ? "source on the device" : "pageable source") );
 
-	auto row = empty(
-		cuda::make_descriptor({ 5 }, numerical_type::uint16),
-		memory_resource_affinity::host,
+	auto row = make_host_array(
+		{ 5 },
+		numerical_type::uint16,
 		fixture.get_cpu_context()
 	);
 	write_pattern(row);
@@ -563,18 +500,22 @@ TEST_CASE(
 		to_device_copy(row, fixture.get_context()) :
 		row.share();
 
-	array outputs[] = {
+	const std::vector<std::size_t> extents = { 4, 5 };
+	std::array<array, 1> outputs = {
 		empty(
-			cuda::make_descriptor({ 4, 5 }, numerical_type::uint16),
+			make_contiguous_array_descriptor(
+				make_span(extents),
+				numerical_type::uint16
+			),
 			memory_resource_affinity::device,
 			fixture.get_context()
 		)
 	};
-	const const_array_ref inputs[] = { const_array_ref(source) };
+	const std::array<const_array_ref, 1> inputs = { const_array_ref(source) };
 	execute(
 		ops::copy_operation(),
-		make_span(outputs, 1),
-		make_span(inputs, 1),
+		make_span(outputs),
+		make_span(inputs),
 		fixture.get_context()
 	);
 	auto back = to_host(outputs[0], fixture.get_context());
@@ -593,15 +534,19 @@ TEST_CASE(
 	"[cuda][copy]"
 )
 {
-	cuda::cuda_fixture fixture;
+	const cuda::cuda_fixture fixture;
 	if (!fixture.has_device())
 	{
 		SKIP( "No CUDA capable device is available." );
 	}
 
 	constexpr std::size_t count = 1 << 20;
+	const std::vector<std::size_t> extents = { count };
 	auto source = full(
-		cuda::make_descriptor({ count }, numerical_type::int32),
+		make_contiguous_array_descriptor(
+			make_span(extents),
+			numerical_type::int32
+		),
 		memory_resource_affinity::host,
 		scalar_value(7),
 		fixture.get_cpu_context()
@@ -624,25 +569,29 @@ TEST_CASE(
 	"[cuda][copy]"
 )
 {
-	cuda::cuda_fixture fixture;
+	const cuda::cuda_fixture fixture;
 	if (!fixture.has_device())
 	{
 		SKIP( "No CUDA capable device is available." );
 	}
 
-	auto values = empty(
-		cuda::make_descriptor({ 6, 7 }, numerical_type::float32),
-		memory_resource_affinity::host,
+	auto values = make_host_array(
+		{ 6, 7 },
+		numerical_type::float32,
 		fixture.get_cpu_context()
 	);
 	write_pattern(values);
-	array outputs[] = { to_device_copy(values, fixture.get_context()) };
-	const const_array_ref inputs[] = { const_array_ref(outputs[0]) };
+	std::array<array, 1> outputs = {
+		to_device_copy(values, fixture.get_context())
+	};
+	const std::array<const_array_ref, 1> inputs = {
+		const_array_ref(outputs[0])
+	};
 
 	execute(
 		ops::copy_operation(),
-		make_span(outputs, 1),
-		make_span(inputs, 1),
+		make_span(outputs),
+		make_span(inputs),
 		fixture.get_context()
 	);
 	auto back = to_host(outputs[0], fixture.get_context());

@@ -247,6 +247,13 @@ The outputs are deduced from the inputs. An operation whose rule leaves an
 output's type free, or that has no inputs, such as `fill`, gives its outputs
 whole, and they are never left to the library.
 
+The sweep is for small shapes. A strided base doubles every axis, so the
+sweep of a shape of 17 axes would allocate 4^17 elements: a shape of many
+elements or many axes runs under a few assignments of its own, made with
+`make_uniform_assignment`. `copy` and `fill` run 2^17 elements contiguous and
+strided, so that a thread of the grid takes several, and 17 alternating axes,
+so that the host walks the axes past a kernel's.
+
 The self-tests of the harness run the CPU against itself and need no GPU, so
 they carry `[cpu]` and run in hosted CI.
 

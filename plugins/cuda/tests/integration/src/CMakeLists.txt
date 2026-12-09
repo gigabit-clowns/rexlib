@@ -9,6 +9,5 @@ target_sources(
 		test_load.cpp
 		test_memory.cpp
 		test_queue.cpp
-		test_views.cpp
 )
 add_subdirectory(differential)
