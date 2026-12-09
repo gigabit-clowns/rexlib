@@ -53,6 +53,30 @@ public:
 	);
 
 	/**
+	 * @brief Tell whether a program can be built for a launch configuration.
+	 *
+	 * True when a registered builder for the operation supports these
+	 * operand descriptors on this queue, that is, when build() would not
+	 * throw unsupported_operation_error. The arguments of the operation are
+	 * not checked: build() may still reject them with std::invalid_argument.
+	 * Nothing is built.
+	 *
+	 * @param operation The operation for which the program would be built.
+	 * @param output_descriptors The output operand descriptors involved in the
+	 * operation.
+	 * @param input_descriptors The input operand descriptors involved in the
+	 * operation.
+	 * @param queue The command queue where the program would be used.
+	 * @return bool True if a program can be built for this configuration.
+	 */
+	bool is_supported(
+		const operation &operation,
+		span<const operand_descriptor> output_descriptors,
+		span<const operand_descriptor> input_descriptors,
+		command_queue &queue
+	) const;
+
+	/**
 	 * @brief Build an executable operation program for a given launch
 	 * configuration.
 	 *
@@ -68,7 +92,8 @@ public:
 	 * @return std::shared_ptr<program> The executable program suited
 	 * for the requested operation and operand descriptors.
 	 * @throws unsupported_operation_error If no registered builder supports
-	 * the operation with these operand descriptors on this queue.
+	 * the operation with these operand descriptors on this queue, that is,
+	 * if is_supported() is false.
 	 */
 	std::shared_ptr<program> build(
 		const operation &operation,
