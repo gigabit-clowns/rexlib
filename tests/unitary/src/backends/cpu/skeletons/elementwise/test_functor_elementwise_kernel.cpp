@@ -96,7 +96,7 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<twice_functor> kernel;
+	const auto kernel = functor_elementwise_kernel<twice_functor>();
 	const std::int32_t x = 21;
 	std::int32_t result = 0;
 
@@ -110,7 +110,7 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<scaled_functor> kernel;
+	const auto kernel = functor_elementwise_kernel<scaled_functor>();
 	const std::int32_t x = 6;
 	const double scale = 0.25;
 	double result = 0.0;
@@ -126,7 +126,7 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<real_part_functor> kernel;
+	const auto kernel = functor_elementwise_kernel<real_part_functor>();
 	const std::complex<double> x(3.0, -4.0);
 	double result = 0.0;
 
@@ -140,7 +140,7 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<seven_functor> kernel;
+	const auto kernel = functor_elementwise_kernel<seven_functor>();
 	std::int32_t result = 0;
 
 	kernel(&result);
@@ -154,7 +154,8 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<quotient_and_remainder_functor> kernel;
+	const auto kernel =
+		functor_elementwise_kernel<quotient_and_remainder_functor>();
 	const std::int32_t x = 17;
 	const std::int32_t y = 5;
 	std::int32_t quotient = 0;
@@ -172,7 +173,8 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<sum_difference_and_order_functor> kernel;
+	const auto kernel =
+		functor_elementwise_kernel<sum_difference_and_order_functor>();
 	const std::int16_t x = 3;
 	const std::int16_t y = 10;
 	std::int64_t sum = 0;
@@ -192,7 +194,8 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<quotient_and_remainder_functor> kernel;
+	const auto kernel =
+		functor_elementwise_kernel<quotient_and_remainder_functor>();
 
 	SECTION( "with each output on the input of its position" )
 	{
@@ -227,7 +230,7 @@ TEST_CASE(
 	"[functor_elementwise_kernel]"
 )
 {
-	const functor_elementwise_kernel<halved_float_functor> kernel;
+	const auto kernel = functor_elementwise_kernel<halved_float_functor>();
 	const float16_t x(3.0F);
 	float16_t result(0.0F);
 

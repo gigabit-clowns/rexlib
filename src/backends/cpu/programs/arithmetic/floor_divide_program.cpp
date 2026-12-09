@@ -18,7 +18,8 @@ namespace cpu
 namespace
 {
 
-struct floor_divide_kernel : functor_elementwise_kernel<portable::floor_divide_functor>
+struct floor_divide_kernel
+	: functor_elementwise_kernel<portable::floor_divide_functor>
 {
 };
 

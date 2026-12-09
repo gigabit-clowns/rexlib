@@ -29,8 +29,8 @@ template <typename T>
 struct is_complex_value<
 	T,
 	decltype(
-		void(std::declval<const T&>().real()),
-		void(std::declval<const T&>().imag())
+		static_cast<void>(std::declval<const T&>().real()),
+		static_cast<void>(std::declval<const T&>().imag())
 	)
 > : std::true_type
 {
