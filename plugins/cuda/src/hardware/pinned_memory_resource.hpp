@@ -22,7 +22,9 @@ namespace cuda
  * resource the whole machine shares.
  *
  * Where the host and the device are the same physical memory, this is not
- * staging for a transfer but the memory itself, and it says so.
+ * staging for a transfer but the memory itself, and it says so. Where they
+ * share an address space, the devices reach it over the bus, and it says that
+ * instead.
  *
  * Each allocator asked for is one of its own, holding a cache of its own.
  * Sharing a cache means sharing the allocator, which is what a

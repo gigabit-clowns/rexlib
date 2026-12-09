@@ -4,6 +4,8 @@
 
 #include <hardware/cuda_command_queue.hpp>
 
+#include <hardware/device_profile.hpp>
+#include <hardware/launch_context.hpp>
 #include <hardware/pooled_event_recorder.hpp>
 #include <hardware/stream_timeline.hpp>
 
@@ -28,6 +30,8 @@
 #include <memory>
 #include <stdexcept>
 
+#include <cuda_runtime.h>
+
 using namespace rexlib;
 
 namespace
@@ -45,8 +49,19 @@ class queue_fixture
 {
 public:
 	queue_fixture()
-		: m_queue(0, std::make_shared<cuda::pooled_event_recorder>(0))
+		: m_profile(cuda::make_test_device_profile())
+		, m_queue(
+			0,
+			std::make_shared<cuda::pooled_event_recorder>(0),
+			m_profile
+		)
 	{
+	}
+
+	const std::shared_ptr<const cuda::device_profile>& get_profile() const
+		noexcept
+	{
+		return m_profile;
 	}
 
 	cuda::cuda_command_queue& get() noexcept
@@ -67,6 +82,7 @@ public:
 
 private:
 	cuda::caching_allocator_fixture m_buffers;
+	std::shared_ptr<const cuda::device_profile> m_profile;
 	cuda::cuda_command_queue m_queue;
 };
 
@@ -78,7 +94,27 @@ TEST_CASE(
 )
 {
 	CHECK_THROWS_AS(
-		cuda::cuda_command_queue(0, nullptr),
+		cuda::cuda_command_queue(0, nullptr, nullptr),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"a command_queue should refuse to be built without a device profile",
+	"[command_queue]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	CHECK_THROWS_AS(
+		cuda::cuda_command_queue(
+			0,
+			std::make_shared<cuda::pooled_event_recorder>(0),
+			nullptr
+		),
 		std::invalid_argument
 	);
 }
@@ -94,8 +130,9 @@ TEST_CASE(
 	}
 
 	const auto recorder = std::make_shared<cuda::pooled_event_recorder>(0);
-	const cuda::cuda_command_queue first(0, recorder);
-	const cuda::cuda_command_queue second(0, recorder);
+	const auto profile = cuda::make_test_device_profile();
+	const cuda::cuda_command_queue first(0, recorder, profile);
+	const cuda::cuda_command_queue second(0, recorder, profile);
 
 	CHECK( first.get_ordinal() == 0 );
 	CHECK( first.get_handle() != nullptr );
@@ -113,8 +150,9 @@ TEST_CASE(
 	}
 
 	const auto recorder = std::make_shared<cuda::pooled_event_recorder>(0);
-	const cuda::cuda_command_queue first(0, recorder);
-	const cuda::cuda_command_queue second(0, recorder);
+	const auto profile = cuda::make_test_device_profile();
+	const cuda::cuda_command_queue first(0, recorder, profile);
+	const cuda::cuda_command_queue second(0, recorder, profile);
 
 	REQUIRE( first.get_timeline() != nullptr );
 	CHECK( first.get_timeline() != second.get_timeline() );
@@ -131,7 +169,8 @@ TEST_CASE(
 	}
 
 	const auto recorder = std::make_shared<cuda::pooled_event_recorder>(0);
-	const cuda::cuda_command_queue queue(0, recorder);
+	const auto profile = cuda::make_test_device_profile();
+	const cuda::cuda_command_queue queue(0, recorder, profile);
 	const auto &timeline = queue.get_timeline();
 
 	cuda::stream_blocker blocker(queue.get_handle());
@@ -162,7 +201,8 @@ TEST_CASE(
 	{
 		const cuda::cuda_command_queue queue(
 			0,
-			std::make_shared<cuda::pooled_event_recorder>(0)
+			std::make_shared<cuda::pooled_event_recorder>(0),
+			cuda::make_test_device_profile()
 		);
 		const auto &timeline = queue.get_timeline();
 		token = command_token(
@@ -189,7 +229,8 @@ TEST_CASE(
 
 	const cuda::cuda_command_queue queue(
 		0,
-		std::make_shared<cuda::pooled_event_recorder>(0)
+		std::make_shared<cuda::pooled_event_recorder>(0),
+		cuda::make_test_device_profile()
 	);
 	const auto &timeline = queue.get_timeline();
 	const command_token token(
@@ -214,7 +255,8 @@ TEST_CASE(
 
 	cuda::cuda_command_queue queue(
 		0,
-		std::make_shared<cuda::pooled_event_recorder>(0)
+		std::make_shared<cuda::pooled_event_recorder>(0),
+		cuda::make_test_device_profile()
 	);
 
 	CHECK_THROWS_AS( queue.submit(command()), std::invalid_argument );
@@ -240,7 +282,7 @@ TEST_CASE(
 
 TEST_CASE(
 	"a command_queue should launch the program of a command on its stream, "
-	"with its buffers",
+	"with its buffers, the profile of its device and that device current",
 	"[command_queue]"
 )
 {
@@ -255,22 +297,23 @@ TEST_CASE(
 	const auto input = fixture.allocate();
 	const auto scratch = fixture.allocate();
 
+	int current = -1;
 	REQUIRE_CALL(
 		*program,
-		launch(
-			trompeloeil::_,
-			trompeloeil::_,
-			trompeloeil::_,
-			fixture.get().get_handle()
-		)
+		launch(trompeloeil::_, trompeloeil::_, trompeloeil::_, trompeloeil::_)
 	)
 		.LR_WITH(_1.size() == 1 && _1[0] == output)
 		.LR_WITH(_2.size() == 1 && _2[0] == input)
-		.LR_WITH(_3.size() == 1 && _3[0] == scratch);
+		.LR_WITH(_3.size() == 1 && _3[0] == scratch)
+		.LR_WITH(_4.get_stream() == fixture.get().get_handle())
+		.LR_WITH(&_4.get_profile() == fixture.get_profile().get())
+		.LR_SIDE_EFFECT(cudaGetDevice(&current));
 
 	command cmd(program);
 	cmd.bind_outputs({output}).bind_inputs({input}).bind_scratch({scratch});
 	fixture.get().submit(std::move(cmd));
+
+	CHECK( current == fixture.get().get_ordinal() );
 }
 
 TEST_CASE(
@@ -410,7 +453,8 @@ TEST_CASE(
 
 		cuda::cuda_command_queue other(
 			0,
-			std::make_shared<cuda::pooled_event_recorder>(0)
+			std::make_shared<cuda::pooled_event_recorder>(0),
+			cuda::make_test_device_profile()
 		);
 		cuda::stream_blocker blocker(other.get_handle());
 		const auto first = other.submit(command(program));
@@ -473,7 +517,7 @@ TEST_CASE(
 		*program,
 		launch(trompeloeil::_, trompeloeil::_, trompeloeil::_, trompeloeil::_)
 	)
-		.LR_SIDE_EFFECT(probe.issue(_4));
+		.LR_SIDE_EFFECT(probe.issue(_4.get_stream()));
 
 	command cmd(program);
 	cmd.bind_outputs({foreign}).bind_inputs({own});
@@ -508,7 +552,7 @@ TEST_CASE(
 		*program,
 		launch(trompeloeil::_, trompeloeil::_, trompeloeil::_, trompeloeil::_)
 	)
-		.LR_SIDE_EFFECT(probe.issue(_4))
+		.LR_SIDE_EFFECT(probe.issue(_4.get_stream()))
 		.THROW(std::runtime_error("out of something"));
 
 	command cmd(program);
@@ -532,7 +576,8 @@ TEST_CASE(
 
 	cuda::cuda_command_queue queue(
 		0,
-		std::make_shared<cuda::pooled_event_recorder>(0)
+		std::make_shared<cuda::pooled_event_recorder>(0),
+		cuda::make_test_device_profile()
 	);
 	rexlib::command_queue &base = queue;
 

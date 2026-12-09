@@ -29,15 +29,24 @@ if(MSVC)
 	)
 endif()
 
+# What the portable code of rexlib marks is compiled for the device in the
+# CUDA sources, and stays host code everywhere else. std::array and the other
+# constexpr functions of the standard library are called from device code.
+target_compile_definitions(
+	rexlib-cuda-deps
+	INTERFACE
+		"$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_PORTABLE_FUNCTION=__host__ __device__>"
+		$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_KERNEL_ENTRY=__global__>
+)
+target_compile_options(
+	rexlib-cuda-deps
+	INTERFACE
+		$<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+)
+
 # Compile the sources once into an object library, so that both the plugin and
 # the unitary test executable can consume them. A MODULE cannot be linked
 # against, which is what the tests would otherwise need.
-# A0 spike: switches for the experiments.
-set(REXLIB_CUDA_SPIKE_SEPARABLE ON CACHE BOOL "Separable compilation")
-set(
-	REXLIB_CUDA_SPIKE_VISIBILITY "" CACHE STRING
-	"Empty for today's default visibility, or hidden"
-)
 add_library(rexlib-cuda-objects OBJECT)
 target_sources(
 	rexlib-cuda-objects
@@ -45,7 +54,10 @@ target_sources(
 		cuda_plugin.cpp
 		plugin_hook.cpp
 )
+add_subdirectory(dispatch)
 add_subdirectory(hardware)
+add_subdirectory(loops)
+add_subdirectory(programs)
 if(REXLIB_CUDA_SPIKE)
 	add_subdirectory(spike)
 endif()
@@ -54,11 +66,20 @@ set_target_properties(
 	rexlib-cuda-objects
 	PROPERTIES
 		POSITION_INDEPENDENT_CODE ON
-		# Device code compiled here is linked into the module below, not
-		# into each object, so a kernel may be called across translation
-		# units.
-		CUDA_SEPARABLE_COMPILATION ${REXLIB_CUDA_SPIKE_SEPARABLE}
+		# Only what is marked for export is exported: the entry points of
+		# REXLIB_DEFINE_PLUGIN.
+		CXX_VISIBILITY_PRESET hidden
+		CUDA_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN ON
 )
+# CMake gives nvcc no flag for VISIBILITY_INLINES_HIDDEN.
+if(NOT MSVC)
+	target_compile_options(
+		rexlib-cuda-objects
+		PRIVATE
+			$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-fvisibility-inlines-hidden>
+	)
+endif()
 # The version reaches only the file that reports it.
 set_property(
 	SOURCE cuda_plugin.cpp
@@ -73,31 +94,19 @@ target_link_libraries(
 		rexlib-cuda-deps
 )
 rexlib_cuda_enable_warnings(rexlib-cuda-objects)
-if(REXLIB_CUDA_SPIKE_VISIBILITY)
-	set_target_properties(
-		rexlib-cuda-objects
-		PROPERTIES
-			CXX_VISIBILITY_PRESET ${REXLIB_CUDA_SPIKE_VISIBILITY}
-			CUDA_VISIBILITY_PRESET ${REXLIB_CUDA_SPIKE_VISIBILITY}
-			VISIBILITY_INLINES_HIDDEN ON
-	)
-endif()
 
 # Create the plugin. It is only loaded at runtime by the core's plugin manager
 # and exposes no headers, so it is a MODULE and its dependencies stay private.
 add_library(rexlib-cuda MODULE $<TARGET_OBJECTS:rexlib-cuda-objects>)
-set_target_properties(
-	rexlib-cuda
-	PROPERTIES
-		# The device link step for the separately compiled objects above.
-		# Without it their device symbols are silently left unresolved.
-		CUDA_RESOLVE_DEVICE_SYMBOLS ON
-)
 target_link_libraries(
 	rexlib-cuda
 	PRIVATE
 		rexlib-cuda-deps
 )
+# The static dependencies' symbols stay inside the module.
+if(UNIX AND NOT APPLE)
+	target_link_options(rexlib-cuda PRIVATE LINKER:--exclude-libs,ALL)
+endif()
 
 # No headers and no exported config: the plugin has no public interface.
 # rexlib owns where a plugin goes and how it reaches the library, so the

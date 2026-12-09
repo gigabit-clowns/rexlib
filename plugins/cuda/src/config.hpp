@@ -48,3 +48,24 @@
 #ifndef REXLIB_CUDA_CACHING_ALLOCATOR_SMALL_QUEUE_COUNT
 	#define REXLIB_CUDA_CACHING_ALLOCATOR_SMALL_QUEUE_COUNT 16UL
 #endif
+
+/// Most axes a layout keeps when it is handed to a kernel, after its axes are
+/// merged where they can be. A guess: what the kernel parameters cost grows
+/// with it, and it keeps them well under the 4 KB every architecture accepts.
+/// The axes beyond it are walked on the host, one launch per position.
+#ifndef REXLIB_CUDA_MAX_KERNEL_RANK
+	#define REXLIB_CUDA_MAX_KERNEL_RANK 16UL
+#endif
+
+/// Threads in each block of an elementwise launch. A guess: a multiple of the
+/// warp that leaves room for several blocks on each multiprocessor.
+#ifndef REXLIB_CUDA_BLOCK_SIZE
+	#define REXLIB_CUDA_BLOCK_SIZE 256U
+#endif
+
+/// Blocks an elementwise launch gives each multiprocessor at most, past which
+/// a thread takes more than one element instead. A guess: enough blocks to
+/// keep a multiprocessor busy, so that a large launch fills the device once.
+#ifndef REXLIB_CUDA_BLOCKS_PER_MULTIPROCESSOR
+	#define REXLIB_CUDA_BLOCKS_PER_MULTIPROCESSOR 8U
+#endif

@@ -12,6 +12,7 @@ namespace cuda
 {
 
 class device_memory_resource;
+class device_profile;
 class event_recorder;
 
 /**
@@ -30,11 +31,14 @@ public:
 	 * @brief Construct a handle to a device.
 	 *
 	 * @param ordinal Ordinal of the device.
+	 * @param profile What the launches on the device are sized by, handed
+	 * to its queues. Can not be nullptr.
 	 *
+	 * @throws std::invalid_argument If @p profile is nullptr.
 	 * @throws error If the device could not be asked what kind of memory it
 	 * has.
 	 */
-	explicit cuda_device(int ordinal);
+	cuda_device(int ordinal, std::shared_ptr<const device_profile> profile);
 	cuda_device(const cuda_device &other) = delete;
 	cuda_device(cuda_device &&other) = delete;
 	~cuda_device() override;
@@ -54,6 +58,8 @@ private:
 
 	/// Shared with the queues, whose timelines may outlive this.
 	std::shared_ptr<event_recorder> m_events;
+	/// Shared with the queues, which may outlive this.
+	std::shared_ptr<const device_profile> m_profile;
 
 	/// Null where the device shares the host's memory, since there is then no
 	/// such thing as memory local to it.

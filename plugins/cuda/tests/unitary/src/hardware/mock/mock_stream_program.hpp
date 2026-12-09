@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <hardware/launch_context.hpp>
 #include <hardware/stream_program.hpp>
 
 #include <rexlib/core/hardware/buffer.hpp>
@@ -23,7 +24,7 @@ public:
 			span<const std::shared_ptr<rexlib::buffer>>,
 			span<const std::shared_ptr<const rexlib::buffer>>,
 			span<const std::shared_ptr<rexlib::buffer>>,
-			cudaStream_t
+			const launch_context&
 		),
 		override
 	);

@@ -3,8 +3,11 @@
 target_sources(
 	rexlib-cuda-integration-tests
 	PRIVATE
+		test_copy.cpp
+		test_fill.cpp
 		test_fixture.cpp
 		test_load.cpp
 		test_memory.cpp
 		test_queue.cpp
 )
+add_subdirectory(differential)

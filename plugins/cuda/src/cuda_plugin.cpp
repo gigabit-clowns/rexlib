@@ -2,8 +2,10 @@
 
 #include "cuda_plugin.hpp"
 
+#include "dispatch/cuda_program_builder_registry.hpp"
 #include "hardware/cuda_device_backend.hpp"
 
+#include <rexlib/core/dispatch/program_service.hpp>
 #include <rexlib/core/hardware/device_service.hpp>
 #include <rexlib/core/service_catalog.hpp>
 
@@ -33,6 +35,9 @@ void cuda_plugin::register_at(service_catalog& catalog) const
 	const auto device_service =
 		catalog.get_service<rexlib::device_service>();
 	cuda_device_backend::register_at(*device_service);
+	get_cuda_program_builder_registry().register_all(
+		*catalog.get_service<program_service>()
+	);
 }
 
 } // namespace cuda

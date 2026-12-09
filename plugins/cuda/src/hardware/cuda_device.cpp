@@ -9,16 +9,28 @@
 #include "pooled_event_recorder.hpp"
 
 #include <stdexcept>
+#include <utility>
 
 namespace rexlib
 {
 namespace cuda
 {
 
-cuda_device::cuda_device(int ordinal)
+cuda_device::cuda_device(
+	int ordinal,
+	std::shared_ptr<const device_profile> profile
+)
 	: m_ordinal(ordinal)
 	, m_events(std::make_shared<pooled_event_recorder>(ordinal))
+	, m_profile(std::move(profile))
 {
+	if (!m_profile)
+	{
+		throw std::invalid_argument(
+			"cuda_device: Expected the profile of the device."
+		);
+	}
+
 	// Where the host and the device are the same physical memory, a device
 	// local pool would be a second name for the page locked one plus a copy
 	// nothing needs, so both kinds of request are served from the latter.
@@ -66,7 +78,11 @@ cuda_device::get_memory_resource(memory_resource_affinity affinity) const
 
 std::shared_ptr<command_queue> cuda_device::create_command_queue() const
 {
-	return std::make_shared<cuda_command_queue>(m_ordinal, m_events);
+	return std::make_shared<cuda_command_queue>(
+		m_ordinal,
+		m_events,
+		m_profile
+	);
 }
 
 } // namespace cuda

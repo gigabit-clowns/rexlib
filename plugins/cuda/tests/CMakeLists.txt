@@ -42,11 +42,8 @@ include(Catch)
 # cases were registered. A test runs in the directory of its executable,
 # where the integration tests find the plugin, and which a generator of
 # several configurations does not make the directory of its sources.
-#
-# Catch2 lists the cases through CMake's JSON support, which CMake 3.18 does
-# not have, so there the single test is the only choice.
 function(rexlib_cuda_register_tests TARGET LABEL)
-	if(REXLIB_CUDA_REGISTER_TESTS_PER_BINARY OR CMAKE_VERSION VERSION_LESS 3.19)
+	if(REXLIB_CUDA_REGISTER_TESTS_PER_BINARY)
 		add_test(
 			NAME ${TARGET}
 			COMMAND ${TARGET}
