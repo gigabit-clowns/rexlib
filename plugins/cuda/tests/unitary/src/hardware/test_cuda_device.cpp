@@ -5,6 +5,7 @@
 #include <hardware/cuda_device.hpp>
 
 #include <hardware/cuda_command_queue.hpp>
+#include <hardware/device_profile.hpp>
 
 #include "test_driver.hpp"
 
@@ -12,16 +13,35 @@
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/hardware/memory_resource_kind.hpp>
 
+#include <memory>
 #include <stdexcept>
 
 using namespace rexlib;
+
+namespace
+{
+
+std::shared_ptr<const cuda::device_profile> make_profile()
+{
+	return std::make_shared<const cuda::device_profile>(1, 1);
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+	"a device should refuse to be built without a profile",
+	"[device]"
+)
+{
+	CHECK_THROWS_AS( cuda::cuda_device(0, nullptr), std::invalid_argument );
+}
 
 TEST_CASE(
 	"a device should report the ordinal it was built with",
 	"[device]"
 )
 {
-	const cuda::cuda_device dev(0);
+	const cuda::cuda_device dev(0, make_profile());
 
 	CHECK( dev.get_ordinal() == 0 );
 }
@@ -31,7 +51,7 @@ TEST_CASE(
 	"[device]"
 )
 {
-	const cuda::cuda_device dev(0);
+	const cuda::cuda_device dev(0, make_profile());
 
 	CHECK(
 		is_device_accessible(
@@ -51,7 +71,7 @@ TEST_CASE(
 	"[device]"
 )
 {
-	const cuda::cuda_device dev(0);
+	const cuda::cuda_device dev(0, make_profile());
 
 	// Only where the two affinities are answered by different resources is
 	// there anything to choose between.
@@ -79,7 +99,7 @@ TEST_CASE(
 		SKIP( "No CUDA capable device is available." );
 	}
 
-	const cuda::cuda_device dev(0);
+	const cuda::cuda_device dev(0, make_profile());
 
 	const auto first = dev.create_command_queue();
 	const auto second = dev.create_command_queue();

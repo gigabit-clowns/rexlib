@@ -13,38 +13,49 @@ namespace rexlib
 namespace cuda
 {
 
-// Page locked memory is what the devices compute out of only where every one
-// of them shares the host's, and a staging area to transfer through otherwise.
-// A machine with no device at all has nothing to share with, and one mixing
-// both sorts of device is answered conservatively: those that do share lose an
-// optimization, rather than every buffer being promised an accessibility that
-// does not hold for all of them.
-static memory_resource_kind query_pinned_memory_kind() noexcept
+namespace
 {
-	int count;
+
+// Page locked memory is what the devices compute out of where every one of
+// them shares the host's. Elsewhere it is what they reach over the bus where
+// every one of them shares an address space with the host, in which case
+// every page locked allocation is accessible from every device whatever the
+// flags it was made with, and a staging area to transfer through otherwise.
+// A machine with no device at all has nothing to share with, and one mixing
+// sorts of device is answered by the weakest of them: those that could do
+// more lose an optimization, rather than every buffer being promised an
+// accessibility that does not hold for all of them.
+memory_resource_kind query_pinned_memory_kind() noexcept
+{
+	int count = 0;
 	if (cudaGetDeviceCount(&count) != cudaSuccess || count == 0)
 	{
 		return memory_resource_kind::host_staging;
 	}
 
+	bool integrated = true;
 	for (int ordinal = 0; ordinal < count; ++ordinal)
 	{
-		cudaDeviceProp properties;
+		cudaDeviceProp properties{};
 		if (cudaGetDeviceProperties(&properties, ordinal) != cudaSuccess)
 		{
 			return memory_resource_kind::host_staging;
 		}
 
-		if (!properties.integrated)
+		if (!properties.unifiedAddressing)
 		{
 			return memory_resource_kind::host_staging;
 		}
+
+		integrated = integrated && properties.integrated;
 	}
 
-	return memory_resource_kind::unified;
+	return integrated ?
+		memory_resource_kind::unified :
+		memory_resource_kind::device_mapped;
 }
 
-
+} // anonymous namespace
 
 pinned_memory_resource::pinned_memory_resource()
 	: m_kind(query_pinned_memory_kind())

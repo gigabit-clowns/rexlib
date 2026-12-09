@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <rexlib/core/dispatch/execution_context.hpp>
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/plugin_manager.hpp>
 #include <rexlib/core/service_catalog.hpp>
@@ -14,6 +15,7 @@ namespace rexlib
 
 class command_queue;
 class device;
+class device_index;
 class device_service;
 class memory_allocator;
 
@@ -76,6 +78,23 @@ public:
 	std::shared_ptr<rexlib::command_queue> create_foreign_queue() const;
 
 	/**
+	 * @brief Get a context that runs operations on the device.
+	 *
+	 * @return const execution_context& A context on a session of the device,
+	 * with an eager dispatcher.
+	 * @pre @ref has_device must be true.
+	 */
+	const execution_context& get_context() const noexcept;
+
+	/**
+	 * @brief Get a context that runs operations on the CPU, to compare with.
+	 *
+	 * @return const execution_context& A context on the CPU, with an eager
+	 * dispatcher.
+	 */
+	const execution_context& get_cpu_context() const noexcept;
+
+	/**
 	 * @brief Get where the plugin is, relative to the tests.
 	 *
 	 * @return std::string The path.
@@ -87,6 +106,10 @@ private:
 	service_catalog m_catalog;
 	std::shared_ptr<rexlib::device_service> m_devices;
 	std::shared_ptr<rexlib::device> m_device;
+	execution_context m_context;
+	execution_context m_cpu_context;
+
+	execution_context make_context(const device_index &index);
 };
 
 } // namespace cuda

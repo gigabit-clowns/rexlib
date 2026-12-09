@@ -29,6 +29,21 @@ if(MSVC)
 	)
 endif()
 
+# What the portable code of rexlib marks is compiled for the device in the
+# CUDA sources, and stays host code everywhere else. std::array and the other
+# constexpr functions of the standard library are called from device code.
+target_compile_definitions(
+	rexlib-cuda-deps
+	INTERFACE
+		"$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_PORTABLE_FUNCTION=__host__ __device__>"
+		$<$<COMPILE_LANGUAGE:CUDA>:REXLIB_KERNEL_ENTRY=__global__>
+)
+target_compile_options(
+	rexlib-cuda-deps
+	INTERFACE
+		$<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+)
+
 # Compile the sources once into an object library, so that both the plugin and
 # the unitary test executable can consume them. A MODULE cannot be linked
 # against, which is what the tests would otherwise need.
@@ -39,7 +54,10 @@ target_sources(
 		cuda_plugin.cpp
 		plugin_hook.cpp
 )
+add_subdirectory(dispatch)
 add_subdirectory(hardware)
+add_subdirectory(loops)
+add_subdirectory(programs)
 if(REXLIB_CUDA_SPIKE)
 	add_subdirectory(spike)
 endif()

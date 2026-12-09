@@ -7,8 +7,6 @@
 
 #include <memory>
 
-#include <cuda_runtime.h>
-
 namespace rexlib
 {
 
@@ -16,6 +14,8 @@ class buffer;
 
 namespace cuda
 {
+
+class launch_context;
 
 /**
  * @brief A program of the CUDA backend: work that is issued on a stream.
@@ -36,13 +36,15 @@ public:
 	 * @brief Issue the work of this program on a stream.
 	 *
 	 * Returns once the work is issued. It may still be running by then, and
-	 * runs after whatever the stream was given before.
+	 * runs after whatever the stream was given before. The device of the
+	 * stream is the current one.
 	 *
 	 * @param output_operands The buffers the program writes.
 	 * @param input_operands The buffers the program reads.
 	 * @param scratch_operands One buffer for each requirement of
 	 * @ref get_scratch_requirements, in that order.
-	 * @param stream The stream the work is issued on.
+	 * @param context The stream the work is issued on, and the profile of its
+	 * device.
 	 *
 	 * @throws std::exception If the work could not be issued.
 	 */
@@ -50,7 +52,7 @@ public:
 		span<const std::shared_ptr<buffer>> output_operands,
 		span<const std::shared_ptr<const buffer>> input_operands,
 		span<const std::shared_ptr<buffer>> scratch_operands,
-		cudaStream_t stream
+		const launch_context &context
 	) const = 0;
 };
 
