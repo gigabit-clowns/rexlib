@@ -45,6 +45,34 @@ path otherwise, sized by `make_launch_geometry` from the `device_profile`.
 `REXLIB_CUDA_MAX_KERNEL_RANK` axes, which a kernel walks, and the rest, which
 the host walks one launch per position. Nothing is launched for no elements.
 
+A kernel sees an element through `numerical/`: half precision as its bits,
+a complex value as its two components, both laid out as on the host, and it
+computes in `float` and `::cuda::std::complex`. `convert` converts as the
+CPU's `cast` does, so both backends give the same bits; a floating point
+value out of the range of an integer it converts to is undefined on both.
+
+Host memory that the device does not reach, such as the CPU's, is reached
+through host steps: work that `enqueue_host_step` has the host do at a point
+of the stream, after what was issued before and before what is issued after.
+A host step runs on a thread of the driver, so it calls no CUDA function,
+cannot fail, and holds raw pointers rather than buffers, whose destruction
+could call into CUDA or need another thread. Its pointers into memory the
+backend did not allocate stay valid because the queue finishes a command
+that holds such a buffer before its `submit` returns. If the stream fails
+before a step, the step never runs and its work is never freed. The driver
+orders a step before the waits that pass it where the thread sanitizer does
+not look, so every wait of the host for CUDA work calls
+`observe_finished_host_steps` once it returns, and the sanitizer still sees
+a read of a step's memory that no wait orders.
+
+`copy` builds on `cuda_transfer_program_builder`, which also accepts host
+memory out of the device's reach. Its plan picks one of three ways: the
+driver's copy for dense operands of one type, wherever they are; a host
+step between host memory of one type; and otherwise the copy kernel, which
+converts, with a side out of the device's reach staged whole in page
+locked scratch by a host step. Copies between two devices are not
+supported, nor are operands that overlap other than exactly.
+
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.
 

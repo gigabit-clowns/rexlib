@@ -50,6 +50,16 @@ memory_reach reach_memory(
 ) noexcept;
 
 /**
+ * @brief Tell whether only the host reaches the memory of a resource,
+ * whichever device asks.
+ *
+ * @param resource The memory resource of the operand. May be nullptr.
+ * @return true It is host memory that no device reaches.
+ * @return false A device reaches it, or nothing does.
+ */
+bool is_host_only(const memory_resource *resource) noexcept;
+
+/**
  * @brief Tell how a device reaches page locked memory of a given kind.
  *
  * @param kind The kind the page locked memory reports.

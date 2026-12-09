@@ -78,6 +78,49 @@ std::uint64_t kernel_layout::get_kernel_element_count() const noexcept
 	return count;
 }
 
+std::uint64_t kernel_layout::get_element_count() const noexcept
+{
+	std::uint64_t count = 1;
+	for (const auto extent : m_extents)
+	{
+		count *= extent;
+	}
+
+	return count;
+}
+
+bool kernel_layout::is_dense(
+	std::size_t operand,
+	std::size_t element_size
+) const noexcept
+{
+	if (get_element_count() <= 1)
+	{
+		return true;
+	}
+
+	return m_extents.size() == 1 &&
+		get_stride(operand, 0) == static_cast<std::int64_t>(element_size);
+}
+
+kernel_layout kernel_layout::with_dense_operand(
+	std::size_t operand,
+	std::size_t element_size
+) const
+{
+	kernel_layout result = *this;
+	result.m_offsets[operand] = 0;
+
+	auto stride = static_cast<std::int64_t>(element_size);
+	for (std::size_t axis = 0; axis < m_extents.size(); ++axis)
+	{
+		result.m_strides[operand * m_extents.size() + axis] = stride;
+		stride *= static_cast<std::int64_t>(m_extents[axis]);
+	}
+
+	return result;
+}
+
 std::size_t kernel_layout::get_launch_count() const noexcept
 {
 	return m_launch_count;

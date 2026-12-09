@@ -97,10 +97,11 @@ needed so far:
 
 ```
 plugins/cuda/src/
+  numerical/
   hardware/
   dispatch/
   loops/
-  programs/       assignment/fill/
+  programs/       assignment/copy/  assignment/fill/
 ```
 
 ## Rules

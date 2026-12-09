@@ -4,6 +4,7 @@
 
 #include "device_guard.hpp"
 #include "error.hpp"
+#include "host_step.hpp"
 
 namespace rexlib
 {
@@ -45,6 +46,7 @@ int event::get_ordinal() const noexcept
 void event::wait() const
 {
 	REXLIB_CUDA_CHECK( cudaEventSynchronize(m_event) );
+	observe_finished_host_steps();
 }
 
 bool event::is_signaled() const
@@ -55,6 +57,7 @@ bool event::is_signaled() const
 	switch (code)
 	{
 	case cudaSuccess:
+		observe_finished_host_steps();
 		result = true;
 		break;
 

@@ -75,6 +75,41 @@ public:
 	std::uint64_t get_kernel_element_count() const noexcept;
 
 	/**
+	 * @brief Get the number of elements of the layout.
+	 *
+	 * @return std::uint64_t The product of all the extents.
+	 */
+	std::uint64_t get_element_count() const noexcept;
+
+	/**
+	 * @brief Tell whether an operand's elements follow each other in memory,
+	 * in the order the layout walks them.
+	 *
+	 * @param operand The operand.
+	 * @param element_size The size in bytes of its elements.
+	 * @return true At most one element, or one axis with a stride of one
+	 * element.
+	 * @return false Otherwise.
+	 */
+	bool is_dense(std::size_t operand, std::size_t element_size) const noexcept;
+
+	/**
+	 * @brief Get the same walk over an operand that is dense instead, from
+	 * the start of its buffer.
+	 *
+	 * What a buffer staging the elements of an operand holds: element `i` of
+	 * the walk, innermost axis first, at `i` times @p element_size bytes.
+	 *
+	 * @param operand The operand replaced.
+	 * @param element_size The size in bytes of its elements.
+	 * @return kernel_layout The layout, with every other operand as it was.
+	 */
+	kernel_layout with_dense_operand(
+		std::size_t operand,
+		std::size_t element_size
+	) const;
+
+	/**
 	 * @brief Get the number of launches that walk the whole layout.
 	 *
 	 * @return std::size_t The product of the extents of the axes the host

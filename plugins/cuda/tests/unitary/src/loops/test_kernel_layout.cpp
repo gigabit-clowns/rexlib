@@ -221,3 +221,82 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"a kernel_layout should tell which operands are dense",
+	"[kernel_layout]"
+)
+{
+	// A contiguous destination and a reversed source.
+	const std::array<std::size_t, 2> extents = { 2, 3 };
+	const std::array<std::ptrdiff_t, 2> destination_strides = { 3, 1 };
+	const std::array<std::ptrdiff_t, 2> source_strides = { -3, -1 };
+	joint_layout_builder builder;
+	builder.add_operand(
+		make_span(extents),
+		make_span(destination_strides),
+		0
+	);
+	builder.add_operand(make_span(extents), make_span(source_strides), 5);
+	const std::array<std::size_t, 2> sizes = { 4, 4 };
+
+	const cuda::kernel_layout layout(builder.build(), make_span(sizes));
+
+	CHECK( layout.get_element_count() == 6 );
+	CHECK( layout.is_dense(0, 4) );
+	CHECK_FALSE( layout.is_dense(1, 4) );
+	CHECK_FALSE( layout.is_dense(0, 8) );
+}
+
+TEST_CASE(
+	"a kernel_layout should hold a single element densely",
+	"[kernel_layout]"
+)
+{
+	const std::array<std::size_t, 2> extents = { 1, 1 };
+	const std::array<std::ptrdiff_t, 2> strides = { 7, 3 };
+	joint_layout_builder builder;
+	builder.add_operand(make_span(extents), make_span(strides), 2);
+	const std::array<std::size_t, 1> sizes = { 8 };
+
+	const cuda::kernel_layout layout(builder.build(), make_span(sizes));
+
+	CHECK( layout.is_dense(0, 8) );
+}
+
+TEST_CASE(
+	"a kernel_layout should lay out a staged operand densely in its walk",
+	"[kernel_layout]"
+)
+{
+	// A transposed destination keeps the source's walk from being merged.
+	const std::array<std::size_t, 2> extents = { 3, 4 };
+	const std::array<std::ptrdiff_t, 2> destination_strides = { 1, 3 };
+	const std::array<std::ptrdiff_t, 2> source_strides = { 8, 1 };
+	joint_layout_builder builder;
+	builder.add_operand(
+		make_span(extents),
+		make_span(destination_strides),
+		0
+	);
+	builder.add_operand(make_span(extents), make_span(source_strides), 2);
+	const std::array<std::size_t, 2> sizes = { 4, 2 };
+	const cuda::kernel_layout layout(builder.build(), make_span(sizes));
+
+	const auto staged = layout.with_dense_operand(1, 2);
+
+	REQUIRE( staged.get_rank() == layout.get_rank() );
+	CHECK( staged.compute_offset(1, 0) == 0 );
+	CHECK( staged.compute_offset(0, 0) == layout.compute_offset(0, 0) );
+
+	// The staged operand holds element i of the walk at 2 i bytes, and the
+	// other operand is walked as before.
+	const auto original = walk<2>(layout);
+	const auto dense = walk<2>(staged);
+	REQUIRE( dense.size() == original.size() );
+	for (std::size_t i = 0; i < dense.size(); ++i)
+	{
+		CHECK( dense[i][0] == original[i][0] );
+		CHECK( dense[i][1] == static_cast<std::int64_t>(2 * i) );
+	}
+}

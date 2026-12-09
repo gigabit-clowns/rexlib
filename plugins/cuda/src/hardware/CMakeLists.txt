@@ -12,6 +12,7 @@ target_sources(
 		error.cpp
 		event.cpp
 		event_recorder.cpp
+		host_step.cpp
 		launch_context.cpp
 		pinned_memory_resource.cpp
 		pooled_event_recorder.cpp

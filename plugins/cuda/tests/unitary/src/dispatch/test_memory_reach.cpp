@@ -97,3 +97,28 @@ TEST_CASE(
 {
 	CHECK( cuda::reach_memory(nullptr, 0) == cuda::memory_reach::unreachable );
 }
+
+TEST_CASE(
+	"is_host_only should tell the memory that only the host reaches",
+	"[memory_reach]"
+)
+{
+	const cuda::device_memory_resource device(0);
+	const auto &pinned = cuda::pinned_memory_resource::get();
+	cuda::mock_memory_resource host;
+	cuda::mock_memory_resource foreign_device;
+	ALLOW_CALL(host, get_kind())
+		.RETURN(memory_resource_kind::host);
+	ALLOW_CALL(foreign_device, get_kind())
+		.RETURN(memory_resource_kind::device_local);
+
+	CHECK( cuda::is_host_only(&host) );
+	CHECK_FALSE( cuda::is_host_only(&device) );
+	CHECK_FALSE( cuda::is_host_only(&foreign_device) );
+	CHECK_FALSE( cuda::is_host_only(nullptr) );
+	CHECK(
+		cuda::is_host_only(&pinned) ==
+		(cuda::reach_pinned_memory(pinned.get_kind()) ==
+			cuda::memory_reach::host_only)
+	);
+}

@@ -2,6 +2,7 @@
 
 #include "fill_launch_table.hpp"
 
+#include "../../../loops/element_word.hpp"
 #include "../../../loops/elementwise_launch.hpp"
 
 #include <cstring>
@@ -13,12 +14,6 @@ namespace cuda
 
 namespace
 {
-
-/// The largest elements, written as two words.
-struct double_word
-{
-	std::uint64_t parts[2];
-};
 
 template <typename Word>
 class fill_functor
@@ -66,11 +61,11 @@ void launch_fill(
 } // anonymous namespace
 
 const fill_launch_table fill_launchers = {{
-	&launch_fill<std::uint8_t>,
-	&launch_fill<std::uint16_t>,
-	&launch_fill<std::uint32_t>,
-	&launch_fill<std::uint64_t>,
-	&launch_fill<double_word>
+	&launch_fill<element_word_t<1>>,
+	&launch_fill<element_word_t<2>>,
+	&launch_fill<element_word_t<4>>,
+	&launch_fill<element_word_t<8>>,
+	&launch_fill<element_word_t<16>>
 }};
 
 } // namespace cuda

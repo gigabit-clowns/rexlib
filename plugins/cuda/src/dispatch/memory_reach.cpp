@@ -40,6 +40,22 @@ memory_reach reach_memory(
 		memory_reach::unreachable;
 }
 
+bool is_host_only(const memory_resource *resource) noexcept
+{
+	if (!resource || dynamic_cast<const device_memory_resource*>(resource))
+	{
+		return false;
+	}
+
+	if (dynamic_cast<const pinned_memory_resource*>(resource))
+	{
+		return reach_pinned_memory(resource->get_kind()) ==
+			memory_reach::host_only;
+	}
+
+	return is_host_accessible(resource->get_kind());
+}
+
 memory_reach reach_pinned_memory(memory_resource_kind kind) noexcept
 {
 	switch (kind)

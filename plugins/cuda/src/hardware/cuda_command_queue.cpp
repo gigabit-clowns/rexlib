@@ -7,6 +7,7 @@
 #include "device_profile.hpp"
 #include "error.hpp"
 #include "event_recorder.hpp"
+#include "host_step.hpp"
 #include "launch_context.hpp"
 #include "stream_program.hpp"
 #include "stream_timeline.hpp"
@@ -109,6 +110,7 @@ cuda_command_queue::get_timeline() const noexcept
 void cuda_command_queue::synchronize() const
 {
 	REXLIB_CUDA_CHECK( cudaStreamSynchronize(m_stream) );
+	observe_finished_host_steps();
 }
 
 command_token cuda_command_queue::submit(command cmd)
@@ -156,6 +158,7 @@ command_token cuda_command_queue::submit(command cmd)
 		// Work may have been issued that nothing keeps track of, so it is
 		// finished before anyone can drop the memory it runs on.
 		REXLIB_CUDA_CHECK_NO_THROW( cudaStreamSynchronize(m_stream) );
+		observe_finished_host_steps();
 		throw;
 	}
 }

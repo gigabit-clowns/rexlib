@@ -8,6 +8,7 @@ target_sources(
 add_subdirectory(dispatch)
 add_subdirectory(hardware)
 add_subdirectory(loops)
+add_subdirectory(programs)
 if(REXLIB_CUDA_SPIKE)
 	add_subdirectory(spike)
 endif()
