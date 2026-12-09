@@ -31,8 +31,9 @@ namespace
 template <typename Buffer>
 bool are_own_buffers(span<const std::shared_ptr<Buffer>> operands) noexcept
 {
-	return std::ranges::all_of(
-		operands,
+	return std::all_of(
+		operands.begin(),
+		operands.end(),
 		[] (const auto &operand) noexcept
 		{
 			return dynamic_cast<const cuda_buffer*>(operand.get()) != nullptr;
