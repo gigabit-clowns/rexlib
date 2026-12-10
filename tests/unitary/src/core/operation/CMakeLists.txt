@@ -12,6 +12,7 @@ target_sources(
 		test_operation_descriptor.cpp
 		test_operation_id.cpp
 		test_parametric_operation.cpp
+		test_resolve_operands.cpp
 		test_rule_signature.cpp
 		test_shared_rule_signature.cpp
 		test_trivial_operation.cpp

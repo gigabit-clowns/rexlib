@@ -8,9 +8,9 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -21,27 +21,6 @@ namespace cpu
 
 namespace
 {
-
-void check_operands(
-	span<const operand_descriptor> output_descriptors,
-	span<const operand_descriptor> input_descriptors,
-	span<const core_dimensions_descriptor> input_cores
-)
-{
-	if (output_descriptors.empty())
-	{
-		throw std::invalid_argument(
-			"batched_core_layout_plan: At least one output operand is needed."
-		);
-	}
-	if (input_cores.size() != input_descriptors.size())
-	{
-		throw std::invalid_argument(
-			"batched_core_layout_plan: Every input operand needs a core, and only "
-			"they do."
-		);
-	}
-}
 
 bool carries_core(span<const std::size_t> core_inputs, std::size_t input)
 {
@@ -198,7 +177,8 @@ batched_core_layout_plan::batched_core_layout_plan(
 	, m_batch_count(0)
 	, m_core_count(0)
 {
-	check_operands(output_descriptors, input_descriptors, input_cores);
+	REXLIB_ASSERT(!output_descriptors.empty());
+	REXLIB_ASSERT(input_cores.size() == input_descriptors.size());
 
 	const auto batch_extents = m_frame.get_batch_extents();
 	const auto core_extents = m_frame.get_core_extents();

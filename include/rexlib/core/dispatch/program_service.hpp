@@ -18,6 +18,7 @@ class command_queue;
 
 class operation;
 class operand_descriptor;
+class output_placement;
 class program_builder;
 class program_cache;
 
@@ -57,9 +58,10 @@ public:
 	 *
 	 * True when a registered builder for the operation supports these
 	 * operand descriptors on this queue, that is, when build() would not
-	 * throw unsupported_operation_error. The arguments of the operation are
-	 * not checked: build() may still reject them with std::invalid_argument.
-	 * Nothing is built.
+	 * throw unsupported_operation_error for these operands once the
+	 * signature of the operation admits them. The operands are not checked
+	 * against the signature: build() does that before it asks a builder,
+	 * whatever this answers. Nothing is built.
 	 *
 	 * @param operation The operation for which the program would be built.
 	 * @param output_descriptors The output operand descriptors involved in the
@@ -77,28 +79,79 @@ public:
 	) const;
 
 	/**
-	 * @brief Build an executable operation program for a given launch
-	 * configuration.
+	 * @brief Build an executable operation program for operands that are
+	 * all known.
+	 *
+	 * The signature of the operation decides on the operands first, so a
+	 * builder only ever builds for operands the operation admits, and every
+	 * backend rejects the same arguments with the same error.
 	 *
 	 * @param operation The operation for which the program is built.
-	 * @param output_descriptors The output operand descriptors involved in the
-	 * operation.
-	 * @param input_descriptors The input operand descriptors involved in the
-	 * operation.
+	 * @param output_descriptors The output operand descriptors.
+	 * @param input_descriptors The input operand descriptors.
 	 * @param queue The command queue where the built program is
 	 * intended to be used.
 	 * @param cache Optional cache for backend-private resources, forwarded
 	 * to the selected builder.
 	 * @return std::shared_ptr<program> The executable program suited
 	 * for the requested operation and operand descriptors.
+	 * @throws std::invalid_argument When the number of operands is not the
+	 * operation's, or when its signature does not admit them.
+	 * @throws std::out_of_range When the signature names an axis beyond the
+	 * rank of the operands.
 	 * @throws unsupported_operation_error If no registered builder supports
-	 * the operation with these operand descriptors on this queue, that is,
-	 * if is_supported() is false.
+	 * the operation with these operands on this queue, that is, if
+	 * is_supported() is false for them.
 	 */
 	std::shared_ptr<program> build(
 		const operation &operation,
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
+		command_queue &queue,
+		program_cache *cache = nullptr
+	) const;
+
+	/**
+	 * @brief Build an executable operation program, deducing the outputs
+	 * that are not supplied.
+	 *
+	 * The signature of the operation runs once, as resolve_operands()
+	 * describes: it deduces the outputs not supplied and decides on those
+	 * that were. @p placement then lays out each deduced output, and a
+	 * builder builds for the result. A builder only ever builds for
+	 * operands the operation admits, and every backend rejects the same
+	 * arguments with the same error.
+	 *
+	 * @param operation The operation for which the program is built.
+	 * @param supplied_outputs One entry per output: the descriptor of the
+	 * output supplied, or null for an output to deduce.
+	 * @param input_descriptors The input operand descriptors.
+	 * @param placement Where and how a deduced output is laid out.
+	 * @param output_descriptors Output buffer, one entry per output: the
+	 * output as supplied, or as placed.
+	 * @param queue The command queue where the built program is
+	 * intended to be used.
+	 * @param cache Optional cache for backend-private resources, forwarded
+	 * to the selected builder.
+	 * @return std::shared_ptr<program> The executable program suited
+	 * for the requested operation and @p output_descriptors.
+	 *
+	 * @pre @p output_descriptors has as many entries as
+	 * @p supplied_outputs.
+	 * @throws std::invalid_argument When the number of operands is not the
+	 * operation's, when its signature does not admit them, or when the
+	 * inputs do not determine the data type of an output to deduce.
+	 * @throws std::out_of_range When the signature names an axis beyond the
+	 * rank of the operands.
+	 * @throws unsupported_operation_error If no registered builder supports
+	 * the operation with these operands on this queue.
+	 */
+	std::shared_ptr<program> build(
+		const operation &operation,
+		span<const operand_descriptor* const> supplied_outputs,
+		span<const operand_descriptor> input_descriptors,
+		const output_placement &placement,
+		span<operand_descriptor> output_descriptors,
 		command_queue &queue,
 		program_cache *cache = nullptr
 	) const;

@@ -169,21 +169,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"reduction_accumulators should reject the identity of a kernel without "
-	"one",
-	"[reduction_accumulators]"
-)
-{
-	const auto kernel = make_reduction_element_adaptor(sum_kernel());
-	auto accumulators = make_accumulators(kernel);
-
-	CHECK_THROWS_AS(
-		accumulators.set_identity(strip_width),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"reduction_accumulators should prefer a run of at least one element",
 	"[reduction_accumulators]"
 )

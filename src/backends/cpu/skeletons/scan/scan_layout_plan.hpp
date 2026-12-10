@@ -52,10 +52,10 @@ public:
 	 * Every operand keeps its extent along @p axis and is broadcast to the
 	 * extents of the first output along the others.
 	 *
-	 * @throws std::invalid_argument When there is no output, when an
-	 * operand does not have the axis or when it cannot be broadcast.
-	 * @throws std::out_of_range When the axis is not within the rank of the
-	 * first output.
+	 * @pre There is an output, the axis is within the rank of the first
+	 * output and every operand has it: the rules of the scans guarantee all
+	 * of it.
+	 * @throws std::invalid_argument When an operand cannot be broadcast.
 	 */
 	scan_layout_plan(
 		span<const operand_descriptor> output_descriptors,

@@ -230,7 +230,7 @@ TEST_CASE(
 			queue,
 			nullptr
 		),
-		std::logic_error
+		std::invalid_argument
 	);
 }
 

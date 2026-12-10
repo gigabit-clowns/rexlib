@@ -238,63 +238,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batched_core_layout_plan should reject a missing output, mismatched "
-	"cores and an input with a core of its own led by a run",
-	"[batched_core_layout_plan]"
-)
-{
-	const std::array<operand_descriptor, 1> outputs = {{
-		make_operand_descriptor({ 4, 5 })
-	}};
-	const std::array<operand_descriptor, 2> inputs = {{
-		make_operand_descriptor({ 4, 5 }),
-		make_operand_descriptor({})
-	}};
-	const auto cores =
-		shape_rule_descriptor_of<ops::keyed_axiswise_shape_rule>::get()
-			.get_input_cores();
-	const std::array<std::size_t, 1> mapped = {{ 0 }};
-	const std::vector<std::size_t> axes = { 1 };
-
-	CHECK_THROWS_AS(
-		batched_core_layout_plan(
-			core_frame({ 4, 5 }, make_span(axes)),
-			span<const operand_descriptor>(),
-			make_span(inputs),
-			cores,
-			core_placement::named,
-			make_span(mapped),
-			no_index_tag()
-		),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		batched_core_layout_plan(
-			core_frame({ 4, 5 }, make_span(axes)),
-			make_span(outputs),
-			make_span(inputs),
-			make_span(cores.data(), 1),
-			core_placement::named,
-			make_span(mapped),
-			no_index_tag()
-		),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		batched_core_layout_plan(
-			core_frame({ 4, 5 }, make_span(axes)),
-			make_span(outputs),
-			make_span(inputs),
-			cores,
-			core_placement::named,
-			span<const std::size_t>(),
-			no_index_tag()
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"batched_core_layout_plan should give every operand of a matrix product "
 	"the core of its trailing axes",
 	"[batched_core_layout_plan]"
@@ -566,36 +509,4 @@ TEST_CASE(
 	{
 		CHECK( offsets[1] == 0 );
 	}
-}
-
-TEST_CASE(
-	"batched_core_layout_plan should reject an input whose core of its own "
-	"does not reach the named axis",
-	"[batched_core_layout_plan]"
-)
-{
-	const std::array<operand_descriptor, 1> outputs = {{
-		make_operand_descriptor({ 5, 3, 2 })
-	}};
-	const std::array<operand_descriptor, 2> inputs = {{
-		make_operand_descriptor({ 2 }),
-		make_operand_descriptor({ 5, 3, 2 }, numerical_type::int64)
-	}};
-	const auto &rule =
-		shape_rule_descriptor_of<ops::indexed_axis_shape_rule>::get();
-	const std::array<std::size_t, 1> core_positions = {{ 1 }};
-	const std::vector<std::size_t> axes = { 1 };
-
-	CHECK_THROWS_AS(
-		batched_core_layout_plan(
-			core_frame({ 5, 3, 2 }, make_span(axes)),
-			make_span(outputs),
-			make_span(inputs),
-			rule.get_input_cores(),
-			rule.get_placement(),
-			make_span(core_positions),
-			no_index_tag()
-		),
-		std::invalid_argument
-	);
 }

@@ -8,6 +8,7 @@ target_sources(
 		execute.cpp
 		execution_context.cpp
 		operand_descriptor.cpp
+		output_placement.cpp
 		program_builder.cpp
 		program_cache.cpp
 		program_cache_key.cpp

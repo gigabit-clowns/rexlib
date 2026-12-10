@@ -31,7 +31,9 @@ A builder derives from `cuda_program_builder`, through core's
 suitable for a CUDA queue whose device reaches every operand: its own
 memory, or page locked memory across the bus, as `reach_memory` tells. A
 program that cannot work on memory reached across the bus narrows that in a
-base of its own.
+base of its own. A builder checks no argument: it only sees operands the
+operation's signature admits, and asserts what the rules guarantee (see
+[plugins](plugins.md#the-backend-surface)).
 
 The builder resolves the element types in a `.cpp` and picks a launcher from
 a launch table: an array of plain function pointers that a header declares

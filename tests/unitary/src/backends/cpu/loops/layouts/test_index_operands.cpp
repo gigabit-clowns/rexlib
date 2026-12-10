@@ -82,20 +82,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"make_row_major_strides rejects a counted axis beyond the rank",
-	"[index_operands]"
-)
-{
-	const std::vector<std::size_t> extents = { 2, 3 };
-	const std::vector<std::size_t> counted = { 2 };
-
-	CHECK_THROWS_AS(
-		make_row_major_strides(make_span(extents), make_span(counted)),
-		std::out_of_range
-	);
-}
-
-TEST_CASE(
 	"add_index_operands adds nothing for a traversal handing out no index",
 	"[index_operands]"
 )

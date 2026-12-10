@@ -201,28 +201,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"fourier_layout_plan rejects two complex operands of different extents",
-	"[fourier_layout_plan]"
-)
-{
-	const auto output =
-		make_operand_descriptor({ 2, 3 }, numerical_type::complex_float32);
-	const auto input =
-		make_operand_descriptor({ 2, 4 }, numerical_type::complex_float32);
-	const std::vector<std::size_t> transformed_axes = { 1 };
-
-	CHECK_THROWS_AS(
-		fourier_layout_plan(
-			output,
-			input,
-			make_span(transformed_axes),
-			fourier_transform_kind::complex_to_complex
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"fourier_layout_plan halves the last transformed axis of a real transform",
 	"[fourier_layout_plan]"
 )
@@ -319,27 +297,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"fourier_layout_plan rejects a wrongly sized half spectrum",
-	"[fourier_layout_plan]"
-)
-{
-	const auto input = make_operand_descriptor({ 8 }, numerical_type::float32);
-	const auto output =
-		make_operand_descriptor({ 8 }, numerical_type::complex_float32);
-	const std::vector<std::size_t> transformed_axes = { 0 };
-
-	CHECK_THROWS_AS(
-		fourier_layout_plan(
-			output,
-			input,
-			make_span(transformed_axes),
-			fourier_transform_kind::real_to_complex
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"fourier_layout_plan takes the shape of an inverse real transform from "
 	"its output",
 	"[fourier_layout_plan]"
@@ -382,72 +339,6 @@ TEST_CASE(
 
 	CHECK( plan.get_shape() == std::vector<std::size_t>{ 9 } );
 	CHECK( plan.get_sample_count() == 9 );
-}
-
-TEST_CASE(
-	"fourier_layout_plan rejects a real transform along no axis",
-	"[fourier_layout_plan]"
-)
-{
-	// There is nothing to halve, so there is no telling what shape the
-	// spectrum would have.
-	const auto input = make_operand_descriptor({ 8 }, numerical_type::float32);
-	const auto output =
-		make_operand_descriptor({ 5 }, numerical_type::complex_float32);
-	const std::vector<std::size_t> transformed_axes;
-
-	CHECK_THROWS_AS(
-		fourier_layout_plan(
-			output,
-			input,
-			make_span(transformed_axes),
-			fourier_transform_kind::real_to_complex
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
-	"fourier_layout_plan rejects an axis outside the operand",
-	"[fourier_layout_plan]"
-)
-{
-	const auto descriptor =
-		make_operand_descriptor({ 2, 4 }, numerical_type::complex_float32);
-	const std::vector<std::size_t> transformed_axes = { 2 };
-
-	CHECK_THROWS_AS(
-		fourier_layout_plan(
-			descriptor,
-			descriptor,
-			make_span(transformed_axes),
-			fourier_transform_kind::complex_to_complex
-		),
-		std::out_of_range
-	);
-}
-
-TEST_CASE(
-	"fourier_layout_plan rejects a transformed axis with no samples",
-	"[fourier_layout_plan]"
-)
-{
-	// There is nothing to read along it, and a half spectrum of an empty axis
-	// still holds one coefficient, so there would be an output value with
-	// nothing to put in it.
-	const auto descriptor =
-		make_operand_descriptor({ 0, 4 }, numerical_type::complex_float32);
-	const std::vector<std::size_t> transformed_axes = { 0 };
-
-	CHECK_THROWS_AS(
-		fourier_layout_plan(
-			descriptor,
-			descriptor,
-			make_span(transformed_axes),
-			fourier_transform_kind::complex_to_complex
-		),
-		std::invalid_argument
-	);
 }
 
 TEST_CASE(

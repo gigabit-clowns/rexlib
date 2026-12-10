@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <rexlib/ops/rules/shape_rules.hpp>
 
@@ -19,6 +20,8 @@ using test::check_shape_instance;
 using test::deduce_shape;
 using test::deduce_shapes;
 using test::shape_type;
+
+using Catch::Matchers::ContainsSubstring;
 
 TEST_CASE(
 	"elementwise shape rules should give every output the shape the inputs "
@@ -181,6 +184,32 @@ TEST_CASE(
 	CHECK_THROWS_AS(
 		deduce_shape<reduction_shape_rule>({ { 2, 3 } }, { 2 }),
 		std::out_of_range
+	);
+}
+
+TEST_CASE(
+	"reduction_shape_rule should reject an output whose rank disagrees with "
+	"keep_dimensions",
+	"[shape_rules]"
+)
+{
+	using rule = reduction_shape_rule;
+	CHECK_NOTHROW( accept_shapes<rule>({ { 2 } }, { { 2, 3 } }, { 1 }) );
+	CHECK_NOTHROW(
+		accept_shapes<rule>({ { 2, 1 } }, { { 2, 3 } }, { 1 }, true)
+	);
+
+	// The reduced axis is kept, but dropped from the output.
+	CHECK_THROWS_WITH(
+		accept_shapes<rule>({ { 2 } }, { { 2, 3 } }, { 1 }, true),
+		ContainsSubstring("rexlib.test.shaped: ") &&
+			ContainsSubstring("'result'")
+	);
+	// The reduced axis is dropped, but kept in the output.
+	CHECK_THROWS_WITH(
+		accept_shapes<rule>({ { 2, 1 } }, { { 2, 3 } }, { 1 }),
+		ContainsSubstring("rexlib.test.shaped: ") &&
+			ContainsSubstring("'result'")
 	);
 }
 
@@ -620,6 +649,61 @@ TEST_CASE(
 	CHECK_THROWS_AS(
 		deduce_shape<rule>({ { stored } }, { 0 }, false, { 10 }),
 		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"real Fourier transform shape rules should reject a half spectrum whose "
+	"rank differs from its signal's",
+	"[shape_rules]"
+)
+{
+	// A signal of 4 by 8 samples has a half spectrum of 4 by 5.
+	CHECK_NOTHROW(
+		accept_shapes<real_fourier_transform_shape_rule>(
+			{ { 4, 5 } },
+			{ { 4, 8 } },
+			{ 1 }
+		)
+	);
+	CHECK_THROWS_WITH(
+		accept_shapes<real_fourier_transform_shape_rule>(
+			{ { 5 } },
+			{ { 4, 8 } },
+			{ 1 }
+		),
+		ContainsSubstring("rexlib.test.shaped: ") &&
+			ContainsSubstring("'result'")
+	);
+	CHECK_THROWS_WITH(
+		accept_shapes<real_fourier_transform_shape_rule>(
+			{ { 1, 4, 5 } },
+			{ { 4, 8 } },
+			{ 1 }
+		),
+		ContainsSubstring("rexlib.test.shaped: ") &&
+			ContainsSubstring("'result'")
+	);
+
+	CHECK_NOTHROW(
+		accept_shapes<inverse_real_fourier_transform_shape_rule>(
+			{ { 4, 8 } },
+			{ { 4, 5 } },
+			{ 1 },
+			false,
+			{ 8 }
+		)
+	);
+	CHECK_THROWS_WITH(
+		accept_shapes<inverse_real_fourier_transform_shape_rule>(
+			{ { 8 } },
+			{ { 4, 5 } },
+			{ 1 },
+			false,
+			{ 8 }
+		),
+		ContainsSubstring("rexlib.test.shaped: ") &&
+			ContainsSubstring("'result'")
 	);
 }
 

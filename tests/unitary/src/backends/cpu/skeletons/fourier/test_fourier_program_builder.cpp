@@ -390,46 +390,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"fourier_program_builder::build throws on a wrong operand count",
-	"[fourier_program_builder]"
-)
-{
-	const fft_builder builder;
-	const ops::fft_operation operation{ ops::axis_list{ 0 } };
-	cpu_command_queue queue(get_serial_pool());
-
-	// A transform produces exactly one operand.
-	const std::vector<operand_descriptor> outputs {
-		make_operand_descriptor(
-			unit_extents,
-			{ 1 },
-			0,
-			numerical_type::complex_float32
-		),
-		make_operand_descriptor(
-			unit_extents,
-			{ 1 },
-			0,
-			numerical_type::complex_float32
-		)
-	};
-	const std::vector<operand_descriptor> inputs {
-		make_operand_descriptor(unit_extents, { 1 }, 0, numerical_type::float32)
-	};
-
-	CHECK_THROWS_AS(
-		builder.build(
-			operation,
-			make_span(outputs),
-			make_span(inputs),
-			queue,
-			nullptr
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"fourier_program_builder transforms an operand laid out backwards",
 	"[fourier_program_builder]"
 )

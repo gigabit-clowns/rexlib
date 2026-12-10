@@ -232,29 +232,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"slice_insertion_layout_plan should reject an operand with fewer axes "
-	"than its core",
-	"[slice_insertion_layout_plan]"
-)
-{
-	const std::array<operand_descriptor, 2> outputs = {
-		make_descriptor({ 8, 8, 5 }), make_descriptor({ 8, 8, 5 })
-	};
-	const std::array<operand_descriptor, 5> inputs = {
-		make_descriptor({ 8, 8, 5 }),
-		make_descriptor({ 8, 8, 5 }),
-		make_descriptor({ 3 }),
-		make_descriptor({ 3, 4 }),
-		make_descriptor({ 3 })
-	};
-
-	CHECK_THROWS_AS(
-		plan_without_shifts(make_span(outputs), make_span(inputs)),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"slice_insertion_layout_plan should take a reduced axis along which no "
 	"transform steps as an axis of images",
 	"[slice_insertion_layout_plan]"

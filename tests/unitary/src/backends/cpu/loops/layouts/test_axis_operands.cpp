@@ -118,23 +118,3 @@ TEST_CASE(
 	CHECK( layout.compute_element_count() == 1 );
 	CHECK( layout.get_offset(0) == 7 );
 }
-
-TEST_CASE(
-	"add_operand_along and add_displacement_along reject an axis beyond "
-	"the rank",
-	"[axis_operands]"
-)
-{
-	const auto operand_layout = make_operand_layout();
-	const std::vector<std::size_t> axes = { 0, 3 };
-	joint_layout_builder builder;
-
-	CHECK_THROWS_AS(
-		add_operand_along(builder, operand_layout, make_span(axes)),
-		std::out_of_range
-	);
-	CHECK_THROWS_AS(
-		add_displacement_along(builder, operand_layout, make_span(axes)),
-		std::out_of_range
-	);
-}

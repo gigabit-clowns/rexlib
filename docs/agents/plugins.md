@@ -173,8 +173,16 @@ general is not removed because nothing calls it yet.
 What a backend supports is what its builders' `get_suitability` says:
 `program_service::is_supported` answers from it without building, and its
 answer is the one `build` acts on. So a builder reports `unsupported` for
-every operand set its `build` cannot serve, and leaves to `build` only the
-rejection of invalid arguments, with `std::invalid_argument`.
+every operand set its `build` cannot serve. It may be asked about operands
+the operation does not admit, and answers without throwing.
+
+A builder checks no argument. `program_service::build` resolves the operands
+through the operation's signature before it asks a builder, so `build` only
+ever sees operands the signature admits, and every backend, or none, rejects
+the same arguments with the same error. What the operation's rules
+guarantee, a builder and its plan state with `REXLIB_ASSERT`. What no
+signature sees, such as whether a buffer bound to a command is reachable
+from where the program runs, the program checks when it is submitted.
 
 A change to it takes one of two forms, which its author chooses. Atomic: the
 change, every plugin in the tree and the binding in one pull request, the

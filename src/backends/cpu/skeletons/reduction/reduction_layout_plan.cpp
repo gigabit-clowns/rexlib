@@ -11,9 +11,8 @@
 #include <rexlib/core/layout/broadcast.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
-#include <sstream>
-#include <stdexcept>
 #include <vector>
 
 namespace rexlib
@@ -58,20 +57,9 @@ std::vector<std::size_t> broadcast_input_extents(
 std::vector<std::ptrdiff_t> map_output_strides(
 	const strided_layout &layout,
 	const std::vector<std::size_t> &kept_axes,
-	std::size_t rank,
 	bool keep_dimensions
 )
 {
-	const auto expected_rank = keep_dimensions ? rank : kept_axes.size();
-	if (layout.get_rank() != expected_rank)
-	{
-		std::ostringstream oss;
-		oss << "reduction_layout_plan: An output of rank "
-			<< expected_rank << " was expected, but one of rank "
-			<< layout.get_rank() << " was given.";
-		throw std::invalid_argument(oss.str());
-	}
-
 	std::vector<std::ptrdiff_t> strides;
 	layout.get_strides(strides);
 
@@ -168,13 +156,7 @@ void reduction_layout_plan::plan(
 	Indexing indexing
 )
 {
-	if (input_descriptors.empty())
-	{
-		throw std::invalid_argument(
-			"reduction_layout_plan: A reduction needs at least one input "
-			"operand to reduce."
-		);
-	}
+	REXLIB_ASSERT(!input_descriptors.empty());
 
 	const auto extents = broadcast_input_extents(input_descriptors);
 	const auto rank = extents.size();
@@ -182,13 +164,7 @@ void reduction_layout_plan::plan(
 	std::vector<bool> is_reduced(rank, false);
 	for (const auto axis : axes)
 	{
-		if (axis >= rank)
-		{
-			std::ostringstream oss;
-			oss << "reduction_layout_plan: Axis " << axis
-				<< " is out of range for a rank of " << rank << ".";
-			throw std::out_of_range(oss.str());
-		}
+		REXLIB_ASSERT(axis < rank);
 		is_reduced[axis] = true;
 	}
 
@@ -238,10 +214,12 @@ void reduction_layout_plan::plan(
 	for (const auto &descriptor : output_descriptors)
 	{
 		const auto &layout = descriptor.get_layout();
+		REXLIB_ASSERT(
+			layout.get_rank() == (keep_dimensions ? rank : kept_axes.size())
+		);
 		const auto output_strides = map_output_strides(
 			layout,
 			kept_axes,
-			rank,
 			keep_dimensions
 		);
 

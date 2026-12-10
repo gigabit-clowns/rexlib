@@ -9,6 +9,7 @@ target_sources(
 		operation_cast.cpp
 		operation_descriptor.cpp
 		operation_signature.cpp
+		resolve_operands.cpp
 )
 
 add_subdirectory(shape_rule)

@@ -192,8 +192,8 @@ class loop_schedule;
  * @param indexing The index to hand the kernel.
  * @param schedule The threads to spread the loop over.
  *
- * @throws std::invalid_argument When the reduction is over no elements and
- * @p kernel supplies no identity.
+ * @pre The reduction is over some elements, or @p kernel supplies an
+ * identity.
  *
  * @warning Inherits the stride specialization cost of
  * @ref dispatch_inner_loop_strides on both layouts: @p kernel is instantiated
@@ -272,8 +272,8 @@ void run_reduction_vector_loop(
  * @param indexing The index to hand the kernel.
  * @param schedule The threads to spread the loop over.
  *
- * @throws std::invalid_argument When the reduction is over no elements and
- * @p kernel supplies no identity.
+ * @pre The reduction is over some elements, or @p kernel supplies an
+ * identity.
  *
  * @warning Inherits the stride specialization cost of
  * @ref run_reduction_vector_loop.

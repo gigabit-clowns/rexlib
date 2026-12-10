@@ -113,7 +113,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"make_accumulation_frame should reject operands that the frame rejects",
+	"make_accumulation_frame should reject an output whose batch axes do "
+	"not broadcast with the inputs",
 	"[accumulation_frame]"
 )
 {
@@ -123,35 +124,16 @@ TEST_CASE(
 		make_descriptor({ 6, 7 })
 	};
 
-	SECTION( "an output with fewer axes than the core of its accumulator" )
-	{
-		const std::array<operand_descriptor, 1> outputs = {
-			make_descriptor({})
-		};
+	const std::array<operand_descriptor, 1> outputs = {
+		make_descriptor({ 3, 5 })
+	};
 
-		CHECK_THROWS_AS(
-			make_accumulation_frame(
-				make_span(outputs),
-				make_span(inputs),
-				make_span(frame_core_ranks)
-			),
-			std::invalid_argument
-		);
-	}
-
-	SECTION( "an output whose batch axes do not broadcast with the inputs" )
-	{
-		const std::array<operand_descriptor, 1> outputs = {
-			make_descriptor({ 3, 5 })
-		};
-
-		CHECK_THROWS_AS(
-			make_accumulation_frame(
-				make_span(outputs),
-				make_span(inputs),
-				make_span(frame_core_ranks)
-			),
-			broadcast_error
-		);
-	}
+	CHECK_THROWS_AS(
+		make_accumulation_frame(
+			make_span(outputs),
+			make_span(inputs),
+			make_span(frame_core_ranks)
+		),
+		broadcast_error
+	);
 }

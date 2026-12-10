@@ -110,9 +110,11 @@ elementwise_program_builder<Op, Launchers>::make_program(
 	const auto launcher = Launchers::get()[
 		static_cast<std::size_t>(numerical_type_of<pivot_type>::value)
 	];
+	// The launchers are the instantiating program's, so a table that lacks a
+	// type the rule admits is that program's error, not the operands'.
 	if (launcher == nullptr)
 	{
-		throw std::logic_error(
+		throw std::invalid_argument(
 			"elementwise_program_builder: No launcher for the element types "
 			"of the operands."
 		);

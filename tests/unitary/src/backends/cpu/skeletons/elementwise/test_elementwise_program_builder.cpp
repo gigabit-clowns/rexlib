@@ -306,68 +306,6 @@ TEST_CASE(
 	);
 }
 
-TEST_CASE(
-	"elementwise_program_builder::build throws on a wrong output descriptor "
-	"count",
-	"[elementwise_program_builder]"
-)
-{
-	const test_builder builder;
-	const test_binary_operation operation;
-	cpu_command_queue queue(get_serial_pool());
-
-	// The operation expects exactly one output.
-	const std::vector<operand_descriptor> outputs {
-		make_float32_signature(4),
-		make_float32_signature(4)
-	};
-	const std::vector<operand_descriptor> inputs {
-		make_float32_signature(4),
-		make_float32_signature(4)
-	};
-
-	CHECK_THROWS_AS(
-		builder.build(
-			operation,
-			make_span(outputs),
-			make_span(inputs),
-			queue,
-			nullptr
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
-	"elementwise_program_builder::build throws on a wrong input descriptor "
-	"count",
-	"[elementwise_program_builder]"
-)
-{
-	const test_builder builder;
-	const test_binary_operation operation;
-	cpu_command_queue queue(get_serial_pool());
-
-	const std::vector<operand_descriptor> outputs {
-		make_float32_signature(4)
-	};
-	// The operation expects exactly two inputs.
-	const std::vector<operand_descriptor> inputs {
-		make_float32_signature(4)
-	};
-
-	CHECK_THROWS_AS(
-		builder.build(
-			operation,
-			make_span(outputs),
-			make_span(inputs),
-			queue,
-			nullptr
-		),
-		std::invalid_argument
-	);
-}
-
 namespace
 {
 

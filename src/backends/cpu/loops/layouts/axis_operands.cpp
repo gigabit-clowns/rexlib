@@ -6,9 +6,9 @@
 
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
-#include <sstream>
-#include <stdexcept>
+#include <algorithm>
 #include <vector>
 
 namespace rexlib
@@ -26,17 +26,13 @@ void add_along(
 	std::ptrdiff_t offset
 )
 {
-	const auto rank = layout.get_rank();
-	for (const auto axis : axes)
-	{
-		if (axis >= rank)
-		{
-			std::ostringstream oss;
-			oss << "Axis " << axis << " is out of range for an operand of "
-				<< "rank " << rank << ".";
-			throw std::out_of_range(oss.str());
-		}
-	}
+	REXLIB_ASSERT(
+		std::all_of(
+			axes.begin(),
+			axes.end(),
+			[&layout](std::size_t axis) { return axis < layout.get_rank(); }
+		)
+	);
 
 	std::vector<std::size_t> extents;
 	std::vector<std::ptrdiff_t> strides;

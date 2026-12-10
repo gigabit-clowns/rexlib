@@ -6,9 +6,10 @@
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/platform/assert.hpp>
+#include <rexlib/core/platform/attributes.hpp>
 
-#include <sstream>
-#include <stdexcept>
+#include <algorithm>
 #include <utility>
 
 namespace rexlib
@@ -41,57 +42,33 @@ std::vector<std::ptrdiff_t> to_byte_strides(
 	return result;
 }
 
-void check_axes_within_rank(
-	span<const std::size_t> axes,
-	std::size_t rank
-)
+REXLIB_UNUSED
+bool are_within_rank(span<const std::size_t> axes, std::size_t rank)
 {
-	for (const auto axis : axes)
-	{
-		if (axis >= rank)
-		{
-			std::ostringstream oss;
-			oss << "fourier_layout_plan: Axis " << axis
-				<< " is out of range for a rank of " << rank << ".";
-			throw std::out_of_range(oss.str());
-		}
-	}
-}
-
-void check_equal_extents(
-	const std::vector<std::size_t> &output_extents,
-	const std::vector<std::size_t> &input_extents
-)
-{
-	if (output_extents != input_extents)
-	{
-		throw std::invalid_argument(
-			"fourier_layout_plan: A transform that neither stores nor reads a "
-			"half spectrum leaves the extents as it found them, but the two "
-			"operands do not have the same ones."
-		);
-	}
+	return std::all_of(
+		axes.begin(),
+		axes.end(),
+		[rank](std::size_t axis) { return axis < rank; }
+	);
 }
 
 /**
- * @brief Check a half spectrum against the signal it belongs to.
+ * @brief Tell whether a half spectrum belongs to a signal.
  *
  * Only the last transformed axis is halved. The symmetry of a real signal's
  * spectrum relates a coefficient to the one at the negated index along every
  * transformed axis at once, so it can only be exploited once.
  */
-void check_spectrum_extents(
-	const std::vector<std::size_t> &signal_extents,
+REXLIB_UNUSED
+bool is_half_spectrum_of(
 	const std::vector<std::size_t> &spectrum_extents,
+	const std::vector<std::size_t> &signal_extents,
 	std::size_t halved_axis
 )
 {
-	if (signal_extents.size() != spectrum_extents.size())
+	if (spectrum_extents.size() != signal_extents.size())
 	{
-		throw std::invalid_argument(
-			"fourier_layout_plan: A half spectrum has the rank of the signal "
-			"it comes from, but the two operands do not have the same one."
-		);
+		return false;
 	}
 
 	for (std::size_t i = 0; i < signal_extents.size(); ++i)
@@ -99,16 +76,12 @@ void check_spectrum_extents(
 		const auto expected = (i == halved_axis)
 			? (signal_extents[i] / 2) + 1
 			: signal_extents[i];
-
 		if (spectrum_extents[i] != expected)
 		{
-			std::ostringstream oss;
-			oss << "fourier_layout_plan: An extent of " << expected
-				<< " was expected along axis " << i << " of the half "
-				<< "spectrum, but it has " << spectrum_extents[i] << ".";
-			throw std::invalid_argument(oss.str());
+			return false;
 		}
 	}
+	return true;
 }
 
 /**
@@ -116,8 +89,8 @@ void check_spectrum_extents(
  *
  * An axis with no sample along it has no transform: there is nothing to read
  * and, a half spectrum of an empty axis still holding one coefficient,
- * nothing that could be written either. It is turned away here rather than
- * left to leave an output unwritten, which is what NumPy does with it too.
+ * nothing that could be written either. The rules of the transforms turn
+ * it away, as NumPy does.
  */
 std::size_t count_samples(
 	const std::vector<std::size_t> &shape,
@@ -127,13 +100,7 @@ std::size_t count_samples(
 	std::size_t result = 1;
 	for (const auto axis : axes)
 	{
-		if (shape[axis] == 0)
-		{
-			std::ostringstream oss;
-			oss << "fourier_layout_plan: Axis " << axis
-				<< " is empty, so there is no transform to perform along it.";
-			throw std::invalid_argument(oss.str());
-		}
+		REXLIB_ASSERT(shape[axis] != 0);
 		result *= shape[axis];
 	}
 	return result;
@@ -164,33 +131,32 @@ fourier_layout_plan::fourier_layout_plan(
 	output_layout.get_strides(output_strides);
 	input_layout.get_strides(input_strides);
 
-	if (kind != fourier_transform_kind::complex_to_complex && axes.empty())
-	{
-		throw std::invalid_argument(
-			"fourier_layout_plan: A transform between a real operand and a "
-			"half spectrum needs an axis to halve."
-		);
-	}
-
-	// The signal is what the shape is taken from, so the rank the axes are
-	// checked against is settled before they are used to index into it.
-	check_axes_within_rank(axes, input_extents.size());
+	// A transform between a real operand and a half spectrum needs an axis
+	// to halve.
+	REXLIB_ASSERT(
+		kind == fourier_transform_kind::complex_to_complex || !axes.empty()
+	);
+	REXLIB_ASSERT(are_within_rank(axes, input_extents.size()));
 
 	switch (kind)
 	{
 	case fourier_transform_kind::complex_to_complex:
-		check_equal_extents(output_extents, input_extents);
+		REXLIB_ASSERT(output_extents == input_extents);
 		m_shape = std::move(input_extents);
 		break;
 
 	case fourier_transform_kind::real_to_complex:
-		check_spectrum_extents(input_extents, output_extents, axes.back());
+		REXLIB_ASSERT(
+			is_half_spectrum_of(output_extents, input_extents, axes.back())
+		);
 		m_shape = std::move(input_extents);
 		break;
 
 	case fourier_transform_kind::complex_to_real:
-		check_axes_within_rank(axes, output_extents.size());
-		check_spectrum_extents(output_extents, input_extents, axes.back());
+		REXLIB_ASSERT(are_within_rank(axes, output_extents.size()));
+		REXLIB_ASSERT(
+			is_half_spectrum_of(input_extents, output_extents, axes.back())
+		);
 		m_shape = std::move(output_extents);
 		break;
 	}

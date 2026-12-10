@@ -80,7 +80,7 @@ public:
 	 * @param queue The queue the program is built for. Not read.
 	 * @param cache The program cache. Not read.
 	 * @return std::shared_ptr<program> The program.
-	 * @throws std::logic_error If @p Launchers has no launcher for the
+	 * @throws std::invalid_argument If @p Launchers has no launcher for the
 	 * element types.
 	 */
 	template <typename... Outs, typename... Ins>

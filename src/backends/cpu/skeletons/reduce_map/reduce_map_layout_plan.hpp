@@ -49,10 +49,10 @@ public:
 	 * @param axes The axes being reduced, in any order and without
 	 * repetitions.
 	 *
-	 * @throws std::invalid_argument When there is no output or no input, or
-	 * when an operand cannot be broadcast to the first output.
-	 * @throws std::out_of_range When an axis is not within the rank of the
-	 * first output.
+	 * @pre There is an output and an input, and every axis is within the
+	 * rank of the first output: the operation's rule guarantees both.
+	 * @throws std::invalid_argument When an operand cannot be broadcast to
+	 * the first output.
 	 */
 	reduce_map_layout_plan(
 		span<const operand_descriptor> output_descriptors,

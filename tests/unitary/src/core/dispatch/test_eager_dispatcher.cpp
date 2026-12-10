@@ -9,6 +9,7 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/program_cache.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
+#include <rexlib/core/exceptions/unsupported_operation_error.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/ndarray/access_hazard_tracker.hpp>
 #include <rexlib/core/ndarray/array.hpp>
@@ -43,6 +44,7 @@
 #include <trompeloeil.hpp>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <utility>
 #include <stdexcept>
@@ -129,6 +131,13 @@ public:
 			NAMED_ALLOW_CALL(*device_allocator, get_max_alignment())
 				.RETURN(std::size_t(256))
 		);
+		// The memory an output will be allocated from, which the program is
+		// built for before anything is allocated. Buffers made by
+		// make_buffer() report the same.
+		expectations.push_back(
+			NAMED_ALLOW_CALL(*device_allocator, get_memory_resource())
+				.LR_RETURN(device_resource)
+		);
 	}
 
 protected:
@@ -149,18 +158,7 @@ protected:
 	// output shape and data type from its single input.
 	void expect_unary_operation(shape_type out_shape, numerical_type out_type)
 	{
-		expectations.push_back(
-			NAMED_ALLOW_CALL(op, get_descriptor())
-				.LR_RETURN(mock_descriptor())
-		);
-		expectations.push_back(
-			NAMED_ALLOW_CALL(op, get_signature())
-				.LR_RETURN(signature)
-		);
-		expectations.push_back(
-			NAMED_ALLOW_CALL(signature, get_arity())
-				.RETURN(operation_arity(1, 1))
-		);
+		allow_unary_signature();
 		expectations.push_back(
 			NAMED_REQUIRE_CALL(
 				signature,
@@ -176,11 +174,12 @@ protected:
 		);
 	}
 
-	// Expect the signature to be queried for admissibility. This only happens
-	// when at least one output is pre-allocated; the mock accepts whatever
-	// it is given.
-	void expect_signature_accept()
+	// Set up @ref op as a unary operation whose output is pre-allocated, so
+	// that its signature is only asked to accept it, which the mock does
+	// whatever it is given. Nothing is deduced.
+	void expect_supplied_output()
 	{
+		allow_unary_signature();
 		expectations.push_back(
 			NAMED_REQUIRE_CALL(
 				signature,
@@ -190,6 +189,22 @@ protected:
 					ANY(span<const operand_specification>)
 				)
 			)
+		);
+	}
+
+	void allow_unary_signature()
+	{
+		expectations.push_back(
+			NAMED_ALLOW_CALL(op, get_descriptor())
+				.LR_RETURN(mock_descriptor())
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(op, get_signature())
+				.LR_RETURN(signature)
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(signature, get_arity())
+				.RETURN(operation_arity(1, 1))
 		);
 	}
 
@@ -351,6 +366,8 @@ TEST_CASE_METHOD(
 	"[eager_dispatcher]"
 )
 {
+	ALLOW_CALL(op, get_descriptor())
+		.LR_RETURN(mock_descriptor());
 	ALLOW_CALL(op, get_signature())
 		.LR_RETURN(signature);
 	REQUIRE_CALL(signature, get_arity())
@@ -378,8 +395,8 @@ TEST_CASE_METHOD(
 	"[eager_dispatcher]"
 )
 {
-	expect_unary_operation(shape_type{4}, numerical_type::float32);
-
+	// Storage is checked before the signature runs, since the operands it
+	// admits carry the memory they live in: the operation is not consulted.
 	array output;           // Fresh output, storage to be resolved.
 	const const_array_ref input; // Input without any backing storage.
 
@@ -401,9 +418,10 @@ TEST_CASE_METHOD(
 	"[eager_dispatcher]"
 )
 {
-	// The operation deduces a contiguous {4} float32 output. A pre-allocated
-	// output that differs in shape or data type is forwarded to the signature's
-	// accept(), which decides its admissibility; here it admits it.
+	// The operation would deduce a contiguous {4} float32 output. A
+	// pre-allocated output that differs in shape or data type is forwarded to
+	// the signature's accept(), which decides its admissibility; here it
+	// admits it. Nothing is deduced when every output is supplied.
 	shape_type user_shape;
 	numerical_type user_type;
 	std::tie(user_shape, user_type) = GENERATE(
@@ -413,7 +431,7 @@ TEST_CASE_METHOD(
 		})
 	);
 
-	expect_unary_operation(shape_type{4}, numerical_type::float32);
+	allow_unary_signature();
 
 	// The signature is queried with the user-supplied output and accepts it.
 	const operand_specification user_output(user_shape, user_type);
@@ -491,6 +509,111 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch allocates no output when the signature "
+	"rejects a pre-allocated one",
+	"[eager_dispatcher]"
+)
+{
+	// Two outputs: the first is supplied and rejected, the second would be
+	// allocated. The signature decides before anything is allocated, so the
+	// rejection leaves the second as it was. The allocator has no expectation
+	// on allocate: calling it fails the test.
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+
+	expectations.push_back(
+		NAMED_ALLOW_CALL(op, get_descriptor())
+			.LR_RETURN(mock_descriptor())
+	);
+	expectations.push_back(
+		NAMED_ALLOW_CALL(op, get_signature())
+			.LR_RETURN(signature)
+	);
+	expectations.push_back(
+		NAMED_ALLOW_CALL(signature, get_arity())
+			.RETURN(operation_arity(2, 1))
+	);
+	expectations.push_back(
+		NAMED_REQUIRE_CALL(
+			signature,
+			deduce(
+				ANY(const operation_descriptor&),
+				ANY(span<operand_specification>),
+				ANY(span<const operand_specification>)
+			)
+		)
+			.SIDE_EFFECT(_2[0] = operand_specification(shape, type))
+			.SIDE_EFFECT(_2[1] = operand_specification(shape, type))
+	);
+	expectations.push_back(
+		NAMED_REQUIRE_CALL(
+			signature,
+			accept(
+				ANY(const operation_descriptor&),
+				ANY(span<const operand_specification>),
+				ANY(span<const operand_specification>)
+			)
+		)
+			.THROW(std::invalid_argument("rejected"))
+	);
+
+	const auto supplied_buffer = make_buffer();
+	std::array<array, 2> outputs = {
+		array(supplied_buffer, make_descriptor(shape_type{2}, type)),
+		array(),
+	};
+
+	const const_array input_owner = make_input_with_storage(shape, type);
+	const const_array_ref input = input_owner;
+
+	CHECK_THROWS_AS(
+		eager_dispatcher->dispatch(
+			op,
+			make_span(outputs),
+			make_span(&input, 1),
+			context
+		),
+		std::invalid_argument
+	);
+
+	CHECK( outputs[0].get_storage() == supplied_buffer.get() );
+	CHECK( outputs[1].get_storage() == nullptr );
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch allocates no output when no program can be "
+	"built",
+	"[eager_dispatcher]"
+)
+{
+	// No builder is registered. The allocator has no expectation on
+	// allocate: calling it fails the test.
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+
+	expect_unary_operation(shape, type);
+
+	array output;
+
+	const const_array input_owner = make_input_with_storage(shape, type);
+	const const_array_ref input = input_owner;
+
+	CHECK_THROWS_AS(
+		eager_dispatcher->dispatch(
+			op,
+			make_span(&output, 1),
+			make_span(&input, 1),
+			context
+		),
+		unsupported_operation_error
+	);
+
+	CHECK( output.get_storage() == nullptr );
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
 	"eager_dispatcher dispatch builds the program, allocates output "
 	"storage and submits the command to the active queue",
 	"[eager_dispatcher]"
@@ -560,8 +683,7 @@ TEST_CASE_METHOD(
 		})
 	);
 
-	expect_unary_operation(out_shape, out_type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
@@ -673,8 +795,7 @@ TEST_CASE_METHOD(
 	const shape_type shape{4};
 	const auto type = numerical_type::float32;
 
-	expect_unary_operation(shape, type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
@@ -718,8 +839,7 @@ TEST_CASE_METHOD(
 	const shape_type shape{4};
 	const auto type = numerical_type::float32;
 
-	expect_unary_operation(shape, type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
@@ -826,8 +946,7 @@ TEST_CASE_METHOD(
 	const shape_type shape{4};
 	const auto type = numerical_type::float32;
 
-	expect_unary_operation(shape, type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
