@@ -265,6 +265,16 @@ inline std::complex<float32_t> widen(
 	);
 }
 
+/**
+ * An element of a std::vector<bool>, which libc++ reads as a proxy, not as
+ * a bool, reaches a reference as the bool it stands for. Elsewhere the
+ * reference type is bool itself.
+ */
+inline bool widen(std::vector<bool>::const_reference value) noexcept
+{
+	return value;
+}
+
 template <typename T>
 const T& widen(const T &value) noexcept
 {
