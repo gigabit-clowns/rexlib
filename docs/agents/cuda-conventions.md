@@ -136,10 +136,15 @@ integration suite's test file of its operation, beside the cases of what
 only the plugin does, such as waiting for the CPU or copying an array onto
 itself. The elementwise operations of a category share one file,
 `test_<category>.cpp`, whose cases run over a list of subjects: an operation,
-the count of types its rule admits, the domain of each input and the
-tolerance of each output. A new program adds its subject there, and its
-launch table to the unit test of the category, which holds it to the types
-the type rule takes.
+the count of types its rule admits, the inputs it defines a result for and
+the tolerance of each output. The inputs are sets of domains that together
+cover what is defined and nothing else: an integer division takes any
+dividend over a positive divisor, any but the lowest over a negative one,
+and the lowest over a divisor below minus one. A tolerance that is not exact
+has its error analysis written beside it, and is the bound the analysis
+gives, not what a run measured. A new program adds its subject there, and
+its launch table to the unit test of the category, which holds it to the
+types the type rule takes.
 
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.

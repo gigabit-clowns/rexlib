@@ -20,8 +20,19 @@
 #include <rexlib/core/operation/operation_descriptor.hpp>
 #include <rexlib/core/operation/operation_signature.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/arithmetic/abs_operation.hpp>
 #include <rexlib/ops/arithmetic/add_operation.hpp>
+#include <rexlib/ops/arithmetic/divide_operation.hpp>
+#include <rexlib/ops/arithmetic/divmod_operation.hpp>
+#include <rexlib/ops/arithmetic/floor_divide_operation.hpp>
+#include <rexlib/ops/arithmetic/modulo_operation.hpp>
+#include <rexlib/ops/arithmetic/multiply_operation.hpp>
+#include <rexlib/ops/arithmetic/negate_operation.hpp>
+#include <rexlib/ops/arithmetic/sign_operation.hpp>
+#include <rexlib/ops/arithmetic/subtract_operation.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -55,27 +66,80 @@ const std::vector<placement_memory> device_memories = {
 	placement_memory::host,
 };
 
+/// The domain of each input of a case.
+using domain_set = std::vector<value_domain>;
+
 /// An arithmetic operation and what its cases need to know about it.
 struct arithmetic_subject
 {
 	std::shared_ptr<const rexlib::operation> operation;
 	/// How many element types its type rule admits.
 	std::size_t admitted_type_count;
-	/// The domain of each input of a type: what the operation defines.
-	std::function<std::vector<value_domain>(numerical_type)> make_domains;
+	/// The inputs of a type the operation defines a result for, as sets of
+	/// domains that cover them together.
+	std::function<std::vector<domain_set>(numerical_type)> make_domain_sets;
 	/// How closely each output of a type agrees with the CPU's.
 	std::function<std::vector<tolerance>(numerical_type)> make_tolerances;
 };
 
+bool is_complex(numerical_type type) noexcept
+{
+	return get_category(type) == numerical_type_category::complex;
+}
+
+bool is_inexact(numerical_type type) noexcept
+{
+	return
+		is_complex(type) ||
+		get_category(type) == numerical_type_category::floating_point;
+}
+
+/// Every value of each of a number of inputs.
+std::vector<domain_set> make_whole_domains(std::size_t input_count)
+{
+	return { domain_set(input_count) };
+}
+
+/// The dividends and divisors of a type an operation defines a quotient
+/// for: all of them but, among integers, a divisor that is zero and the
+/// lowest value over minus one, whose quotient the type cannot hold.
+std::vector<domain_set> make_division_domains(numerical_type type)
+{
+	if (is_inexact(type))
+	{
+		return make_whole_domains(2);
+	}
+
+	const auto range = value_domain::make_type_range(type);
+	const auto low = range.get_low();
+	const auto high = range.get_high();
+	std::vector<domain_set> result = {
+		{ range, value_domain(1.0, high) },
+	};
+	if (low < 0.0)
+	{
+		// The value after the lowest one: the next integer or, where
+		// doubles lie further apart than integers, the next double.
+		const auto after_low = std::max(low + 1.0, std::nextafter(low, 0.0));
+		result.push_back(
+			{ value_domain(after_low, high), value_domain(low, -1.0) }
+		);
+		result.push_back(
+			{ value_domain(low, low), value_domain(low, -2.0) }
+		);
+	}
+
+	return result;
+}
+
 /// The subjects: every arithmetic operation the plugin has a program for.
 std::vector<arithmetic_subject> make_subjects()
 {
-	// A sum is correctly rounded on both sides, part by part.
 	const auto anywhere = [] (std::size_t input_count)
 	{
 		return [input_count] (numerical_type)
 		{
-			return std::vector<value_domain>(input_count);
+			return make_whole_domains(input_count);
 		};
 	};
 	const auto exactly = [] (std::size_t output_count)
@@ -85,10 +149,141 @@ std::vector<arithmetic_subject> make_subjects()
 			return std::vector<tolerance>(output_count);
 		};
 	};
+	// One output that is exact unless its inputs are complex, when its
+	// bound is that of their precision.
+	const auto exactly_unless_complex = [] (
+		tolerance half_bound,
+		tolerance single_bound,
+		tolerance double_bound
+	)
+	{
+		return [half_bound, single_bound, double_bound] (numerical_type type)
+		{
+			switch (type)
+			{
+			case numerical_type::complex_float16:
+				return std::vector<tolerance>(1, half_bound);
+			case numerical_type::complex_float32:
+				return std::vector<tolerance>(1, single_bound);
+			case numerical_type::complex_float64:
+				return std::vector<tolerance>(1, double_bound);
+			default:
+				return std::vector<tolerance>(1);
+			}
+		};
+	};
+
+	// Below, u is half an epsilon: the greatest relative error of one
+	// rounding. Every bound is to first order in u and for results that
+	// neither overflow nor underflow.
+	//
+	// Half precision is computed in single precision on both sides and
+	// rounded once. Their single precision results are much closer than
+	// half an ULP of half precision, so each part of the two differs by
+	// one ULP at most: an epsilon of the modulus, and the square root of
+	// two of them where both parts are subnormal.
+	const auto half_parts = tolerance::make_within_modulus(2);
+
+	// The modulus is a hypot. glibc's is within 1 ULP, and NVIDIA
+	// documents 3 ULP for hypotf and 2 ULP for hypot.
+	const auto modulus = exactly_unless_complex(
+		tolerance::make_within_ulps(1),
+		tolerance::make_within_ulps(4),
+		tolerance::make_within_ulps(3)
+	);
+
+	// A sign is the value over its modulus, part by part. Moduli k ULP
+	// apart are within k epsilons of each other in proportion, and so are
+	// the quotients, which a rounding on each side takes one epsilon
+	// further.
+	const auto direction = exactly_unless_complex(
+		half_parts,
+		tolerance::make_within_modulus(5),
+		tolerance::make_within_modulus(4)
+	);
+
+	// The parts of a product are ac - bd and ad + bc. Each carries at most
+	// u of each of its two products and u of itself, and less where the
+	// compiler fuses a product into the sum, as nvcc may: together,
+	// (1 + sqrt(2)) u of the modulus, since the modulus of
+	// (|ac| + |bd|, |ad| + |bc|) is at most sqrt(2) |z| |w|. Two results
+	// are then within 2 (1 + sqrt(2)) u, which is 2.41 epsilons.
+	const auto product = exactly_unless_complex(
+		half_parts,
+		tolerance::make_within_modulus(3),
+		tolerance::make_within_modulus(3)
+	);
+
+	// The device divides as z conj(w) / |w|^2: a product, (1 + sqrt(2)) u;
+	// a sum of squares, 2 u; and a division, u. libgcc divides by Smith's
+	// method, (a r + b, b r - a) / (c r + d) with r = c / d where
+	// |c| < |d|: 2 u |r| of each part of the numerator, which is sqrt(2) u
+	// of its modulus at most, and u of its sum; 2 u of the denominator;
+	// and u of the division. Either is within (4 + sqrt(2)) u, so two
+	// results are within 2 (4 + sqrt(2)) u, which is 5.41 epsilons.
+	const auto quotient = exactly_unless_complex(
+		half_parts,
+		tolerance::make_within_modulus(6),
+		tolerance::make_within_modulus(6)
+	);
 
 	return {
 		{
+			std::make_shared<ops::abs_operation>(),
+			14,
+			anywhere(1),
+			modulus,
+		},
+		{
 			std::make_shared<ops::add_operation>(),
+			16,
+			anywhere(2),
+			exactly(1),
+		},
+		{
+			std::make_shared<ops::divide_operation>(),
+			15,
+			make_division_domains,
+			quotient,
+		},
+		{
+			std::make_shared<ops::divmod_operation>(),
+			12,
+			make_division_domains,
+			exactly(2),
+		},
+		{
+			std::make_shared<ops::floor_divide_operation>(),
+			12,
+			make_division_domains,
+			exactly(1),
+		},
+		{
+			std::make_shared<ops::modulo_operation>(),
+			12,
+			make_division_domains,
+			exactly(1),
+		},
+		{
+			std::make_shared<ops::multiply_operation>(),
+			16,
+			anywhere(2),
+			product,
+		},
+		{
+			std::make_shared<ops::negate_operation>(),
+			10,
+			anywhere(1),
+			exactly(1),
+		},
+		{
+			std::make_shared<ops::sign_operation>(),
+			14,
+			anywhere(1),
+			direction,
+		},
+		{
+			std::make_shared<ops::subtract_operation>(),
 			16,
 			anywhere(2),
 			exactly(1),
@@ -149,38 +344,70 @@ std::vector<numerical_type> list_admitted_types(
 	return result;
 }
 
-/// Make the case of an operation on inputs of a type and of given extents,
-/// one per input.
+/// The inputs of the cases of an operation: their element type and one of
+/// the sets of domains the operation is defined in.
+struct input_kind
+{
+	numerical_type type;
+	domain_set domains;
+};
+
+/// The inputs of an operation: every set of domains of each type of a list
+/// that its type rule admits.
+std::vector<input_kind> list_input_kinds(
+	const arithmetic_subject &subject,
+	const std::vector<numerical_type> &types
+)
+{
+	std::vector<input_kind> result;
+	for (const auto type : types)
+	{
+		if (!admits(subject, type))
+		{
+			continue;
+		}
+
+		for (auto &domains : subject.make_domain_sets(type))
+		{
+			result.push_back({ type, std::move(domains) });
+		}
+	}
+
+	return result;
+}
+
+/// Make the case of an operation on inputs of given extents, one per
+/// input.
 differential_case make_case(
 	const arithmetic_subject &subject,
-	numerical_type type,
+	const input_kind &kind,
 	const std::vector<shape_type> &shapes
 )
 {
 	std::vector<operand_specification> inputs;
 	for (const auto &shape : shapes)
 	{
-		inputs.emplace_back(shape, type);
+		inputs.emplace_back(shape, kind.type);
 	}
 
 	return differential_case(
 		subject.operation,
 		std::move(inputs),
-		subject.make_domains(type),
-		subject.make_tolerances(type)
+		kind.domains,
+		subject.make_tolerances(kind.type)
 	);
 }
 
 /// Make the case of an operation on inputs that all have the same extents.
 differential_case make_case(
 	const arithmetic_subject &subject,
-	numerical_type type,
+	const input_kind &kind,
 	const shape_type &shape
 )
 {
 	return make_case(
 		subject,
-		type,
+		kind,
 		std::vector<shape_type>(get_input_count(subject), shape)
 	);
 }
@@ -217,20 +444,6 @@ const std::vector<numerical_type> sampled_types = {
 	numerical_type::complex_float64,
 };
 
-/// Check whether an operation admits a type among those of a list.
-bool is_among(numerical_type type, const std::vector<numerical_type> &types)
-{
-	for (const auto candidate : types)
-	{
-		if (candidate == type)
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
-
 } // anonymous namespace
 
 TEST_CASE(
@@ -257,12 +470,12 @@ TEST_CASE(
 		CHECK( types.size() == subject.admitted_type_count );
 
 		std::size_t compared = 0;
-		for (const auto type : types)
+		for (const auto &kind : list_input_kinds(subject, types))
 		{
 			for (const auto &shapes :
 				make_swept_shapes(get_input_count(subject)))
 			{
-				const auto test = make_case(subject, type, shapes);
+				const auto test = make_case(subject, kind, shapes);
 				const auto assignments =
 					cuda::make_layout_sweep(test, make_span(device_memories));
 
@@ -300,19 +513,13 @@ TEST_CASE(
 	for (const auto &subject : make_subjects())
 	{
 		INFO( get_name(subject) );
-		const auto types = list_admitted_types(subject);
 
 		std::size_t compared = 0;
-		for (const auto type : sampled_types)
+		for (const auto &kind : list_input_kinds(subject, sampled_types))
 		{
-			if (!is_among(type, types))
-			{
-				continue;
-			}
-
 			// The outputs the operation deduces for inputs of the larger
 			// extents, given to it with inputs of the smaller ones.
-			const auto deduced = make_case(subject, type, shape_type{ 3, 5 });
+			const auto deduced = make_case(subject, kind, shape_type{ 3, 5 });
 			const auto outputs = deduced.get_outputs();
 			const differential_case test(
 				subject.operation,
@@ -322,10 +529,10 @@ TEST_CASE(
 				),
 				std::vector<operand_specification>(
 					get_input_count(subject),
-					operand_specification({ 5 }, type)
+					operand_specification({ 5 }, kind.type)
 				),
-				subject.make_domains(type),
-				subject.make_tolerances(type)
+				kind.domains,
+				subject.make_tolerances(kind.type)
 			);
 			const std::vector<placement_assignment> assignments = {
 				cuda::make_uniform_assignment(
@@ -384,17 +591,11 @@ TEST_CASE(
 	for (const auto &subject : make_subjects())
 	{
 		INFO( get_name(subject) );
-		const auto types = list_admitted_types(subject);
 
 		std::size_t compared = 0;
-		for (const auto type : sampled_types)
+		for (const auto &kind : list_input_kinds(subject, sampled_types))
 		{
-			if (!is_among(type, types))
-			{
-				continue;
-			}
-
-			const auto long_test = make_case(subject, type, long_extents);
+			const auto long_test = make_case(subject, kind, long_extents);
 			const std::vector<placement_assignment> long_assignments = {
 				cuda::make_uniform_assignment(
 					long_test,
@@ -419,7 +620,7 @@ TEST_CASE(
 			);
 			seed += long_assignments.size();
 
-			const auto wide_test = make_case(subject, type, wide_extents);
+			const auto wide_test = make_case(subject, kind, wide_extents);
 			const std::vector<placement_assignment> wide_assignments = {
 				cuda::make_uniform_assignment(
 					wide_test,
@@ -437,7 +638,7 @@ TEST_CASE(
 			);
 			seed += wide_assignments.size();
 
-			const auto deep_test = make_case(subject, type, deep_extents);
+			const auto deep_test = make_case(subject, kind, deep_extents);
 			std::vector<placement_assignment> deep_assignments;
 			for (const auto memory : device_memories)
 			{
@@ -494,9 +695,10 @@ TEST_CASE(
 		INFO( get_name(subject) );
 
 		std::size_t compared = 0;
-		for (const auto type : list_admitted_types(subject))
+		for (const auto &kind :
+			list_input_kinds(subject, list_admitted_types(subject)))
 		{
-			const auto test = make_case(subject, type, shape_type{ 4, 3, 5 });
+			const auto test = make_case(subject, kind, shape_type{ 4, 3, 5 });
 			for (const auto &placement : placements)
 			{
 				const auto assignments =
@@ -538,23 +740,24 @@ TEST_CASE(
 		INFO( get_name(subject) );
 
 		std::size_t compared = 0;
-		for (const auto type : list_admitted_types(subject))
+		for (const auto &kind :
+			list_input_kinds(subject, list_admitted_types(subject)))
 		{
 			// What the operation defines of the notable values.
-			auto domains = subject.make_domains(type);
+			auto domains = kind.domains;
 			for (auto &domain : domains)
 			{
 				domain = value_domain::make_notable().intersect(domain);
 			}
 			const std::vector<numerical_type> types(
 				get_input_count(subject),
-				type
+				kind.type
 			);
 			const auto test = cuda::make_notable_case(
 				subject.operation,
 				make_span(types),
 				std::move(domains),
-				subject.make_tolerances(type)
+				subject.make_tolerances(kind.type)
 			);
 			const std::vector<placement_assignment> assignments = {
 				cuda::make_uniform_assignment(
