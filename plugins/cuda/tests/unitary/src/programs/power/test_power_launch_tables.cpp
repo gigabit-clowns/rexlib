@@ -12,6 +12,7 @@
 #include <rexlib/backends/portable/programs/power/log1p_functor.hpp>
 #include <rexlib/backends/portable/programs/power/log2_functor.hpp>
 #include <rexlib/backends/portable/programs/power/log_functor.hpp>
+#include <rexlib/backends/portable/programs/power/power_functor.hpp>
 #include <rexlib/backends/portable/programs/power/reciprocal_functor.hpp>
 #include <rexlib/backends/portable/programs/power/sqrt_functor.hpp>
 #include <rexlib/backends/portable/programs/power/square_functor.hpp>
@@ -23,6 +24,7 @@
 #include <rexlib/ops/power/log1p_operation.hpp>
 #include <rexlib/ops/power/log2_operation.hpp>
 #include <rexlib/ops/power/log_operation.hpp>
+#include <rexlib/ops/power/power_operation.hpp>
 #include <rexlib/ops/power/reciprocal_operation.hpp>
 #include <rexlib/ops/power/sqrt_operation.hpp>
 #include <rexlib/ops/power/square_operation.hpp>
@@ -131,6 +133,19 @@ TEST_CASE(
 	>();
 
 	CHECK( count == 3 );
+}
+
+TEST_CASE(
+	"the launchers of power should be those of the types it takes",
+	"[power][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::power_operation,
+		portable::power_functor
+	>();
+
+	CHECK( count == 14 );
 }
 
 TEST_CASE(

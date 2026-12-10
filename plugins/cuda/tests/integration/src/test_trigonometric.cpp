@@ -11,7 +11,12 @@
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/trigonometric/acosh_operation.hpp>
+#include <rexlib/ops/trigonometric/asin_operation.hpp>
+#include <rexlib/ops/trigonometric/asinh_operation.hpp>
 #include <rexlib/ops/trigonometric/atan2_operation.hpp>
+#include <rexlib/ops/trigonometric/atan_operation.hpp>
+#include <rexlib/ops/trigonometric/atanh_operation.hpp>
 #include <rexlib/ops/trigonometric/cos_operation.hpp>
 #include <rexlib/ops/trigonometric/cosh_operation.hpp>
 #include <rexlib/ops/trigonometric/degrees_operation.hpp>
@@ -20,6 +25,8 @@
 #include <rexlib/ops/trigonometric/sin_operation.hpp>
 #include <rexlib/ops/trigonometric/sincos_operation.hpp>
 #include <rexlib/ops/trigonometric/sinh_operation.hpp>
+#include <rexlib/ops/trigonometric/tan_operation.hpp>
+#include <rexlib/ops/trigonometric/tanh_operation.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -74,10 +81,60 @@ std::vector<elementwise_subject> make_subjects()
 	// modulus of the difference within the greater of the two sums in
 	// epsilons of the modulus.
 
+	// glibc: acosh 2 and 2. NVIDIA: 4 and 3.
+	//
+	// cccl#7632: 5.50 and 4.07, 4.84 and 4.04. glibc's cacosh: 2 and 2,
+	// 2 and 1. The sums: 7.50 and 6.07, 6.84 and 5.04.
+	const auto inverse_hyperbolic_cosine = make_tolerances_by_precision(
+		1,
+		{ half, ulps(6), ulps(5) },
+		{ half_parts, epsilons(8), epsilons(7) }
+	);
+	// glibc: asin 1 and 1. NVIDIA: 2 and 2.
+	//
+	// The device takes the arc sine of a complex value as the inverse
+	// hyperbolic sine of the value turned a quarter, turned back, so its
+	// parts have the errors of the other part of that function, below:
+	// 5.53 and 6.62, 5.46 and 4.87. glibc's casin: 1 and 2, 1 and 2. The
+	// sums: 6.53 and 8.62, 6.46 and 6.87.
+	const auto arc_sine = make_tolerances_by_precision(
+		1,
+		{ half, ulps(3), ulps(3) },
+		{ half_parts, epsilons(9), epsilons(7) }
+	);
+	// glibc: asinh 2 and 2. NVIDIA: 3 and 3.
+	//
+	// cccl#6428: 6.62 and 5.53, 4.87 and 5.46. glibc's casinh: 2 and 1,
+	// 2 and 1. The sums: 8.62 and 6.53, 6.87 and 6.46.
+	const auto inverse_hyperbolic_sine = make_tolerances_by_precision(
+		1,
+		{ half, ulps(5), ulps(5) },
+		{ half_parts, epsilons(9), epsilons(7) }
+	);
+	// glibc: atan 1 and 1. NVIDIA: 2 and 2.
+	//
+	// The device takes the arc tangent of a complex value as the inverse
+	// hyperbolic tangent of the value turned a quarter, turned back:
+	// 2.49 and 4.91, 1.90 and 4.90. glibc's catan: 1 and 1, 1 and 1. The
+	// sums: 3.49 and 5.91, 2.90 and 5.90.
+	const auto arc_tangent = make_tolerances_by_precision(
+		1,
+		{ half, ulps(3), ulps(3) },
+		{ half_parts, epsilons(6), epsilons(6) }
+	);
 	// glibc: atan2 2 and 0. NVIDIA: 3 and 2.
 	const auto angle = make_tolerances_by_precision(
 		1,
 		{ half, ulps(5), ulps(2) }
+	);
+	// glibc: atanh 2 and 2. NVIDIA: 3 and 2.
+	//
+	// cccl#8601: 4.91 and 2.49, 4.90 and 1.90. glibc's catanh: 1 and 1,
+	// 1 and 1. The sums: 5.91 and 3.49, 5.90 and 2.90.
+	const auto inverse_hyperbolic_tangent = make_tolerances_by_precision(
+		1,
+		{ half, ulps(5), ulps(4) },
+		{ half_parts, epsilons(6), epsilons(6) }
 	);
 
 	// glibc: cos 1 and 1, cosh 2 and 2. NVIDIA: cos 2 and 2, cosh 2 and 1.
@@ -122,6 +179,24 @@ std::vector<elementwise_subject> make_subjects()
 		{ half, ulps(3), ulps(3) },
 		{ half_parts, epsilons(7), epsilons(7) }
 	);
+	// glibc: tan 1 and 0, tanh 2 and 2. NVIDIA: tan 4 and 2, tanh 2 and 1.
+	//
+	// cccl#9036, the hyperbolic tangent: 8.02 and 5.73, 8.32 and 5.82.
+	// glibc's ctanh: 2 and 2, 2 and 2. The sums: 10.02 and 7.73, 10.32 and
+	// 7.82. The device takes the tangent as the hyperbolic tangent of the
+	// value turned a quarter, turned back, so its parts have the errors of
+	// the other part: 5.73 and 8.02, 5.82 and 8.32. glibc's ctan: 1 and 2,
+	// 1 and 2. The sums: 6.73 and 10.02, 6.82 and 10.32.
+	const auto tangent = make_tolerances_by_precision(
+		1,
+		{ half, ulps(5), ulps(2) },
+		{ half_parts, epsilons(11), epsilons(11) }
+	);
+	const auto hyperbolic_tangent = make_tolerances_by_precision(
+		1,
+		{ half, ulps(4), ulps(3) },
+		{ half_parts, epsilons(11), epsilons(11) }
+	);
 	// glibc: hypot 0 and 1. NVIDIA: 3 and 2. In double precision the
 	// device is an ULP above the largest finite value where the CPU gives
 	// it, which is infinity.
@@ -132,10 +207,40 @@ std::vector<elementwise_subject> make_subjects()
 
 	return {
 		{
+			std::make_shared<ops::acosh_operation>(),
+			6,
+			anywhere(1),
+			inverse_hyperbolic_cosine,
+		},
+		{
+			std::make_shared<ops::asin_operation>(),
+			6,
+			anywhere(1),
+			arc_sine,
+		},
+		{
+			std::make_shared<ops::asinh_operation>(),
+			6,
+			anywhere(1),
+			inverse_hyperbolic_sine,
+		},
+		{
+			std::make_shared<ops::atan_operation>(),
+			6,
+			anywhere(1),
+			arc_tangent,
+		},
+		{
 			std::make_shared<ops::atan2_operation>(),
 			3,
 			anywhere(2),
 			angle,
+		},
+		{
+			std::make_shared<ops::atanh_operation>(),
+			6,
+			anywhere(1),
+			inverse_hyperbolic_tangent,
 		},
 		{
 			std::make_shared<ops::cos_operation>(),
@@ -185,6 +290,18 @@ std::vector<elementwise_subject> make_subjects()
 			6,
 			anywhere(1),
 			hyperbolic_sine,
+		},
+		{
+			std::make_shared<ops::tan_operation>(),
+			6,
+			anywhere(1),
+			tangent,
+		},
+		{
+			std::make_shared<ops::tanh_operation>(),
+			6,
+			anywhere(1),
+			hyperbolic_tangent,
 		},
 	};
 }

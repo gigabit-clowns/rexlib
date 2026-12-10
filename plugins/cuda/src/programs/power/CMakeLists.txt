@@ -19,6 +19,8 @@ target_sources(
 		log1p_program.cpp
 		log2_launch_table.cu
 		log2_program.cpp
+		power_launch_table.cu
+		power_program.cpp
 		reciprocal_launch_table.cu
 		reciprocal_program.cpp
 		sqrt_launch_table.cu

@@ -4,6 +4,7 @@
 
 #include "differential/differential_run.hpp"
 #include "differential/tolerance.hpp"
+#include "differential/value_domain.hpp"
 #include "elementwise/check_elementwise_agreement.hpp"
 #include "elementwise/elementwise_subject.hpp"
 #include "elementwise/precision_tolerances.hpp"
@@ -19,6 +20,7 @@
 #include <rexlib/ops/power/log1p_operation.hpp>
 #include <rexlib/ops/power/log2_operation.hpp>
 #include <rexlib/ops/power/log_operation.hpp>
+#include <rexlib/ops/power/power_operation.hpp>
 #include <rexlib/ops/power/reciprocal_operation.hpp>
 #include <rexlib/ops/power/sqrt_operation.hpp>
 #include <rexlib/ops/power/square_operation.hpp>
@@ -32,9 +34,29 @@ using rexlib::cuda::differential_run;
 using rexlib::cuda::elementwise_subject;
 using rexlib::cuda::make_tolerances_by_precision;
 using rexlib::cuda::tolerance;
+using rexlib::cuda::value_domain;
 
 namespace
 {
+
+/// The bases and the exponents of a type whose powers are compared: all of
+/// them but for complex ones, whose bound grows with the exponent times the
+/// logarithm of the base. Those are bases in the first and the third
+/// quadrant, away from zero, where the logarithm is 3.88 at most in modulus,
+/// and exponents of 2.83 at most.
+std::vector<elementwise_subject::domain_set>
+make_power_domains(numerical_type type)
+{
+	if (get_category(type) != numerical_type_category::complex)
+	{
+		return { elementwise_subject::domain_set(2) };
+	}
+
+	return {
+		{ value_domain(1.0, 8.0), value_domain(-2.0, 2.0) },
+		{ value_domain(-8.0, -1.0), value_domain(-2.0, 2.0) },
+	};
+}
 
 /// The subjects: every power operation the plugin has a program for.
 std::vector<elementwise_subject> make_subjects()
@@ -158,6 +180,27 @@ std::vector<elementwise_subject> make_subjects()
 		{},
 		{ half_parts, epsilons(6), epsilons(6) }
 	);
+	// An integer power is exact. glibc: pow 1 and 1. NVIDIA: 4 and 2.
+	//
+	// Both sides take the power of a complex value as the exponential of
+	// w, the exponent times the logarithm of the base. A logarithm within
+	// l epsilons of itself and a complex product within (1 + sqrt(2)) / 2
+	// epsilons of itself (see `multiply` in test_arithmetic.cpp) leave w
+	// within l + 1.21 epsilons of itself, which moves its exponential by
+	// as many epsilons of the modulus times the modulus of w, and the
+	// exponential adds its own. With the bounds of the logarithm and the
+	// exponential above, the device is within 3.33 |w| + 3.21 and
+	// 3.49 |w| + 2.98 epsilons, and glibc within 4.21 |w| + 2 in both
+	// precisions. Over the domains of `make_power_domains` |w| is 10.95 at
+	// most: 87.8 and 89.3 epsilons of the modulus. In double precision the
+	// device's exponential is half an epsilon further off for each time
+	// the logarithm of two goes into the real part of w, as above, 16
+	// times at most: 97.3.
+	const auto power = make_tolerances_by_precision(
+		1,
+		{ half, ulps(5), ulps(3) },
+		{ half_parts, epsilons(88), epsilons(98) }
+	);
 
 	return {
 		{
@@ -207,6 +250,12 @@ std::vector<elementwise_subject> make_subjects()
 			3,
 			anywhere(1),
 			binary_logarithm,
+		},
+		{
+			std::make_shared<ops::power_operation>(),
+			14,
+			make_power_domains,
+			power,
 		},
 		{
 			std::make_shared<ops::reciprocal_operation>(),
