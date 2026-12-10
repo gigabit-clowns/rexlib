@@ -14,10 +14,12 @@ target_sources(
 		test_load.cpp
 		test_logical.cpp
 		test_memory.cpp
+		test_power.cpp
 		test_queue.cpp
 		test_random.cpp
 		test_rounding.cpp
 		test_selection.cpp
+		test_trigonometric.cpp
 )
 add_subdirectory(differential)
 add_subdirectory(elementwise)
