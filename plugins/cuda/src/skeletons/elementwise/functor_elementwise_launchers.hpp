@@ -4,6 +4,8 @@
 
 #include "elementwise_launcher.hpp"
 
+#include "../../loops/element_index_tags.hpp"
+
 namespace rexlib
 {
 namespace cuda
@@ -20,15 +22,21 @@ namespace cuda
  *
  * @tparam Op The operation. Its type rule has one pivot.
  * @tparam Functor The portable functor of the operation: invoked with the
- * value of each input, it returns the value of the output, or a pair or a
- * tuple with the value of each output. Default constructible.
+ * value of each input, and then with each index of @p Indexing as a
+ * `std::size_t`, it returns the value of the output, or a pair or a tuple
+ * with the value of each output. Default constructible.
+ * @tparam Indexing The indices the functor is invoked with after the values:
+ * none for @ref no_index_tag, and the index of the element within the core
+ * of the outputs for @ref core_index_tag.
  */
-template <typename Op, typename Functor>
+template <typename Op, typename Functor, typename Indexing = no_index_tag>
 struct functor_elementwise_launchers
 {
+	using indexing_type = Indexing;
 	using table_type = elementwise_launch_table<
 		Op::output_operand_count,
-		Op::input_operand_count
+		Op::input_operand_count,
+		Indexing::count
 	>;
 
 	/**

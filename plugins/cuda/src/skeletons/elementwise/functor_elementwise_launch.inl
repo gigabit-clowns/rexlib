@@ -7,13 +7,19 @@ namespace rexlib
 namespace cuda
 {
 
-template <typename Functor, typename Outputs, typename Inputs>
+template <
+	typename Functor,
+	typename Outputs,
+	typename Inputs,
+	std::size_t Indices
+>
 inline
 void launch_functor_elementwise(
 	cudaStream_t stream,
 	const launch_geometry &geometry,
 	const flat_layout<
-		type_list_size<Outputs>::value + type_list_size<Inputs>::value
+		type_list_size<Outputs>::value + type_list_size<Inputs>::value +
+		Indices
 	> &layout,
 	const std::array<void*, type_list_size<Outputs>::value> &outputs,
 	const std::array<const void*, type_list_size<Inputs>::value> &inputs
@@ -23,12 +29,17 @@ void launch_functor_elementwise(
 		stream,
 		geometry,
 		layout,
-		functor_element<Functor, Outputs, Inputs>(outputs, inputs)
+		functor_element<Functor, Outputs, Inputs, Indices>(outputs, inputs)
 	);
 }
 
-template <typename Functor, typename... Outs, typename... Ins>
-constexpr elementwise_launcher<sizeof...(Outs), sizeof...(Ins)>
+template <
+	typename Functor,
+	std::size_t Indices,
+	typename... Outs,
+	typename... Ins
+>
+constexpr elementwise_launcher<sizeof...(Outs), sizeof...(Ins), Indices>
 get_functor_launcher(
 	type_list<Outs...> /*output_element_types*/,
 	type_list<Ins...> /*input_element_types*/
@@ -37,15 +48,16 @@ get_functor_launcher(
 	return &launch_functor_elementwise<
 		Functor,
 		type_list<storage_type_t<numerical_type_of<Outs>::value>...>,
-		type_list<storage_type_t<numerical_type_of<Ins>::value>...>
+		type_list<storage_type_t<numerical_type_of<Ins>::value>...>,
+		Indices
 	>;
 }
 
-template <typename Rule, typename Functor, typename Pivot>
-constexpr elementwise_launcher<Rule::output_count, Rule::input_count>
+template <typename Rule, typename Functor, std::size_t Indices, typename Pivot>
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count, Indices>
 make_functor_launcher(std::true_type /*admitted*/) noexcept
 {
-	return get_functor_launcher<Functor>(
+	return get_functor_launcher<Functor, Indices>(
 		type_rule_operand_types_t<
 			typename Rule::output_slot_list_type,
 			type_list<Pivot>
@@ -57,21 +69,28 @@ make_functor_launcher(std::true_type /*admitted*/) noexcept
 	);
 }
 
-template <typename Rule, typename Functor, typename Pivot>
-constexpr elementwise_launcher<Rule::output_count, Rule::input_count>
+template <typename Rule, typename Functor, std::size_t Indices, typename Pivot>
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count, Indices>
 make_functor_launcher(std::false_type /*admitted*/) noexcept
 {
 	return nullptr;
 }
 
-template <typename Rule, typename Functor, std::size_t... Types>
-constexpr elementwise_launch_table<Rule::output_count, Rule::input_count>
+template <
+	typename Rule,
+	typename Functor,
+	std::size_t Indices,
+	std::size_t... Types
+>
+constexpr
+elementwise_launch_table<Rule::output_count, Rule::input_count, Indices>
 make_functor_launch_table(std::index_sequence<Types...> /*types*/) noexcept
 {
 	return {{
 		make_functor_launcher<
 			Rule,
 			Functor,
+			Indices,
 			typename native_type_of<static_cast<numerical_type>(Types)>::type
 		>(
 			std::integral_constant<
@@ -89,9 +108,10 @@ make_functor_launch_table(std::index_sequence<Types...> /*types*/) noexcept
 	}};
 }
 
-template <typename Op, typename Functor>
-const typename functor_elementwise_launchers<Op, Functor>::table_type&
-functor_elementwise_launchers<Op, Functor>::get() noexcept
+template <typename Op, typename Functor, typename Indexing>
+const typename functor_elementwise_launchers<Op, Functor, Indexing>
+::table_type&
+functor_elementwise_launchers<Op, Functor, Indexing>::get() noexcept
 {
 	static_assert(
 		Op::type_rule_type::pivot_count == 1,
@@ -99,7 +119,11 @@ functor_elementwise_launchers<Op, Functor>::get() noexcept
 	);
 
 	static constexpr table_type table =
-		make_functor_launch_table<typename Op::type_rule_type, Functor>(
+		make_functor_launch_table<
+			typename Op::type_rule_type,
+			Functor,
+			Indexing::count
+		>(
 			std::make_index_sequence<
 				static_cast<std::size_t>(numerical_type::count)
 			>()

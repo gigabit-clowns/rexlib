@@ -6,10 +6,12 @@
 
 #include <skeletons/elementwise/functor_elementwise_launchers.hpp>
 
+#include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/operation/operation_signature.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
+#include <rexlib/core/operation/type_rule/type_pivot_source.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -22,25 +24,35 @@ namespace cuda
 {
 
 /**
- * @brief Check that the launchers of an operation that a portable functor
- * computes are those of the element types the operation takes.
+ * @brief Check that the entries of a launch table are those of the element
+ * types its operation takes.
  *
- * There must be a launcher for an element type exactly when the operation
- * deduces its outputs for the inputs that follow from the pivot of its type
- * rule taking that type, and the type dispatch of the rule takes them.
+ * There must be an entry for an element type exactly when the operation
+ * deduces its outputs for the operands that follow from the pivot of its
+ * type rule taking that type, accepts the output that is the pivot with
+ * that type, and the type dispatch of the rule takes them.
  *
- * @tparam Op The operation. Default constructible.
- * @tparam Functor The functor.
+ * @tparam Op The operation. Its type rule has one pivot.
+ * @tparam Table The table: an array with one entry per element type, null
+ * where there is none.
  * @tparam InputTypes Called with the type of the pivot, returns the type of
  * each input as a `std::vector<numerical_type>`.
+ * @param operation The operation.
+ * @param table The table.
  * @param make_input_types Gives the types of the inputs.
- * @return std::size_t The number of launchers.
+ * @return std::size_t The number of entries.
  */
-template <typename Op, typename Functor, typename InputTypes>
-std::size_t check_functor_launch_table(InputTypes make_input_types)
+template <typename Op, typename Table, typename InputTypes>
+std::size_t check_launch_table(
+	const Op &operation,
+	const Table &table,
+	InputTypes make_input_types
+)
 {
-	const Op operation;
-	const auto &table = functor_elementwise_launchers<Op, Functor>::get();
+	using pivot_type = typename type_list_element<
+		0,
+		typename Op::type_rule_type::pivot_list_type
+	>::type;
 
 	std::size_t count = 0;
 	for (std::size_t type = 0; type < table.size(); ++type)
@@ -63,6 +75,17 @@ std::size_t check_functor_launch_table(InputTypes make_input_types)
 				make_span(outputs),
 				make_span(inputs)
 			);
+			if (pivot_type::source == type_pivot_source::output)
+			{
+				// The inputs leave the type of such an output open: it is
+				// supplied with the type of the pivot.
+				outputs[pivot_type::index].set_data_type(pivot);
+				operation.get_signature().accept(
+					operation.get_descriptor(),
+					make_span(outputs),
+					make_span(inputs)
+				);
+			}
 		}
 		catch (const std::invalid_argument&)
 		{
@@ -87,6 +110,27 @@ std::size_t check_functor_launch_table(InputTypes make_input_types)
 	}
 
 	return count;
+}
+
+/**
+ * @brief Check that the launchers of an operation that a portable functor
+ * computes are those of the element types the operation takes.
+ *
+ * @tparam Op The operation. Default constructible.
+ * @tparam Functor The functor.
+ * @tparam InputTypes Called with the type of the pivot, returns the type of
+ * each input as a `std::vector<numerical_type>`.
+ * @param make_input_types Gives the types of the inputs.
+ * @return std::size_t The number of launchers.
+ */
+template <typename Op, typename Functor, typename InputTypes>
+std::size_t check_functor_launch_table(InputTypes make_input_types)
+{
+	return check_launch_table(
+		Op(),
+		functor_elementwise_launchers<Op, Functor>::get(),
+		make_input_types
+	);
 }
 
 /**

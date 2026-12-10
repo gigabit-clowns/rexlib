@@ -4,6 +4,8 @@
 
 #include "elementwise_program.hpp"
 
+#include "../../loops/index_operands.hpp"
+
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -25,9 +27,10 @@ namespace rexlib
 namespace cuda
 {
 
-template <typename Op, typename Launchers>
+template <typename Op, typename Launchers, typename FunctorArguments>
 inline
-kernel_layout elementwise_program_builder<Op, Launchers>::make_plan(
+kernel_layout
+elementwise_program_builder<Op, Launchers, FunctorArguments>::make_plan(
 	const Op& /*operation*/,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -40,12 +43,10 @@ kernel_layout elementwise_program_builder<Op, Launchers>::make_plan(
 	const auto output_cores = rule.get_output_cores();
 	REXLIB_ASSERT(!output_cores[0].has_run());
 
-	std::vector<std::size_t> frame_extents;
-	output_descriptors[0].get_layout().get_extents(frame_extents);
-	const auto frame = make_trailing_core_frame(
-		std::move(frame_extents),
-		output_cores[0].get_slots().size()
-	);
+	std::vector<std::size_t> output_extents;
+	output_descriptors[0].get_layout().get_extents(output_extents);
+	const auto core_rank = output_cores[0].get_slots().size();
+	const auto frame = make_trailing_core_frame(output_extents, core_rank);
 
 	joint_layout_builder layout_builder;
 	std::vector<std::size_t> element_sizes;
@@ -68,15 +69,24 @@ kernel_layout elementwise_program_builder<Op, Launchers>::make_plan(
 		);
 	}
 
+	// An index is an operand whose elements are one unit apart.
+	add_index_operands(
+		layout_builder,
+		make_span(output_extents),
+		core_rank,
+		indexing_type()
+	);
+	element_sizes.resize(element_sizes.size() + indexing_type::count, 1);
+
 	return kernel_layout(layout_builder.build(), make_span(element_sizes));
 }
 
-template <typename Op, typename Launchers>
+template <typename Op, typename Launchers, typename FunctorArguments>
 template <typename... Outs, typename... Ins>
 inline
 std::shared_ptr<program>
-elementwise_program_builder<Op, Launchers>::make_program(
-	const Op& /*operation*/,
+elementwise_program_builder<Op, Launchers, FunctorArguments>::make_program(
+	const Op &operation,
 	kernel_layout &layout,
 	type_list<Outs...> /*output_element_types*/,
 	type_list<Ins...> /*input_element_types*/,
@@ -119,8 +129,42 @@ elementwise_program_builder<Op, Launchers>::make_program(
 	}
 
 	return std::make_shared<
-		elementwise_program<sizeof...(Outs), sizeof...(Ins)>
-	>(std::move(layout), launcher);
+		elementwise_program<
+			sizeof...(Outs),
+			sizeof...(Ins),
+			indexing_type::count
+		>
+	>(std::move(layout), bind_launcher(launcher, operation));
+}
+
+template <typename Op, typename Launchers, typename FunctorArguments>
+inline
+typename elementwise_program_builder<Op, Launchers, FunctorArguments>
+::bound_launcher_type
+elementwise_program_builder<Op, Launchers, FunctorArguments>::bind_launcher(
+	launcher_type launcher,
+	const Op& /*operation*/
+)
+{
+	return launcher;
+}
+
+template <typename Op, typename Launchers, typename FunctorArguments>
+template <typename Arguments>
+inline
+typename elementwise_program_builder<Op, Launchers, FunctorArguments>
+::bound_launcher_type
+elementwise_program_builder<Op, Launchers, FunctorArguments>::bind_launcher(
+	elementwise_launcher_binder<
+		Arguments,
+		Op::output_operand_count,
+		Op::input_operand_count,
+		indexing_type::count
+	> binder,
+	const Op &operation
+)
+{
+	return binder(FunctorArguments()(operation));
 }
 
 } // namespace cuda

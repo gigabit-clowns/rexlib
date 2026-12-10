@@ -93,9 +93,9 @@ public:
 	 * bound the results use.
 	 *
 	 * @return double The distance in the unit of the tolerance: epsilons of
-	 * the modulus under a bound relative to it, and units in the last place
-	 * of the component that is furthest otherwise. 0 when the view holds no
-	 * such elements.
+	 * the modulus or of the magnitude under a bound relative to one, and
+	 * units in the last place of the component that is furthest otherwise.
+	 * 0 when the view holds no such elements.
 	 */
 	double get_greatest_distance() const noexcept;
 
@@ -114,6 +114,7 @@ private:
 	std::uint64_t m_worst_ulps;
 	double m_worst_epsilons;
 	double m_greatest_distance;
+	std::string m_reference;
 	std::vector<std::string> m_examples;
 };
 

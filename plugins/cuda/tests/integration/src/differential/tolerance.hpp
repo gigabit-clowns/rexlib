@@ -19,11 +19,12 @@ namespace cuda
  * many representable values or fewer lie between them, `-0` and `0` being
  * none apart and an infinity being the value after the largest finite one,
  * so that a result within its bound of the largest may overflow. A bound
- * relative to the modulus applies to the floating point element as a whole
- * (see @ref make_within_modulus). Under either bound two complex elements
- * with a NaN part beside an infinite one agree whatever the sign of the
- * infinity: C's Annex G counts such an element as an infinity whatever its
- * other part. Integers, booleans and characters always agree exactly.
+ * relative to the modulus, or to a magnitude the case names, applies to the
+ * floating point element as a whole (see @ref make_within_modulus and
+ * @ref make_within_magnitude). Under any bound two complex elements with a
+ * NaN part beside an infinite one agree whatever the sign of the infinity:
+ * C's Annex G counts such an element as an infinity whatever its other
+ * part. Integers, booleans and characters always agree exactly.
  */
 class tolerance
 {
@@ -71,6 +72,30 @@ public:
 	static tolerance make_within_modulus(std::uint64_t epsilons) noexcept;
 
 	/**
+	 * @brief Make a bound relative to a magnitude.
+	 *
+	 * Two finite elements agree when the modulus of their difference is at
+	 * most so many epsilons of the magnitude. The epsilon is that of the
+	 * type of the element, or of its parts. An element with a part that is
+	 * not finite has no such distance, and its parts agree as within 0
+	 * units in the last place.
+	 *
+	 * This is the bound of an operation whose error analysis is relative to
+	 * the terms it adds and not to their sum, which may cancel and lose
+	 * every digit: the magnitude is that of the largest term.
+	 *
+	 * @param epsilons The greatest distance allowed.
+	 * @param magnitude The magnitude, positive and finite.
+	 * @return tolerance The tolerance.
+	 * @throws std::invalid_argument If @p magnitude is not positive and
+	 * finite.
+	 */
+	static tolerance make_within_magnitude(
+		std::uint64_t epsilons,
+		double magnitude
+	);
+
+	/**
 	 * @brief Check whether agreement is exact.
 	 *
 	 * @return true Bits are compared.
@@ -88,6 +113,15 @@ public:
 	bool is_relative_to_modulus() const noexcept;
 
 	/**
+	 * @brief Check whether the bound is relative to a magnitude.
+	 *
+	 * @return true Finite elements are compared by the modulus of their
+	 * difference.
+	 * @return false Otherwise.
+	 */
+	bool is_relative_to_magnitude() const noexcept;
+
+	/**
 	 * @brief Get the bound in units in the last place.
 	 *
 	 * @return std::uint64_t The greatest distance allowed.
@@ -96,16 +130,24 @@ public:
 	std::uint64_t get_ulps() const noexcept;
 
 	/**
-	 * @brief Get the bound in epsilons of the modulus.
+	 * @brief Get the bound in epsilons of the modulus or of the magnitude.
 	 *
 	 * @return std::uint64_t The greatest distance allowed.
-	 * @pre The tolerance is relative to the modulus.
+	 * @pre The tolerance is relative to the modulus or to a magnitude.
 	 */
 	std::uint64_t get_epsilons() const noexcept;
 
 	/**
-	 * @brief Describe the tolerance, as "exact", "within 3 ULP" or
-	 * "within 3 epsilons of the modulus".
+	 * @brief Get the magnitude the bound is relative to.
+	 *
+	 * @return double The magnitude.
+	 * @pre The tolerance is relative to a magnitude.
+	 */
+	double get_magnitude() const noexcept;
+
+	/**
+	 * @brief Describe the tolerance, as "exact", "within 3 ULP",
+	 * "within 3 epsilons of the modulus" or "within 3 epsilons of 2.5".
 	 *
 	 * @return std::string The description.
 	 */
@@ -117,12 +159,14 @@ private:
 		exact,
 		ulps,
 		modulus,
+		magnitude,
 	};
 
 	kind m_kind;
 	std::uint64_t m_bound;
+	double m_magnitude;
 
-	tolerance(kind bound_kind, std::uint64_t bound) noexcept;
+	tolerance(kind bound_kind, std::uint64_t bound, double magnitude) noexcept;
 };
 
 } // namespace cuda

@@ -4,6 +4,7 @@ target_sources(
 	rexlib-cuda-objects
 	PRIVATE
 		host_copy.cpp
+		index_operands.cpp
 		kernel_layout.cpp
 		launch_geometry.cpp
 )

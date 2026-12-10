@@ -24,11 +24,14 @@ struct launch_geometry;
  *
  * @tparam Outputs Number of outputs.
  * @tparam Inputs Number of inputs.
+ * @tparam Indices Number of indices the kernel is handed with every
+ * element.
  * @param stream The stream the work is issued on.
  * @param geometry The geometry of the launch, sized for the elements of
  * @p layout.
  * @param layout Where the elements are: those of each output from its
- * pointer, then those of each input from its own.
+ * pointer, then those of each input from its own. Then come the indices, as
+ * operands whose offset is the index.
  * @param outputs The start of the buffer of each output, reachable from the
  * device.
  * @param inputs The start of the buffer of each input, reachable from the
@@ -36,14 +39,28 @@ struct launch_geometry;
  *
  * @throws error If the launch fails.
  */
-template <std::size_t Outputs, std::size_t Inputs>
-using elementwise_launcher = void (*)(
+template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices = 0>
+using elementwise_launch_signature = void (
 	cudaStream_t stream,
 	const launch_geometry &geometry,
-	const flat_layout<Outputs + Inputs> &layout,
+	const flat_layout<Outputs + Inputs + Indices> &layout,
 	const std::array<void*, Outputs> &outputs,
 	const std::array<const void*, Inputs> &inputs
 );
+
+/**
+ * @brief A function that launches the kernel of an elementwise program
+ * over operands of given element types, as
+ * @ref elementwise_launch_signature describes.
+ *
+ * @tparam Outputs Number of outputs.
+ * @tparam Inputs Number of inputs.
+ * @tparam Indices Number of indices the kernel is handed with every
+ * element.
+ */
+template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices = 0>
+using elementwise_launcher =
+	elementwise_launch_signature<Outputs, Inputs, Indices>*;
 
 /**
  * @brief The launchers of an elementwise program whose type rule has one
@@ -52,10 +69,12 @@ using elementwise_launcher = void (*)(
  *
  * @tparam Outputs Number of outputs.
  * @tparam Inputs Number of inputs.
+ * @tparam Indices Number of indices the kernels are handed with every
+ * element.
  */
-template <std::size_t Outputs, std::size_t Inputs>
+template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices = 0>
 using elementwise_launch_table = std::array<
-	elementwise_launcher<Outputs, Inputs>,
+	elementwise_launcher<Outputs, Inputs, Indices>,
 	static_cast<std::size_t>(numerical_type::count)
 >;
 

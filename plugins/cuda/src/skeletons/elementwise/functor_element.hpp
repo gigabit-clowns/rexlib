@@ -28,54 +28,78 @@ namespace cuda
  * The values are loaded and stored as @ref load and @ref store do, so the
  * functor computes in the compute type of each element.
  *
- * @tparam Functor The functor, invoked with one value per input. It returns
- * the value of the output, or a pair or a tuple with the value of each
- * output, in order. Default constructible.
+ * A functor that depends on where the element is takes indices after the
+ * values. The layout the kernel walks has one more operand for each, after
+ * the inputs, whose offset is the index.
+ *
+ * @tparam Functor The functor, invoked with one value per input and then
+ * with each index, as a `std::size_t`. It returns the value of the output,
+ * or a pair or a tuple with the value of each output, in order.
  * @tparam Outputs type_list of the storage type of each output.
  * @tparam Inputs type_list of the storage type of each input.
+ * @tparam Indices Number of indices the functor is invoked with.
  */
-template <typename Functor, typename Outputs, typename Inputs>
+template <
+	typename Functor,
+	typename Outputs,
+	typename Inputs,
+	std::size_t Indices = 0
+>
 class functor_element;
 
-template <typename Functor, typename... Outs, typename... Ins>
-class functor_element<Functor, type_list<Outs...>, type_list<Ins...>>
+template <
+	typename Functor,
+	typename... Outs,
+	typename... Ins,
+	std::size_t Indices
+>
+class functor_element<Functor, type_list<Outs...>, type_list<Ins...>, Indices>
 {
 public:
-	/// The offset in bytes of the element of every operand, outputs first.
+	/// The offset in bytes of the element of every operand, outputs first,
+	/// and then every index.
 	using offsets_type =
-		std::array<std::int64_t, sizeof...(Outs) + sizeof...(Ins)>;
+		std::array<std::int64_t, sizeof...(Outs) + sizeof...(Ins) + Indices>;
 
 	/**
 	 * @brief Construct from the buffers of the operands.
 	 *
 	 * @param outputs The start of the buffer of each output.
 	 * @param inputs The start of the buffer of each input.
+	 * @param functor The functor, built by default if it holds nothing.
 	 */
 	functor_element(
 		const std::array<void*, sizeof...(Outs)> &outputs,
-		const std::array<const void*, sizeof...(Ins)> &inputs
+		const std::array<const void*, sizeof...(Ins)> &inputs,
+		const Functor &functor = Functor()
 	) noexcept;
 
 	/**
 	 * @brief Compute one element.
 	 *
 	 * @param offsets Where the element of each operand is, in bytes from
-	 * the start of its buffer.
+	 * the start of its buffer, and then each index of the element.
 	 */
 	__device__ void operator()(const offsets_type &offsets) const noexcept;
 
 private:
 	std::array<char*, sizeof...(Outs)> m_outputs;
 	std::array<const char*, sizeof...(Ins)> m_inputs;
+	Functor m_functor;
 
 	/**
 	 * @brief Load the inputs, invoke the functor and store its result.
 	 */
-	template <std::size_t... OutputIndices, std::size_t... InputIndices>
+	template <
+		std::size_t... OutputIndices,
+		std::size_t... InputIndices,
+		std::size_t... IndexIndices
+	>
 	__device__ void compute(
 		const offsets_type &offsets,
 		std::index_sequence<OutputIndices...> output_indices,
-		std::index_sequence<InputIndices...> input_indices
+		std::index_sequence<InputIndices...> input_indices,
+		std::index_sequence<IndexIndices...> index_indices
 	) const noexcept;
 
 	/**
