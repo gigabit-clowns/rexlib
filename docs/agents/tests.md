@@ -406,11 +406,21 @@ Like a bound in ULPs, it does not tell `-0` from `0`: only an exact
 comparison does.
 
 Some formulas bound the absolute error of a result that may be near zero:
-the real part of a complex logarithm is the logarithm of a modulus, which
+the real part of a complex logarithm taken as the logarithm of the modulus
 vanishes on the unit circle while its error does not.
 `tolerance::make_within_modulus(n, floor)` takes the modulus as `floor` at
 least, so the bound is `n` epsilons of the modulus above the floor and
 `n * floor` epsilons below it. The floor is part of the analysis, as `n` is.
+
+A function of a complex value takes such a bound, from two sources of the
+same kind as those of a real one. On the device it is libcu++'s, of the
+plugin's own [CCCL](dependencies.md#the-cuda-plugin), whose documentation
+gives no bound: the greatest error NVIDIA found for each part is in the pull
+request of NVIDIA/cccl that wrote the function. glibc's is in its table of
+known errors. An ULP of a part is at most an epsilon of it in proportion,
+so the sum of both for the worse part bounds the difference in epsilons of
+the modulus. The bounds are those of the pinned CCCL, so an update of it is
+merged only after the cases ran on a GPU.
 
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a

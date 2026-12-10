@@ -103,9 +103,11 @@ brings a `Launchers` of its own.
 
 A kernel sees an element through `numerical/`: half precision as its bits,
 a complex value as its two components, both laid out as on the host, and it
-computes in `float` and `::cuda::std::complex`. `convert` converts as the
-CPU's `cast` does, so both backends give the same bits; a floating point
-value out of the range of an integer it converts to is undefined on both.
+computes in `float` and `::cuda::std::complex`, that of the plugin's own
+[CCCL](dependencies.md#the-cuda-plugin) under every toolkit. `convert`
+converts as the CPU's `cast` does, so both backends give the same bits; a
+floating point value out of the range of an integer it converts to is
+undefined on both.
 
 Host memory that the device does not reach, such as the CPU's, is reached
 through host steps: work that `enqueue_host_step` has the host do at a point

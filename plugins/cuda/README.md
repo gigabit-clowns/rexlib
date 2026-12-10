@@ -52,10 +52,14 @@ layout and memory it accepts. They agree bit for bit, except where a result
 comes from the mathematical library, whose functions are within a few units
 in the last place of the CPU's, or is complex and comes from complex
 arithmetic or a complex function: it then agrees within a few rounding
-errors of its modulus, or of one for a complex logarithm near zero, and a
-zero part of it may differ in sign, as may an infinite part beside a NaN
-one. A result that the CPU gives as the largest finite value may be infinite
-on the device, as `hypot` of that value is in double precision.
+errors of its modulus, and a zero part of it may differ in sign, as may an
+infinite part beside a NaN one. A result that the CPU gives as the largest
+finite value may be infinite on the device, as `hypot` of that value is in
+double precision.
+
+The complex functions of the device are those of the CCCL the plugin is
+built with, its own whatever the toolkit, so they compute the same under
+every CUDA.
 
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).

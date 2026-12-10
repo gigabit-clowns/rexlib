@@ -64,7 +64,8 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
   disagreement there is a defect to report, not a tolerance to widen.
 - A tolerance that is not exact is the bound of an error analysis of both
   sides, written beside it: the sum of the documented bounds of a library
-  function (glibc's and NVIDIA's tables, see
+  function (glibc's and NVIDIA's tables, and for a function of a complex
+  value the pull request of NVIDIA/cccl that wrote it, see
   [tests](../../../docs/agents/tests.md#tolerance)), or a count of
   roundings. `make_tolerances_by_precision` gives a bound to each precision
   of the real types and of the complex ones. The device may

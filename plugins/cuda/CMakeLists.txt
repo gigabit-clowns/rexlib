@@ -61,6 +61,13 @@ cmake_dependent_option(
 	ON
 )
 cmake_dependent_option(
+	REXLIB_CUDA_USE_SYSTEM_CCCL
+	"Find an installed CCCL rather than taking the plugin's own"
+	OFF
+	"NOT REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES"
+	ON
+)
+cmake_dependent_option(
 	REXLIB_CUDA_USE_SYSTEM_SPDLOG
 	"Find an installed spdlog rather than building it"
 	OFF
@@ -111,6 +118,16 @@ else()
 		SOURCE_DIR ${PROJECT_SOURCE_DIR}/third_party/boost
 		LIBRARIES container intrusive unordered
 	)
+endif()
+
+# The device's complex functions are libcu++'s, and how close they come to
+# the CPU's depends on its version, so the plugin takes its own CCCL whatever
+# the toolkit carries. The bounds the tests hold them to are those of 3.5.0.
+if(REXLIB_CUDA_USE_SYSTEM_CCCL)
+	find_package(CCCL 3.5.0 REQUIRED CONFIG COMPONENTS libcudacxx)
+else()
+	include(rexlib_cuda_add_cccl)
+	rexlib_cuda_add_cccl(SOURCE_DIR ${PROJECT_SOURCE_DIR}/third_party/cccl)
 endif()
 
 if(REXLIB_CUDA_USE_SYSTEM_SPDLOG)

@@ -7,9 +7,14 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 
 #include <cuda/std/complex>
+#include <cuda/version>
 
 #include <cstdint>
 #include <type_traits>
+
+#if CCCL_VERSION < 3005000
+#	error "The CUDA plugin needs the complex functions of CCCL 3.5.0 or later"
+#endif
 
 namespace rexlib
 {

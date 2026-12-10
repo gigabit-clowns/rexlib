@@ -62,6 +62,18 @@ std::vector<elementwise_subject> make_subjects()
 	// where both are subnormal.
 	const auto half_parts = epsilons(2);
 
+	// A function of a complex value is libcu++'s on the device, that of
+	// the plugin's own CCCL, whose documentation gives no bound: the
+	// greatest error NVIDIA found for each part, on a GPU, is in the pull
+	// request of NVIDIA/cccl that wrote the function, named below by its
+	// number. glibc's is in the same table as its real ones. Each is given
+	// as the real and the imaginary part in single precision, then in
+	// double. Neither is a guarantee: each is the greatest error its author
+	// found. An ULP of a part is at most an epsilon of it in proportion, so
+	// each part is within the sum of both in epsilons of itself, and the
+	// modulus of the difference within the greater of the two sums in
+	// epsilons of the modulus.
+
 	// glibc: atan2 2 and 0. NVIDIA: 3 and 2.
 	const auto angle = make_tolerances_by_precision(
 		1,
@@ -70,50 +82,45 @@ std::vector<elementwise_subject> make_subjects()
 
 	// glibc: cos 1 and 1, cosh 2 and 2. NVIDIA: cos 2 and 2, cosh 2 and 1.
 	//
-	// The device takes the hyperbolic cosine of a complex value as the
-	// products cosh x cos y and sinh x sin y, and its cosine as the
-	// hyperbolic cosine of the value turned a quarter. NVIDIA's sinh is
-	// within 3 and 2 ULP and its sin within 2 and 2, and an ULP of a
-	// function is at most an epsilon of it in proportion, so the second
-	// product, the worse of the two, is within 3 + 2 and 2 + 2 epsilons of
-	// itself and half an epsilon more for its rounding: 5.5 and 4.5.
-	// glibc's ccos and ccosh are within 1 ULP of each part. The parts are
-	// then within 6.5 and 5.5 epsilons of themselves, and so is the modulus
-	// of the difference of the modulus.
+	// cccl#8804, the hyperbolic cosine: 5.52 and 4.94, 5.07 and 3.87.
+	// glibc's ccosh: 1 and 1, 1 and 1. The sums: 6.52 and 5.94, 6.07 and
+	// 4.87. The device takes the cosine as the hyperbolic cosine of the
+	// value turned a quarter, whose parts keep their place, and glibc's
+	// ccos is 1 and 1 too.
 	const auto cosine = make_tolerances_by_precision(
 		1,
 		{ half, ulps(3), ulps(3) },
-		{ half_parts, epsilons(7), epsilons(6) }
+		{ half_parts, epsilons(7), epsilons(7) }
 	);
 	const auto hyperbolic_cosine = make_tolerances_by_precision(
 		1,
 		{ half, ulps(4), ulps(3) },
-		{ half_parts, epsilons(7), epsilons(6) }
+		{ half_parts, epsilons(7), epsilons(7) }
 	);
 	// glibc: sin 1 and 1, sinh 2 and 2. NVIDIA: sin 2 and 2, sinh 3 and 2.
 	//
-	// The device takes the hyperbolic sine of a complex value as the
-	// products sinh x cos y and cosh x sin y, and its sine as the
-	// hyperbolic sine of the value turned a quarter. The first product, the
-	// worse of the two, is the second of the hyperbolic cosine above with a
-	// cosine for its sine, which has the same bound: 5.5 and 4.5 epsilons
-	// of itself. glibc's csin and csinh are within 1 ULP of each part. The
-	// parts are then within 6.5 and 5.5 epsilons of themselves.
+	// cccl#8773, the hyperbolic sine: 5.57 and 4.94, 5.03 and 4.89.
+	// glibc's csinh: 1 and 1, 0 and 1. The sums: 6.57 and 5.94, 5.03 and
+	// 5.89. The device takes the sine as the hyperbolic sine of the value
+	// turned a quarter, turned back, so its parts have the errors of the
+	// other part: 4.94 and 5.57, 4.89 and 5.03. glibc's csin: 1 and 0,
+	// 1 and 0. The sums: 5.94 and 5.57, 5.89 and 5.03.
 	const auto sine = make_tolerances_by_precision(
 		1,
 		{ half, ulps(3), ulps(3) },
-		{ half_parts, epsilons(7), epsilons(6) }
+		{ half_parts, epsilons(6), epsilons(6) }
 	);
 	const auto hyperbolic_sine = make_tolerances_by_precision(
 		1,
 		{ half, ulps(5), ulps(4) },
 		{ half_parts, epsilons(7), epsilons(6) }
 	);
-	// The sine and the cosine above, one output each.
+	// The sine and the cosine above, one output each, both held to the
+	// bound of the cosine, the wider of the two.
 	const auto sine_and_cosine = make_tolerances_by_precision(
 		2,
 		{ half, ulps(3), ulps(3) },
-		{ half_parts, epsilons(7), epsilons(6) }
+		{ half_parts, epsilons(7), epsilons(7) }
 	);
 	// glibc: hypot 0 and 1. NVIDIA: 3 and 2. In double precision the
 	// device is an ULP above the largest finite value where the CPU gives

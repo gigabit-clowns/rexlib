@@ -90,6 +90,12 @@
       "groupName": "trompeloeil"
     },
     {
+      "description": "The CUDA plugin's CCCL holds the device's complex functions, which no runner of CI has a GPU to measure: a person merges it, after the differential tests ran on one",
+      "matchManagers": ["git-submodules"],
+      "matchPackageNames": ["https://github.com/NVIDIA/cccl.git"],
+      "automerge": false
+    },
+    {
       "description": "Moves the vcpkg baseline once a month",
       "matchDepNames": ["vcpkg"],
       "schedule": ["* 0-3 1 * *"],

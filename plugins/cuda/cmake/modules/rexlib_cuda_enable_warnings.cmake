@@ -4,7 +4,7 @@
 # plugin and the suites are held to one standard rather than two. With
 # REXLIB_CUDA_WARNINGS_AS_ERRORS they fail the build: in CUDA sources both
 # nvcc's warnings and the host compiler's. CUDA sources go without
-# -Wpedantic.
+# -Wpedantic, and without -Wundef, which CCCL's headers raise.
 function(rexlib_cuda_enable_warnings TARGET)
 	set_target_properties(
 		${TARGET}
@@ -26,7 +26,7 @@ function(rexlib_cuda_enable_warnings TARGET)
 			${TARGET}
 			PRIVATE
 				$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic;-Wundef>
-				$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Wall,-Wextra,-Wundef>
+				$<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=-Wall,-Wextra>
 				$<$<AND:$<COMPILE_LANGUAGE:CUDA>,${as_errors}>:-Xcompiler=-Werror>
 		)
 	endif()

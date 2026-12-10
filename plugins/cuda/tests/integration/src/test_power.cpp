@@ -45,10 +45,6 @@ std::vector<elementwise_subject> make_subjects()
 	{
 		return tolerance::make_within_modulus(count);
 	};
-	const auto epsilons_or_of_one = [] (std::uint64_t count)
-	{
-		return tolerance::make_within_modulus(count, 1.0);
-	};
 
 	// A function of the mathematical library is within some ULP of the
 	// correctly rounded result on either side, so the two results are within
@@ -67,6 +63,18 @@ std::vector<elementwise_subject> make_subjects()
 	const auto half = ulps(1);
 	const auto half_parts = epsilons(2);
 
+	// A function of a complex value is libcu++'s on the device, that of
+	// the plugin's own CCCL, whose documentation gives no bound: the
+	// greatest error NVIDIA found for each part, on a GPU, is in the pull
+	// request of NVIDIA/cccl that wrote the function, named below by its
+	// number. glibc's is in the same table as its real ones. Each is given
+	// as the real and the imaginary part in single precision, then in
+	// double. Neither is a guarantee: each is the greatest error its author
+	// found. An ULP of a part is at most an epsilon of it in proportion, so
+	// each part is within the sum of both in epsilons of itself, and the
+	// modulus of the difference within the greater of the two sums in
+	// epsilons of the modulus.
+
 	// glibc: cbrt 1 and 4. NVIDIA: 1 and 1.
 	const auto cube_root = make_tolerances_by_precision(
 		1,
@@ -74,18 +82,18 @@ std::vector<elementwise_subject> make_subjects()
 	);
 	// glibc: exp 1 and 1. NVIDIA: 2 and 1.
 	//
-	// A part of a complex exponential is the product of the exponential of
-	// the real part and the cosine or the sine of the imaginary one on the
-	// device: 2 and 1 ULP of the first, 2 and 2 of the second, both of
-	// which an ULP of is at most an epsilon in proportion, and half an
-	// epsilon of the product, 4.5 and 3.5 epsilons of the part. glibc's
-	// cexp is within 2 ULP of each part. The parts are then within 6.5 and
-	// 5.5 epsilons of themselves, and so is the modulus of the difference
-	// of the modulus.
+	// cccl#4928: 3.21 and 3.18, 2.98 and 2.86. glibc's cexp: 1 and 2,
+	// 2 and 1. The sums: 4.21 and 5.18, 4.98 and 3.86. In double
+	// precision the CCCL the plugin takes reduces the real part with a
+	// logarithm of two that is an ULP below the one its reduction was
+	// written for (NVIDIA/cccl#4955), which leaves the modulus half an
+	// epsilon off for each time that logarithm goes into the real part.
+	// The values drawn have a real part of 8 at most in magnitude, into
+	// which it goes 12 times: 6 epsilons more, 10.98 and 9.86.
 	const auto exponential = make_tolerances_by_precision(
 		1,
 		{ half, ulps(3), ulps(2) },
-		{ half_parts, epsilons(7), epsilons(6) }
+		{ half_parts, epsilons(6), epsilons(11) }
 	);
 	// glibc: exp2 1 and 1. NVIDIA: 2 and 1.
 	const auto exponential_of_two = make_tolerances_by_precision(
@@ -99,43 +107,25 @@ std::vector<elementwise_subject> make_subjects()
 	);
 	// glibc: log 1 and 1. NVIDIA: 1 and 1.
 	//
-	// The device takes the logarithm of a complex value as that of its
-	// modulus beside its argument. The modulus is a hypot, within 3 and 2
-	// ULP, which moves its logarithm by as many epsilons whatever the
-	// result is, and the logarithm adds 1 ULP of itself. The argument is an
-	// atan2, within 3 and 2 ULP. glibc's clog is within 3 ULP of the real
-	// part and 1 of the imaginary one. So the real parts are within 3 and 2
-	// epsilons and 4 of themselves, and the imaginary ones within 4 and 3
-	// of themselves: 7 and 6 epsilons of the modulus where it is above one,
-	// and of one below, where the result is near zero and only its
-	// absolute error is bounded. In half precision the first term is far
-	// below an epsilon.
+	// cccl#5185: 2.12 and 1.82, 2.28 and 1.69. glibc's clog: 3 and 1,
+	// 3 and 1. The sums: 5.12 and 2.82, 5.28 and 2.69. Both take the real
+	// part near the unit circle, where it vanishes, without cancelling, so
+	// it is its own error that is bounded there too.
 	const auto logarithm = make_tolerances_by_precision(
 		1,
 		{ half, ulps(2), ulps(2) },
-		{
-			epsilons_or_of_one(2),
-			epsilons_or_of_one(7),
-			epsilons_or_of_one(6),
-		}
+		{ half_parts, epsilons(6), epsilons(6) }
 	);
 	// glibc: log10 2 and 2. NVIDIA: 2 and 1.
 	//
-	// The device divides the logarithm of a complex value by that of ten,
-	// which is within 1 ULP, part by part, each division adding half an
-	// epsilon: the bounds above over the logarithm of ten, 1.3 and 0.9
-	// epsilons, and 2.5 epsilons of the real part, 4.5 and 3.5 of the
-	// imaginary one. glibc's clog10 is within 4 and 3 ULP of the real part
-	// and 2 of the imaginary one. Together, 7.8 and 6.4 epsilons of the
-	// modulus or of one.
+	// The device multiplies each part of the logarithm of a complex value
+	// by a constant that is within half an ULP, and the product adds half
+	// an epsilon: 3.12 and 2.82, 3.28 and 2.69. glibc's clog10: 4 and 2,
+	// 3 and 2. The sums: 7.12 and 4.82, 6.28 and 4.69.
 	const auto decimal_logarithm = make_tolerances_by_precision(
 		1,
 		{ half, ulps(4), ulps(3) },
-		{
-			epsilons_or_of_one(2),
-			epsilons_or_of_one(8),
-			epsilons_or_of_one(7),
-		}
+		{ half_parts, epsilons(8), epsilons(7) }
 	);
 	// glibc: log2 1 and 2. NVIDIA: 1 and 1.
 	const auto binary_logarithm = make_tolerances_by_precision(
@@ -161,19 +151,12 @@ std::vector<elementwise_subject> make_subjects()
 	);
 	// A square root is correctly rounded.
 	//
-	// The device takes the root of a complex value in polar form: the root
-	// of its modulus at half its argument. The modulus is a hypot, within
-	// 3 and 2 ULP, of which the root keeps half and adds half an epsilon:
-	// 2 and 1.5 epsilons along the result. The argument is an atan2, within
-	// 3 and 2 ULP of an angle of pi at most, so half of it is off by 1.5 pi
-	// and pi epsilons, which is as much of the modulus across the result.
-	// The cosine and the sine are within 2 ULP and their product with the
-	// modulus adds half an epsilon. Together, 9.3 and 7.2 epsilons of the
-	// modulus. glibc's csqrt is within 2 ULP of each part.
+	// cccl#5371: 3.41 and 3.01, 3.28 and 3.22. glibc's csqrt: 2 and 2,
+	// 2 and 2. The sums: 5.41 and 5.01, 5.28 and 5.22.
 	const auto square_root = make_tolerances_by_precision(
 		1,
 		{},
-		{ half_parts, epsilons(12), epsilons(10) }
+		{ half_parts, epsilons(6), epsilons(6) }
 	);
 
 	return {
