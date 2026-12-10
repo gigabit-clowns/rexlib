@@ -128,6 +128,11 @@ assert `std::invalid_argument`. A skip is an exception that Catch2 catches
 only at the case, so a call that can skip is never wrapped in
 `CHECK_NOTHROW`, which would report the skip as a failure.
 
+A case names no device and branches on none. What a device cannot do shows
+in what it supports, which the dispatcher asks; a value one device alone
+disagrees on is declared in that device's own tests, as the CUDA plugin's
+[differential cases](#elementwise-operations) do, never here.
+
 In the tree the suite runs on the CPU with `--unsupported=fail`, since the
 CPU runs every operation. That is the one argument a run of it is given:
 Catch2's discovery passes every extra argument to a case as a single one, so
