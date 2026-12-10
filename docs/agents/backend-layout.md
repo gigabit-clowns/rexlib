@@ -107,8 +107,8 @@ plugins/cuda/src/
   loops/
   skeletons/      elementwise/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
-                  compare/  complex/  floating_point/  logical/  random/
-                  rounding/  selection/
+                  compare/  complex/  floating_point/  logical/  power/
+                  random/  rounding/  selection/  trigonometric/
 ```
 
 ## Rules
