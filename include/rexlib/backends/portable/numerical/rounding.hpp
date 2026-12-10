@@ -2,9 +2,11 @@
 
 #pragma once
 
+#include "../annotations.hpp"
+
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -19,9 +21,10 @@ namespace cpu
  * as it is.
  */
 template <typename T>
+REXLIB_PORTABLE_FUNCTION
 T round_half_to_even(T value) noexcept;
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "rounding.inl"

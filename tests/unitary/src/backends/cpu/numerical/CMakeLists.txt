@@ -3,9 +3,7 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_integer_power.cpp
 		test_load_store.cpp
 		test_ordering.cpp
 		test_rounded_square_root.cpp
-		test_rounding.cpp
 )

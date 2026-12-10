@@ -6,11 +6,11 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T round_half_to_even(T value) noexcept
 {
 	using std::floor;
@@ -36,5 +36,5 @@ T round_half_to_even(T value) noexcept
 	return (fmod(lowered, T(2)) == T(0)) ? lowered : lowered + T(1);
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

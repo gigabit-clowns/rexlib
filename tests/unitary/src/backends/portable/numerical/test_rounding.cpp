@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/numerical/rounding.hpp>
+#include <rexlib/backends/portable/numerical/rounding.hpp>
 
 #include <cmath>
 #include <limits>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"round_half_to_even should round to the nearest integer",

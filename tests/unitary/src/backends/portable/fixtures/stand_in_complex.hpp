@@ -131,5 +131,50 @@ T abs(const stand_in_complex<T> &x) noexcept
 	return std::hypot(x.real(), x.imag());
 }
 
+template <typename T>
+stand_in_complex<T> exp(const stand_in_complex<T> &x) noexcept
+{
+	const T modulus = std::exp(x.real());
+	return stand_in_complex<T>(
+		modulus * std::cos(x.imag()),
+		modulus * std::sin(x.imag())
+	);
+}
+
+template <typename T>
+stand_in_complex<T> log(const stand_in_complex<T> &x) noexcept
+{
+	return stand_in_complex<T>(
+		std::log(abs(x)),
+		std::atan2(x.imag(), x.real())
+	);
+}
+
+template <typename T>
+stand_in_complex<T> log10(const stand_in_complex<T> &x) noexcept
+{
+	return log(x) / std::log(T(10));
+}
+
+template <typename T>
+stand_in_complex<T> sqrt(const stand_in_complex<T> &x) noexcept
+{
+	const T modulus = std::sqrt(abs(x));
+	const T argument = std::atan2(x.imag(), x.real()) / T(2);
+	return stand_in_complex<T>(
+		modulus * std::cos(argument),
+		modulus * std::sin(argument)
+	);
+}
+
+template <typename T>
+stand_in_complex<T> pow(
+	const stand_in_complex<T> &x,
+	const stand_in_complex<T> &y
+) noexcept
+{
+	return exp(y * log(x));
+}
+
 } // namespace test
 } // namespace rexlib
