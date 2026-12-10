@@ -71,23 +71,6 @@ public:
 	static tolerance make_within_modulus(std::uint64_t epsilons) noexcept;
 
 	/**
-	 * @brief Make a bound relative to the modulus of the expected element,
-	 * taken as a given value at least.
-	 *
-	 * As @ref make_within_modulus(std::uint64_t), with a floor for the
-	 * modulus above the smallest normal value. This is the bound of an
-	 * operation whose error is absolute where its result is small: the
-	 * logarithm of a complex element near one is near zero, while its error
-	 * is that of the modulus of the element, an epsilon of one.
-	 *
-	 * @param epsilons The greatest distance allowed.
-	 * @param floor The least value the modulus is taken as.
-	 * @return tolerance The tolerance.
-	 * @throws std::invalid_argument If @p floor is not finite and positive.
-	 */
-	static tolerance make_within_modulus(std::uint64_t epsilons, double floor);
-
-	/**
 	 * @brief Check whether agreement is exact.
 	 *
 	 * @return true Bits are compared.
@@ -121,17 +104,8 @@ public:
 	std::uint64_t get_epsilons() const noexcept;
 
 	/**
-	 * @brief Get the least value the modulus is taken as.
-	 *
-	 * @return double The floor, or zero if the bound has none of its own.
-	 * @pre The tolerance is relative to the modulus.
-	 */
-	double get_floor() const noexcept;
-
-	/**
-	 * @brief Describe the tolerance, as "exact", "within 3 ULP",
-	 * "within 3 epsilons of the modulus" or "within 3 epsilons of the
-	 * modulus, taken as 1 at least".
+	 * @brief Describe the tolerance, as "exact", "within 3 ULP" or
+	 * "within 3 epsilons of the modulus".
 	 *
 	 * @return std::string The description.
 	 */
@@ -147,9 +121,8 @@ private:
 
 	kind m_kind;
 	std::uint64_t m_bound;
-	double m_floor;
 
-	tolerance(kind bound_kind, std::uint64_t bound, double floor) noexcept;
+	tolerance(kind bound_kind, std::uint64_t bound) noexcept;
 };
 
 } // namespace cuda

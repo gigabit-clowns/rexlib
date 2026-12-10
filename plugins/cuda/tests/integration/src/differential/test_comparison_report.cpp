@@ -590,51 +590,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"comparison_report should take the modulus as the floor of the bound "
-	"where it is less",
-	"[comparison_report][cpu]"
-)
-{
-	const auto epsilon = std::numeric_limits<float>::epsilon();
-	// Three epsilons of one from an element near zero, and from one of
-	// modulus four, which is three quarters of an epsilon of its own.
-	const std::vector<float> expected = { 0.0F, epsilon, 4.0F, 0.0F };
-	const std::vector<float> actual = {
-		3.0F * epsilon,
-		epsilon,
-		4.0F,
-		3.0F * epsilon,
-	};
-
-	const auto without = compare(
-		numerical_type::complex_float32,
-		tolerance::make_within_modulus(3),
-		expected,
-		actual,
-		list_all(2)
-	);
-	const auto within_three = compare(
-		numerical_type::complex_float32,
-		tolerance::make_within_modulus(3, 1.0),
-		expected,
-		actual,
-		list_all(2)
-	);
-	const auto within_two = compare(
-		numerical_type::complex_float32,
-		tolerance::make_within_modulus(2, 1.0),
-		expected,
-		actual,
-		list_all(2)
-	);
-
-	CHECK( without.get_difference_count() == 1 );
-	CHECK( within_three.agrees() );
-	CHECK( within_three.get_greatest_distance() == 3.0 );
-	CHECK( within_two.get_difference_count() == 1 );
-}
-
-TEST_CASE(
 	"comparison_report should measure the modulus near the largest finite "
 	"value",
 	"[comparison_report][cpu]"
