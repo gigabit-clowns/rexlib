@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "elementwise_launcher.hpp"
+#include "elementwise_launcher_binder.hpp"
 
 #include "../../hardware/stream_program.hpp"
 #include "../../loops/kernel_layout.hpp"
@@ -23,22 +23,27 @@ namespace cuda
  *
  * @tparam Outputs Number of outputs.
  * @tparam Inputs Number of inputs.
+ * @tparam Indices Number of indices the kernel is handed with every
+ * element.
  */
-template <std::size_t Outputs, std::size_t Inputs>
+template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices = 0>
 class elementwise_program final
 	: public stream_program
 {
 public:
-	using launcher_type = elementwise_launcher<Outputs, Inputs>;
+	using launcher_type =
+		bound_elementwise_launcher<Outputs, Inputs, Indices>;
 
 	/**
 	 * @brief Construct a program.
 	 *
-	 * @param layout The layout of the operands, the outputs first.
+	 * @param layout The layout of the operands, the outputs first, and then
+	 * of the indices.
 	 * @param launcher The launcher of the kernel, for the element types of
-	 * the operands. Not null.
+	 * the operands: an @ref elementwise_launcher, or one that carries what
+	 * its kernel takes besides the operands. Not empty.
 	 */
-	elementwise_program(kernel_layout layout, launcher_type launcher) noexcept;
+	elementwise_program(kernel_layout layout, launcher_type launcher);
 
 	void launch(
 		span<const std::shared_ptr<buffer>> output_operands,

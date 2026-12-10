@@ -295,13 +295,15 @@ bool is_finite(numerical_type type, const unsigned char *element) noexcept
 	return true;
 }
 
-/// How many epsilons of the modulus of the expected element the modulus of
-/// the difference of two finite floating point elements is. The modulus of
-/// the expected element is taken as at least the smallest normal value.
-double measure_modulus_distance(
+/// How many epsilons of what a bound is relative to the modulus of the
+/// difference of two finite floating point elements is: of the magnitude
+/// the bound names, or of the modulus of the expected element, which is
+/// taken as at least the smallest normal value.
+double measure_relative_distance(
 	numerical_type type,
 	const unsigned char *expected,
-	const unsigned char *actual
+	const unsigned char *actual,
+	const tolerance &bound
 ) noexcept
 {
 	const auto component_type = make_real(type);
@@ -341,27 +343,31 @@ double measure_modulus_distance(
 		scale(actual_parts[0]) - scale(expected_parts[0]),
 		scale(actual_parts[1]) - scale(expected_parts[1])
 	);
-	const auto modulus = std::max(
-		std::hypot(scale(expected_parts[0]), scale(expected_parts[1])),
-		scale(get_smallest_normal(component_type))
-	);
+	const auto reference = bound.is_relative_to_magnitude() ?
+		scale(bound.get_magnitude()) :
+		std::max(
+			std::hypot(scale(expected_parts[0]), scale(expected_parts[1])),
+			scale(get_smallest_normal(component_type))
+		);
 
-	return difference / (get_epsilon(component_type) * modulus);
+	return difference / (get_epsilon(component_type) * reference);
 }
 
 /// How two elements compare: whether they agree and how far apart they
-/// are, in epsilons of the modulus or in units in the last place.
+/// are, in epsilons of what the bound is relative to or in units in the
+/// last place.
 struct element_comparison
 {
 	bool agree;
-	bool by_modulus;
+	bool by_epsilons;
 	double epsilons;
 	std::uint64_t ulps;
 };
 
 /// Compare two elements of the view under a bound. A bound relative to the
-/// modulus takes finite floating point elements whole; with a part that is
-/// not finite, the element agrees as within 0 units in the last place.
+/// modulus or to a magnitude takes finite floating point elements whole;
+/// with a part that is not finite, the element agrees as within 0 units in
+/// the last place.
 element_comparison compare_in_view(
 	numerical_type type,
 	const unsigned char *expected,
@@ -369,14 +375,17 @@ element_comparison compare_in_view(
 	const tolerance &bound
 )
 {
-	const bool by_modulus =
+	const bool is_relative =
+		bound.is_relative_to_modulus() || bound.is_relative_to_magnitude();
+	const bool by_epsilons =
 		is_floating(type) &&
-		bound.is_relative_to_modulus() &&
+		is_relative &&
 		is_finite(type, expected) &&
 		is_finite(type, actual);
-	if (by_modulus)
+	if (by_epsilons)
 	{
-		const auto epsilons = measure_modulus_distance(type, expected, actual);
+		const auto epsilons =
+			measure_relative_distance(type, expected, actual, bound);
 		const bool agree =
 			epsilons <= static_cast<double>(bound.get_epsilons());
 		return { agree, true, epsilons, incomparable };
@@ -386,7 +395,7 @@ element_comparison compare_in_view(
 		type,
 		expected,
 		actual,
-		bound.is_relative_to_modulus() ? tolerance::make_within_ulps(0) : bound
+		is_relative ? tolerance::make_within_ulps(0) : bound
 	);
 	return {
 		result.first,
@@ -394,6 +403,19 @@ element_comparison compare_in_view(
 		0.0,
 		is_floating(type) ? result.second : incomparable,
 	};
+}
+
+/// What the epsilons of a bound are of, as a report words it.
+std::string describe_reference(const tolerance &bound)
+{
+	if (!bound.is_relative_to_magnitude())
+	{
+		return "the modulus";
+	}
+
+	std::ostringstream result;
+	result << bound.get_magnitude();
+	return result.str();
 }
 
 void write_component(
@@ -491,6 +513,7 @@ comparison_report::comparison_report(
 	, m_worst_ulps(0)
 	, m_worst_epsilons(0)
 	, m_greatest_distance(0)
+	, m_reference(describe_reference(bound))
 {
 	const auto size = get_size(type);
 	if (expected.size() != actual.size() || expected.size() % size != 0)
@@ -565,10 +588,10 @@ comparison_report::comparison_report(
 			write_element(example, type, expected_element);
 			example << ", got ";
 			write_element(example, type, actual_element);
-			if (result.by_modulus)
+			if (result.by_epsilons)
 			{
-				example << ", " << result.epsilons
-					<< " epsilons of the modulus apart";
+				example << ", " << result.epsilons << " epsilons of "
+					<< m_reference << " apart";
 			}
 			else if (has_ulps)
 			{
@@ -621,8 +644,8 @@ std::string comparison_report::describe() const
 	}
 	if (m_worst_epsilons != 0)
 	{
-		result << ", the worst by " << m_worst_epsilons
-			<< " epsilons of the modulus";
+		result << ", the worst by " << m_worst_epsilons << " epsilons of "
+			<< m_reference;
 	}
 	for (const auto &example : m_examples)
 	{

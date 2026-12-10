@@ -6,8 +6,9 @@ description: Add the CUDA program of an elementwise operation whose functor is p
 # Add a CUDA elementwise program
 
 An elementwise operation whose value is a function of the values of its
-inputs gets its CUDA program from its portable functor: nothing is written
-for the device. Read
+inputs, of where an element lies and of parameters of the operation gets its
+CUDA program from its portable functor: nothing is written for the device.
+Read
 [cuda-conventions](../../../docs/agents/cuda-conventions.md),
 [backend-layout](../../../docs/agents/backend-layout.md) and the differential
 harness in [tests](../../../docs/agents/tests.md) first; `arithmetic` is the
@@ -21,7 +22,13 @@ say which fails.
 - Its functor is in `include/rexlib/backends/portable/programs/<category>/`
   and the CPU program registers that functor. If the functor is still under
   `backends/cpu/`, making it portable comes first, in its own pull request.
-- The functor has no state: it is default constructed in the kernel.
+- The functor has no state and is default constructed, as `add`'s; or its
+  state is the arguments of its constructor, which the operation gives, and
+  it is a template on the compute type, as `arange`'s.
+- What it takes after the values of the inputs, if anything, is the
+  position of the element along the core axes of the outputs
+  (`core_index_tag`), as `split_key`'s. Any other index is a new tag: stop
+  and say which.
 - The type rule of the operation has one pivot, which an operand supplies.
 - The shape rule places its core axes last and its outputs' core has a
   fixed number of axes.
@@ -32,7 +39,10 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
 
 1. `src/programs/<category>/<op>_launch_table.cu` and
    `src/programs/<category>/<op>_program.cpp`, as `add`'s, with the names
-   changed and nothing else. List both in the `CMakeLists.txt` of the
+   changed and nothing else; as `split_key`'s where the functor takes an
+   index; as `arange`'s where it holds parameters, with the types of its
+   constructor's arguments in both files and, in the `.cpp`, the class that
+   reads them from the operation. List both in the `CMakeLists.txt` of the
    directory, in alphabetical order; a new category also adds its directory
    to `src/programs/CMakeLists.txt`.
 2. A case in the launch table test of the category,
@@ -41,8 +51,10 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
    count of launchers against the count of types the rule admits, worked
    out from the rule and not from a run. Where the inputs are not all of
    the pivot's type, as `where`'s condition, the call is given the types of
-   the inputs for a pivot. A new category adds the directory of that test
-   to `tests/unitary/src/programs/CMakeLists.txt`.
+   the inputs for a pivot. Launchers with an index or with parameters are
+   checked with `check_launch_table`, which takes the operation and the
+   table. A new category adds the directory of that test to
+   `tests/unitary/src/programs/CMakeLists.txt`.
 3. A subject in `make_subjects` of
    `tests/integration/src/test_<category>.cpp`: the operation, that same
    count, the inputs it defines a result for and the tolerance of each
@@ -50,7 +62,9 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
    types for it. A new category writes that function and the five cases of
    `test_arithmetic.cpp`, each of which is a call of a function of
    `elementwise/` over the subjects, and lists its file in
-   `tests/integration/src/CMakeLists.txt`.
+   `tests/integration/src/CMakeLists.txt`. An operation without inputs is
+   no subject: its cases are written as `test_creation.cpp`'s, over the
+   parameters and the counts that matter to it.
 4. The operation's name in the list of `plugins/cuda/README.md`.
 
 ## Domains and tolerances
@@ -76,7 +90,10 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
   and report it against the bound in the pull request. A measurement above
   the bound means the analysis is wrong.
 - A complex result whose parts cancel is compared relative to its modulus
-  (`tolerance::make_within_modulus`), any other within ULPs per part.
+  (`tolerance::make_within_modulus`), any other within ULPs per part. A sum
+  that the device fuses and whose terms cancel, as a sample of a sequence,
+  is compared relative to the largest of its terms
+  (`tolerance::make_within_magnitude`).
 - A class that disagrees on the notable values, such as a NaN against an
   infinity, is reported in the pull request. It is not narrowed away.
 - A value that disagrees on them through a library the plugin does not

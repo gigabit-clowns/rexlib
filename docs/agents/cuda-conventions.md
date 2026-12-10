@@ -51,13 +51,24 @@ takes.
 An elementwise program is the builder of `skeletons/elementwise/`,
 `elementwise_program_builder<Op, Launchers>`, registered for its operation.
 It plans as the CPU's does: every input placed in the frame of the outputs
-by the shape rule, then one `kernel_layout` over the outputs and the inputs.
-`Launchers` is any type whose static `get()` returns an
-`elementwise_launch_table`: one launcher per element type of the pivot of
-the operation's type rule, null where the rule does not admit the type. The
-rule must have one pivot, supplied by an operand. An output may be an input,
-element for element; operands that overlap in any other way give undefined
-results, as on the CPU, and nothing checks for it.
+by the shape rule, then one `kernel_layout` over the outputs, the inputs and
+the indices. `Launchers` is any type whose static `get()` returns a table
+with one entry per element type of the pivot of the operation's type rule,
+null where the rule does not admit the type, and whose `indexing_type` names
+the indices its kernels take. The rule must have one pivot, supplied by an
+operand. An output may be an input, element for element; operands that
+overlap in any other way give undefined results, as on the CPU, and nothing
+checks for it.
+
+A kernel whose result depends on where an element lies is handed indices as
+operands of the layout, after the inputs: an operand whose elements are one
+byte apart from offset zero, so that the offset of an element is its index.
+A kernel then reads an index as it reads an offset, and the layout reorders,
+reverses and merges the axes of an index as those of any operand.
+`indexing_type` is a tag of `loops/element_index_tags.hpp`: `no_index_tag`,
+or `core_index_tag`, the position of an element along the core axes of the
+outputs in row-major order, the same at every position of the axes before
+them.
 
 An operation that is a function of the values of its inputs writes no kernel
 and no table. Its `<operation>_functor` is
@@ -97,9 +108,58 @@ link. The table is built at compile time from the type rule of the
 operation, so no program restates the types it takes, and `get()` returns a
 `static constexpr` table, so nothing is initialized at load. The kernel of
 each type is `functor_element`: it loads every input in its compute type,
-calls the functor, and stores what it returns, one value per output for a
-pair or a tuple. A kernel that is not a function of the values of its inputs
-brings a `Launchers` of its own.
+calls the functor with them and then with each index, as a `std::size_t`,
+and stores what it returns, one value per output for a pair or a tuple. The
+indexing is the third argument of `functor_elementwise_launchers`, as in
+`split_key`'s, which takes `core_index_tag`. A kernel that is neither a
+function of the values of its inputs nor of their indices brings a
+`Launchers` of its own.
+
+A functor that holds parameters of its operation, such as the start and the
+step of `arange`, is a template on the compute type, and is made once, when
+the program is built:
+
+```cpp
+// arange_launch_table.cu
+#include "../../skeletons/elementwise/parametric_functor_elementwise_launch.hpp"
+
+#include <rexlib/backends/portable/programs/creation/arange_functor.hpp>
+#include <rexlib/ops/creation/arange_operation.hpp>
+
+template struct rexlib::cuda::parametric_functor_elementwise_launchers<
+	rexlib::ops::arange_operation,
+	rexlib::portable::arange_functor,
+	rexlib::cuda::core_index_tag,
+	rexlib::scalar_value,
+	rexlib::scalar_value
+>;
+```
+
+The types after the indexing are those of the arguments of the functor's
+constructor. The table of `parametric_functor_elementwise_launchers` holds a
+binder per type instead of a launcher: a function that takes the arguments
+as a tuple, makes the functor of the compute type of the pivot from them and
+returns the launcher that carries it, a `std::function`, which is what an
+`elementwise_program` holds. A `scalar_value` among the arguments is
+converted to the compute type, which throws `std::bad_cast` from `build`
+when the value has no such conversion; any other argument is passed as it
+is. The functor is made in the `.cu` because only there is the compute type
+of a complex element seen (`numerical/functor_argument.hpp`). The `.cpp`
+says how the arguments are read from the operation, in a class that is the
+third argument of the builder:
+
+```cpp
+// arange_program.cpp, in an anonymous namespace of rexlib::cuda
+struct arange_functor_arguments
+{
+	std::tuple<scalar_value, scalar_value> operator()(
+		const ops::arange_operation &operation
+	) const
+	{
+		return std::make_tuple(operation.get_start(), operation.get_step());
+	}
+};
+```
 
 A kernel sees an element through `numerical/`: half precision as its bits,
 a complex value as its two components, both laid out as on the host, and it

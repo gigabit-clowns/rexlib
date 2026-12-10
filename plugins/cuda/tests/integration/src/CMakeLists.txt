@@ -8,6 +8,7 @@ target_sources(
 		test_compare.cpp
 		test_complex.cpp
 		test_copy.cpp
+		test_creation.cpp
 		test_fill.cpp
 		test_fixture.cpp
 		test_floating_point.cpp

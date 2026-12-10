@@ -232,7 +232,8 @@ The unitary suite embeds the plugin's objects and exercises its internals,
 mostly the caching allocator against mocks. A skeleton is tested there
 without a device, over launchers that record what they are called with, and
 the launch table of each program against the type rule of its operation
-(`check_functor_launch_table`). The integration suite loads the
+(`check_functor_launch_table`, or `check_launch_table` for a table that is
+not that of a functor without parameters). The integration suite loads the
 built plugin through rexlib's plugin manager, which is why the plugin is
 copied beside the test executable. The labels and the registration are as
 the library's. A test that needs a GPU skips itself when no CUDA capable
@@ -266,7 +267,7 @@ back from both sides and compared.
 | `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow; hands out the notable ones in a set order |
 | `operand_placement` | A layout and a memory: the base an operand lies in and its view over it |
 | `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
-| `tolerance` | How two outputs must agree: exactly, within a number of ULPs, or within a number of epsilons of the modulus |
+| `tolerance` | How two outputs must agree: exactly, within a number of ULPs, or within a number of epsilons of the modulus or of a magnitude the case gives |
 | `comparison_report` | The elements of two bases that disagree under a tolerance, as a message |
 | `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output |
 | `output_placement` | Where an output lies: left to the library, in a base of its own, or on an input |
@@ -335,7 +336,11 @@ loaded once.
 
 The outputs are deduced from the inputs. An operation whose rule leaves an
 output's type free, or that has no inputs, such as `fill`, gives its outputs
-whole, and they are never left to the library.
+whole, and they are never left to the library. `arange` and `linspace` are
+compared so in `test_creation.cpp`, over families of sequences, each of
+every count from none to 2^17: from parameters stored in several types,
+which the type of the output converts, ascending and descending, across
+zero, and, for a complex type, between complex ends.
 
 The sweep is for small shapes. A strided base doubles every axis, so the
 sweep of a shape of 17 axes would allocate 4^17 elements: a shape of many
@@ -359,7 +364,7 @@ written once, in `tests/integration/src/elementwise/`, and a category's file,
 | `elementwise_input_kind` | A type under test, the types of the inputs for it and one set of domains |
 | `precision_tolerances` | A tolerance for each of half, single and double precision; `make_tolerances_by_precision` gives a subject its tolerances from one for the real types and one for the complex ones, any other type being exact |
 | `check_agreement_across_layouts` | Every subject and admitted type over the layout sweep in both of the device's memories, on a scalar, an empty array, three axes and, with several inputs, each input in turn narrower than the others |
-| `check_agreement_into_larger_outputs` | A given output larger than what the inputs broadcast to, on a sample of types |
+| `check_agreement_into_larger_outputs` | A given output larger than what the inputs broadcast to, on a sample of types; not for a subject whose outputs have core axes, as `split_key`'s, which takes no larger one |
 | `check_agreement_on_large_arrays` | 2^17 elements contiguous and strided, two strided axes of 2^9 and 17 alternating axes, on a sample of types |
 | `check_agreement_in_place` | Every in-place assignment; a subject with no output of the type and extents of an input has none, and passes |
 | `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains, but for the types a subject sets apart |
@@ -422,6 +427,19 @@ does not overflow near the largest finite value. An element with a part
 that is not finite has no such distance: its parts agree as within 0 ULP.
 Like a bound in ULPs, it does not tell `-0` from `0`: only an exact
 comparison does.
+
+Nor does a bound relative to the result hold for a sum whose terms cancel
+where the two sides round it differently. A sample of `arange` or of
+`linspace` is a start plus a multiple of a spacing, which the device
+computes as one fused operation and the CPU as a product and a sum: the two
+differ by a rounding of the product however small the sum is. In double
+precision the middle sample of `linspace(-1, 1, 7)` is 0 on the CPU and
+-2^-54 on the device. Such an output takes
+`tolerance::make_within_magnitude(n, magnitude)`: the modulus of the
+difference is at most `n` epsilons of a magnitude the case gives, the
+largest its terms reach, whatever the result is. Elements with a part that
+is not finite, and integers, agree as under a bound relative to the
+modulus.
 
 A function of a complex value takes a bound relative to the modulus, from
 two sources of the same kind as those of a real one. On the device it is

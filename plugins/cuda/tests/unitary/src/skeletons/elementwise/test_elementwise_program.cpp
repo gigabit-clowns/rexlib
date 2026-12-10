@@ -7,6 +7,7 @@
 #include <hardware/caching_allocator/cuda_buffer.hpp>
 #include <hardware/device_profile.hpp>
 #include <hardware/launch_context.hpp>
+#include <hardware/stream_program.hpp>
 #include <loops/flat_layout.hpp>
 #include <loops/kernel_layout.hpp>
 #include <loops/launch_geometry.hpp>
@@ -112,7 +113,7 @@ public:
 		}
 	}
 
-	void launch(const cuda::elementwise_program<1, 2> &program) const
+	void launch(const cuda::stream_program &program) const
 	{
 		const std::array<std::shared_ptr<buffer>, 1> outputs = {
 			m_operands[0]
@@ -236,4 +237,70 @@ TEST_CASE(
 	fixture.launch(program);
 
 	CHECK( get_launches().empty() );
+}
+
+TEST_CASE(
+	"an elementwise_program should launch a launcher that carries what "
+	"its kernel takes",
+	"[elementwise_program]"
+)
+{
+	const program_fixture fixture;
+	const std::array<std::size_t, 1> extents = { 6 };
+	std::vector<int> carried;
+	const int value = 42;
+	const cuda::elementwise_program<1, 2> program(
+		make_layout(strided_layout::make_contiguous_layout(make_span(extents))),
+		[&carried, value] (
+			cudaStream_t /*stream*/,
+			const cuda::launch_geometry& /*geometry*/,
+			const cuda::flat_layout<3>& /*layout*/,
+			const std::array<void*, 1>& /*outputs*/,
+			const std::array<const void*, 2>& /*inputs*/
+		)
+		{
+			carried.push_back(value);
+		}
+	);
+
+	fixture.launch(program);
+
+	CHECK( carried == std::vector<int>{ 42 } );
+}
+
+TEST_CASE(
+	"an elementwise_program should give its launcher the layout of the "
+	"indices after that of the operands",
+	"[elementwise_program]"
+)
+{
+	const program_fixture fixture;
+	const std::array<std::size_t, 1> extents = { 6 };
+	const std::array<std::ptrdiff_t, 1> strides = { 1 };
+	joint_layout_builder builder;
+	builder.add_operand(make_span(extents), make_span(strides), 0);
+	builder.add_operand(make_span(extents), make_span(strides), 0);
+	builder.add_operand(make_span(extents), make_span(strides), 0);
+	const std::array<std::size_t, 3> element_sizes = { 8, 8, 1 };
+	std::vector<cuda::flat_layout<3>> layouts;
+	const cuda::elementwise_program<1, 1, 1> program(
+		cuda::kernel_layout(builder.build(), make_span(element_sizes)),
+		[&layouts] (
+			cudaStream_t /*stream*/,
+			const cuda::launch_geometry& /*geometry*/,
+			const cuda::flat_layout<3> &layout,
+			const std::array<void*, 1>& /*outputs*/,
+			const std::array<const void*, 1>& /*inputs*/
+		)
+		{
+			layouts.push_back(layout);
+		}
+	);
+
+	fixture.launch(program);
+
+	REQUIRE( layouts.size() == 1 );
+	CHECK( layouts[0].get_stride(1, 0) == 8 );
+	CHECK( layouts[0].get_stride(2, 0) == 1 );
+	CHECK( layouts[0].get_offset(2) == 0 );
 }

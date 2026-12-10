@@ -38,10 +38,11 @@ memories:
 | bitwise | `bitwise_and`, `bitwise_not`, `bitwise_or`, `bitwise_xor`, `left_shift`, `right_shift` |
 | compare | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `not_equal` |
 | complex | `angle`, `conjugate` |
+| creation | `arange`, `linspace` |
 | floating_point | `copysign`, `sign_bit` |
 | logical | `is_finite`, `is_inf`, `is_nan`, `logical_and`, `logical_not`, `logical_or`, `logical_xor` |
 | power | `cbrt`, `exp`, `exp2`, `expm1`, `log`, `log10`, `log1p`, `log2`, `power`, `reciprocal`, `sqrt`, `square` |
-| random | `fold_in_key` |
+| random | `fold_in_key`, `split_key` |
 | rounding | `ceil`, `floor`, `round`, `trunc` |
 | selection | `clip`, `maximum`, `minimum`, `where` |
 | trigonometric | `acos`, `acosh`, `asin`, `asinh`, `atan`, `atan2`, `atanh`, `cos`, `cosh`, `degrees`, `hypot`, `radians`, `sin`, `sincos`, `sinh`, `tan`, `tanh` |

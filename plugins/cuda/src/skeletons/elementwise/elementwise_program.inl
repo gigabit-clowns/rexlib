@@ -14,20 +14,20 @@ namespace rexlib
 namespace cuda
 {
 
-template <std::size_t Outputs, std::size_t Inputs>
+template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices>
 inline
-elementwise_program<Outputs, Inputs>::elementwise_program(
+elementwise_program<Outputs, Inputs, Indices>::elementwise_program(
 	kernel_layout layout,
 	launcher_type launcher
-) noexcept
+)
 	: m_layout(std::move(layout))
-	, m_launcher(launcher)
+	, m_launcher(std::move(launcher))
 {
 }
 
-template <std::size_t Outputs, std::size_t Inputs>
+template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices>
 inline
-void elementwise_program<Outputs, Inputs>::launch(
+void elementwise_program<Outputs, Inputs, Indices>::launch(
 	span<const std::shared_ptr<buffer>> output_operands,
 	span<const std::shared_ptr<const buffer>> input_operands,
 	span<const std::shared_ptr<buffer>> /*scratch_operands*/,
@@ -55,7 +55,9 @@ void elementwise_program<Outputs, Inputs>::launch(
 		m_launcher(
 			context.get_stream(),
 			geometry,
-			m_layout.template make_flat_layout<Outputs + Inputs>(launch),
+			m_layout.template make_flat_layout<Outputs + Inputs + Indices>(
+				launch
+			),
 			outputs,
 			inputs
 		);

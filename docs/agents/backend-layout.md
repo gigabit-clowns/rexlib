@@ -107,8 +107,8 @@ plugins/cuda/src/
   loops/
   skeletons/      elementwise/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
-                  compare/  complex/  floating_point/  logical/  power/
-                  random/  rounding/  selection/  trigonometric/
+                  compare/  complex/  creation/  floating_point/  logical/
+                  power/  random/  rounding/  selection/  trigonometric/
 ```
 
 ## Rules
@@ -341,7 +341,8 @@ all of it:
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it, with the linear
 index of the element last when the loop gives one, and stores what it
-returns, and on CUDA `functor_element` loads, calls and stores. A CUDA
+returns, and on CUDA `functor_element` loads, calls it, with the indices
+its launchers ask for last, and stores. A CUDA
 build has to compile portable code with `--expt-relaxed-constexpr`, without
 which a kernel may not unpack a pair nor index the `std::array` of a Philox
 block, and `random/` as C++17 or later: until then the indexing of a

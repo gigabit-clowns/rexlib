@@ -34,13 +34,20 @@ namespace cuda
  * @tparam Functor The functor.
  * @tparam Outputs type_list of the storage type of each output.
  * @tparam Inputs type_list of the storage type of each input.
+ * @tparam Indices Number of indices the functor is invoked with.
  */
-template <typename Functor, typename Outputs, typename Inputs>
+template <
+	typename Functor,
+	typename Outputs,
+	typename Inputs,
+	std::size_t Indices
+>
 void launch_functor_elementwise(
 	cudaStream_t stream,
 	const launch_geometry &geometry,
 	const flat_layout<
-		type_list_size<Outputs>::value + type_list_size<Inputs>::value
+		type_list_size<Outputs>::value + type_list_size<Inputs>::value +
+		Indices
 	> &layout,
 	const std::array<void*, type_list_size<Outputs>::value> &outputs,
 	const std::array<const void*, type_list_size<Inputs>::value> &inputs
@@ -51,12 +58,18 @@ void launch_functor_elementwise(
  * element types.
  *
  * @tparam Functor The functor.
+ * @tparam Indices Number of indices the functor is invoked with.
  * @tparam Outs The element type of each output.
  * @tparam Ins The element type of each input.
  * @return elementwise_launcher The launcher over their storage types.
  */
-template <typename Functor, typename... Outs, typename... Ins>
-constexpr elementwise_launcher<sizeof...(Outs), sizeof...(Ins)>
+template <
+	typename Functor,
+	std::size_t Indices,
+	typename... Outs,
+	typename... Ins
+>
+constexpr elementwise_launcher<sizeof...(Outs), sizeof...(Ins), Indices>
 get_functor_launcher(
 	type_list<Outs...> output_element_types,
 	type_list<Ins...> input_element_types
@@ -68,12 +81,13 @@ get_functor_launcher(
  *
  * @tparam Rule The type rule. It has one pivot.
  * @tparam Functor The functor.
+ * @tparam Indices Number of indices the functor is invoked with.
  * @tparam Pivot The element type of the pivot.
  * @return elementwise_launcher The launcher over the operand types the rule
  * gives for @p Pivot.
  */
-template <typename Rule, typename Functor, typename Pivot>
-constexpr elementwise_launcher<Rule::output_count, Rule::input_count>
+template <typename Rule, typename Functor, std::size_t Indices, typename Pivot>
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count, Indices>
 make_functor_launcher(std::true_type admitted) noexcept;
 
 /**
@@ -82,8 +96,8 @@ make_functor_launcher(std::true_type admitted) noexcept;
  *
  * @return elementwise_launcher Null.
  */
-template <typename Rule, typename Functor, typename Pivot>
-constexpr elementwise_launcher<Rule::output_count, Rule::input_count>
+template <typename Rule, typename Functor, std::size_t Indices, typename Pivot>
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count, Indices>
 make_functor_launcher(std::false_type admitted) noexcept;
 
 /**
@@ -91,13 +105,20 @@ make_functor_launcher(std::false_type admitted) noexcept;
  *
  * @tparam Rule The type rule. It has one pivot.
  * @tparam Functor The functor.
+ * @tparam Indices Number of indices the functor is invoked with.
  * @tparam Types The index of every element type, in the order of
  * numerical_type.
  * @return elementwise_launch_table One launcher for each element type the
  * rule admits for its pivot, null for the others.
  */
-template <typename Rule, typename Functor, std::size_t... Types>
-constexpr elementwise_launch_table<Rule::output_count, Rule::input_count>
+template <
+	typename Rule,
+	typename Functor,
+	std::size_t Indices,
+	std::size_t... Types
+>
+constexpr
+elementwise_launch_table<Rule::output_count, Rule::input_count, Indices>
 make_functor_launch_table(std::index_sequence<Types...> types) noexcept;
 
 } // namespace cuda

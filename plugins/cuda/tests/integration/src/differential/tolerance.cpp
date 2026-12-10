@@ -2,30 +2,55 @@
 
 #include "tolerance.hpp"
 
+#include <cmath>
+#include <sstream>
+#include <stdexcept>
+
 namespace rexlib
 {
 namespace cuda
 {
 
 tolerance::tolerance() noexcept
-	: tolerance(kind::exact, 0)
+	: tolerance(kind::exact, 0, 0.0)
 {
 }
 
-tolerance::tolerance(kind bound_kind, std::uint64_t bound) noexcept
+tolerance::tolerance(
+	kind bound_kind,
+	std::uint64_t bound,
+	double magnitude
+) noexcept
 	: m_kind(bound_kind)
 	, m_bound(bound)
+	, m_magnitude(magnitude)
 {
 }
 
 tolerance tolerance::make_within_ulps(std::uint64_t ulps) noexcept
 {
-	return tolerance(kind::ulps, ulps);
+	return tolerance(kind::ulps, ulps, 0.0);
 }
 
 tolerance tolerance::make_within_modulus(std::uint64_t epsilons) noexcept
 {
-	return tolerance(kind::modulus, epsilons);
+	return tolerance(kind::modulus, epsilons, 0.0);
+}
+
+tolerance tolerance::make_within_magnitude(
+	std::uint64_t epsilons,
+	double magnitude
+)
+{
+	if (!(magnitude > 0.0) || !std::isfinite(magnitude))
+	{
+		throw std::invalid_argument(
+			"tolerance::make_within_magnitude: Expected a positive and "
+			"finite magnitude."
+		);
+	}
+
+	return tolerance(kind::magnitude, epsilons, magnitude);
 }
 
 bool tolerance::is_exact() const noexcept
@@ -38,6 +63,11 @@ bool tolerance::is_relative_to_modulus() const noexcept
 	return m_kind == kind::modulus;
 }
 
+bool tolerance::is_relative_to_magnitude() const noexcept
+{
+	return m_kind == kind::magnitude;
+}
+
 std::uint64_t tolerance::get_ulps() const noexcept
 {
 	return m_bound;
@@ -46,6 +76,11 @@ std::uint64_t tolerance::get_ulps() const noexcept
 std::uint64_t tolerance::get_epsilons() const noexcept
 {
 	return m_bound;
+}
+
+double tolerance::get_magnitude() const noexcept
+{
+	return m_magnitude;
 }
 
 std::string tolerance::describe() const
@@ -57,6 +92,12 @@ std::string tolerance::describe() const
 	case kind::modulus:
 		return
 			"within " + std::to_string(m_bound) + " epsilons of the modulus";
+	case kind::magnitude:
+	{
+		std::ostringstream result;
+		result << "within " << m_bound << " epsilons of " << m_magnitude;
+		return result.str();
+	}
 	default:
 		return "exact";
 	}

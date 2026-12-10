@@ -763,3 +763,129 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"comparison_report should compare elements near zero under a bound "
+	"relative to a magnitude",
+	"[comparison_report][cpu]"
+)
+{
+	// A sum of terms of magnitude 4 that cancel: the two results are an
+	// epsilon of the terms apart, and any number of their own.
+	const auto epsilon = std::numeric_limits<double>::epsilon();
+	const std::vector<double> expected = { 0.0, 1.0 };
+	const std::vector<double> actual = { -4.0 * epsilon, 1.0 + 8.0 * epsilon };
+
+	const auto by_modulus = compare_all(
+		numerical_type::float64,
+		tolerance::make_within_modulus(1000),
+		expected,
+		actual
+	);
+	const auto within_one = compare_all(
+		numerical_type::float64,
+		tolerance::make_within_magnitude(1, 4.0),
+		expected,
+		actual
+	);
+	const auto within_two = compare_all(
+		numerical_type::float64,
+		tolerance::make_within_magnitude(2, 4.0),
+		expected,
+		actual
+	);
+
+	CHECK( by_modulus.get_difference_count() == 1 );
+	CHECK( within_one.get_difference_count() == 1 );
+	CHECK( within_one.get_greatest_distance() == 2.0 );
+	CHECK( within_one.get_worst_ulps() == 0 );
+	CHECK( contains(within_one.describe(), "view element 1: expected") );
+	CHECK( contains(within_one.describe(), ", 2 epsilons of 4 apart") );
+	CHECK( contains(within_one.describe(), "the worst by 2 epsilons of 4") );
+	CHECK( within_two.agrees() );
+	CHECK( within_two.get_greatest_distance() == 2.0 );
+}
+
+TEST_CASE(
+	"comparison_report should take the epsilon of the parts and the "
+	"modulus of the difference under a bound relative to a magnitude",
+	"[comparison_report][cpu]"
+)
+{
+	// The difference has parts of 3 and 4 epsilons of the magnitude, so a
+	// modulus of 5.
+	const auto epsilon = std::numeric_limits<float>::epsilon();
+	const std::vector<float> expected = { 0.0F, 2.0F };
+	const std::vector<float> actual = {
+		6.0F * epsilon, 2.0F + 8.0F * epsilon
+	};
+
+	const auto within_four = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_magnitude(4, 2.0),
+		expected,
+		actual,
+		list_all(1)
+	);
+	const auto within_five = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_magnitude(5, 2.0),
+		expected,
+		actual,
+		list_all(1)
+	);
+
+	CHECK_FALSE( within_four.agrees() );
+	CHECK( within_four.get_greatest_distance() == 5.0 );
+	CHECK( within_five.agrees() );
+}
+
+TEST_CASE(
+	"comparison_report should match by class an element with a part that "
+	"is not finite, under a bound relative to a magnitude",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	const std::vector<float> expected = { infinity, nan, 1.0F };
+	const std::vector<float> actual = {
+		infinity, nan, std::nextafter(1.0F, 2.0F)
+	};
+	const std::vector<float> other = { -infinity, 1.0F, 1.0F };
+
+	const auto report = compare_all(
+		numerical_type::float32,
+		tolerance::make_within_magnitude(1, 1.0),
+		expected,
+		actual
+	);
+	const auto differing = compare_all(
+		numerical_type::float32,
+		tolerance::make_within_magnitude(1000, 1.0),
+		expected,
+		other
+	);
+
+	CHECK( report.agrees() );
+	CHECK( differing.get_difference_count() == 2 );
+}
+
+TEST_CASE(
+	"comparison_report should compare integers exactly under a bound "
+	"relative to a magnitude",
+	"[comparison_report][cpu]"
+)
+{
+	const std::vector<std::int32_t> expected = { 1, 2 };
+	const std::vector<std::int32_t> actual = { 1, 3 };
+
+	const auto report = compare_all(
+		numerical_type::int32,
+		tolerance::make_within_magnitude(1000, 1000.0),
+		expected,
+		actual
+	);
+
+	CHECK( report.get_difference_count() == 1 );
+}

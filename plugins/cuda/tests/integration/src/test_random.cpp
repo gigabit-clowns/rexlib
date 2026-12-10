@@ -10,7 +10,9 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/ops/random/fold_in_key_operation.hpp>
+#include <rexlib/ops/random/split_key_operation.hpp>
 
+#include <cstddef>
 #include <memory>
 #include <vector>
 
@@ -21,9 +23,10 @@ using rexlib::cuda::elementwise_subject;
 namespace
 {
 
-/// The subjects: every operation on keys the plugin has a program for. A
-/// key is an integer, which has the bits of the CPU's.
-std::vector<elementwise_subject> make_subjects()
+/// The subjects whose inputs broadcast: the operations on keys the plugin
+/// has a program for whose outputs have the shape of their inputs. A key is
+/// an integer, which has the bits of the CPU's.
+std::vector<elementwise_subject> make_broadcast_subjects()
 {
 	const auto anywhere = elementwise_subject::anywhere;
 	const auto exactly = elementwise_subject::exactly;
@@ -36,6 +39,30 @@ std::vector<elementwise_subject> make_subjects()
 			exactly(1),
 		},
 	};
+}
+
+/// The subjects: every operation on keys the plugin has a program for.
+/// split_key gives an axis of keys per key, of one key and of several, the
+/// index along which is part of what it computes.
+std::vector<elementwise_subject> make_subjects()
+{
+	const auto anywhere = elementwise_subject::anywhere;
+	const auto exactly = elementwise_subject::exactly;
+
+	auto result = make_broadcast_subjects();
+	for (const std::size_t count : { 1, 5 })
+	{
+		result.push_back(
+			{
+				std::make_shared<ops::split_key_operation>(count),
+				1,
+				anywhere(1),
+				exactly(1),
+			}
+		);
+	}
+
+	return result;
 }
 
 } // anonymous namespace
@@ -76,7 +103,9 @@ TEST_CASE(
 		fixture.get_cpu_context(),
 		fixture.get_context()
 	);
-	const auto subjects = make_subjects();
+	// The output of split_key has exactly the shape of its key and one axis
+	// more, so that there is no larger one to write into.
+	const auto subjects = make_broadcast_subjects();
 	cuda::check_agreement_into_larger_outputs(runner, make_span(subjects));
 }
 
@@ -116,7 +145,8 @@ TEST_CASE(
 		fixture.get_cpu_context(),
 		fixture.get_context()
 	);
-	const auto subjects = make_subjects();
+	// No output of split_key has the extents of its key.
+	const auto subjects = make_broadcast_subjects();
 	cuda::check_agreement_in_place(runner, make_span(subjects));
 }
 
