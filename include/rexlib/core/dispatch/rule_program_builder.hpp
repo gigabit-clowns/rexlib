@@ -89,6 +89,12 @@ public:
 		command_queue &queue
 	) const override;
 
+	/**
+	 * @brief Build the program, as program_builder::build describes.
+	 *
+	 * @pre The operands are as many as the operation's, as its signature
+	 * guarantees for every operand set program_service builds for.
+	 */
 	std::shared_ptr<program> build(
 		const operation &operation,
 		span<const operand_descriptor> output_descriptors,

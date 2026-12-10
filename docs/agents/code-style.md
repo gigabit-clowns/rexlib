@@ -75,7 +75,10 @@ extent, so that it is deduced.
 A class of the public headers checks what its callers pass and throws
 `std::invalid_argument` or `std::out_of_range`, documented with `@throws`,
 from a method that is not `noexcept`. `REXLIB_ASSERT` is for code under
-`src/`.
+`src/`. The one exception is what the library guarantees itself: a program
+builder is only handed operands the operation's signature admits, so
+`rule_program_builder` states what it relies on from them with `@pre` and
+`REXLIB_ASSERT` (see [plugins](plugins.md#the-backend-surface)).
 
 `std::runtime_error`, `std::logic_error` and `std::exception` are never
 thrown as such. A failure has a type of its own that derives from

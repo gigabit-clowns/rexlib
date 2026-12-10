@@ -13,6 +13,11 @@ An operation has to be viable and efficient on every supported platform.
 That may shape its interface a little, as long as the shape serves all of
 them.
 
+Every argument check of an operation is in its signature or in the
+constructors of its parameters, never in a backend. The signature runs
+before any backend is chosen, so every backend, or none, rejects the same
+arguments with the same error, and a new backend checks nothing again.
+
 ## How much one operation does
 
 Fuse the steps of a hot path into one operation when that saves work.

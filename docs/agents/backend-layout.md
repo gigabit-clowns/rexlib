@@ -191,7 +191,11 @@ plugins/cuda/src/
   derives from `rule_program_builder` over `cpu_program_builder`, provides
   `make_plan` and `make_program`, and takes its kernel factory, or its
   algorithm, as a template parameter. What `make_plan` decides once per
-  program is a class named `<what it plans>_layout_plan`.
+  program is a class named `<what it plans>_layout_plan`. A plan is only
+  handed operands the operation's signature admits (see
+  [plugins](plugins.md#the-backend-surface)): what it relies on from the
+  rules, such as the rank of an operand or an axis below it, it states with
+  `REXLIB_ASSERT`, never with a throw.
 - **A helper.** The home that [where a helper goes](#where-a-helper-goes)
   gives it.
 - **An algorithm library adaptor.** `libraries/<library>/<algorithm>/`,
