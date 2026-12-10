@@ -1,3 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 add_subdirectory(arithmetic)
+add_subdirectory(bitwise)
+add_subdirectory(compare)
+add_subdirectory(floating_point)
+add_subdirectory(logical)
+add_subdirectory(power)
+add_subdirectory(rounding)

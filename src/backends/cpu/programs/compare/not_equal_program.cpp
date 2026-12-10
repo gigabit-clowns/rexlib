@@ -4,11 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
 
-#include <complex>
+#include <rexlib/backends/portable/programs/compare/not_equal_functor.hpp>
 
 namespace rexlib
 {
@@ -19,12 +19,8 @@ namespace
 {
 
 struct not_equal_kernel
+	: functor_elementwise_kernel<portable::not_equal_functor>
 {
-	template <typename T>
-	void operator()(bool *result, const T *x, const T *y) const noexcept
-	{
-		store(result, load(x) != load(y));
-	}
 };
 
 } // anonymous namespace
