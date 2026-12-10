@@ -2,13 +2,11 @@
 
 #pragma once
 
-#include <rexlib/em/ops/parameters/ctf_optics.hpp>
-
-#include <cstddef>
+#include "../../../annotations.hpp"
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -21,21 +19,27 @@ namespace cpu
  * s^4 + asin(Q) + f, with L the wavelength, Cs the spherical aberration in
  * angstroms, Q the amplitude contrast and s = |k| / (n p) the spatial
  * frequency for an extent n and a pixel size p.
+ *
+ * It holds the coefficients and does not derive them: a backend derives
+ * them once, on the host, from the optics of its operation.
  */
 class ctf_phase_coefficients
 {
 public:
 	/**
-	 * @brief Derive the coefficients of some optics and sampling.
+	 * @brief Construct the coefficients from their values.
 	 *
-	 * @param optics The optics of the microscope.
-	 * @param pixel_size The size of a pixel, in angstroms.
-	 * @param extent The number of pixels n along each axis.
+	 * @param defocus_scale The factor of the defocus and of |k|^2:
+	 * pi L / (n p)^2, per angstrom of defocus.
+	 * @param aberration The factor of |k|^4: (pi / 2) Cs L^3 / (n p)^4.
+	 * @param amplitude_phase The phase the amplitude contrast adds:
+	 * asin(Q), in radians.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	ctf_phase_coefficients(
-		const em::ctf_optics &optics,
-		double pixel_size,
-		std::size_t extent
+		double defocus_scale,
+		double aberration,
+		double amplitude_phase
 	) noexcept;
 
 	/**
@@ -43,6 +47,7 @@ public:
 	 *
 	 * @return double pi L / (n p)^2, per angstrom of defocus.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	double get_defocus_scale() const noexcept;
 
 	/**
@@ -50,6 +55,7 @@ public:
 	 *
 	 * @return double (pi / 2) Cs L^3 / (n p)^4.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	double get_aberration() const noexcept;
 
 	/**
@@ -57,6 +63,7 @@ public:
 	 *
 	 * @return double asin(Q), in radians.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	double get_amplitude_phase() const noexcept;
 
 private:
@@ -65,5 +72,7 @@ private:
 	double m_amplitude_phase;
 };
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
+
+#include "ctf_phase_coefficients.inl"

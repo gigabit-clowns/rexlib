@@ -5,6 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_sum_kernel.hpp>
 
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
@@ -443,7 +444,7 @@ TEST_CASE(
 		add_image<ctf_weight, double>(
 			samples,
 			ctf_weight::slice_state<double>(
-				ctf_weight::parameters_type(make_optics(), case_pixel_size, n),
+				make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
 				ctf.data(),
 				operand_core(1, {{ 4, 1, 1 }}, {{ 1, 0, 0 }})
 			),

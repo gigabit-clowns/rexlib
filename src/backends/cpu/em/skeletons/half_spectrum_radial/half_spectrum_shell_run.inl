@@ -2,7 +2,7 @@
 
 #include "half_spectrum_shell_run.hpp"
 
-#include <backends/cpu/numerical/rounded_square_root.hpp>
+#include <rexlib/backends/portable/numerical/rounded_square_root.hpp>
 
 namespace rexlib
 {
@@ -19,7 +19,7 @@ half_spectrum_shell_run::half_spectrum_shell_run(
 		static_cast<std::uint64_t>(column) * static_cast<std::uint64_t>(column)
 	)
 	, m_column(column)
-	, m_shell(rounded_square_root(m_squared_radius))
+	, m_shell(portable::rounded_square_root(m_squared_radius))
 {
 }
 

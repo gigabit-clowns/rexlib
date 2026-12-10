@@ -5,7 +5,8 @@
 #include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_shell_run.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/numerical/rounded_square_root.hpp>
+
+#include <rexlib/backends/portable/numerical/rounded_square_root.hpp>
 
 #include <algorithm>
 #include <vector>
@@ -26,7 +27,7 @@ half_spectrum_radial_average_kernel<T>::half_spectrum_radial_average_kernel(
 	, m_frequencies(spectrum_core.get_extent(0))
 	, m_row_count(count_rows(spectrum_core))
 	, m_rows_per_slab(
-		std::max<std::size_t>(rounded_square_root(m_row_count), 1)
+		std::max<std::size_t>(portable::rounded_square_root(m_row_count), 1)
 	)
 	, m_slab_count((m_row_count + m_rows_per_slab - 1) / m_rows_per_slab)
 {

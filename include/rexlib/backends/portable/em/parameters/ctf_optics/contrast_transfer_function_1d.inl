@@ -2,17 +2,15 @@
 
 #include "contrast_transfer_function_1d.hpp"
 
-#include <backends/cpu/em/parameters/ctf_optics/sine_run.hpp>
-
 #include <cmath>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 contrast_transfer_function_1d<T>::contrast_transfer_function_1d() noexcept
 	: m_defocus(0)
 	, m_aberration(0)
@@ -21,7 +19,7 @@ contrast_transfer_function_1d<T>::contrast_transfer_function_1d() noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 contrast_transfer_function_1d<T>::contrast_transfer_function_1d(
 	const ctf_phase_coefficients &coefficients,
 	double defocus,
@@ -36,14 +34,14 @@ contrast_transfer_function_1d<T>::contrast_transfer_function_1d(
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T contrast_transfer_function_1d<T>::operator()(T k) const noexcept
 {
 	return std::sin(compute_squared_phase(k * k));
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T contrast_transfer_function_1d<T>::compute_squared_phase(
 	T squared_frequency
 ) const noexcept
@@ -54,25 +52,5 @@ T contrast_transfer_function_1d<T>::compute_squared_phase(
 		m_phase;
 }
 
-template <typename T>
-template <typename Output>
-inline
-void contrast_transfer_function_1d<T>::evaluate_run(
-	T first,
-	std::size_t count,
-	Output values
-) const noexcept
-{
-	evaluate_sine_run<T>(
-		[function = *this, first](T offset)
-		{
-			const auto k = first + offset;
-			return function.compute_squared_phase(k * k);
-		},
-		count,
-		values
-	);
-}
-
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

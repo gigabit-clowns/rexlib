@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <cmath>
 
@@ -15,13 +15,13 @@ using boost::math::double_constants::pi;
 using Catch::Matchers::WithinRel;
 
 TEST_CASE(
-	"ctf_phase_coefficients should derive the factors of the defocus, of the "
-	"aberration and of the amplitude contrast",
-	"[ctf_phase_coefficients]"
+	"make_ctf_phase_coefficients should derive the factors of the defocus, "
+	"of the aberration and of the amplitude contrast",
+	"[make_ctf_phase_coefficients]"
 )
 {
 	const em::ctf_optics optics(300, 2.7, 0.07);
-	const ctf_phase_coefficients coefficients(optics, 1.25, 200);
+	const auto coefficients = make_ctf_phase_coefficients(optics, 1.25, 200);
 
 	const auto wavelength = optics.get_wavelength();
 	const auto scale = 1.0 / (200 * 1.25);

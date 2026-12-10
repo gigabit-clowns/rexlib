@@ -2,14 +2,13 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
-
-#include <cstddef>
+#include "../../../annotations.hpp"
+#include "contrast_transfer_function_1d.hpp"
+#include "ctf_phase_coefficients.hpp"
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -23,6 +22,9 @@ namespace cpu
  *
  * The coefficients are derived in double precision and evaluated in T.
  *
+ * It evaluates one frequency. How a run of them is evaluated is each
+ * backend's own.
+ *
  * @tparam T The real type the function is evaluated in.
  *
  * @see em::ctf_2d_operation
@@ -35,6 +37,7 @@ public:
 	/**
 	 * @brief Construct the function that is 0 at every frequency.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	contrast_transfer_function_2d() noexcept;
 
 	/**
@@ -49,6 +52,7 @@ public:
 	 * towards the y axis, in radians.
 	 * @param phase_shift The phase shift, in radians.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	contrast_transfer_function_2d(
 		const ctf_phase_coefficients &coefficients,
 		double defocus_u,
@@ -64,6 +68,7 @@ public:
 	 * @param k_y The frequency along y, in samples.
 	 * @return T c(k).
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	T operator()(T k_x, T k_y) const noexcept;
 
 	/**
@@ -73,45 +78,8 @@ public:
 	 * @param k_y The frequency along y, in samples.
 	 * @return T The phase, in radians.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	T compute_phase(T k_x, T k_y) const noexcept;
-
-	/**
-	 * @brief Evaluate the function at a run of consecutive frequencies along
-	 * x.
-	 *
-	 * @tparam Output Random access to the values: a pointer or a
-	 * strided_pointer_iterator.
-	 * @param k_x The first frequency along x, in samples.
-	 * @param k_y The frequency along y, in samples.
-	 * @param count The number of frequencies.
-	 * @param values Receives c(k_x + i, k_y) for each i below @p count.
-	 */
-	template <typename Output>
-	void evaluate_run_along_x(
-		T k_x,
-		T k_y,
-		std::size_t count,
-		Output values
-	) const noexcept;
-
-	/**
-	 * @brief Evaluate the function at a run of consecutive frequencies along
-	 * y.
-	 *
-	 * @tparam Output Random access to the values: a pointer or a
-	 * strided_pointer_iterator.
-	 * @param k_x The frequency along x, in samples.
-	 * @param k_y The first frequency along y, in samples.
-	 * @param count The number of frequencies.
-	 * @param values Receives c(k_x, k_y + i) for each i below @p count.
-	 */
-	template <typename Output>
-	void evaluate_run_along_y(
-		T k_x,
-		T k_y,
-		std::size_t count,
-		Output values
-	) const noexcept;
 
 private:
 	contrast_transfer_function_1d<T> m_isotropic;
@@ -119,7 +87,7 @@ private:
 	T m_diagonal;
 };
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "contrast_transfer_function_2d.inl"

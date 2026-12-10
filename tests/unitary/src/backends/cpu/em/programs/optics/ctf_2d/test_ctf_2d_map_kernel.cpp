@@ -6,7 +6,7 @@
 
 #include <backends/cpu/em/programs/optics/ctf_2d/ctf_2d_map_kernel.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 
 #include <array>
@@ -21,10 +21,12 @@ using Catch::Matchers::WithinAbs;
 namespace
 {
 
-contrast_transfer_function_2d<double> make_function(std::size_t extent)
+portable::contrast_transfer_function_2d<double> make_function(
+	std::size_t extent
+)
 {
-	return contrast_transfer_function_2d<double>(
-		ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.5, extent),
+	return portable::contrast_transfer_function_2d<double>(
+		make_ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.5, extent),
 		18000, 12000, 0.6, 0.3
 	);
 }

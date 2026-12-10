@@ -2,6 +2,7 @@
 
 #include "ctf_1d_map_kernel.hpp"
 
+#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d_run.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 
 namespace rexlib
@@ -12,7 +13,7 @@ namespace cpu
 template <typename T>
 inline
 ctf_1d_map_kernel<T>::ctf_1d_map_kernel(
-	const contrast_transfer_function_1d<T> &function
+	const portable::contrast_transfer_function_1d<T> &function
 ) noexcept
 	: m_function(function)
 {
@@ -28,7 +29,8 @@ void ctf_1d_map_kernel<T>::operator()(
 	const multidimensional_index &index
 ) const noexcept
 {
-	m_function.evaluate_run(
+	evaluate_run(
+		m_function,
 		static_cast<T>(index[0]),
 		count,
 		make_strided_pointer_iterator(

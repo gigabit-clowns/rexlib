@@ -2,9 +2,10 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <rexlib/backends/portable/em/parameters/ctf_optics/ctf_phase_coefficients.hpp> // editorconfig-checker-disable-line
 
 #include <cstddef>
 
@@ -36,7 +37,7 @@ public:
 	 * @param disc The samples to evaluate.
 	 */
 	ctf_transfer_evaluator(
-		const ctf_phase_coefficients &coefficients,
+		const portable::ctf_phase_coefficients &coefficients,
 		const operand_core &ctf_core,
 		const slice_disc &disc
 	);
@@ -58,7 +59,7 @@ public:
 	void evaluate(const T *ctf, T *image) const noexcept;
 
 private:
-	ctf_phase_coefficients m_coefficients;
+	portable::ctf_phase_coefficients m_coefficients;
 	std::ptrdiff_t m_stride;
 	slice_disc m_disc;
 };

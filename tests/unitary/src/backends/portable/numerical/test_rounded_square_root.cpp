@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/numerical/rounded_square_root.hpp>
+#include <rexlib/backends/portable/numerical/rounded_square_root.hpp>
 
 #include <cstddef>
 #include <cstdint>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"rounded_square_root should give the root of a perfect square",

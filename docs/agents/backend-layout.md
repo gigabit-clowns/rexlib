@@ -16,12 +16,12 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding and the ordering of unordered values, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding, the ordering of unordered values and the rounded square root of an integer, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws. It does not depend on the backend, so it is the `random/` of [portable code](#portable-code) and no backend has one | The same code, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
 | `loops/` | What sees only layouts, pointers and a schedule: loop drivers, scheduling, strides (`strides/`), element indices (`indices/`), layout preparation (`layouts/`) | Launch geometry, grid-stride loops |
-| `parameters/<type>/` | The evaluation of a catalog parameter type, mirroring `ops/parameters/` | `__device__` evaluators |
+| `parameters/<type>/` | The evaluation of a catalog parameter type, mirroring `ops/parameters/`: what is derived from it once, on the host, and the forms that evaluate a run of points. The form that evaluates one point is the `parameters/<type>/` of [portable code](#portable-code) once a kernel has to call it | The same point forms, called from kernels |
 | `skeletons/` | Program templates shared by a family of operations, parameterized by what varies between them: a kernel, an algorithm or a policy. They see an operand descriptor or an operation. Each has a directory, and its builder derives from core's `rule_program_builder` | The same |
 | `libraries/<library>/<algorithm>/` | The adaptor over one algorithm of one algorithm library, named `<library>_<algorithm>` | `libraries/cufft/fft/`, `libraries/cublas/gemm/` |
 | `programs/<category>/` | The program of one operation, in the catalog's category | The same |
@@ -44,7 +44,9 @@ them. It has exactly one of five homes:
 2. It draws or derives random bits: `random/`, of
    [portable code](#portable-code).
 3. It evaluates a catalog parameter type: `parameters/<type>/`, as
-   `em/parameters/ctf_optics/` evaluates `em::ctf_optics`.
+   `em/parameters/ctf_optics/` evaluates `em::ctf_optics`, of
+   [portable code](#portable-code) for its value at one point and of the
+   backend for the rest.
 4. Its meaning comes from one operation's definition: that program's
    directory, as `centred_ball` defines the background of
    `standardize_background`.
@@ -239,6 +241,7 @@ include/rexlib/backends/portable/
   random/                 the Philox generator, key derivation, draws
   programs/<category>/    <operation>_functor: what an operation computes
                           for one element
+  em/parameters/<type>/   what a parameter type evaluates to at one point
 ```
 
 Everything is in `namespace rexlib::portable`, and these rules hold for
@@ -304,6 +307,25 @@ all of it:
    is undefined for a negative value and for one whose bits leave the
    promoted type, so it is computed in the type `to_wrapping` converts to
    as well.
+9. The evaluator of a catalog parameter type has three parts, and portable
+   code holds the second:
+   - What is derived from the catalog type, once and on the host: it may
+     compute in double precision, use a dependency and allocate, as
+     `make_ctf_phase_coefficients` uses Boost.Math's pi. It is host code.
+   - The point form, which gives the value at one point from a small
+     state: `contrast_transfer_function_2d` at a frequency. Its state is
+     trivially copyable and its constructor is portable too, since a
+     kernel builds it from operands, one per image.
+   - The run form, which evaluates many points the way one backend's
+     loops want them, as the CPU evaluates a row of the function through
+     `evaluate_sine_run`. It is the backend's, and it calls the point
+     form.
+
+   Which point forms are here follows what kernels call, and it is not a
+   boundary. The windows of `gridding_window` have only run forms on the
+   CPU and stay there until a device program places samples one by one,
+   and a part moves between a backend and this tree whenever a program of
+   a second backend shows where it belongs.
 
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it, with the linear
@@ -320,7 +342,8 @@ mirrored path under `tests/unitary/src/backends/portable/` (see
 
 `random/` must draw the same bits on every backend (see
 [random numbers](random-numbers.md)), which is why it is portable code.
-`default_kernel_factory` and the plans of the skeletons do not depend on
-the backend either. They stay in the CPU backend until a second backend
-implements a program that needs them, and moving them changes the plugin
-surface (see [plugins](plugins.md)).
+`default_kernel_factory`, the plans of the skeletons and what is derived
+on the host from a parameter type do not depend on the backend either.
+They stay in the CPU backend until a second backend implements a program
+that needs them, and moving them changes the plugin surface (see
+[plugins](plugins.md)).
