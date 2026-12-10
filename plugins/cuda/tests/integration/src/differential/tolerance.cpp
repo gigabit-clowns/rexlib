@@ -8,39 +8,58 @@ namespace cuda
 {
 
 tolerance::tolerance() noexcept
-	: tolerance(true, 0)
+	: tolerance(kind::exact, 0)
 {
 }
 
-tolerance::tolerance(bool exact, std::uint64_t ulps) noexcept
-	: m_exact(exact)
-	, m_ulps(ulps)
+tolerance::tolerance(kind bound_kind, std::uint64_t bound) noexcept
+	: m_kind(bound_kind)
+	, m_bound(bound)
 {
 }
 
 tolerance tolerance::make_within_ulps(std::uint64_t ulps) noexcept
 {
-	return tolerance(false, ulps);
+	return tolerance(kind::ulps, ulps);
+}
+
+tolerance tolerance::make_within_modulus(std::uint64_t epsilons) noexcept
+{
+	return tolerance(kind::modulus, epsilons);
 }
 
 bool tolerance::is_exact() const noexcept
 {
-	return m_exact;
+	return m_kind == kind::exact;
+}
+
+bool tolerance::is_relative_to_modulus() const noexcept
+{
+	return m_kind == kind::modulus;
 }
 
 std::uint64_t tolerance::get_ulps() const noexcept
 {
-	return m_ulps;
+	return m_bound;
+}
+
+std::uint64_t tolerance::get_epsilons() const noexcept
+{
+	return m_bound;
 }
 
 std::string tolerance::describe() const
 {
-	if (m_exact)
+	switch (m_kind)
 	{
+	case kind::ulps:
+		return "within " + std::to_string(m_bound) + " ULP";
+	case kind::modulus:
+		return
+			"within " + std::to_string(m_bound) + " epsilons of the modulus";
+	default:
 		return "exact";
 	}
-
-	return "within " + std::to_string(m_ulps) + " ULP";
 }
 
 } // namespace cuda

@@ -44,6 +44,62 @@ path otherwise, sized by `make_launch_geometry` from the `device_profile`.
 `kernel_layout` splits a joint layout into the innermost
 `REXLIB_CUDA_MAX_KERNEL_RANK` axes, which a kernel walks, and the rest, which
 the host walks one launch per position. Nothing is launched for no elements.
+The functor and the layout are the parameters of the kernel, and
+`launch_elementwise` asserts that they fit in the 4 KB every architecture
+takes.
+
+An elementwise program is the builder of `skeletons/elementwise/`,
+`elementwise_program_builder<Op, Launchers>`, registered for its operation.
+It plans as the CPU's does: every input placed in the frame of the outputs
+by the shape rule, then one `kernel_layout` over the outputs and the inputs.
+`Launchers` is any type whose static `get()` returns an
+`elementwise_launch_table`: one launcher per element type of the pivot of
+the operation's type rule, null where the rule does not admit the type. The
+rule must have one pivot, supplied by an operand. An output may be an input,
+element for element; operands that overlap in any other way give undefined
+results, as on the CPU, and nothing checks for it.
+
+An operation that is a function of the values of its inputs writes no kernel
+and no table. Its `<operation>_functor` is
+[portable code](backend-layout.md#portable-code), and its program is two
+files in `programs/<category>/`:
+
+```cpp
+// <operation>_launch_table.cu
+#include "../../skeletons/elementwise/functor_elementwise_launch.hpp"
+
+#include <rexlib/backends/portable/programs/arithmetic/add_functor.hpp>
+#include <rexlib/ops/arithmetic/add_operation.hpp>
+
+template struct rexlib::cuda::functor_elementwise_launchers<
+	rexlib::ops::add_operation,
+	rexlib::portable::add_functor
+>;
+```
+
+```cpp
+// <operation>_program.cpp, in namespace rexlib::cuda
+REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
+	add,
+	elementwise_program_builder<
+		ops::add_operation,
+		functor_elementwise_launchers<ops::add_operation, portable::add_functor>
+	>
+);
+```
+
+`functor_elementwise_launchers<Op, Functor>` is declared in a header a `.cpp`
+includes and defined in `functor_elementwise_launch.hpp`, which only a `.cu`
+does. The explicit instantiation in the `.cu` is the one definition the
+builder links to: the operation and the functor are part of the symbol, so
+the two files cannot disagree, and a program without its `.cu` does not
+link. The table is built at compile time from the type rule of the
+operation, so no program restates the types it takes, and `get()` returns a
+`static constexpr` table, so nothing is initialized at load. The kernel of
+each type is `functor_element`: it loads every input in its compute type,
+calls the functor, and stores what it returns, one value per output for a
+pair or a tuple. A kernel that is not a function of the values of its inputs
+brings a `Launchers` of its own.
 
 A kernel sees an element through `numerical/`: half precision as its bits,
 a complex value as its two components, both laid out as on the host, and it
@@ -78,7 +134,20 @@ with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
 integration suite's test file of its operation, beside the cases of what
 only the plugin does, such as waiting for the CPU or copying an array onto
-itself.
+itself. The elementwise operations of a category share one file,
+`test_<category>.cpp`, whose cases run over a list of subjects: an operation,
+the count of types its rule admits, the inputs it defines a result for and
+the tolerance of each output. The inputs are sets of domains that together
+cover what is defined and nothing else: an integer division takes any
+dividend over a positive divisor, any but the lowest over a negative one,
+and the lowest over a divisor below minus one. A tolerance that is not exact
+has its error analysis written beside it, and is the bound the analysis
+gives, not what a run measured. A new program adds its subject there, and
+its launch table to the unit test of the category, which holds it to the
+types the type rule takes.
+
+The steps to add such a program, the gates it passes and what makes it done
+are the skill `add-cuda-elementwise-program`, in `.claude/skills/`.
 
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.

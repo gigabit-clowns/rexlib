@@ -316,6 +316,265 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"comparison_report should take a complex element whole under a bound "
+	"relative to the modulus",
+	"[comparison_report][cpu]"
+)
+{
+	// The real part lost every digit to a cancellation: it is millions of
+	// units in the last place away and less than an epsilon of the modulus.
+	const std::vector<float> expected = { 1.0e-7F, 1.0F };
+	const std::vector<float> actual = { 2.0e-7F, 1.0F };
+
+	const auto by_parts = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_ulps(1000),
+		expected,
+		actual,
+		list_all(1)
+	);
+	const auto whole = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual,
+		list_all(1)
+	);
+
+	CHECK_FALSE( by_parts.agrees() );
+	CHECK( whole.agrees() );
+	CHECK( whole.get_greatest_distance() > 0.83 );
+	CHECK( whole.get_greatest_distance() < 0.85 );
+}
+
+TEST_CASE(
+	"comparison_report should report the epsilons of the modulus two "
+	"elements are apart",
+	"[comparison_report][cpu]"
+)
+{
+	const auto epsilon = std::numeric_limits<double>::epsilon();
+	const std::vector<double> expected = { 4.0, 0.0, 0.0, -4.0 };
+	const std::vector<double> actual = {
+		4.0 + 4.0 * epsilon, 0.0, 0.0, -4.0 - 16.0 * epsilon
+	};
+
+	const auto within_one = compare(
+		numerical_type::complex_float64,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual,
+		list_all(2)
+	);
+	const auto within_four = compare(
+		numerical_type::complex_float64,
+		tolerance::make_within_modulus(4),
+		expected,
+		actual,
+		list_all(2)
+	);
+
+	CHECK( within_one.get_difference_count() == 1 );
+	CHECK( within_one.get_greatest_distance() == 4.0 );
+	CHECK( within_one.get_worst_ulps() == 0 );
+	CHECK( contains(within_one.describe(), "view element 1: expected") );
+	CHECK(
+		contains(within_one.describe(), ", 4 epsilons of the modulus apart")
+	);
+	CHECK(
+		contains(within_one.describe(), "the worst by 4 epsilons of the modulus")
+	);
+	CHECK( within_four.agrees() );
+	CHECK( within_four.get_greatest_distance() == 4.0 );
+}
+
+TEST_CASE(
+	"comparison_report should take the modulus of a real element as its "
+	"magnitude",
+	"[comparison_report][cpu]"
+)
+{
+	const std::vector<float> expected = { -8.0F };
+	const std::vector<float> actual = { std::nextafter(-8.0F, -9.0F) };
+
+	const auto report = compare_all(
+		numerical_type::float32,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual
+	);
+
+	CHECK( report.agrees() );
+	CHECK( report.get_greatest_distance() == 1.0 );
+}
+
+TEST_CASE(
+	"comparison_report should keep a bound relative to the modulus among "
+	"subnormal values",
+	"[comparison_report][cpu]"
+)
+{
+	const auto smallest = std::numeric_limits<float>::denorm_min();
+	const std::vector<float> expected = { 0.0F, 0.0F, 0.0F, 0.0F };
+	const std::vector<float> actual = { -0.0F, smallest, 0.0F, 0.0F };
+	const std::vector<float> further = { 3.0F * smallest, 0.0F, 0.0F, 0.0F };
+
+	const auto within_one = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual,
+		list_all(2)
+	);
+	const auto within_two = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(2),
+		expected,
+		further,
+		list_all(2)
+	);
+
+	// The modulus of the expected element counts as the smallest normal
+	// value, an epsilon of which is the smallest subnormal one.
+	CHECK( within_one.agrees() );
+	CHECK( within_one.get_greatest_distance() == 1.0 );
+	CHECK( within_two.get_difference_count() == 1 );
+	CHECK( within_two.get_greatest_distance() == 3.0 );
+}
+
+TEST_CASE(
+	"comparison_report should measure the modulus near the largest finite "
+	"value",
+	"[comparison_report][cpu]"
+)
+{
+	const auto largest = std::numeric_limits<double>::max();
+	const std::vector<double> expected = { largest, -largest };
+	const std::vector<double> actual = {
+		std::nextafter(largest, 0.0), -largest
+	};
+	const std::vector<double> opposite = { -largest, largest };
+
+	const auto near = compare(
+		numerical_type::complex_float64,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual,
+		list_all(1)
+	);
+	const auto far = compare(
+		numerical_type::complex_float64,
+		tolerance::make_within_modulus(1),
+		expected,
+		opposite,
+		list_all(1)
+	);
+
+	CHECK( near.agrees() );
+	CHECK( near.get_greatest_distance() > 0.35 );
+	CHECK( near.get_greatest_distance() < 0.36 );
+	CHECK_FALSE( far.agrees() );
+	CHECK( std::isfinite(far.get_greatest_distance()) );
+}
+
+TEST_CASE(
+	"comparison_report should measure the modulus in half precision",
+	"[comparison_report][cpu]"
+)
+{
+	// 1 and the second half precision value above it, with no imaginary
+	// part.
+	const std::vector<std::uint16_t> expected = { 0x3C00U, 0x0000U };
+	const std::vector<std::uint16_t> actual = { 0x3C02U, 0x0000U };
+
+	const auto report = compare(
+		numerical_type::complex_float16,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual,
+		list_all(1)
+	);
+
+	CHECK_FALSE( report.agrees() );
+	CHECK( report.get_greatest_distance() == 2.0 );
+}
+
+TEST_CASE(
+	"comparison_report should match by class an element with a part that "
+	"is not finite, under a bound relative to the modulus",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	const std::vector<float> expected = {
+		infinity, nan,
+		infinity, 0.0F,
+		infinity, 1.0F,
+		1.0F, 0.0F,
+	};
+	const std::vector<float> actual = {
+		infinity, -nan,
+		-infinity, 0.0F,
+		infinity, std::nextafter(1.0F, 2.0F),
+		nan, 0.0F,
+	};
+
+	const auto same = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(1000),
+		expected,
+		expected,
+		list_all(4)
+	);
+	const auto report = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(1000),
+		expected,
+		actual,
+		list_all(4)
+	);
+
+	CHECK( same.agrees() );
+	CHECK( report.get_difference_count() == 3 );
+	CHECK( contains(report.describe(), "view element 1") );
+	CHECK( contains(report.describe(), "view element 2") );
+	CHECK( contains(report.describe(), "view element 3") );
+}
+
+TEST_CASE(
+	"comparison_report should give the greatest distance in units in the "
+	"last place of elements that agree",
+	"[comparison_report][cpu]"
+)
+{
+	const std::vector<float> expected = { 1.0F, 2.0F, 77.0F };
+	const std::vector<float> actual = {
+		std::nextafter(1.0F, 2.0F),
+		std::nextafter(std::nextafter(2.0F, 3.0F), 3.0F),
+		77.0F,
+	};
+
+	const auto report = compare_all(
+		numerical_type::float32,
+		tolerance::make_within_ulps(5),
+		expected,
+		actual
+	);
+	const auto integers = compare_all(
+		numerical_type::int32,
+		tolerance::make_within_modulus(1),
+		std::vector<std::int32_t>{ 1, 2 },
+		std::vector<std::int32_t>{ 1, 3 }
+	);
+
+	CHECK( report.agrees() );
+	CHECK( report.get_greatest_distance() == 2.0 );
+	CHECK( integers.get_difference_count() == 1 );
+	CHECK( integers.get_greatest_distance() == 0.0 );
+}
+
+TEST_CASE(
 	"comparison_report should reject bases that do not match",
 	"[comparison_report][cpu]"
 )

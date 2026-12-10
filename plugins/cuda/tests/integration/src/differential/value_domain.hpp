@@ -14,9 +14,12 @@ namespace cuda
 /**
  * @brief The values the elements of an operand are drawn from.
  *
- * A domain is either automatic, which leaves the interval to the draw, or
- * the closed interval between two finite bounds. The bounds hold for every
- * component of a complex element.
+ * A domain is automatic, which leaves the interval to the draw; the closed
+ * interval between two finite bounds; or notable, which is the few values
+ * of the element type where arithmetic changes regime (see
+ * @ref list_notable_reals and @ref list_notable_integers), all of them or
+ * those an interval holds. The bounds hold for every component of a complex
+ * element.
  */
 class value_domain
 {
@@ -58,6 +61,14 @@ public:
 	static value_domain make_type_range(numerical_type type);
 
 	/**
+	 * @brief Get the notable values of whatever type the operand has.
+	 *
+	 * @return value_domain The domain, which holds every notable value
+	 * until it is intersected with an interval.
+	 */
+	static value_domain make_notable() noexcept;
+
+	/**
 	 * @brief Check whether the domain is automatic.
 	 *
 	 * @return true The draw picks the interval.
@@ -66,9 +77,18 @@ public:
 	bool is_automatic() const noexcept;
 
 	/**
+	 * @brief Check whether the domain is notable.
+	 *
+	 * @return true The values are the notable ones of the element type.
+	 * @return false The values are those of an interval.
+	 */
+	bool is_notable() const noexcept;
+
+	/**
 	 * @brief Get the least value.
 	 *
-	 * @return double The lower bound, included.
+	 * @return double The lower bound, included. Minus infinity for a
+	 * notable domain that no interval restricts.
 	 * @pre The domain is not automatic.
 	 */
 	double get_low() const noexcept;
@@ -76,7 +96,8 @@ public:
 	/**
 	 * @brief Get the greatest value.
 	 *
-	 * @return double The upper bound, included.
+	 * @return double The upper bound, included. Infinity for a notable
+	 * domain that no interval restricts.
 	 * @pre The domain is not automatic.
 	 */
 	double get_high() const noexcept;
@@ -84,16 +105,19 @@ public:
 	/**
 	 * @brief Restrict the domain to the values another one holds too.
 	 *
-	 * An automatic domain holds every value, so it gives the other one.
+	 * An automatic domain holds every value, so it gives the other one. A
+	 * notable domain and an interval share the notable values inside the
+	 * interval, which is then not taken to the range of any type.
 	 *
 	 * @param other The other domain.
 	 * @return value_domain The values both hold.
-	 * @throws std::invalid_argument If they share no value.
+	 * @throws std::invalid_argument If their bounds share no value.
 	 */
 	value_domain intersect(const value_domain &other) const;
 
 	/**
-	 * @brief Describe the domain, as "[low, high]" or "automatic".
+	 * @brief Describe the domain, as "[low, high]", "automatic", "notable"
+	 * or "notable in [low, high]".
 	 *
 	 * @return std::string The description.
 	 */
@@ -101,8 +125,11 @@ public:
 
 private:
 	bool m_automatic;
+	bool m_notable;
 	double m_low;
 	double m_high;
+
+	value_domain(bool notable, double low, double high) noexcept;
 };
 
 } // namespace cuda

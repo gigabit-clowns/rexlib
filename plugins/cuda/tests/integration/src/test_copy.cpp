@@ -9,6 +9,7 @@
 #include "differential/differential_case.hpp"
 #include "differential/differential_run.hpp"
 #include "differential/operand_placement.hpp"
+#include "differential/output_placement.hpp"
 #include "differential/placement_assignment.hpp"
 #include "differential/placement_sweep.hpp"
 #include "differential/tolerance.hpp"
@@ -234,9 +235,11 @@ TEST_CASE(
 				),
 				placement_assignment(
 					{
-						operand_placement(
-							placement_layout::strided,
-							placement_memory::device
+						cuda::output_placement::make_placed(
+							operand_placement(
+								placement_layout::strided,
+								placement_memory::device
+							)
 						)
 					},
 					{

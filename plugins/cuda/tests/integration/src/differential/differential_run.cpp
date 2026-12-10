@@ -54,10 +54,17 @@ std::vector<placed_operand> execute_on(
 	for (std::size_t i = 0; i < outputs.size(); ++i)
 	{
 		const auto &placement = output_placements[i];
-		if (!placement)
+		if (placement.is_allocated())
 		{
 			placed_outputs.emplace_back();
 			output_views.emplace_back();
+			continue;
+		}
+		if (placement.is_on_input())
+		{
+			auto &input = placed_inputs[placement.get_input()];
+			placed_outputs.emplace_back();
+			output_views.push_back(input.get_view().share());
 			continue;
 		}
 
@@ -65,7 +72,7 @@ std::vector<placed_operand> execute_on(
 			std::in_place,
 			outputs[i].get_data_type(),
 			make_span(outputs[i].get_shape()),
-			*placement,
+			placement.get_placement(),
 			context,
 			host_context
 		);
@@ -88,7 +95,12 @@ std::vector<placed_operand> execute_on(
 	std::vector<placed_operand> result;
 	for (std::size_t i = 0; i < outputs.size(); ++i)
 	{
-		if (placed_outputs[i])
+		const auto &placement = output_placements[i];
+		if (placement.is_on_input())
+		{
+			result.push_back(std::move(placed_inputs[placement.get_input()]));
+		}
+		else if (placed_outputs[i])
 		{
 			result.push_back(std::move(*placed_outputs[i]));
 		}
@@ -117,13 +129,23 @@ void check_assignment(
 		);
 	}
 
-	for (const auto &output : outputs)
+	for (std::size_t i = 0; i < outputs.size(); ++i)
 	{
-		if (!output && !test.are_outputs_deduced())
+		if (outputs[i].is_allocated() && !test.are_outputs_deduced())
 		{
 			throw std::invalid_argument(
 				"differential_run::run: Expected a placement for every "
 				"output the case gave."
+			);
+		}
+		if (
+			outputs[i].is_on_input() &&
+			test.get_inputs()[outputs[i].get_input()] != test.get_outputs()[i]
+		)
+		{
+			throw std::invalid_argument(
+				"differential_run::run: Expected an output on an input of "
+				"its type and extents."
 			);
 		}
 	}

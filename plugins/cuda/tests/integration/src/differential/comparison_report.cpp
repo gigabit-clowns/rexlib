@@ -5,6 +5,8 @@
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstring>
 #include <iomanip>
 #include <limits>
@@ -50,6 +52,56 @@ std::uint64_t read_bits(const unsigned char *data, std::size_t size) noexcept
 		std::memcpy(&bits, data, sizeof(bits));
 		return bits;
 	}
+	}
+}
+
+template <typename T>
+T read_value(const unsigned char *data) noexcept
+{
+	T value{};
+	std::memcpy(&value, data, sizeof(T));
+	return value;
+}
+
+/// The value of a component of a floating point type.
+double read_component(numerical_type type, const unsigned char *data) noexcept
+{
+	switch (type)
+	{
+	case numerical_type::float16:
+		return static_cast<float>(read_value<float16_t>(data));
+	case numerical_type::float32:
+		return read_value<float>(data);
+	default:
+		return read_value<double>(data);
+	}
+}
+
+/// The epsilon of a floating point type.
+double get_epsilon(numerical_type type) noexcept
+{
+	switch (type)
+	{
+	case numerical_type::float16:
+		return std::ldexp(1.0, -10);
+	case numerical_type::float32:
+		return std::numeric_limits<float>::epsilon();
+	default:
+		return std::numeric_limits<double>::epsilon();
+	}
+}
+
+/// The smallest normal value of a floating point type.
+double get_smallest_normal(numerical_type type) noexcept
+{
+	switch (type)
+	{
+	case numerical_type::float16:
+		return std::ldexp(1.0, -14);
+	case numerical_type::float32:
+		return std::numeric_limits<float>::min();
+	default:
+		return std::numeric_limits<double>::min();
 	}
 }
 
@@ -186,12 +238,122 @@ std::pair<bool, std::uint64_t> compare_element(
 	return { agree, distance };
 }
 
-template <typename T>
-T read_value(const unsigned char *data) noexcept
+/// Whether every component of a floating point element is finite.
+bool is_finite(numerical_type type, const unsigned char *element) noexcept
 {
-	T value{};
-	std::memcpy(&value, data, sizeof(T));
-	return value;
+	const auto size = get_size(type);
+	const auto component_size = get_size(make_real(type));
+	for (std::size_t offset = 0; offset < size; offset += component_size)
+	{
+		const auto bits = read_bits(element + offset, component_size);
+		if (is_nan(bits, component_size) || is_infinite(bits, component_size))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/// How many epsilons of the modulus of the expected element the modulus of
+/// the difference of two finite floating point elements is. The modulus of
+/// the expected element is taken as at least the smallest normal value.
+double measure_modulus_distance(
+	numerical_type type,
+	const unsigned char *expected,
+	const unsigned char *actual
+) noexcept
+{
+	const auto component_type = make_real(type);
+	const auto component_size = get_size(component_type);
+	const bool is_complex = get_size(type) > component_size;
+	const std::array<double, 2> expected_parts = {
+		read_component(component_type, expected),
+		is_complex ?
+			read_component(component_type, expected + component_size) :
+			0.0,
+	};
+	const std::array<double, 2> actual_parts = {
+		read_component(component_type, actual),
+		is_complex ?
+			read_component(component_type, actual + component_size) :
+			0.0,
+	};
+
+	const auto largest = std::max(
+		std::max(std::abs(expected_parts[0]), std::abs(expected_parts[1])),
+		std::max(std::abs(actual_parts[0]), std::abs(actual_parts[1]))
+	);
+	if (largest == 0.0)
+	{
+		return 0.0;
+	}
+
+	// The parts are scaled by a power of two that takes the largest below
+	// one, so that neither a difference nor a modulus overflows.
+	int exponent = 0;
+	std::frexp(largest, &exponent);
+	const auto scale = [exponent] (double value)
+	{
+		return std::ldexp(value, -exponent);
+	};
+	const auto difference = std::hypot(
+		scale(actual_parts[0]) - scale(expected_parts[0]),
+		scale(actual_parts[1]) - scale(expected_parts[1])
+	);
+	const auto modulus = std::max(
+		std::hypot(scale(expected_parts[0]), scale(expected_parts[1])),
+		scale(get_smallest_normal(component_type))
+	);
+
+	return difference / (get_epsilon(component_type) * modulus);
+}
+
+/// How two elements compare: whether they agree and how far apart they
+/// are, in epsilons of the modulus or in units in the last place.
+struct element_comparison
+{
+	bool agree;
+	bool by_modulus;
+	double epsilons;
+	std::uint64_t ulps;
+};
+
+/// Compare two elements of the view under a bound. A bound relative to the
+/// modulus takes finite floating point elements whole; with a part that is
+/// not finite, the parts agree by class and the finite ones exactly.
+element_comparison compare_in_view(
+	numerical_type type,
+	const unsigned char *expected,
+	const unsigned char *actual,
+	const tolerance &bound
+)
+{
+	const bool by_modulus =
+		is_floating(type) &&
+		bound.is_relative_to_modulus() &&
+		is_finite(type, expected) &&
+		is_finite(type, actual);
+	if (by_modulus)
+	{
+		const auto epsilons = measure_modulus_distance(type, expected, actual);
+		const bool agree =
+			epsilons <= static_cast<double>(bound.get_epsilons());
+		return { agree, true, epsilons, incomparable };
+	}
+
+	const auto result = compare_element(
+		type,
+		expected,
+		actual,
+		bound.is_relative_to_modulus() ? tolerance::make_within_ulps(0) : bound
+	);
+	return {
+		result.first,
+		false,
+		0.0,
+		is_floating(type) ? result.second : incomparable,
+	};
 }
 
 void write_component(
@@ -287,6 +449,8 @@ comparison_report::comparison_report(
 	: m_element_count(0)
 	, m_difference_count(0)
 	, m_worst_ulps(0)
+	, m_worst_epsilons(0)
+	, m_greatest_distance(0)
 {
 	const auto size = get_size(type);
 	if (expected.size() != actual.size() || expected.size() % size != 0)
@@ -321,21 +485,30 @@ comparison_report::comparison_report(
 		const bool in_view = view_indices[element] >= 0;
 		const auto *expected_element = expected.data() + element * size;
 		const auto *actual_element = actual.data() + element * size;
-		const auto result = compare_element(
+		const auto result = compare_in_view(
 			type,
 			expected_element,
 			actual_element,
 			in_view ? bound : exact
 		);
-		if (result.first)
+		const bool has_ulps = result.ulps != incomparable;
+		if (in_view)
+		{
+			m_greatest_distance = std::max(
+				m_greatest_distance,
+				has_ulps ? static_cast<double>(result.ulps) : result.epsilons
+			);
+		}
+		if (result.agree)
 		{
 			continue;
 		}
 
 		++m_difference_count;
-		if (in_view && is_floating(type) && result.second != incomparable)
+		m_worst_epsilons = std::max(m_worst_epsilons, result.epsilons);
+		if (in_view && has_ulps)
 		{
-			m_worst_ulps = std::max(m_worst_ulps, result.second);
+			m_worst_ulps = std::max(m_worst_ulps, result.ulps);
 		}
 		if (m_examples.size() < example_count)
 		{
@@ -352,9 +525,14 @@ comparison_report::comparison_report(
 			write_element(example, type, expected_element);
 			example << ", got ";
 			write_element(example, type, actual_element);
-			if (is_floating(type) && result.second != incomparable)
+			if (result.by_modulus)
 			{
-				example << ", " << result.second << " ULP apart";
+				example << ", " << result.epsilons
+					<< " epsilons of the modulus apart";
+			}
+			else if (has_ulps)
+			{
+				example << ", " << result.ulps << " ULP apart";
 			}
 			m_examples.push_back(example.str());
 		}
@@ -381,6 +559,11 @@ std::uint64_t comparison_report::get_worst_ulps() const noexcept
 	return m_worst_ulps;
 }
 
+double comparison_report::get_greatest_distance() const noexcept
+{
+	return m_greatest_distance;
+}
+
 std::string comparison_report::describe() const
 {
 	std::ostringstream result;
@@ -395,6 +578,11 @@ std::string comparison_report::describe() const
 	if (m_worst_ulps != 0)
 	{
 		result << ", the worst by " << m_worst_ulps << " ULP";
+	}
+	if (m_worst_epsilons != 0)
+	{
+		result << ", the worst by " << m_worst_epsilons
+			<< " epsilons of the modulus";
 	}
 	for (const auto &example : m_examples)
 	{

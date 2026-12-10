@@ -8,7 +8,10 @@ target_sources(
 		differential_case.cpp
 		differential_outcome.cpp
 		differential_run.cpp
+		notable_case.cpp
+		notable_values.cpp
 		operand_placement.cpp
+		output_placement.cpp
 		placed_operand.cpp
 		placement_assignment.cpp
 		placement_sweep.cpp
@@ -19,7 +22,10 @@ target_sources(
 		test_differential_case.cpp
 		test_differential_outcome.cpp
 		test_differential_run.cpp
+		test_notable_case.cpp
+		test_notable_values.cpp
 		test_operand_placement.cpp
+		test_output_placement.cpp
 		test_placed_operand.cpp
 		test_placement_assignment.cpp
 		test_placement_sweep.cpp

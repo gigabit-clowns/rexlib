@@ -30,3 +30,19 @@ TEST_CASE(
 	CHECK( bound.describe() == "within 3 ULP" );
 	CHECK_FALSE( zero.is_exact() );
 }
+
+TEST_CASE(
+	"make_within_modulus should bound the distance in epsilons of the "
+	"modulus",
+	"[tolerance][cpu]"
+)
+{
+	const auto bound = tolerance::make_within_modulus(3);
+
+	CHECK_FALSE( bound.is_exact() );
+	CHECK( bound.is_relative_to_modulus() );
+	CHECK( bound.get_epsilons() == 3 );
+	CHECK( bound.describe() == "within 3 epsilons of the modulus" );
+	CHECK_FALSE( tolerance().is_relative_to_modulus() );
+	CHECK_FALSE( tolerance::make_within_ulps(3).is_relative_to_modulus() );
+}

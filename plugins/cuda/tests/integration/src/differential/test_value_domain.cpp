@@ -129,3 +129,44 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"make_notable should give the notable values no interval restricts",
+	"[value_domain][cpu]"
+)
+{
+	const auto domain = value_domain::make_notable();
+
+	CHECK( domain.is_notable() );
+	CHECK_FALSE( domain.is_automatic() );
+	CHECK( domain.get_low() == -std::numeric_limits<double>::infinity() );
+	CHECK( domain.get_high() == std::numeric_limits<double>::infinity() );
+	CHECK( domain.describe() == "notable" );
+	CHECK_FALSE( value_domain().is_notable() );
+	CHECK_FALSE( value_domain(-1.0, 1.0).is_notable() );
+}
+
+TEST_CASE(
+	"intersect should keep a notable domain notable inside an interval",
+	"[value_domain][cpu]"
+)
+{
+	const auto notable = value_domain::make_notable();
+	const value_domain interval(-1.0, 8.0);
+
+	const auto narrowed = notable.intersect(interval);
+	const auto reversed = interval.intersect(notable);
+	const auto twice = narrowed.intersect(value_domain(0.0, 100.0));
+
+	CHECK( narrowed.is_notable() );
+	CHECK( narrowed.get_low() == -1.0 );
+	CHECK( narrowed.get_high() == 8.0 );
+	CHECK( narrowed.describe() == "notable in [-1, 8]" );
+	CHECK( reversed.is_notable() );
+	CHECK( reversed.get_high() == 8.0 );
+	CHECK( twice.is_notable() );
+	CHECK( twice.get_low() == 0.0 );
+	CHECK( twice.get_high() == 8.0 );
+	CHECK( notable.intersect(value_domain()).is_notable() );
+	CHECK( value_domain().intersect(notable).is_notable() );
+}
