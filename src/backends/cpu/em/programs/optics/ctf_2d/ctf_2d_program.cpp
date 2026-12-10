@@ -5,14 +5,14 @@
 #include "ctf_2d_map_kernel.hpp"
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/skeletons/batched_core/core_map_kernel_factory.hpp>
 
+#include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/meta/type_list.hpp>
 
 #include <cstddef>
@@ -33,7 +33,7 @@ class ctf_2d_kernel
 {
 public:
 	ctf_2d_kernel(
-		const ctf_phase_coefficients &coefficients,
+		const portable::ctf_phase_coefficients &coefficients,
 		std::size_t extent,
 		std::ptrdiff_t parameter_stride
 	) noexcept
@@ -53,7 +53,7 @@ public:
 				load(parameters + i * m_parameter_stride)
 			);
 		};
-		const contrast_transfer_function_2d<T> ctf(
+		const portable::contrast_transfer_function_2d<T> ctf(
 			m_coefficients,
 			at(0),
 			at(1),
@@ -64,7 +64,7 @@ public:
 	}
 
 private:
-	ctf_phase_coefficients m_coefficients;
+	portable::ctf_phase_coefficients m_coefficients;
 	std::size_t m_extent;
 	std::ptrdiff_t m_parameter_stride;
 };
@@ -81,7 +81,7 @@ struct ctf_2d_kernel_factory
 	{
 		const auto extent = operation.get_parameters().get_extent();
 		return ctf_2d_kernel(
-			ctf_phase_coefficients(
+			make_ctf_phase_coefficients(
 				operation.get_optics(),
 				operation.get_pixel_size(),
 				extent

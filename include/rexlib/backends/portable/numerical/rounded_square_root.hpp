@@ -2,9 +2,11 @@
 
 #pragma once
 
+#include "../annotations.hpp"
+
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -18,9 +20,10 @@ namespace cpu
  * @return T The integer nearest to the square root.
  */
 template <typename T>
+REXLIB_PORTABLE_FUNCTION
 T rounded_square_root(T value) noexcept;
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "rounded_square_root.inl"

@@ -2,6 +2,9 @@
 
 #include "ctf_weight.hpp"
 
+#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d_run.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+
 namespace rexlib
 {
 namespace cpu
@@ -26,7 +29,7 @@ ctf_weight::slice_state<T>::slice_state(
 
 template <typename T>
 inline
-const contrast_transfer_function_2d<T>&
+const portable::contrast_transfer_function_2d<T>&
 ctf_weight::slice_state<T>::get_function() const noexcept
 {
 	return m_function;
@@ -38,7 +41,7 @@ ctf_weight::parameters_type ctf_weight::make_parameters(
 	std::size_t extent
 ) noexcept
 {
-	return parameters_type(
+	return make_ctf_phase_coefficients(
 		operation.get_optics(),
 		operation.get_pixel_size(),
 		extent
@@ -57,7 +60,8 @@ void ctf_weight::fill(
 	T *denominator_weights
 ) noexcept
 {
-	state.get_function().evaluate_run_along_x(
+	evaluate_run_along_x(
+		state.get_function(),
 		static_cast<T>(k_begin),
 		static_cast<T>(k_y),
 		count,

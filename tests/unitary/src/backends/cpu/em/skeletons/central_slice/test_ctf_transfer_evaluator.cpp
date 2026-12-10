@@ -6,7 +6,9 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer_evaluator.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+
+#include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 
@@ -22,9 +24,9 @@ namespace
 
 const double untouched = -77.0;
 
-ctf_phase_coefficients make_coefficients(std::size_t extent)
+portable::ctf_phase_coefficients make_coefficients(std::size_t extent)
 {
-	return ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.5, extent);
+	return make_ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.5, extent);
 }
 
 operand_core make_ctf_core(std::ptrdiff_t stride)
@@ -60,7 +62,7 @@ TEST_CASE(
 	const auto coefficients = make_coefficients(n);
 	const slice_disc disc(n, 2);
 	const std::vector<double> ctf = { 15000, 12000, 0.4, 0.2 };
-	const contrast_transfer_function_2d<double> expected(
+	const portable::contrast_transfer_function_2d<double> expected(
 		coefficients, 15000, 12000, 0.4, 0.2
 	);
 	const ctf_transfer_evaluator<double> evaluator(

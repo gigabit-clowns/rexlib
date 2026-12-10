@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+
+#include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
 
 #include <cstddef>
 #include <tuple>
@@ -31,7 +32,7 @@ public:
 	 * @param function The CTF of the signal.
 	 */
 	explicit ctf_1d_map_kernel(
-		const contrast_transfer_function_1d<T> &function
+		const portable::contrast_transfer_function_1d<T> &function
 	) noexcept;
 
 	/**
@@ -51,7 +52,7 @@ public:
 	) const noexcept;
 
 private:
-	contrast_transfer_function_1d<T> m_function;
+	portable::contrast_transfer_function_1d<T> m_function;
 };
 
 } // namespace cpu

@@ -2,10 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 
+#include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/em/ops/reconstruction/insert_ctf_slices_operation.hpp>
 
@@ -30,7 +29,7 @@ public:
 	/**
 	 * @brief Parameters of the operation: the coefficients of the phase.
 	 */
-	using parameters_type = ctf_phase_coefficients;
+	using parameters_type = portable::ctf_phase_coefficients;
 
 	/**
 	 * @brief The CTF of one slice.
@@ -59,12 +58,13 @@ public:
 		/**
 		 * @brief Get the CTF of the slice.
 		 *
-		 * @return const contrast_transfer_function_2d<T>& The CTF.
+		 * @return const portable::contrast_transfer_function_2d<T>& The CTF.
 		 */
-		const contrast_transfer_function_2d<T>& get_function() const noexcept;
+		const portable::contrast_transfer_function_2d<T>&
+		get_function() const noexcept;
 
 	private:
-		contrast_transfer_function_2d<T> m_function;
+		portable::contrast_transfer_function_2d<T> m_function;
 	};
 
 	/**

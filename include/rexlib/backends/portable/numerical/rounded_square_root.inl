@@ -7,11 +7,11 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T rounded_square_root(T value) noexcept
 {
 	const auto target = static_cast<std::uint64_t>(value);
@@ -32,5 +32,5 @@ T rounded_square_root(T value) noexcept
 	return static_cast<T>(root);
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

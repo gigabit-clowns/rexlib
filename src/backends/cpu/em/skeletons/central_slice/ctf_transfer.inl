@@ -2,6 +2,8 @@
 
 #include "ctf_transfer.hpp"
 
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+
 namespace rexlib
 {
 namespace cpu
@@ -14,7 +16,7 @@ ctf_transfer::parameters_type ctf_transfer::make_parameters(
 	std::size_t extent
 ) noexcept
 {
-	return parameters_type(
+	return make_ctf_phase_coefficients(
 		operation.get_optics(),
 		operation.get_pixel_size(),
 		extent

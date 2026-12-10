@@ -6,6 +6,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_insertion_functor.hpp>
 
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp>
@@ -104,7 +105,7 @@ typename SampleWeight::parameters_type parameters_of(std::size_t)
 template <>
 ctf_weight::parameters_type parameters_of<ctf_weight>(std::size_t extent)
 {
-	return ctf_weight::parameters_type(make_optics(), case_pixel_size, extent);
+	return make_ctf_phase_coefficients(make_optics(), case_pixel_size, extent);
 }
 
 /**

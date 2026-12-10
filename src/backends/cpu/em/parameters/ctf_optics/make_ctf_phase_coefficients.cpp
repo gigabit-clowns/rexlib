@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp> // editorconfig-checker-disable-line
 
 #include <cmath>
 
@@ -11,12 +11,11 @@ namespace rexlib
 namespace cpu
 {
 
-ctf_phase_coefficients::ctf_phase_coefficients(
+portable::ctf_phase_coefficients make_ctf_phase_coefficients(
 	const em::ctf_optics &optics,
 	double pixel_size,
 	std::size_t extent
 ) noexcept
-	: m_amplitude_phase(std::asin(optics.get_amplitude_contrast()))
 {
 	using boost::math::double_constants::pi;
 
@@ -28,24 +27,12 @@ ctf_phase_coefficients::ctf_phase_coefficients(
 		1.0 / (static_cast<double>(extent) * pixel_size);
 	const auto squared_scale = frequency_scale * frequency_scale;
 
-	m_defocus_scale = pi * wavelength * squared_scale;
-	m_aberration = 0.5 * pi * aberration * wavelength * wavelength *
-		wavelength * squared_scale * squared_scale;
-}
-
-double ctf_phase_coefficients::get_defocus_scale() const noexcept
-{
-	return m_defocus_scale;
-}
-
-double ctf_phase_coefficients::get_aberration() const noexcept
-{
-	return m_aberration;
-}
-
-double ctf_phase_coefficients::get_amplitude_phase() const noexcept
-{
-	return m_amplitude_phase;
+	return portable::ctf_phase_coefficients(
+		pi * wavelength * squared_scale,
+		0.5 * pi * aberration * wavelength * wavelength *
+			wavelength * squared_scale * squared_scale,
+		std::asin(optics.get_amplitude_contrast())
+	);
 }
 
 } // namespace cpu

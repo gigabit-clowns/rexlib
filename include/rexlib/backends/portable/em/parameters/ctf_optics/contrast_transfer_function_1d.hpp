@@ -2,13 +2,12 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
-
-#include <cstddef>
+#include "../../../annotations.hpp"
+#include "ctf_phase_coefficients.hpp"
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -19,6 +18,9 @@ namespace cpu
  * ctf_phase_coefficients describes, with D the defocus and f the phase
  * shift. The coefficients are derived in double precision and evaluated in
  * T.
+ *
+ * It evaluates one frequency. How a run of them is evaluated is each
+ * backend's own.
  *
  * @tparam T The real type the function is evaluated in.
  *
@@ -31,6 +33,7 @@ public:
 	/**
 	 * @brief Construct the function that is 0 at every frequency.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	contrast_transfer_function_1d() noexcept;
 
 	/**
@@ -40,6 +43,7 @@ public:
 	 * @param defocus The defocus, in angstroms.
 	 * @param phase_shift The phase shift, in radians.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	contrast_transfer_function_1d(
 		const ctf_phase_coefficients &coefficients,
 		double defocus,
@@ -52,6 +56,7 @@ public:
 	 * @param k The frequency, in samples.
 	 * @return T c(k).
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	T operator()(T k) const noexcept;
 
 	/**
@@ -61,19 +66,8 @@ public:
 	 * @param squared_frequency |k|^2, in squared samples.
 	 * @return T The phase, in radians.
 	 */
+	REXLIB_PORTABLE_FUNCTION
 	T compute_squared_phase(T squared_frequency) const noexcept;
-
-	/**
-	 * @brief Evaluate the function at a run of consecutive frequencies.
-	 *
-	 * @tparam Output Random access to the values: a pointer or a
-	 * strided_pointer_iterator.
-	 * @param first The first frequency, in samples.
-	 * @param count The number of frequencies.
-	 * @param values Receives c(first + i) for each i below @p count.
-	 */
-	template <typename Output>
-	void evaluate_run(T first, std::size_t count, Output values) const noexcept;
 
 private:
 	T m_defocus;
@@ -81,7 +75,7 @@ private:
 	T m_phase;
 };
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "contrast_transfer_function_1d.inl"

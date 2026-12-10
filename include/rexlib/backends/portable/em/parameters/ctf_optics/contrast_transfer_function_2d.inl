@@ -2,17 +2,15 @@
 
 #include "contrast_transfer_function_2d.hpp"
 
-#include <backends/cpu/em/parameters/ctf_optics/sine_run.hpp>
-
 #include <cmath>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 contrast_transfer_function_2d<T>::contrast_transfer_function_2d() noexcept
 	: m_axial(0)
 	, m_diagonal(0)
@@ -20,7 +18,7 @@ contrast_transfer_function_2d<T>::contrast_transfer_function_2d() noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 contrast_transfer_function_2d<T>::contrast_transfer_function_2d(
 	const ctf_phase_coefficients &coefficients,
 	double defocus_u,
@@ -47,14 +45,14 @@ contrast_transfer_function_2d<T>::contrast_transfer_function_2d(
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T contrast_transfer_function_2d<T>::operator()(T k_x, T k_y) const noexcept
 {
 	return std::sin(compute_phase(k_x, k_y));
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T contrast_transfer_function_2d<T>::compute_phase(
 	T k_x,
 	T k_y
@@ -68,45 +66,5 @@ T contrast_transfer_function_2d<T>::compute_phase(
 		m_diagonal * (k_x * k_y);
 }
 
-template <typename T>
-template <typename Output>
-inline
-void contrast_transfer_function_2d<T>::evaluate_run_along_x(
-	T k_x,
-	T k_y,
-	std::size_t count,
-	Output values
-) const noexcept
-{
-	evaluate_sine_run<T>(
-		[function = *this, k_x, k_y](T offset)
-		{
-			return function.compute_phase(k_x + offset, k_y);
-		},
-		count,
-		values
-	);
-}
-
-template <typename T>
-template <typename Output>
-inline
-void contrast_transfer_function_2d<T>::evaluate_run_along_y(
-	T k_x,
-	T k_y,
-	std::size_t count,
-	Output values
-) const noexcept
-{
-	evaluate_sine_run<T>(
-		[function = *this, k_x, k_y](T offset)
-		{
-			return function.compute_phase(k_x, k_y + offset);
-		},
-		count,
-		values
-	);
-}
-
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
