@@ -296,7 +296,12 @@ so the configuration compiles `cmake/checks/portable_code_device_rules.cu`
 twice: a kernel that hands rexlib's `sum_of` a value whose sum is not marked
 for the device must fail, in rexlib's header, and must compile once the sum
 is marked. A configuration that fails there would have let such a kernel
-through.
+through. The answer is kept for the compiler and the headers it was found
+for. One case cannot be held: headers in a directory the compiler searches
+by default, such as `/usr/local/include`, are system headers to nvcc
+whatever it is told, so against a rexlib installed there the configuration
+warns that nothing is checked and goes on. CI and a development build
+install rexlib elsewhere.
 
 Options:
 

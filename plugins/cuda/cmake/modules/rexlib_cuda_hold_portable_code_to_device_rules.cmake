@@ -14,8 +14,10 @@ set(REXLIB_CUDA_DEVICE_RULE_OPTIONS --diag-error=20011,20014)
 
 # Stops treating rexlib's headers as system headers, and fails the
 # configuration unless the compiler then rejects a kernel that breaks the
-# rules of the device inside one of them. Call it once rexlib is found and
-# CUDA is enabled.
+# rules of the device inside one of them. Headers in a directory the
+# compiler searches by default stay system headers whatever it is told:
+# there the configuration warns and goes on. Call it once rexlib is found
+# and CUDA is enabled.
 function(rexlib_cuda_hold_portable_code_to_device_rules)
 	# IMPORTED_NO_SYSTEM is what CMake 3.24 reads, and SYSTEM what the
 	# versions from 3.25 on prefer.
@@ -26,7 +28,19 @@ function(rexlib_cuda_hold_portable_code_to_device_rules)
 			SYSTEM OFF
 	)
 
-	if(DEFINED CACHE{REXLIB_CUDA_PORTABLE_CODE_HELD_TO_DEVICE_RULES})
+	# The answer holds for a compiler and for where the headers are.
+	get_target_property(
+		include_directories
+		rexlib::rexlib
+		INTERFACE_INCLUDE_DIRECTORIES
+	)
+	string(
+		CONCAT subject
+		"${CMAKE_CUDA_COMPILER} ${CMAKE_CUDA_COMPILER_VERSION} "
+		"${include_directories}"
+	)
+	set(held_for "${REXLIB_CUDA_PORTABLE_CODE_HELD_TO_DEVICE_RULES_FOR}")
+	if(held_for STREQUAL subject)
 		return()
 	endif()
 
@@ -81,6 +95,30 @@ function(rexlib_cuda_hold_portable_code_to_device_rules)
 	endif()
 	if(is_unmarked_compiled)
 		message(CHECK_FAIL "no")
+		set(default_directories)
+		foreach(directory IN LISTS CMAKE_CUDA_IMPLICIT_INCLUDE_DIRECTORIES)
+			file(REAL_PATH "${directory}" directory)
+			list(APPEND default_directories "${directory}")
+		endforeach()
+		set(searched_by_default FALSE)
+		foreach(directory IN LISTS include_directories)
+			file(REAL_PATH "${directory}" directory)
+			if(directory IN_LIST default_directories)
+				set(searched_by_default TRUE)
+			endif()
+		endforeach()
+		if(searched_by_default)
+			message(
+				WARNING
+				"rexlib's headers are in a directory the CUDA compiler "
+				"searches by default (${include_directories}), where it "
+				"takes them for system headers and does not report a call "
+				"from rexlib's portable code to a function that is not "
+				"marked for the device. This build does not check for one. "
+				"Install rexlib elsewhere to have it checked."
+			)
+			return()
+		endif()
 		message(
 			FATAL_ERROR
 			"The CUDA compiler accepts a call from rexlib's portable code to "
@@ -93,9 +131,9 @@ function(rexlib_cuda_hold_portable_code_to_device_rules)
 
 	message(CHECK_PASS "yes")
 	set(
-		REXLIB_CUDA_PORTABLE_CODE_HELD_TO_DEVICE_RULES ON
+		REXLIB_CUDA_PORTABLE_CODE_HELD_TO_DEVICE_RULES_FOR "${subject}"
 		CACHE INTERNAL
-		"Whether the CUDA compiler rejects portable code that breaks the \
-rules of the device"
+		"The CUDA compiler and the headers of rexlib for which portable \
+code that breaks the rules of the device was seen rejected"
 	)
 endfunction()
