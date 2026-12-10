@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+target_sources(
+	rexlib-unitary-tests
+	PRIVATE
+		test_arithmetic.cpp
+		test_floor_division.cpp
+		test_is_complex_value.cpp
+		test_sign.cpp
+)

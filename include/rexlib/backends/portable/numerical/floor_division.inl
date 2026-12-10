@@ -6,11 +6,11 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_unsigned<T>::value,
 	T
@@ -21,7 +21,7 @@ floor_div(T x, T y)
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_signed<T>::value,
 	T
@@ -39,7 +39,7 @@ floor_div(T x, T y)
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_integral<T>::value, T>::type
 floor_div(T x, T y)
 {
@@ -48,7 +48,7 @@ floor_div(T x, T y)
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T to_divisor_sign(T remainder, T divisor)
 {
 	return (remainder != T(0) && (remainder < T(0)) != (divisor < T(0)))
@@ -57,7 +57,7 @@ T to_divisor_sign(T remainder, T divisor)
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_unsigned<T>::value,
 	T
@@ -68,7 +68,7 @@ floor_mod(T x, T y)
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<
 	std::is_integral<T>::value && std::is_signed<T>::value,
 	T
@@ -79,7 +79,7 @@ floor_mod(T x, T y)
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_integral<T>::value, T>::type
 floor_mod(T x, T y)
 {
@@ -87,5 +87,5 @@ floor_mod(T x, T y)
 	return to_divisor_sign(fmod(x, y), y);
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

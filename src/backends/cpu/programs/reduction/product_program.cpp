@@ -7,7 +7,8 @@
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/numerical/arithmetic.hpp>
+
+#include <rexlib/backends/portable/numerical/arithmetic.hpp>
 
 namespace rexlib
 {
@@ -22,7 +23,7 @@ struct product_fold
 	template <typename T>
 	T operator()(const T &accumulator, const T &value) const noexcept
 	{
-		return product_of(accumulator, value);
+		return portable::product_of(accumulator, value);
 	}
 
 	template <typename T>

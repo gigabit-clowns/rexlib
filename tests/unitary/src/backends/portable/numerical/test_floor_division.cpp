@@ -2,11 +2,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/numerical/floor_division.hpp>
+#include <rexlib/backends/portable/numerical/floor_division.hpp>
 
 #include <cstdint>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"floor_div should round the quotient of signed integers down",

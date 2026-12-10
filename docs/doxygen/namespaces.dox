@@ -18,6 +18,12 @@
  */
 
 /**
+ * @namespace rexlib::portable
+ * @brief What backends compute for one element, written for the host and
+ * for the kernels of any backend.
+ */
+
+/**
  * @namespace rexlib::em
  * @brief Operations for CryoEM and CryoET image processing.
  */

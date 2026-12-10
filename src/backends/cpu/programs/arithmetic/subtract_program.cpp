@@ -4,10 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/arithmetic.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
+
+#include <rexlib/backends/portable/programs/arithmetic/subtract_functor.hpp>
 
 namespace rexlib
 {
@@ -17,13 +18,8 @@ namespace cpu
 namespace
 {
 
-struct subtract_kernel
+struct subtract_kernel : functor_elementwise_kernel<portable::subtract_functor>
 {
-	template <typename T>
-	void operator()(T *result, const T *x, const T *y) const noexcept
-	{
-		store(result, difference_of(load(x), load(y)));
-	}
 };
 
 } // anonymous namespace
