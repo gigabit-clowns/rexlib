@@ -3,6 +3,8 @@
 target_sources(
 	rexlib-cuda-objects
 	PRIVATE
+		acos_launch_table.cu
+		acos_program.cpp
 		acosh_launch_table.cu
 		acosh_program.cpp
 		asin_launch_table.cu

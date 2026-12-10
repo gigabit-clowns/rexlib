@@ -357,11 +357,24 @@ written once, in `tests/integration/src/elementwise/`, and a category's file,
 | `check_agreement_into_larger_outputs` | A given output larger than what the inputs broadcast to, on a sample of types |
 | `check_agreement_on_large_arrays` | 2^17 elements contiguous and strided, two strided axes of 2^9 and 17 alternating axes, on a sample of types |
 | `check_agreement_in_place` | Every in-place assignment; a subject with no output of the type and extents of an input has none, and passes |
-| `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains |
+| `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains, but for the types a subject sets apart |
+| `check_agreement_on_excepted_notable_values` | The same, for the types each subject sets apart and no others |
 
 The first also `CHECK`s the count of types the rule admits against the
 subject's, so a rule that gains or loses a type fails until the subject says
 so. Each `CHECK`s that some run of every subject compared outputs.
+
+Where the two sides disagree on notable values through a library the plugin
+does not write, and no rule of agreement covers it, the disagreement is
+declared, not left out in silence.
+`elementwise_subject::except_notable_values_of` sets apart the notable
+values of the types it names, with what differs in a comment beside it.
+`check_agreement_on_notable_values` leaves those types out, and
+`check_agreement_on_excepted_notable_values` compares them alone, in a test
+case of the category tagged `[!shouldfail]`: every run on a GPU reports it
+as failed as expected, with the elements that differ, and it fails once
+they agree, which is when the exception goes. Every other case still
+compares those types.
 
 #### Tolerance
 

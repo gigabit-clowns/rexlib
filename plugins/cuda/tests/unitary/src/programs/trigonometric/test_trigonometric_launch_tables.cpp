@@ -4,6 +4,7 @@
 
 #include "../../skeletons/elementwise/test_functor_launch_table.hpp"
 
+#include <rexlib/backends/portable/programs/trigonometric/acos_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/acosh_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/asin_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/asinh_functor.hpp>
@@ -20,6 +21,7 @@
 #include <rexlib/backends/portable/programs/trigonometric/sinh_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/tan_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/tanh_functor.hpp>
+#include <rexlib/ops/trigonometric/acos_operation.hpp>
 #include <rexlib/ops/trigonometric/acosh_operation.hpp>
 #include <rexlib/ops/trigonometric/asin_operation.hpp>
 #include <rexlib/ops/trigonometric/asinh_operation.hpp>
@@ -38,6 +40,19 @@
 #include <rexlib/ops/trigonometric/tanh_operation.hpp>
 
 using namespace rexlib;
+
+TEST_CASE(
+	"the launchers of acos should be those of the types it takes",
+	"[trigonometric][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::acos_operation,
+		portable::acos_functor
+	>();
+
+	CHECK( count == 6 );
+}
 
 TEST_CASE(
 	"the launchers of acosh should be those of the types it takes",

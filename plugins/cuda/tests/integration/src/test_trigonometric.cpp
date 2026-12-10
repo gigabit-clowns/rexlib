@@ -11,6 +11,7 @@
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/trigonometric/acos_operation.hpp>
 #include <rexlib/ops/trigonometric/acosh_operation.hpp>
 #include <rexlib/ops/trigonometric/asin_operation.hpp>
 #include <rexlib/ops/trigonometric/asinh_operation.hpp>
@@ -81,6 +82,15 @@ std::vector<elementwise_subject> make_subjects()
 	// modulus of the difference within the greater of the two sums in
 	// epsilons of the modulus.
 
+	// glibc: acos 1 and 1. NVIDIA: 2 and 2.
+	//
+	// cccl#9096: 4.77 and 4.98, 4.78 and 4.24. glibc's cacos: 2 and 2,
+	// 1 and 2. The sums: 6.77 and 6.98, 5.78 and 6.24.
+	const auto arc_cosine = make_tolerances_by_precision(
+		1,
+		{ half, ulps(3), ulps(3) },
+		{ half_parts, epsilons(7), epsilons(7) }
+	);
 	// glibc: acosh 2 and 2. NVIDIA: 4 and 3.
 	//
 	// cccl#7632: 5.50 and 4.07, 4.84 and 4.04. glibc's cacosh: 2 and 2,
@@ -206,6 +216,20 @@ std::vector<elementwise_subject> make_subjects()
 	);
 
 	return {
+		// Where the arc cosine of a complex value is pi / 2 beside an
+		// imaginary part that is infinite or a NaN, the device gives a real
+		// part one ULP from pi / 2 rounded, which the CPU gives, in single
+		// and in double precision: 5 of the 49 notable values. Beside a
+		// part that is not finite a part agrees only with itself.
+		elementwise_subject(
+			std::make_shared<ops::acos_operation>(),
+			6,
+			anywhere(1),
+			arc_cosine
+		).except_notable_values_of({
+			numerical_type::complex_float32,
+			numerical_type::complex_float64,
+		}),
 		{
 			std::make_shared<ops::acosh_operation>(),
 			6,
@@ -406,4 +430,27 @@ TEST_CASE(
 	);
 	const auto subjects = make_subjects();
 	cuda::check_agreement_on_notable_values(runner, make_span(subjects));
+}
+
+TEST_CASE(
+	"the trigonometric operations should agree with the CPU on the notable "
+	"values that are set apart as known to differ",
+	"[cuda][trigonometric][!shouldfail]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto subjects = make_subjects();
+	cuda::check_agreement_on_excepted_notable_values(
+		runner,
+		make_span(subjects)
+	);
 }

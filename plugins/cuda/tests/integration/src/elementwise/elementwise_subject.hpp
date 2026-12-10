@@ -205,6 +205,32 @@ public:
 	std::vector<tolerance> make_tolerances(numerical_type type) const;
 
 	/**
+	 * @brief Make the subject with the notable values of some types set
+	 * apart, as values the two contexts are known to disagree on.
+	 *
+	 * `check_agreement_on_notable_values` leaves those types out, and
+	 * `check_agreement_on_excepted_notable_values` compares them alone, in a
+	 * test case that is expected to fail for as long as they disagree.
+	 *
+	 * @param types The types of the pivot whose notable values are set
+	 * apart.
+	 * @return elementwise_subject The subject, with those types set apart
+	 * and no others.
+	 * @throws std::invalid_argument If the type rule of the operation does
+	 * not admit one of the types.
+	 */
+	elementwise_subject
+	except_notable_values_of(std::vector<numerical_type> types) const;
+
+	/**
+	 * @brief Tell whether the notable values of a type are set apart.
+	 *
+	 * @param type The type the pivot takes.
+	 * @return bool True if `except_notable_values_of` named the type.
+	 */
+	bool excepts_notable_values_of(numerical_type type) const noexcept;
+
+	/**
 	 * @brief Make the domains of an operation defined for every value of
 	 * its inputs.
 	 *
@@ -228,6 +254,7 @@ private:
 	input_types_maker m_make_input_types;
 	domain_sets_maker m_make_domain_sets;
 	tolerances_maker m_make_tolerances;
+	std::vector<numerical_type> m_excepted_notable_types;
 
 	std::vector<numerical_type> make_input_types(numerical_type type) const;
 };

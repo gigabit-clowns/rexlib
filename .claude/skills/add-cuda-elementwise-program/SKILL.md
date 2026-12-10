@@ -79,6 +79,11 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
   (`tolerance::make_within_modulus`), any other within ULPs per part.
 - A class that disagrees on the notable values, such as a NaN against an
   infinity, is reported in the pull request. It is not narrowed away.
+- A value that disagrees on them through a library the plugin does not
+  write, where no rule of agreement covers it, is set apart with
+  `except_notable_values_of` and compared in the category's `[!shouldfail]`
+  case (see [tests](../../../docs/agents/tests.md#elementwise-operations)),
+  and reported in the pull request.
 - No bound tells `-0` from `0`. Run the notable case once with every
   tolerance exact and report the zeros whose signs differ.
 

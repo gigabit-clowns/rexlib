@@ -82,12 +82,29 @@ void check_agreement_in_place(
  * combination of the notable values of their inputs.
  *
  * Every type each operation admits, over the notable values its domains
- * hold.
+ * hold, but for the types whose notable values an operation sets apart
+ * (see @ref elementwise_subject::except_notable_values_of).
  *
  * @param runner What runs the cases on both contexts.
  * @param subjects The operations.
  */
 void check_agreement_on_notable_values(
+	const differential_run &runner,
+	span<const elementwise_subject> subjects
+);
+
+/**
+ * @brief Check that two contexts agree on elementwise operations for every
+ * combination of the notable values they are known to disagree on.
+ *
+ * The types whose notable values each operation sets apart, and no others.
+ * The check fails while the disagreement lasts, so its test case is tagged
+ * as one that should fail, and says so when it no longer does.
+ *
+ * @param runner What runs the cases on both contexts.
+ * @param subjects The operations.
+ */
+void check_agreement_on_excepted_notable_values(
 	const differential_run &runner,
 	span<const elementwise_subject> subjects
 );

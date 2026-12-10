@@ -77,6 +77,69 @@ std::vector<std::vector<shape_type>> make_swept_shapes(
 	return result;
 }
 
+/// Compare the operations over the notable values of the types whose
+/// notable values each of them sets apart, or of the others.
+void check_notable_values(
+	const differential_run &runner,
+	span<const elementwise_subject> subjects,
+	bool excepted
+)
+{
+	std::uint64_t seed = 1;
+	for (const auto &subject : subjects)
+	{
+		INFO( subject.get_name() );
+		std::vector<numerical_type> types;
+		for (const auto type : subject.list_admitted_types())
+		{
+			if (subject.excepts_notable_values_of(type) == excepted)
+			{
+				types.push_back(type);
+			}
+		}
+		if (excepted && types.empty())
+		{
+			continue;
+		}
+
+		std::size_t compared = 0;
+		for (const auto &kind : subject.list_input_kinds(make_span(types)))
+		{
+			// What the operation defines of the notable values.
+			auto domains = kind.domains;
+			for (auto &domain : domains)
+			{
+				domain = value_domain::make_notable().intersect(domain);
+			}
+			const auto test = make_notable_case(
+				subject.get_operation(),
+				make_span(kind.input_types),
+				std::move(domains),
+				subject.make_tolerances(kind.type)
+			);
+			const std::vector<placement_assignment> assignments = {
+				make_uniform_assignment(
+					test,
+					operand_placement(
+						placement_layout::contiguous,
+						placement_memory::device
+					)
+				),
+			};
+
+			compared += check_agreement(
+				runner,
+				test,
+				make_span(assignments),
+				seed
+			);
+			seed += assignments.size();
+		}
+
+		CHECK( compared > 0 );
+	}
+}
+
 } // anonymous namespace
 
 void check_agreement_across_layouts(
@@ -318,48 +381,15 @@ void check_agreement_on_notable_values(
 	span<const elementwise_subject> subjects
 )
 {
-	std::uint64_t seed = 1;
-	for (const auto &subject : subjects)
-	{
-		INFO( subject.get_name() );
-		const auto types = subject.list_admitted_types();
+	check_notable_values(runner, subjects, false);
+}
 
-		std::size_t compared = 0;
-		for (const auto &kind : subject.list_input_kinds(make_span(types)))
-		{
-			// What the operation defines of the notable values.
-			auto domains = kind.domains;
-			for (auto &domain : domains)
-			{
-				domain = value_domain::make_notable().intersect(domain);
-			}
-			const auto test = make_notable_case(
-				subject.get_operation(),
-				make_span(kind.input_types),
-				std::move(domains),
-				subject.make_tolerances(kind.type)
-			);
-			const std::vector<placement_assignment> assignments = {
-				make_uniform_assignment(
-					test,
-					operand_placement(
-						placement_layout::contiguous,
-						placement_memory::device
-					)
-				),
-			};
-
-			compared += check_agreement(
-				runner,
-				test,
-				make_span(assignments),
-				seed
-			);
-			seed += assignments.size();
-		}
-
-		CHECK( compared > 0 );
-	}
+void check_agreement_on_excepted_notable_values(
+	const differential_run &runner,
+	span<const elementwise_subject> subjects
+)
+{
+	check_notable_values(runner, subjects, true);
 }
 
 } // namespace cuda

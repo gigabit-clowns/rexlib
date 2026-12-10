@@ -229,6 +229,56 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"elementwise_subject should set apart the notable values of the types "
+	"it is told and of no others",
+	"[elementwise_subject][cpu]"
+)
+{
+	const auto subject = make_add_subject();
+	const auto excepting = subject.except_notable_values_of({
+		numerical_type::complex_float32,
+		numerical_type::complex_float64,
+	});
+
+	CHECK_FALSE( subject.excepts_notable_values_of(numerical_type::float32) );
+	CHECK_FALSE(
+		subject.excepts_notable_values_of(numerical_type::complex_float32)
+	);
+	CHECK(
+		excepting.excepts_notable_values_of(numerical_type::complex_float32)
+	);
+	CHECK(
+		excepting.excepts_notable_values_of(numerical_type::complex_float64)
+	);
+	CHECK_FALSE(
+		excepting.excepts_notable_values_of(numerical_type::complex_float16)
+	);
+	CHECK( excepting.get_name() == subject.get_name() );
+	CHECK(
+		excepting.list_admitted_types() == subject.list_admitted_types()
+	);
+}
+
+TEST_CASE(
+	"elementwise_subject should not set apart the notable values of a type "
+	"the type rule does not admit",
+	"[elementwise_subject][cpu]"
+)
+{
+	const elementwise_subject keys(
+		std::make_shared<ops::fold_in_key_operation>(),
+		1,
+		elementwise_subject::anywhere(2),
+		elementwise_subject::exactly(1)
+	);
+
+	CHECK_THROWS_AS(
+		keys.except_notable_values_of({ numerical_type::int64 }),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"elementwise_subject should reject what it cannot make cases from",
 	"[elementwise_subject][cpu]"
 )
