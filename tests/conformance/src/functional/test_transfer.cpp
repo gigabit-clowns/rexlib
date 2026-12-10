@@ -6,6 +6,7 @@
 #include <rexlib/functional/transfer.hpp>
 
 #include "../fixtures/conformance_fixture.hpp"
+#include "../fixtures/verb_type_sweep.hpp"
 
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/ndarray/array.hpp>
@@ -50,7 +51,9 @@ std::vector<T> make_values(std::size_t count)
 	result.reserve(count);
 	for (std::size_t i = 0; i < count; ++i)
 	{
-		result.push_back(static_cast<T>(static_cast<int>(i) + 1));
+		result.push_back(
+			test::element_value(static_cast<double>(i + 1)).as<T>()
+		);
 	}
 	return result;
 }
