@@ -3,8 +3,10 @@
 #include <rexlib/ops/sorting/top_k_operation.hpp>
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
 #include <backends/cpu/skeletons/top_selection/top_selection_program_builder.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/numerical/branchless_ordering.hpp>
+
+#include <rexlib/backends/portable/numerical/ordering.hpp>
 
 namespace rexlib
 {
@@ -24,7 +26,7 @@ struct larger_first
 	template <typename T>
 	bool operator()(const T &x, const T &y) const noexcept
 	{
-		return exceeds(x, y);
+		return portable::exceeds(x, y);
 	}
 
 	template <typename T>
