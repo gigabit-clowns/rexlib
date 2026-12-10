@@ -6,5 +6,6 @@ target_sources(
 		main.cpp
 )
 
+add_subdirectory(em)
 add_subdirectory(fixtures)
 add_subdirectory(functional)

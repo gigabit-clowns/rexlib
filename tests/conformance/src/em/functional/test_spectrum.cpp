@@ -5,7 +5,7 @@
 
 #include <rexlib/em/functional/spectrum.hpp>
 
-#include "../../functional/fixtures/cpu_execution_context_fixture.hpp"
+#include "../../fixtures/conformance_fixture.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/layout/dynamic_subscript.hpp>
@@ -240,7 +240,7 @@ std::vector<double> make_band_limited_image(std::size_t n)
 }
 
 class spectrum_fixture
-	: public cpu_execution_context_fixture
+	: public conformance_fixture
 {
 protected:
 	using average_function = array (*)(
@@ -262,25 +262,28 @@ protected:
 		const std::vector<double> &values
 	) const
 	{
-		auto result = empty(
-			make_descriptor(extents, numerical_type_of<T>::value),
-			memory_resource_affinity::device,
-			context
-		);
-		auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-		for (std::size_t i = 0; i < values.size(); ++i)
+		std::vector<T> elements;
+		elements.reserve(values.size());
+		for (const auto &value : values)
 		{
-			data[i] = static_cast<T>(values[i]);
+			elements.push_back(static_cast<T>(value));
 		}
-		return result;
+		if (values.empty())
+		{
+			// A case that needs only the operand's shape gives no values.
+			elements.resize(count_of(extents));
+		}
+		return rexlib::upload(
+			context,
+			make_descriptor(extents, numerical_type_of<T>::value),
+			elements
+		);
 	}
 
 	template <typename T>
 	std::vector<double> read(const array &values) const
 	{
-		extent_list_type extents;
-		values.get_descriptor().get_layout().get_extents(extents);
-		const auto host = read_host<T>(values, count_of(extents));
+		const auto host = download<T>(values);
 		return std::vector<double>(host.begin(), host.end());
 	}
 
@@ -290,31 +293,31 @@ protected:
 		const complex_list_type &values
 	) const
 	{
-		auto result = empty(
+		std::vector<std::complex<T>> elements;
+		elements.reserve(values.size());
+		for (const auto &value : values)
+		{
+			elements.push_back(std::complex<T>(value));
+		}
+		if (values.empty())
+		{
+			// A case that needs only the operand's shape gives no values.
+			elements.resize(count_of(extents));
+		}
+		return rexlib::upload(
+			context,
 			make_descriptor(
 				extents,
 				numerical_type_of<std::complex<T>>::value
 			),
-			memory_resource_affinity::device,
-			context
+			elements
 		);
-		auto *data = static_cast<std::complex<T>*>(
-			result.get_storage()->get_host_ptr()
-		);
-		for (std::size_t i = 0; i < values.size(); ++i)
-		{
-			data[i] = std::complex<T>(values[i]);
-		}
-		return result;
 	}
 
 	template <typename T>
 	complex_list_type read_complex(const array &values) const
 	{
-		extent_list_type extents;
-		values.get_descriptor().get_layout().get_extents(extents);
-		const auto host =
-			read_host<std::complex<T>>(values, count_of(extents));
+		const auto host = download<std::complex<T>>(values);
 		return complex_list_type(host.begin(), host.end());
 	}
 
@@ -339,7 +342,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"half_spectrum_radial_average should average every shell of every half "
 	"spectrum of a batch",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
@@ -381,7 +384,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"half_spectrum_radial_average should average in float32, into the "
 	"output it is given",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
@@ -411,7 +414,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"half_spectrum_radial_average_3d should average a view of every other "
 	"element of a larger array",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 6;
@@ -449,8 +452,8 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	spectrum_fixture,
 	"half_spectrum_radial_average_3d should average a volume large enough "
-	"to be spread over the threads",
-	"[em_spectrum][cpu]"
+	"for a device to split it",
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 64;
@@ -475,7 +478,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"half_spectrum_radial_average should reject a half spectrum that is "
 	"not that of a square image or a cubic volume",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	CHECK_THROWS_AS(
@@ -496,7 +499,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"radial_half_spectrum should give every element the value of its "
 	"shell, and 0 beyond the last shell",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
@@ -540,7 +543,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	spectrum_fixture,
 	"radial_half_spectrum should write float32 into the output it is given",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
@@ -570,7 +573,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"radial_half_spectrum should reject a profile that does not hold a "
 	"value per shell of the extent",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	CHECK_THROWS_AS(
@@ -587,7 +590,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"half_spectrum_radial_average should recover the profile "
 	"radial_half_spectrum spreads",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
@@ -613,7 +616,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should give every element the element of the "
 	"spectrum at its frequency, or 0",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto pair = GENERATE(
@@ -679,7 +682,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should return the spectrum when it is given "
 	"the extent of the spectrum",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto n = GENERATE(as<std::size_t>(), 8, 7);
@@ -697,7 +700,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should return the spectrum when it is resized "
 	"to a larger extent and back",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto n = GENERATE(as<std::size_t>(), 8, 7);
@@ -719,7 +722,7 @@ TEST_CASE_METHOD(
 	"resize_half_spectrum_2d should give the spectrum of a band limited "
 	"image sampled on the extent once scaled by the squared ratio of the "
 	"extents",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto pair = GENERATE(
@@ -761,7 +764,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should resize in float32, into the output it "
 	"is given",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 12;
@@ -788,30 +791,28 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should resize half precision spectra",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	using element_type = std::complex<float16_t>;
 	const std::size_t n = 4;
 	const std::size_t m = 6;
 	const auto count = count_of(half_spectrum_extents(2, n));
-	auto spectrum = empty(
-		make_descriptor(
-			half_spectrum_extents(2, n),
-			numerical_type::complex_float16
-		),
-		memory_resource_affinity::device,
-		context
-	);
-	auto *data =
-		static_cast<element_type*>(spectrum.get_storage()->get_host_ptr());
+	std::vector<element_type> elements(count);
 	complex_list_type values(count);
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		const auto real = static_cast<float>(i) + 1.0F;
-		data[i] = element_type(float16_t(real), float16_t(-0.5F * real));
+		elements[i] = element_type(float16_t(real), float16_t(-0.5F * real));
 		values[i] = std::complex<double>(real, -0.5F * real);
 	}
+	const auto spectrum = upload(
+		make_descriptor(
+			half_spectrum_extents(2, n),
+			numerical_type::complex_float16
+		),
+		elements
+	);
 
 	const auto resized = em::resize_half_spectrum_2d(spectrum, m, context);
 
@@ -820,7 +821,7 @@ TEST_CASE_METHOD(
 		numerical_type::complex_float16
 	);
 	const auto expected = reference_resize(values, n, m);
-	const auto result = read_host<element_type>(resized, expected.size());
+	const auto result = download<element_type>(resized);
 	for (std::size_t i = 0; i < expected.size(); ++i)
 	{
 		INFO( "element " << i );
@@ -833,7 +834,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should resize a view of every other element "
 	"of a larger array into a reversed view",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 6;
@@ -888,9 +889,9 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	spectrum_fixture,
-	"resize_half_spectrum_2d should resize spectra large enough to be "
-	"spread over the threads",
-	"[em_spectrum][cpu]"
+	"resize_half_spectrum_2d should resize spectra large enough for a "
+	"device to split them",
+	"[em_spectrum]"
 )
 {
 	const auto batch = GENERATE(as<std::size_t>(), 1, 48);
@@ -937,7 +938,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"resize_half_spectrum_2d should reject an extent of 0 and an operand "
 	"that is not the half spectrum of a square image",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	CHECK_THROWS_AS(
@@ -970,7 +971,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"translate_half_spectrum_2d should multiply every element by the phase "
 	"of its frequency",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto n = GENERATE(as<std::size_t>(), 1, 8, 7);
@@ -1004,7 +1005,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"translate_half_spectrum_2d should move the pixels of the image by a "
 	"shift of whole pixels",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const auto n = GENERATE(as<std::size_t>(), 8, 7);
@@ -1044,7 +1045,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"translate_half_spectrum_2d should translate every spectrum of a batch "
 	"by every shift of another",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 6;
@@ -1097,7 +1098,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"translate_half_spectrum_2d should translate in float32, into the "
 	"output it is given",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 12;
@@ -1132,7 +1133,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"translate_half_spectrum_2d should translate views of every other "
 	"element of larger arrays",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	const std::size_t n = 6;
@@ -1175,9 +1176,9 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	spectrum_fixture,
-	"translate_half_spectrum_2d should translate spectra large enough to "
-	"be spread over the threads",
-	"[em_spectrum][cpu]"
+	"translate_half_spectrum_2d should translate spectra large enough for "
+	"a device to split them",
+	"[em_spectrum]"
 )
 {
 	const auto batch = GENERATE(as<std::size_t>(), 1, 48);
@@ -1222,7 +1223,7 @@ TEST_CASE_METHOD(
 	spectrum_fixture,
 	"translate_half_spectrum_2d should reject operands that are not the "
 	"half spectrum of a square image and a shift of its precision",
-	"[em_spectrum][cpu]"
+	"[em_spectrum]"
 )
 {
 	CHECK_THROWS_AS(

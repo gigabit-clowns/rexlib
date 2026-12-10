@@ -6,8 +6,9 @@ target_link_libraries(
 	rexlib-integration-tests
 	PRIVATE
 		rexlib
+		rexlib-conformance-fixtures
 		rexlib-test-assets-interface
-		Catch2::Catch2WithMain
+		Catch2::Catch2
 )
 add_dependencies(
 	rexlib-integration-tests

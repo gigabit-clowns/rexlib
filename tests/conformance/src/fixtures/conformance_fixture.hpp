@@ -69,6 +69,74 @@ array upload(
 	return to_device(host, context);
 }
 
+namespace detail
+{
+
+template <typename T>
+std::vector<T> read_host_values(const_array_ref array)
+{
+	const auto &layout = array.get_descriptor().get_layout();
+	std::vector<std::size_t> extents;
+	std::vector<std::ptrdiff_t> strides;
+	layout.get_extents(extents);
+	layout.get_strides(strides);
+
+	std::size_t count = 1;
+	for (const auto extent : extents)
+	{
+		count *= extent;
+	}
+
+	const auto *data = static_cast<const T*>(get_host_data(array));
+	std::vector<T> result;
+	result.reserve(count);
+	std::vector<std::size_t> index(extents.size(), 0);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		auto position = layout.get_offset();
+		for (std::size_t axis = 0; axis < extents.size(); ++axis)
+		{
+			position += static_cast<std::ptrdiff_t>(index[axis]) *
+				strides[axis];
+		}
+		result.push_back(data[position]);
+
+		for (auto axis = extents.size(); axis > 0; --axis)
+		{
+			if (++index[axis - 1] < extents[axis - 1])
+			{
+				break;
+			}
+			index[axis - 1] = 0;
+		}
+	}
+	return result;
+}
+
+} // namespace detail
+
+// The values of an array, in the order of its indices with the last axis
+// fastest, wherever it is and whatever its layout.
+template <typename T>
+std::vector<T> download(
+	const execution_context &context,
+	const_array_ref array
+)
+{
+	REQUIRE( array.get_storage() != nullptr );
+	const auto data_type = array.get_descriptor().get_data_type();
+	REQUIRE( get_size(data_type) == sizeof(T) );
+
+	const auto kind = array.get_storage()->get_memory_resource().get_kind();
+	if (is_host_accessible(kind))
+	{
+		return detail::read_host_values<T>(array);
+	}
+
+	const auto copy = to_host_copy(array, context);
+	return detail::read_host_values<T>(copy);
+}
+
 /**
  * @brief The base of every case of the conformance suite.
  *
@@ -125,28 +193,12 @@ protected:
 		return rexlib::upload(context, descriptor, values);
 	}
 
-	// The values of an array, in the order of its indices with the last axis
-	// fastest, wherever it is and whatever its layout.
 	template <typename T>
 	std::vector<T> download(const_array_ref array) const
 	{
-		REQUIRE( array.get_storage() != nullptr );
-		const auto data_type = array.get_descriptor().get_data_type();
-		REQUIRE( get_size(data_type) == sizeof(T) );
-
-		const auto kind = array.get_storage()->get_memory_resource().get_kind();
-		if (is_host_accessible(kind))
-		{
-			return read_host_values<T>(array);
-		}
-
-		const auto copy = to_host_copy(array, context);
-		return read_host_values<T>(copy);
+		return rexlib::download<T>(context, array);
 	}
 
-	// Runs run once per type. A type whose operations the device cannot run
-	// is left out; the types left out are reported, and the case is skipped
-	// when no type ran an operation.
 	template <typename Run>
 	void sweep(const std::vector<numerical_type> &types, Run &&run) const
 	{
@@ -238,46 +290,6 @@ private:
 		WARN( message.str() );
 	}
 
-	template <typename T>
-	static std::vector<T> read_host_values(const_array_ref array)
-	{
-		const auto &layout = array.get_descriptor().get_layout();
-		std::vector<std::size_t> extents;
-		std::vector<std::ptrdiff_t> strides;
-		layout.get_extents(extents);
-		layout.get_strides(strides);
-
-		std::size_t count = 1;
-		for (const auto extent : extents)
-		{
-			count *= extent;
-		}
-
-		const auto *data = static_cast<const T*>(get_host_data(array));
-		std::vector<T> result;
-		result.reserve(count);
-		std::vector<std::size_t> index(extents.size(), 0);
-		for (std::size_t i = 0; i < count; ++i)
-		{
-			auto position = layout.get_offset();
-			for (std::size_t axis = 0; axis < extents.size(); ++axis)
-			{
-				position += static_cast<std::ptrdiff_t>(index[axis]) *
-					strides[axis];
-			}
-			result.push_back(data[position]);
-
-			for (auto axis = extents.size(); axis > 0; --axis)
-			{
-				if (++index[axis - 1] < extents[axis - 1])
-				{
-					break;
-				}
-				index[axis - 1] = 0;
-			}
-		}
-		return result;
-	}
 };
 
 } // namespace rexlib

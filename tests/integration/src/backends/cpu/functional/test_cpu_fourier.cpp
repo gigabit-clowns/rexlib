@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/fourier.hpp>
 
-#include "../../../functional/fixtures/cpu_execution_context_fixture.hpp"
+#include "../fixtures/cpu_execution_context_fixture.hpp"
 
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>

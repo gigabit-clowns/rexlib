@@ -5,7 +5,7 @@
 
 #include <rexlib/em/functional/optics.hpp>
 
-#include "../../functional/fixtures/cpu_execution_context_fixture.hpp"
+#include "../../fixtures/conformance_fixture.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
@@ -23,16 +23,6 @@ namespace
 using extent_list_type = std::vector<std::size_t>;
 
 const double pi = 3.141592653589793;
-
-std::size_t count_of(const extent_list_type &extents)
-{
-	std::size_t result = 1;
-	for (const auto extent : extents)
-	{
-		result *= extent;
-	}
-	return result;
-}
 
 /**
  * @brief The CTF of the frequency (k_x, k_y) of an image of n by n pixels.
@@ -63,7 +53,7 @@ double reference_ctf(
 }
 
 class optics_fixture
-	: public cpu_execution_context_fixture
+	: public conformance_fixture
 {
 protected:
 	template <typename T>
@@ -72,28 +62,26 @@ protected:
 		const std::vector<double> &values
 	) const
 	{
-		auto result = empty(
+		std::vector<T> elements;
+		elements.reserve(values.size());
+		for (const auto &value : values)
+		{
+			elements.push_back(static_cast<T>(value));
+		}
+		return rexlib::upload(
+			context,
 			array_descriptor(
 				strided_layout::make_contiguous_layout(make_span(extents)),
 				numerical_type_of<T>::value
 			),
-			memory_resource_affinity::device,
-			context
+			elements
 		);
-		auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-		for (std::size_t i = 0; i < values.size(); ++i)
-		{
-			data[i] = static_cast<T>(values[i]);
-		}
-		return result;
 	}
 
 	template <typename T>
 	std::vector<double> read(const array &values) const
 	{
-		std::vector<std::size_t> extents;
-		values.get_descriptor().get_layout().get_extents(extents);
-		const auto host = read_host<T>(values, count_of(extents));
+		const auto host = download<T>(values);
 		return std::vector<double>(host.begin(), host.end());
 	}
 
@@ -311,9 +299,9 @@ TEST_CASE_METHOD(
 		&out
 	);
 
-	// The output was reused, so its columns are contiguous in storage.
+	// The output was reused; download reads it by index, not storage order.
 	REQUIRE( result.get_storage() == out.get_storage() );
-	const auto values = read_host<double>(result, n * h);
+	const auto values = download<double>(result);
 	for (std::size_t column = 0; column < h; ++column)
 	{
 		for (std::size_t row = 0; row < n; ++row)
@@ -327,7 +315,7 @@ TEST_CASE_METHOD(
 				static_cast<double>(column),
 				row_frequency(row, n)
 			);
-			CHECK( std::abs(values[column * n + row] - expected) < 1e-9 );
+			CHECK( std::abs(values[row * h + column] - expected) < 1e-9 );
 		}
 	}
 }
@@ -367,7 +355,7 @@ TEST_CASE_METHOD(
 	);
 
 	REQUIRE( result.get_storage() == out.get_storage() );
-	const auto values = read_host<double>(result, 3 * h);
+	const auto values = download<double>(result);
 	for (std::size_t signal = 0; signal < 3; ++signal)
 	{
 		for (std::size_t k = 0; k < h; ++k)
@@ -381,7 +369,7 @@ TEST_CASE_METHOD(
 				static_cast<double>(k),
 				0
 			);
-			CHECK( std::abs(values[k * 3 + signal] - expected) < 1e-9 );
+			CHECK( std::abs(values[signal * h + k] - expected) < 1e-9 );
 		}
 	}
 }

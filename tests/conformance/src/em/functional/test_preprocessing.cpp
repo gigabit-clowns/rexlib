@@ -4,7 +4,7 @@
 
 #include <rexlib/em/functional/preprocessing.hpp>
 
-#include "../../functional/fixtures/cpu_execution_context_fixture.hpp"
+#include "../../fixtures/conformance_fixture.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/layout/dynamic_subscript.hpp>
@@ -63,29 +63,24 @@ array make_array(
 	const std::vector<T> &values
 )
 {
-	auto result = empty(
+	return upload(
+		context,
 		array_descriptor(
 			strided_layout::make_contiguous_layout(make_span(extents)),
 			numerical_type_of<T>::value
 		),
-		memory_resource_affinity::device,
-		context
+		values
 	);
-
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-	for (std::size_t i = 0; i < values.size(); ++i)
-	{
-		data[i] = values[i];
-	}
-	return result;
 }
 
 template <typename T>
-std::vector<double> read_array(const array &result, std::size_t count)
+std::vector<double> read_array(
+	const execution_context &context,
+	const array &result
+)
 {
-	const auto *data =
-		static_cast<const T*>(result.get_storage()->get_host_ptr());
-	return std::vector<double>(data, data + count);
+	const auto values = download<T>(context, result);
+	return std::vector<double>(values.begin(), values.end());
 }
 
 /**
@@ -275,7 +270,7 @@ void check_images_against_reference(
 	);
 
 	check_against(
-		read_array<T>(result, values.size()),
+		read_array<T>(context, result),
 		standardize_reference(
 			std::vector<double>(values.begin(), values.end()),
 			extents,
@@ -291,42 +286,41 @@ void check_images_against_reference(
 std::vector<double> standardize_images(
 	const execution_context &context,
 	const array &value,
-	const array &key,
-	std::size_t count
+	const array &key
 )
 {
 	return read_array<double>(
-		em::standardize_background_2d(value, key, 5, -3, 3, context),
-		count
+		context,
+		em::standardize_background_2d(value, key, 5, -3, 3, context)
 	);
 }
 
 } // anonymous namespace
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d computes what a plain reference computes in "
 	"float64",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	check_images_against_reference<double>(context, 1e-12);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d computes what a plain reference computes in "
 	"float32",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	check_images_against_reference<float>(context, 1e-5);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_3d computes what a plain reference computes",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	const extent_list_type extents = { 2, 6, 7, 6 };
@@ -343,16 +337,16 @@ TEST_CASE_METHOD(
 	);
 
 	check_against(
-		read_array<double>(result, values.size()),
+		read_array<double>(context, result),
 		standardize_reference(values, extents, 3, 2, -2.5, 2.5),
 		1e-12
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background standardizes along axes that are not the last",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	const auto values = make_images();
@@ -375,11 +369,11 @@ TEST_CASE_METHOD(
 	const auto trailing = standardize_images(
 		context,
 		make_array(context, { 3, 16, 16 }, values),
-		key,
-		values.size()
+		key
 	);
 	const std::vector<std::ptrdiff_t> axes = { 0, 2 };
 	const auto around = read_array<double>(
+		context,
 		em::standardize_background(
 			make_array(context, { 16, 3, 16 }, permuted),
 			key,
@@ -388,8 +382,7 @@ TEST_CASE_METHOD(
 			-3,
 			3,
 			context
-		),
-		values.size()
+		)
 	);
 
 	for (std::size_t b = 0; b < 3; ++b)
@@ -408,9 +401,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d reads strided and reversed views",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	auto base = make_array(context, { 3, 32, 32 }, make_values(3 * 32 * 32));
@@ -424,8 +417,8 @@ TEST_CASE_METHOD(
 	const auto key =
 		make_array(context, { 3 }, std::vector<std::uint64_t>{ 7, 8, 9 });
 
-	const auto from_view = standardize_images(context, view, key, 768);
-	const auto from_copy = standardize_images(context, contiguous, key, 768);
+	const auto from_view = standardize_images(context, view, key);
+	const auto from_copy = standardize_images(context, contiguous, key);
 
 	for (std::size_t i = 0; i < from_view.size(); ++i)
 	{
@@ -435,10 +428,10 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d draws the same values for an image however "
 	"it is batched, given a key per image",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	const auto values = make_images();
@@ -447,8 +440,7 @@ TEST_CASE_METHOD(
 	const auto batched = standardize_images(
 		context,
 		make_array(context, { 3, 16, 16 }, values),
-		make_array(context, { 3 }, keys),
-		values.size()
+		make_array(context, { 3 }, keys)
 	);
 
 	for (std::size_t b = 0; b < 3; ++b)
@@ -461,8 +453,7 @@ TEST_CASE_METHOD(
 		const auto alone = standardize_images(
 			context,
 			make_array(context, { 16, 16 }, image),
-			make_array(context, {}, std::vector<std::uint64_t>{ keys[b] }),
-			256
+			make_array(context, {}, std::vector<std::uint64_t>{ keys[b] })
 		);
 		CHECK(
 			alone ==
@@ -475,10 +466,10 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d draws different values for every image "
 	"sharing one key",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	const std::vector<double> values(2 * 4 * 4, not_a_number);
@@ -486,8 +477,7 @@ TEST_CASE_METHOD(
 	const auto result = standardize_images(
 		context,
 		make_array(context, { 2, 4, 4 }, values),
-		make_array(context, {}, std::vector<std::uint64_t>{ 5 }),
-		values.size()
+		make_array(context, {}, std::vector<std::uint64_t>{ 5 })
 	);
 
 	for (const auto value : result)
@@ -501,10 +491,10 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d keeps a hot pixel from inflating the standard "
 	"deviation",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	// A checkerboard of -1 and 1, its deviation 1, and a hot pixel.
@@ -518,8 +508,7 @@ TEST_CASE_METHOD(
 	const auto result = standardize_images(
 		context,
 		make_array(context, { 16, 16 }, values),
-		make_array(context, {}, std::vector<std::uint64_t>{ 3 }),
-		values.size()
+		make_array(context, {}, std::vector<std::uint64_t>{ 3 })
 	);
 
 	CHECK( std::abs(result[0]) < 10 );
@@ -528,10 +517,10 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d leaves an image without background "
 	"unstandardized",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	std::vector<double> values(8 * 8);
@@ -541,6 +530,7 @@ TEST_CASE_METHOD(
 	}
 
 	const auto result = read_array<double>(
+		context,
 		em::standardize_background_2d(
 			make_array(context, { 8, 8 }, values),
 			make_array(context, {}, std::vector<std::uint64_t>{ 1 }),
@@ -548,17 +538,16 @@ TEST_CASE_METHOD(
 			-3,
 			3,
 			context
-		),
-		values.size()
+		)
 	);
 
 	CHECK( result == values );
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"standardize_background_2d subtracts the value of a constant image",
-	"[em_preprocessing][cpu]"
+	"[em_preprocessing]"
 )
 {
 	const std::vector<double> values(8 * 8, 7.0);
@@ -566,8 +555,7 @@ TEST_CASE_METHOD(
 	const auto result = standardize_images(
 		context,
 		make_array(context, { 8, 8 }, values),
-		make_array(context, {}, std::vector<std::uint64_t>{ 1 }),
-		values.size()
+		make_array(context, {}, std::vector<std::uint64_t>{ 1 })
 	);
 
 	CHECK( result == std::vector<double>(values.size(), 0.0) );
