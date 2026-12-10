@@ -149,22 +149,3 @@ TEST_CASE(
 		CHECK( layouts.get_reduced_layout().get_number_of_operands() == 3 );
 	}
 }
-
-TEST_CASE(
-	"core_reduction_layout_plan should reject no input carrying the core of "
-	"the outputs",
-	"[core_reduction_layout_plan]"
-)
-{
-	const auto plan = make_keyed_plan();
-
-	CHECK_THROWS_AS(
-		core_reduction_layout_plan(
-			plan,
-			span<const std::size_t>(),
-			1,
-			no_index_tag()
-		),
-		std::invalid_argument
-	);
-}

@@ -5,8 +5,6 @@
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
-#include <stdexcept>
-
 namespace rexlib
 {
 namespace cpu
@@ -75,12 +73,7 @@ operand_core split_trailing_core(
 	layout.get_extents(extents);
 	layout.get_strides(strides);
 
-	if (extents.size() < core_rank)
-	{
-		throw std::invalid_argument(
-			"operand_core: operand does not have enough axes for its core."
-		);
-	}
+	REXLIB_ASSERT(extents.size() >= core_rank);
 
 	const auto batch_rank = extents.size() - core_rank;
 	const auto batch_end = static_cast<std::ptrdiff_t>(batch_rank);

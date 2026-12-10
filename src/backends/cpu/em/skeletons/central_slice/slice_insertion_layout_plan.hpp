@@ -60,8 +60,7 @@ public:
 	 * @param transform_input Index of the transforms among the inputs.
 	 * @param shift_inputs Indices of the inputs that belong to a shift.
 	 *
-	 * @throws std::invalid_argument When an operand has fewer axes than its
-	 * core.
+	 * @pre Every operand has at least the axes of its core.
 	 * @throws broadcast_error When the batch prefixes do not broadcast
 	 * together.
 	 */

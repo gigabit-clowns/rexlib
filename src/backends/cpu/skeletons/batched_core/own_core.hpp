@@ -36,8 +36,8 @@ namespace cpu
  * @param own_core Receives the core, of three axes at most.
  * @return strided_layout The batch axes of the input, at its offset. Under
  * named axes it has one axis per batch axis of the frame.
- * @throws std::invalid_argument When the core leads with a run of axes, or
- * when the input does not have the axes of its core.
+ * @pre The core does not lead with a run of axes, and the input has the
+ * axes of its core.
  */
 strided_layout split_own_core(
 	const core_frame &frame,

@@ -66,11 +66,10 @@ public:
 	 * is stored along.
 	 * @param kind Which domain each operand lives in.
 	 *
-	 * @throws std::invalid_argument When the two operands do not have the
-	 * extents @p kind implies, when a transform needing an axis is given
-	 * none, or when a transformed axis is empty.
-	 * @throws std::out_of_range When an axis is not within the rank of the
-	 * operands.
+	 * @pre The two operands have the extents @p kind implies, a transform
+	 * needing an axis is given one, every axis is within the rank of the
+	 * operands and no transformed axis is empty: the rules of the transforms
+	 * guarantee all of it.
 	 */
 	fourier_layout_plan(
 		const operand_descriptor &output_descriptor,

@@ -550,8 +550,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"run_reduction_loop should reject a reduction over no elements without "
-	"an identity",
+	"has_reduction_identity should tell a kernel with an identity from one "
+	"without",
 	"[reduction_loop]"
 )
 {
@@ -560,22 +560,6 @@ TEST_CASE(
 	);
 	STATIC_REQUIRE_FALSE(
 		has_reduction_identity<seeded_only_kernel, type_list<int>>::value
-	);
-
-	std::vector<int> output(3, -1);
-
-	CHECK_THROWS_AS(
-		run_reduction_loop(
-			seeded_only_kernel(),
-			make_layout({3}, {{1}, {1}}),
-			make_layout({0}, {{1}}),
-			0,
-			std::make_tuple(output.data()),
-			std::make_tuple(static_cast<const int*>(nullptr)),
-			no_index_tag(),
-			loop_schedule()
-		),
-		std::invalid_argument
 	);
 }
 

@@ -9,9 +9,8 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
-#include <sstream>
-#include <stdexcept>
 #include <vector>
 
 namespace rexlib
@@ -34,13 +33,7 @@ std::vector<std::size_t> complement_axes(
 	std::vector<bool> is_named(rank, false);
 	for (const auto axis : axes)
 	{
-		if (axis >= rank)
-		{
-			std::ostringstream oss;
-			oss << "reduce_map_layout_plan: Axis " << axis
-				<< " is out of range for a rank of " << rank << ".";
-			throw std::out_of_range(oss.str());
-		}
+		REXLIB_ASSERT(axis < rank);
 		is_named[axis] = true;
 	}
 
@@ -65,13 +58,7 @@ reduce_map_layout_plan::reduce_map_layout_plan(
 	: m_reduction_count(0)
 	, m_block_count(0)
 {
-	if (output_descriptors.empty() || input_descriptors.empty())
-	{
-		throw std::invalid_argument(
-			"reduce_map_layout_plan: At least one output operand and one "
-			"input operand are needed."
-		);
-	}
+	REXLIB_ASSERT(!output_descriptors.empty() && !input_descriptors.empty());
 
 	std::vector<std::size_t> extents;
 	output_descriptors[0].get_layout().get_extents(extents);

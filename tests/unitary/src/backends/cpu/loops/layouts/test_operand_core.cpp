@@ -128,25 +128,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"split_trailing_core rejects a layout with fewer axes than the core",
-	"[operand_core]"
-)
-{
-	const std::vector<std::size_t> extents = { 8, 5 };
-	const auto layout =
-		rexlib::strided_layout::make_contiguous_layout(
-			rexlib::make_span(extents)
-		);
-	std::vector<std::size_t> batch_extents;
-	std::vector<std::ptrdiff_t> batch_strides;
-
-	CHECK_THROWS_AS(
-		split_trailing_core(layout, 3, batch_extents, batch_strides),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"pad_as_column should read a vector core as a matrix of one column",
 	"[operand_core]"
 )

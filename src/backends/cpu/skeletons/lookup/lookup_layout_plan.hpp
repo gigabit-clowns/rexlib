@@ -53,10 +53,11 @@ public:
 	 * @param core_inputs The inputs carrying the core of the outputs,
 	 * ascending. An empty core marks one broadcast against the batch axes.
 	 * Every other input has a core of its own.
-	 * @throws std::invalid_argument When there is no output, when the cores
-	 * do not match the inputs, when an input with a core of its own leads it
-	 * with a run of axes or does not have its axes, or when an operand does
-	 * not broadcast to the frame.
+	 * @pre There is an output, there is a core per input, and an input with a
+	 * core of its own does not lead it with a run of axes and has its axes:
+	 * the operation's rule guarantees all of it.
+	 * @throws std::invalid_argument When an operand does not broadcast to
+	 * the frame.
 	 */
 	lookup_layout_plan(
 		const core_frame &frame,

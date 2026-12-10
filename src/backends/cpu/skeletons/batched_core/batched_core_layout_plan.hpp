@@ -82,10 +82,11 @@ public:
 	 * as its core declares, or its axes on the core axes of the frame when
 	 * the cores are placed on named axes.
 	 * @param core_indexing Selects the index within the core.
-	 * @throws std::invalid_argument When there is no output, when the cores
-	 * do not match the inputs, when an input with a core of its own leads it
-	 * with a run of axes or does not have its axes, or when an operand does
-	 * not broadcast to the frame.
+	 * @pre There is an output, there is a core per input, and an input with a
+	 * core of its own does not lead it with a run of axes and has its axes:
+	 * the operation's rule guarantees all of it.
+	 * @throws std::invalid_argument When an operand does not broadcast to
+	 * the frame.
 	 */
 	template <typename CoreIndexing>
 	batched_core_layout_plan(

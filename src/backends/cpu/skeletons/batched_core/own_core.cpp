@@ -4,10 +4,11 @@
 
 #include <core/layout/axis_values.hpp>
 
+#include <rexlib/core/platform/assert.hpp>
+#include <rexlib/core/platform/attributes.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
-#include <stdexcept>
 #include <vector>
 
 namespace rexlib
@@ -17,17 +18,6 @@ namespace cpu
 
 namespace
 {
-
-void check_own_core(const core_dimensions_descriptor &core)
-{
-	if (core.has_run())
-	{
-		throw std::invalid_argument(
-			"split_own_core: An input with a core of its own cannot lead it "
-			"with a run of axes."
-		);
-	}
-}
 
 /**
  * @brief Split the trailing axes of an input off as the core of its own,
@@ -62,23 +52,18 @@ strided_layout split_trailing_own_core(
 strided_layout split_named_own_core(
 	const core_frame &frame,
 	const strided_layout &layout,
-	const core_dimensions_descriptor &core,
+	REXLIB_UNUSED const core_dimensions_descriptor &core,
 	operand_core &own_core
 )
 {
 	const auto core_axes = frame.get_core_axes();
-	const auto frame_rank = frame.get_frame_extents().size();
-	if (
-		core.get_slots().size() != core_axes.size() ||
-		core_axes.size() > 3 ||
-		layout.get_rank() + core_axes[0] < frame_rank
-	)
-	{
-		throw std::invalid_argument(
-			"split_own_core: An input with a core of its own on the named "
-			"axes needs one axis on each of them, three at most."
-		);
-	}
+	// One axis on each named axis, three at most, all of them carried.
+	REXLIB_ASSERT(core.get_slots().size() == core_axes.size());
+	REXLIB_ASSERT(core_axes.size() <= 3);
+	REXLIB_ASSERT(
+		core_axes.empty() ||
+		layout.get_rank() + core_axes[0] >= frame.get_frame_extents().size()
+	);
 
 	std::vector<std::size_t> extents;
 	std::vector<std::ptrdiff_t> strides;
@@ -111,7 +96,7 @@ strided_layout split_own_core(
 	operand_core &own_core
 )
 {
-	check_own_core(core);
+	REXLIB_ASSERT(!core.has_run());
 
 	if (placement == core_placement::named && !core.is_empty())
 	{

@@ -7,9 +7,9 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 
 namespace rexlib
@@ -27,19 +27,8 @@ lookup_layout_plan::lookup_layout_plan(
 )
 	: m_input_cores(input_descriptors.size())
 {
-	if (output_descriptors.empty())
-	{
-		throw std::invalid_argument(
-			"lookup_layout_plan: At least one output operand is needed."
-		);
-	}
-	if (input_cores.size() != input_descriptors.size())
-	{
-		throw std::invalid_argument(
-			"lookup_layout_plan: Every input operand needs a core, and only "
-			"they do."
-		);
-	}
+	REXLIB_ASSERT(!output_descriptors.empty());
+	REXLIB_ASSERT(input_cores.size() == input_descriptors.size());
 
 	joint_layout_builder builder;
 	builder.set_extents(frame.get_frame_extents());

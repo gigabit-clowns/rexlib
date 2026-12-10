@@ -28,8 +28,6 @@
 
 #include <cstddef>
 #include <memory>
-#include <stdexcept>
-#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -416,52 +414,4 @@ TEST_CASE(
 	);
 
 	CHECK( built == made );
-}
-
-TEST_CASE(
-	"rule_program_builder should name the operation when it rejects an "
-	"operand count",
-	"[rule_program_builder]"
-)
-{
-	const probe_program_builder<probe_operation> builder;
-	const probe_operation operation;
-	mock_command_queue queue;
-	const std::vector<operand_descriptor> one {
-		make_operand_descriptor({ 4 })
-	};
-	const std::vector<operand_descriptor> two {
-		make_operand_descriptor({ 4 }),
-		make_operand_descriptor({ 4 })
-	};
-
-	const auto message_of = [&] (
-		const std::vector<operand_descriptor> &outputs,
-		const std::vector<operand_descriptor> &inputs
-	)
-	{
-		try
-		{
-			builder.build(
-				operation,
-				make_span(outputs),
-				make_span(inputs),
-				queue,
-				nullptr
-			);
-		}
-		catch (const std::invalid_argument &error)
-		{
-			return std::string(error.what());
-		}
-		return std::string();
-	};
-
-	const auto output_message = message_of(two, one);
-	CHECK( output_message.find("probe") != std::string::npos );
-	CHECK( output_message.find("output") != std::string::npos );
-
-	const auto input_message = message_of(one, two);
-	CHECK( input_message.find("probe") != std::string::npos );
-	CHECK( input_message.find("input") != std::string::npos );
 }

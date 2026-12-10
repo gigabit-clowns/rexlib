@@ -3,9 +3,8 @@
 #include <backends/cpu/loops/layouts/index_operands.hpp>
 
 #include <rexlib/core/layout/joint_layout_builder.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
-#include <sstream>
-#include <stdexcept>
 #include <vector>
 
 namespace rexlib
@@ -37,13 +36,7 @@ std::vector<std::ptrdiff_t> make_row_major_strides(
 	std::vector<bool> counted(extents.size(), false);
 	for (const auto axis : counted_axes)
 	{
-		if (axis >= extents.size())
-		{
-			std::ostringstream oss;
-			oss << "make_row_major_strides: Axis " << axis
-				<< " is out of range for a rank of " << extents.size() << ".";
-			throw std::out_of_range(oss.str());
-		}
+		REXLIB_ASSERT(axis < extents.size());
 		counted[axis] = true;
 	}
 

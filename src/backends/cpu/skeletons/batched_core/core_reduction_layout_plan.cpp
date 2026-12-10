@@ -7,8 +7,8 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -25,13 +25,7 @@ core_reduction_layout_plan::core_reduction_layout_plan(
 	ReductionIndexing reduction_indexing
 )
 {
-	if (core_inputs.empty())
-	{
-		throw std::invalid_argument(
-			"core_reduction_layout_plan: No input operand carries the core "
-			"of the outputs."
-		);
-	}
+	REXLIB_ASSERT(!core_inputs.empty());
 
 	const auto core_extents = plan.get_frame().get_core_extents();
 

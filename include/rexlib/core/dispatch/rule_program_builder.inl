@@ -5,10 +5,8 @@
 #include <rexlib/core/operation/operation.hpp>
 #include <rexlib/core/operation/operation_cast.hpp>
 #include <rexlib/core/operation/type_rule/operation_data_types.hpp>
+#include <rexlib/core/platform/assert.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
-
-#include <stdexcept>
-#include <string>
 
 namespace rexlib
 {
@@ -122,20 +120,10 @@ rule_program_builder<Derived, Base, Op, Support>::build(
 
 	const auto &typed_operation = operation_cast<Op>(operation);
 
-	if (output_descriptors.size() != output_count)
-	{
-		throw std::invalid_argument(
-			std::string(Op::get_static_descriptor().get_name()) +
-			": Unexpected output descriptor count."
-		);
-	}
-	if (input_descriptors.size() != input_count)
-	{
-		throw std::invalid_argument(
-			std::string(Op::get_static_descriptor().get_name()) +
-			": Unexpected input descriptor count."
-		);
-	}
+	// The operands were admitted by the signature of the operation, which
+	// checks their counts.
+	REXLIB_ASSERT(output_descriptors.size() == output_count);
+	REXLIB_ASSERT(input_descriptors.size() == input_count);
 
 	std::array<numerical_type, output_count> output_types{};
 	std::array<numerical_type, input_count> input_types{};

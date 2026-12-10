@@ -9,13 +9,12 @@
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
-#include <sstream>
-#include <stdexcept>
 #include <vector>
 
 namespace rexlib
@@ -96,14 +95,8 @@ strided_layout broadcast_beside_axis(
 {
 	const auto rank = extents.size();
 	const auto operand_rank = layout.get_rank();
-	if (operand_rank > rank || operand_rank + axis < rank)
-	{
-		std::ostringstream oss;
-		oss << "scan_layout_plan: An operand of rank " << operand_rank
-			<< " does not have axis " << axis << " of a scan of rank "
-			<< rank << ".";
-		throw std::invalid_argument(oss.str());
-	}
+	// The operand has the scan axis.
+	REXLIB_ASSERT(operand_rank <= rank && operand_rank + axis >= rank);
 
 	std::vector<std::size_t> operand_extents;
 	layout.get_extents(operand_extents);
@@ -136,23 +129,12 @@ scan_layout_plan::scan_layout_plan(
 )
 	: m_slab_count(0)
 {
-	if (output_descriptors.empty())
-	{
-		throw std::invalid_argument(
-			"scan_layout_plan: A scan needs at least one output."
-		);
-	}
+	REXLIB_ASSERT(!output_descriptors.empty());
 
 	std::vector<std::size_t> extents;
 	output_descriptors[0].get_layout().get_extents(extents);
 	const auto rank = extents.size();
-	if (axis >= rank)
-	{
-		std::ostringstream oss;
-		oss << "scan_layout_plan: Axis " << axis
-			<< " is out of range for a rank of " << rank << ".";
-		throw std::out_of_range(oss.str());
-	}
+	REXLIB_ASSERT(axis < rank);
 
 	std::vector<strided_layout> layouts;
 	for (const auto &descriptor : output_descriptors)

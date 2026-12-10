@@ -38,7 +38,7 @@ std::vector<std::ptrdiff_t> make_row_major_strides(
  * @param extents Extents of the index space, in axis order.
  * @param counted_axes The axes counted, ascending and without repetitions.
  * @return std::vector<std::ptrdiff_t> One stride per axis, in elements.
- * @throws std::out_of_range When a counted axis is not within the rank.
+ * @pre Every counted axis is within the rank.
  */
 std::vector<std::ptrdiff_t> make_row_major_strides(
 	span<const std::size_t> extents,

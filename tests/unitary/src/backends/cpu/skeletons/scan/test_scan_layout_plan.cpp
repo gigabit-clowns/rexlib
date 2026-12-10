@@ -267,26 +267,13 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"scan_layout_plan should reject a scan without outputs and an operand "
-	"without the scan axis",
+	"scan_layout_plan should broadcast an operand that holds the scan axis",
 	"[scan_layout_plan]"
 )
 {
 	const auto result = describe(make_contiguous({ 3, 4 }));
 	const auto line = describe(make_contiguous({ 4 }));
-	const auto deep = describe(make_contiguous({ 2, 3, 4 }));
 
-	CHECK_THROWS_AS(
-		scan_layout_plan(
-			span<const operand_descriptor>(),
-			make_span(&result, 1),
-			0,
-			2
-		),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS( make_plan(result, line, 0, 2), std::invalid_argument );
-	CHECK_THROWS_AS( make_plan(result, deep, 0, 2), std::invalid_argument );
 	CHECK_NOTHROW( make_plan(result, line, 1, 2) );
 }
 
@@ -318,12 +305,4 @@ TEST_CASE(
 		CHECK( plan.get_slab_count() == 1 );
 		CHECK( plan.get_batch_layout().compute_element_count() == 0 );
 	}
-}
-
-TEST_CASE(
-	"scan_layout_plan should reject an axis beyond the rank",
-	"[scan_layout_plan]"
-)
-{
-	CHECK_THROWS_AS( make_plan({ 3, 4 }, 2, 2), std::out_of_range );
 }

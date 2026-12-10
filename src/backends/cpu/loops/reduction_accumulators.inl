@@ -5,10 +5,11 @@
 #include <backends/cpu/loops/indices/element_index.hpp>
 #include <backends/cpu/loops/strides/operand_pointers.hpp>
 
+#include <rexlib/core/platform/assert.hpp>
+
 #include <algorithm>
 #include <initializer_list>
 #include <limits>
-#include <stdexcept>
 
 namespace rexlib
 {
@@ -443,10 +444,9 @@ void reduction_accumulators<
 	std::tuple<ReducedStrides...>
 >::set_identity(std::size_t, std::false_type) const
 {
-	throw std::invalid_argument(
-		"run_reduction_loop: A reduction over no elements has no answer "
-		"for an operation without an identity."
-	);
+	// The rule of an operation without an identity admits no empty
+	// reduction.
+	REXLIB_ASSERT(false);
 }
 
 template <

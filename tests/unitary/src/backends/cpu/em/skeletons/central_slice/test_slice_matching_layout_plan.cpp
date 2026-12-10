@@ -583,18 +583,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"slice_matching_layout_plan should reject an operand with fewer axes "
-	"than its core",
-	"[slice_matching_layout_plan]"
-)
-{
-	auto inputs = make_search_inputs();
-	inputs[2] = make_descriptor({ 8, 5 });
-
-	CHECK_THROWS_AS( make_plan(inputs), std::invalid_argument );
-}
-
-TEST_CASE(
 	"slice_matching_layout_plan should tell whether several images add to "
 	"one score",
 	"[slice_matching_layout_plan]"

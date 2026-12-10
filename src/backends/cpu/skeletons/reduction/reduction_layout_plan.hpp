@@ -60,11 +60,11 @@ public:
 	 * an extent of one instead of dropping them.
 	 * @param indexing No index operand is added to either layout.
 	 *
-	 * @throws std::invalid_argument When there is no input, when an output
-	 * does not have the rank the axes and @p keep_dimensions imply, or when
-	 * the inputs cannot be broadcast together.
-	 * @throws std::out_of_range When an axis is not within the broadcast
-	 * rank.
+	 * @pre There is an input, every output has the rank the axes and
+	 * @p keep_dimensions imply, and every axis is within the broadcast rank:
+	 * the rules of the reductions guarantee all of it.
+	 * @throws std::invalid_argument When the inputs cannot be broadcast
+	 * together.
 	 */
 	reduction_layout_plan(
 		span<const operand_descriptor> output_descriptors,
@@ -90,11 +90,11 @@ public:
 	 * @param keep_dimensions Whether the outputs kept the reduced axes.
 	 * @param indexing Selects the linear index.
 	 *
-	 * @throws std::invalid_argument When there is no input, when an output
-	 * does not have the rank the axes and @p keep_dimensions imply, or when
-	 * the inputs cannot be broadcast together.
-	 * @throws std::out_of_range When an axis is not within the broadcast
-	 * rank.
+	 * @pre There is an input, every output has the rank the axes and
+	 * @p keep_dimensions imply, and every axis is within the broadcast rank:
+	 * the rules of the reductions guarantee all of it.
+	 * @throws std::invalid_argument When the inputs cannot be broadcast
+	 * together.
 	 */
 	reduction_layout_plan(
 		span<const operand_descriptor> output_descriptors,
@@ -120,11 +120,11 @@ public:
 	 * @param keep_dimensions Whether the outputs kept the reduced axes.
 	 * @param indexing Selects the coordinates.
 	 *
-	 * @throws std::invalid_argument When there is no input, when an output
-	 * does not have the rank the axes and @p keep_dimensions imply, or when
-	 * the inputs cannot be broadcast together.
-	 * @throws std::out_of_range When an axis is not within the broadcast
-	 * rank.
+	 * @pre There is an input, every output has the rank the axes and
+	 * @p keep_dimensions imply, and every axis is within the broadcast rank:
+	 * the rules of the reductions guarantee all of it.
+	 * @throws std::invalid_argument When the inputs cannot be broadcast
+	 * together.
 	 */
 	reduction_layout_plan(
 		span<const operand_descriptor> output_descriptors,

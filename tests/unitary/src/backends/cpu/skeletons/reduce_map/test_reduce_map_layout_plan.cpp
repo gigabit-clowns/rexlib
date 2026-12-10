@@ -231,35 +231,3 @@ TEST_CASE(
 		std::vector<std::ptrdiff_t>{ 1, 0 }
 	);
 }
-
-TEST_CASE(
-	"reduce_map_layout_plan should reject a call without operands",
-	"[reduce_map_layout_plan]"
-)
-{
-	const std::array<operand_descriptor, 1> operands = {{
-		make_operand_descriptor({ 3, 4 })
-	}};
-	const span<const operand_descriptor> none;
-	const std::array<std::size_t, 1> axes = {{ 1 }};
-
-	CHECK_THROWS_AS(
-		reduce_map_layout_plan(none, make_span(operands), make_span(axes)),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		reduce_map_layout_plan(make_span(operands), none, make_span(axes)),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
-	"reduce_map_layout_plan should reject an axis beyond the rank",
-	"[reduce_map_layout_plan]"
-)
-{
-	CHECK_THROWS_AS(
-		make_plan({ 3, 4 }, { 3, 4 }, { 2 }),
-		std::out_of_range
-	);
-}

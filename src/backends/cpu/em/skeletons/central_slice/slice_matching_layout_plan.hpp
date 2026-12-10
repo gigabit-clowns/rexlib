@@ -74,8 +74,7 @@ public:
 	 * @param shift_inputs Indices of the inputs that belong to a shift. An
 	 * accumulator may be among them.
 	 *
-	 * @throws std::invalid_argument When an operand has fewer axes than its
-	 * core.
+	 * @pre Every operand has at least the axes of its core.
 	 * @throws broadcast_error When the batch prefixes do not broadcast
 	 * together.
 	 */

@@ -68,8 +68,7 @@ operand_core make_operand_core(
  * @param batch_strides Receives the strides of the other axes.
  * @return operand_core The core.
  *
- * @throws std::invalid_argument When the layout has fewer axes than the
- * core.
+ * @pre The layout has at least as many axes as the core.
  */
 operand_core split_trailing_core(
 	const strided_layout &layout,

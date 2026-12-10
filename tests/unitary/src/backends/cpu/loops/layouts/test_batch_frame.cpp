@@ -180,20 +180,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"batch_frame should reject an operand with fewer axes than its core",
-	"[batch_frame]"
-)
-{
-	const std::array<strided_layout, 1> layouts = { make_layout({ 8, 5 }) };
-	const std::array<std::size_t, 1> core_ranks = {{ 3 }};
-
-	CHECK_THROWS_AS(
-		batch_frame(make_span(layouts), make_span(core_ranks)),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"batch_frame should reject operands whose axes before the cores do not "
 	"broadcast together",
 	"[batch_frame]"

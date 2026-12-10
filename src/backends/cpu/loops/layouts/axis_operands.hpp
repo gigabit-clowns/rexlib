@@ -25,8 +25,7 @@ namespace cpu
  * @param builder The builder of the layout.
  * @param layout The layout of the operand.
  * @param axes The axes of the operand the layout runs over.
- * @throws std::out_of_range When an axis is not within the rank of the
- * operand.
+ * @pre Every axis is within the rank of the operand.
  */
 void add_operand_along(
 	joint_layout_builder &builder,
@@ -43,8 +42,7 @@ void add_operand_along(
  * @param builder The builder of the layout.
  * @param layout The layout of the operand.
  * @param axes The axes of the operand the layout runs over.
- * @throws std::out_of_range When an axis is not within the rank of the
- * operand.
+ * @pre Every axis is within the rank of the operand.
  */
 void add_displacement_along(
 	joint_layout_builder &builder,

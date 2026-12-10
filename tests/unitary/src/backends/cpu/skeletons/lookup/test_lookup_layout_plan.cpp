@@ -247,52 +247,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"lookup_layout_plan should reject a missing output and cores that do "
-	"not match the inputs",
-	"[lookup_layout_plan]"
-)
-{
-	const std::array<operand_descriptor, 1> outputs = {{
-		describe({ 5, 3, 2 })
-	}};
-	const std::array<operand_descriptor, 2> inputs = {{
-		describe({ 5, 7, 2 }),
-		describe({ 5, 3, 2 }, numerical_type::int64)
-	}};
-	const auto &rule =
-		shape_rule_descriptor_of<ops::indexed_axis_shape_rule>::get();
-	const auto cores = rule.get_input_cores();
-	const std::array<std::size_t, 1> walked = {{ 1 }};
-	const std::vector<std::size_t> axes = { 1 };
-	const core_frame frame({ 5, 3, 2 }, make_span(axes));
-
-	CHECK_THROWS_AS(
-		lookup_layout_plan(
-			frame,
-			span<const operand_descriptor>(),
-			make_span(inputs),
-			cores,
-			rule.get_placement(),
-			make_span(walked)
-		),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		lookup_layout_plan(
-			frame,
-			make_span(outputs),
-			make_span(inputs),
-			make_span(cores.data(), 1),
-			rule.get_placement(),
-			make_span(walked)
-		),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"lookup_layout_plan should reject an input that does not broadcast to "
-	"the frame or does not have the axes of its core",
+	"the frame",
 	"[lookup_layout_plan]"
 )
 {
@@ -301,6 +257,4 @@ TEST_CASE(
 		plan_lines(describe({ 4, 7, 2 })),
 		std::invalid_argument
 	);
-	// One axis does not reach the middle axis of the frame.
-	CHECK_THROWS_AS( plan_lines(describe({ 2 })), std::invalid_argument );
 }
