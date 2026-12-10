@@ -244,7 +244,11 @@ Everything is in `namespace rexlib::portable`, and these rules hold for
 all of it:
 
 1. It is C++14 over the standard library and nothing else: a public header
-   has no dependency, and an assertion would be one.
+   has no dependency, and an assertion would be one. A constant is
+   therefore a literal, the `double` nearest to it, converted to the type
+   of the element: Boost.Math, which gives the CPU backend its constants,
+   is not available here, and the test of the functor holds the value in
+   each type.
 2. Every function carries `REXLIB_PORTABLE_FUNCTION`, on its declaration
    and on its definition.
 3. A functor is a stateless `struct` whose `operator()` is the function of
