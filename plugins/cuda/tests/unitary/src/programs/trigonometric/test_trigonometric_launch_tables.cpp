@@ -5,9 +5,13 @@
 #include "../../skeletons/elementwise/test_functor_launch_table.hpp"
 
 #include <rexlib/backends/portable/programs/trigonometric/atan2_functor.hpp>
+#include <rexlib/backends/portable/programs/trigonometric/cos_functor.hpp>
+#include <rexlib/backends/portable/programs/trigonometric/cosh_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/degrees_functor.hpp>
 #include <rexlib/backends/portable/programs/trigonometric/radians_functor.hpp>
 #include <rexlib/ops/trigonometric/atan2_operation.hpp>
+#include <rexlib/ops/trigonometric/cos_operation.hpp>
+#include <rexlib/ops/trigonometric/cosh_operation.hpp>
 #include <rexlib/ops/trigonometric/degrees_operation.hpp>
 #include <rexlib/ops/trigonometric/radians_operation.hpp>
 
@@ -24,6 +28,32 @@ TEST_CASE(
 	>();
 
 	CHECK( count == 3 );
+}
+
+TEST_CASE(
+	"the launchers of cos should be those of the types it takes",
+	"[trigonometric][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::cos_operation,
+		portable::cos_functor
+	>();
+
+	CHECK( count == 6 );
+}
+
+TEST_CASE(
+	"the launchers of cosh should be those of the types it takes",
+	"[trigonometric][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::cosh_operation,
+		portable::cosh_functor
+	>();
+
+	CHECK( count == 6 );
 }
 
 TEST_CASE(

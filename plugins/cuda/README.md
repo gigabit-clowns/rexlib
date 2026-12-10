@@ -44,17 +44,15 @@ memories:
 | random | `fold_in_key` |
 | rounding | `ceil`, `floor`, `round`, `trunc` |
 | selection | `clip`, `maximum`, `minimum`, `where` |
-| trigonometric | `atan2`, `degrees`, `radians` |
+| trigonometric | `atan2`, `cos`, `cosh`, `degrees`, `radians` |
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
 layout and memory it accepts. They agree bit for bit, except where a result
 comes from the mathematical library, whose functions are within a few units
-in the last place of the CPU's, or from complex arithmetic: complex
-products, quotients, moduli, signs, squares, reciprocals, exponentials and
-square roots agree within a few rounding errors of the modulus of the
-result, and the sign of a zero part of a complex quotient, reciprocal,
-exponential or square root may differ.
+in the last place of the CPU's, or is complex and comes from complex
+arithmetic or a complex function: it then agrees within a few rounding
+errors of its modulus, and a zero part of it may differ in sign.
 
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).
