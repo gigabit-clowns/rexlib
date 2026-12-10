@@ -37,14 +37,14 @@ kernel_layout elementwise_program_builder<Op, Launchers>::make_plan(
 		shape_rule_descriptor_of<typename Op::shape_rule_type>::get();
 	REXLIB_ASSERT(rule.get_placement() == core_placement::trailing);
 
-	const auto &output_core = rule.get_output_cores()[0];
-	REXLIB_ASSERT(!output_core.has_run());
+	const auto output_cores = rule.get_output_cores();
+	REXLIB_ASSERT(!output_cores[0].has_run());
 
 	std::vector<std::size_t> frame_extents;
 	output_descriptors[0].get_layout().get_extents(frame_extents);
 	const auto frame = make_trailing_core_frame(
 		std::move(frame_extents),
-		output_core.get_slots().size()
+		output_cores[0].get_slots().size()
 	);
 
 	joint_layout_builder layout_builder;
