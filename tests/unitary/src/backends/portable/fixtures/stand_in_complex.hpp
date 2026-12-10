@@ -156,6 +156,12 @@ stand_in_complex<T> from_standard(const std::complex<T> &x) noexcept
 } // namespace detail
 
 template <typename T>
+T arg(const stand_in_complex<T> &x) noexcept
+{
+	return std::arg(detail::to_standard(x));
+}
+
+template <typename T>
 stand_in_complex<T> exp(const stand_in_complex<T> &x) noexcept
 {
 	return detail::from_standard(std::exp(detail::to_standard(x)));

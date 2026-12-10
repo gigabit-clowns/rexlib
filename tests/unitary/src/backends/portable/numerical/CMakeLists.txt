@@ -8,6 +8,7 @@ target_sources(
 		test_floor_division.cpp
 		test_integer_power.cpp
 		test_is_complex_value.cpp
+		test_ordering.cpp
 		test_rounding.cpp
 		test_sign.cpp
 )

@@ -6,11 +6,11 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_floating_point<T>::value, T>::type
 maximum_of(T x, T y) noexcept
 {
@@ -18,7 +18,7 @@ maximum_of(T x, T y) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<std::is_floating_point<T>::value, T>::type
 maximum_of(T x, T y) noexcept
 {
@@ -36,14 +36,14 @@ maximum_of(T x, T y) noexcept
 	return x < y ? y : x;
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool maximum_of(bool x, bool y) noexcept
 {
 	return x || y;
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_floating_point<T>::value, T>::type
 minimum_of(T x, T y) noexcept
 {
@@ -51,7 +51,7 @@ minimum_of(T x, T y) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<std::is_floating_point<T>::value, T>::type
 minimum_of(T x, T y) noexcept
 {
@@ -69,14 +69,14 @@ minimum_of(T x, T y) noexcept
 	return y < x ? y : x;
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool minimum_of(bool x, bool y) noexcept
 {
 	return x && y;
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
 exceeds(T x, T y) noexcept
 {
@@ -84,7 +84,7 @@ exceeds(T x, T y) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<std::is_floating_point<T>::value, bool>::type
 exceeds(T x, T y) noexcept
 {
@@ -102,36 +102,14 @@ exceeds(T x, T y) noexcept
 	return y < x;
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool exceeds(bool x, bool y) noexcept
 {
 	return x && !y;
 }
 
 template <typename T>
-inline
-typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
-exceeds_branchless(T x, T y) noexcept
-{
-	return exceeds(x, y);
-}
-
-template <typename T>
-inline
-typename std::enable_if<std::is_floating_point<T>::value, bool>::type
-exceeds_branchless(T x, T y) noexcept
-{
-	using std::isgreater;
-	using std::isnan;
-
-	const unsigned is_greater = isgreater(x, y);
-	const unsigned is_first_nan = isnan(x);
-	const unsigned is_second_number = !isnan(y);
-	return (is_greater | (is_first_nan & is_second_number)) != 0U;
-}
-
-template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_floating_point<T>::value, bool>::type
 precedes(T x, T y) noexcept
 {
@@ -139,7 +117,7 @@ precedes(T x, T y) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<std::is_floating_point<T>::value, bool>::type
 precedes(T x, T y) noexcept
 {
@@ -157,11 +135,11 @@ precedes(T x, T y) noexcept
 	return x < y;
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 bool precedes(bool x, bool y) noexcept
 {
 	return !x && y;
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
