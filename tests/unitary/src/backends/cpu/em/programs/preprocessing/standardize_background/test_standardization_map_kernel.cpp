@@ -4,9 +4,10 @@
 
 #include <backends/cpu/em/programs/preprocessing/standardize_background/standardization_map_kernel.hpp> // editorconfig-checker-disable-line
 
-#include <backends/cpu/random/standard_normal.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 #include <backends/cpu/loops/indices/linear_index_run.hpp>
+
+#include <rexlib/backends/portable/random/standard_normal.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include <vector>
 
 using namespace rexlib::cpu;
+using rexlib::portable::standard_normal;
 
 namespace
 {

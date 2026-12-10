@@ -2,12 +2,12 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/random/philox.hpp>
-#include <backends/cpu/random/random_key.hpp>
+#include <rexlib/backends/portable/random/philox.hpp>
+#include <rexlib/backends/portable/random/random_key.hpp>
 
 #include <cstdint>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"derive_key should reproduce a known answer",

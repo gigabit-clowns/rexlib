@@ -2,11 +2,13 @@
 
 #pragma once
 
+#include "../annotations.hpp"
+
 #include <cstdint>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -21,9 +23,10 @@ namespace cpu
  * @param data The value folded into the parent key.
  * @return std::uint64_t The derived key.
  */
+REXLIB_PORTABLE_FUNCTION
 std::uint64_t derive_key(std::uint64_t key, std::uint64_t data) noexcept;
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "random_key.inl"

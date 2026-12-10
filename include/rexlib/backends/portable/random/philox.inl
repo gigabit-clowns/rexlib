@@ -2,22 +2,20 @@
 
 #include "philox.hpp"
 
-#include <rexlib/core/platform/constexpr.hpp>
-
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 namespace detail
 {
 
-REXLIB_CONST_CONSTEXPR std::uint32_t philox_multiplier_0 = 0xD2511F53U;
-REXLIB_CONST_CONSTEXPR std::uint32_t philox_multiplier_1 = 0xCD9E8D57U;
-REXLIB_CONST_CONSTEXPR std::uint32_t philox_weyl_0 = 0x9E3779B9U;
-REXLIB_CONST_CONSTEXPR std::uint32_t philox_weyl_1 = 0xBB67AE85U;
+constexpr std::uint32_t philox_multiplier_0 = 0xD2511F53U;
+constexpr std::uint32_t philox_multiplier_1 = 0xCD9E8D57U;
+constexpr std::uint32_t philox_weyl_0 = 0x9E3779B9U;
+constexpr std::uint32_t philox_weyl_1 = 0xBB67AE85U;
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 void philox_round(
 	philox_counter_type &counter,
 	const philox_key_type &key
@@ -41,19 +39,19 @@ void philox_round(
 	}};
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 std::uint32_t low_word(std::uint64_t value) noexcept
 {
 	return static_cast<std::uint32_t>(value);
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 std::uint32_t high_word(std::uint64_t value) noexcept
 {
 	return static_cast<std::uint32_t>(value >> 32);
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 std::uint64_t join_words(std::uint32_t low, std::uint32_t high) noexcept
 {
 	return (static_cast<std::uint64_t>(high) << 32) | low;
@@ -61,7 +59,7 @@ std::uint64_t join_words(std::uint32_t low, std::uint32_t high) noexcept
 
 } // namespace detail
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 philox_counter_type make_philox_counter(
 	std::uint64_t block,
 	std::uint32_t stream,
@@ -76,13 +74,13 @@ philox_counter_type make_philox_counter(
 	}};
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 philox_key_type make_philox_key(std::uint64_t key) noexcept
 {
 	return {{ detail::low_word(key), detail::high_word(key) }};
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 philox_halves_type make_philox_halves(
 	const philox_counter_type &block
 ) noexcept
@@ -93,7 +91,7 @@ philox_halves_type make_philox_halves(
 	}};
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 philox_counter_type philox4x32_10(
 	philox_counter_type counter,
 	philox_key_type key
@@ -109,5 +107,5 @@ philox_counter_type philox4x32_10(
 	return counter;
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

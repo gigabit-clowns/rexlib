@@ -2,9 +2,10 @@
 
 #include "standardization_map_kernel.hpp"
 
-#include <backends/cpu/random/standard_normal.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
+
+#include <rexlib/backends/portable/random/standard_normal.hpp>
 
 #include <array>
 #include <cmath>
@@ -107,7 +108,7 @@ void standardization_map_kernel::operator()(
 		if (!has_pair || counter / 2 != pair_block)
 		{
 			pair_block = counter / 2;
-			pair = standard_normal_pair(m_key, pair_block);
+			pair = portable::standard_normal_pair(m_key, pair_block);
 			has_pair = true;
 		}
 		store(&result[n], static_cast<compute_type>(pair[counter % 2]));

@@ -2,12 +2,14 @@
 
 #pragma once
 
+#include "../annotations.hpp"
+
 #include <array>
 #include <cstdint>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -19,6 +21,7 @@ namespace cpu
  * @param bits The random bits.
  * @return double A value in (0, 1], a multiple of 2^-53.
  */
+REXLIB_PORTABLE_FUNCTION
 double uniform_open_closed(std::uint64_t bits) noexcept;
 
 /**
@@ -36,6 +39,7 @@ double uniform_open_closed(std::uint64_t bits) noexcept;
  * @return std::array<double, 2> Two values of the standard normal
  * distribution.
  */
+REXLIB_PORTABLE_FUNCTION
 std::array<double, 2> standard_normal_pair(
 	std::uint64_t key,
 	std::uint64_t block
@@ -51,9 +55,10 @@ std::array<double, 2> standard_normal_pair(
  * @param counter The index of the value.
  * @return double A value of the standard normal distribution.
  */
+REXLIB_PORTABLE_FUNCTION
 double standard_normal(std::uint64_t key, std::uint64_t counter) noexcept;
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "standard_normal.inl"
