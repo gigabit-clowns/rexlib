@@ -2,12 +2,14 @@
 
 #pragma once
 
+#include "../annotations.hpp"
+
 #include <array>
 #include <cstdint>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -53,6 +55,7 @@ enum class philox_domain : std::uint32_t
  * @param domain The purpose of the block.
  * @return philox_counter_type The counter.
  */
+REXLIB_PORTABLE_FUNCTION
 philox_counter_type make_philox_counter(
 	std::uint64_t block,
 	std::uint32_t stream,
@@ -68,6 +71,7 @@ philox_counter_type make_philox_counter(
  * @param key The 64-bit key.
  * @return philox_key_type The two words of the key.
  */
+REXLIB_PORTABLE_FUNCTION
 philox_key_type make_philox_key(std::uint64_t key) noexcept;
 
 /**
@@ -77,6 +81,7 @@ philox_key_type make_philox_key(std::uint64_t key) noexcept;
  * @return philox_halves_type Words 0 and 1, then words 2 and 3, each pair
  * joined with its lower word as the low half.
  */
+REXLIB_PORTABLE_FUNCTION
 philox_halves_type make_philox_halves(
 	const philox_counter_type &block
 ) noexcept;
@@ -93,12 +98,13 @@ philox_halves_type make_philox_halves(
  * @param key The key.
  * @return philox_counter_type Four random 32-bit words.
  */
+REXLIB_PORTABLE_FUNCTION
 philox_counter_type philox4x32_10(
 	philox_counter_type counter,
 	philox_key_type key
 ) noexcept;
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "philox.inl"

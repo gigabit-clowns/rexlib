@@ -3,14 +3,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/random/standard_normal.hpp>
+#include <rexlib/backends/portable/random/standard_normal.hpp>
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 

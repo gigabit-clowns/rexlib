@@ -6,10 +6,10 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 std::uint64_t derive_key(std::uint64_t key, std::uint64_t data) noexcept
 {
 	return make_philox_halves(
@@ -20,5 +20,5 @@ std::uint64_t derive_key(std::uint64_t key, std::uint64_t data) noexcept
 	)[0];
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

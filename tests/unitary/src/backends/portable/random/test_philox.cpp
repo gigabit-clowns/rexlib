@@ -2,9 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/random/philox.hpp>
+#include <rexlib/backends/portable/random/philox.hpp>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"philox4x32_10 should reproduce the known answers of Random123",

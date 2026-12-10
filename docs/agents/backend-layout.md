@@ -17,7 +17,7 @@ composing everything.
 | Role | Holds | On CUDA |
 |---|---|---|
 | `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding and the ordering of unordered values, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
-| `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
+| `random/` | The random key convention: the Philox generator, key derivation, draws. It does not depend on the backend, so it is the `random/` of [portable code](#portable-code) and no backend has one | The same code, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
 | `loops/` | What sees only layouts, pointers and a schedule: loop drivers, scheduling, strides (`strides/`), element indices (`indices/`), layout preparation (`layouts/`) | Launch geometry, grid-stride loops |
@@ -41,7 +41,8 @@ them. It has exactly one of five homes:
    it touches storage or needs a dependency, and of
    [portable code](#portable-code) otherwise. A constant or a special
    function is Boost.Math's, not a helper.
-2. It draws or derives random bits: `random/`.
+2. It draws or derives random bits: `random/`, of
+   [portable code](#portable-code).
 3. It evaluates a catalog parameter type: `parameters/<type>/`, as
    `em/parameters/ctf_optics/` evaluates `em::ctf_optics`.
 4. Its meaning comes from one operation's definition: that program's
@@ -64,7 +65,6 @@ skeleton both programs use.
 src/backends/cpu/
   config.hpp  cpu_plugin.hpp  cpu_plugin.cpp
   numerical/
-  random/
   hardware/
   dispatch/
   loops/          strides/  indices/  layouts/
@@ -236,6 +236,7 @@ The tree has the roles of a backend, for what a backend does not decide:
 include/rexlib/backends/portable/
   annotations.hpp
   numerical/              how a single value behaves
+  random/                 the Philox generator, key derivation, draws
   programs/<category>/    <operation>_functor: what an operation computes
                           for one element
 ```
@@ -251,10 +252,22 @@ all of it:
    each type.
 2. Every function carries `REXLIB_PORTABLE_FUNCTION`, on its declaration
    and on its definition.
-3. A functor is a stateless `struct` whose `operator()` is the function of
-   the operation for one element: it takes the value of each input and
-   returns the value of the output. It sees no storage, so no pointer, no
-   `load` and no `store`, and an output may therefore be an input.
+3. A functor is a `struct` whose `operator()` is the function of the
+   operation for one element: it takes the value of each input and returns
+   the value of the output. It sees no storage, so no pointer, no `load`
+   and no `store`, and an output may therefore be an input. An element is
+   a function of three things, and each has one place:
+   - The values of the inputs are the arguments.
+   - The parameters of the operation are the state of the functor, in the
+     types the backend computes in. Such a functor is a class template
+     over that type, built from the parameters as the operation holds
+     them, and derives in its constructor what every element shares, as
+     `linspace_functor` derives its spacing. It is trivially copyable, so
+     a device takes it by value. A functor of an operation without
+     parameters is stateless.
+   - The position of the element is a `std::size_t`, the last argument.
+     Which position it is, along the whole output or along one axis, is
+     the skeleton's to say.
 4. An operation with several outputs has one functor, which returns them
    together in the operation's order, as a `std::pair` or a `std::tuple`.
    Such an operation exists because its outputs are computed at once, so
@@ -277,10 +290,9 @@ all of it:
    `angle_functor` computes it itself.
 6. A functor computes with the helpers of `numerical/`, and a program may
    use the functor of another operation.
-7. An operation that moves storage instead of computing with values, or
-   whose element depends on more than the values of its inputs, has no
-   functor until portable code has a form for it: its kernel stays the
-   backend's own.
+7. An operation that moves storage instead of computing with values, as
+   `copy` and `fill` do, has no functor: its kernel stays the backend's
+   own.
 8. Integer arithmetic wraps to the element type, on every backend alike.
    The operators do not: the overflow of a signed integer is undefined,
    and so is that of an unsigned one that promotes to `int`, such as the
@@ -294,16 +306,21 @@ all of it:
    as well.
 
 Each backend makes its kernel from a functor: on the CPU,
-`functor_elementwise_kernel` loads the inputs, calls it and stores what it
+`functor_elementwise_kernel` loads the inputs, calls it, with the linear
+index of the element last when the loop gives one, and stores what it
 returns. A CUDA build has to compile portable code with
-`--expt-relaxed-constexpr`, without which a kernel may not unpack a pair.
+`--expt-relaxed-constexpr`, without which a kernel may not unpack a pair
+nor index the `std::array` of a Philox block, and `random/` as C++17 or
+later: until then the indexing of a `std::array` that is written to is not
+`constexpr`, which is what the flag lets a kernel call.
 
 The tests of portable code are host tests of the unitary suite, at the
 mirrored path under `tests/unitary/src/backends/portable/` (see
 [tests](tests.md)).
 
 `random/` must draw the same bits on every backend (see
-[random numbers](random-numbers.md)). It, `default_kernel_factory` and the
-plans of the skeletons do not depend on the backend either. They stay in the
-CPU backend until a second backend implements a program that needs them,
-and moving them changes the plugin surface (see [plugins](plugins.md)).
+[random numbers](random-numbers.md)), which is why it is portable code.
+`default_kernel_factory` and the plans of the skeletons do not depend on
+the backend either. They stay in the CPU backend until a second backend
+implements a program that needs them, and moving them changes the plugin
+surface (see [plugins](plugins.md)).

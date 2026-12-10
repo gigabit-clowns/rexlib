@@ -4,31 +4,29 @@
 
 #include "philox.hpp"
 
-#include <rexlib/core/platform/constexpr.hpp>
-
 #include <cmath>
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 namespace detail
 {
 
-REXLIB_CONST_CONSTEXPR double inverse_two_to_53 = 1.0 / 9007199254740992.0;
-REXLIB_CONST_CONSTEXPR double two_pi = 6.283185307179586476925;
+constexpr double inverse_two_to_53 = 1.0 / 9007199254740992.0;
+constexpr double two_pi = 6.283185307179586476925;
 
 } // namespace detail
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 double uniform_open_closed(std::uint64_t bits) noexcept
 {
 	return static_cast<double>((bits >> 11) + 1) *
 		detail::inverse_two_to_53;
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 std::array<double, 2> standard_normal_pair(
 	std::uint64_t key,
 	std::uint64_t block
@@ -48,11 +46,11 @@ std::array<double, 2> standard_normal_pair(
 	return {{ radius * std::cos(angle), radius * std::sin(angle) }};
 }
 
-inline
+REXLIB_PORTABLE_FUNCTION inline
 double standard_normal(std::uint64_t key, std::uint64_t counter) noexcept
 {
 	return standard_normal_pair(key, counter / 2)[counter % 2];
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
