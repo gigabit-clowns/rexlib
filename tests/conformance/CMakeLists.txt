@@ -32,3 +32,54 @@ rexlib_register_tests(
 	conformance
 	--unsupported=fail
 )
+
+if(NOT REXLIB_INSTALL)
+	return()
+endif()
+
+# Installed for a plugin to run on its own device, only when asked for by its
+# component, so that an install of the library does not carry a test program.
+# The package gives it as rexlib::conformance-tests under the component
+# "conformance".
+set_target_properties(
+	rexlib-conformance-tests
+	PROPERTIES
+		EXPORT_NAME conformance-tests
+)
+
+# The library is found from the installed program as from the build tree's.
+file(
+	RELATIVE_PATH REXLIB_CONFORMANCE_LIBRARY_PATH
+	${CMAKE_INSTALL_FULL_BINDIR}
+	${CMAKE_INSTALL_FULL_LIBDIR}
+)
+if(APPLE)
+	set_property(
+		TARGET rexlib-conformance-tests
+		APPEND PROPERTY INSTALL_RPATH
+			"@loader_path/${REXLIB_CONFORMANCE_LIBRARY_PATH}"
+	)
+elseif(UNIX)
+	set_property(
+		TARGET rexlib-conformance-tests
+		APPEND PROPERTY INSTALL_RPATH
+			"$ORIGIN/${REXLIB_CONFORMANCE_LIBRARY_PATH}"
+	)
+endif()
+
+install(
+	TARGETS rexlib-conformance-tests
+	EXPORT rexlib-conformance-targets
+	RUNTIME
+		DESTINATION ${CMAKE_INSTALL_BINDIR}
+		COMPONENT rexlib_conformance
+	EXCLUDE_FROM_ALL
+)
+install(
+	EXPORT rexlib-conformance-targets
+	FILE rexlib-conformance-targets.cmake
+	NAMESPACE rexlib::
+	DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/rexlib
+	COMPONENT rexlib_conformance
+	EXCLUDE_FROM_ALL
+)

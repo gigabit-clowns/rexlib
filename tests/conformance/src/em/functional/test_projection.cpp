@@ -203,14 +203,14 @@ TEST_CASE_METHOD(
 		"n " << n << " N " << volume_extent <<
 		" half-width " << window.get_half_width()
 	);
-	CHECK(
-		measure_adjoint_gap<double>(n, volume_extent, window, transforms) <=
-		1e-10
-	);
-	CHECK(
-		measure_adjoint_gap<float>(n, volume_extent, window, transforms) <=
-		1e-4
-	);
+	// Measured outside the assertions, where a skip is not a failure.
+	const auto double_gap =
+		measure_adjoint_gap<double>(n, volume_extent, window, transforms);
+	const auto float_gap =
+		measure_adjoint_gap<float>(n, volume_extent, window, transforms);
+
+	CHECK( double_gap <= 1e-10 );
+	CHECK( float_gap <= 1e-4 );
 }
 
 TEST_CASE_METHOD(
