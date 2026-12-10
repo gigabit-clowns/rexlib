@@ -2,9 +2,11 @@
 
 #pragma once
 
+#include "../annotations.hpp"
+
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 /**
@@ -21,9 +23,10 @@ namespace cpu
  * minus one, and zero for every other base.
  */
 template <typename T>
+REXLIB_PORTABLE_FUNCTION
 T integer_power(T base, T exponent) noexcept;
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib
 
 #include "integer_power.inl"

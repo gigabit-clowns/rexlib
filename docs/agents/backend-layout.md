@@ -16,7 +16,7 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, integer powers, half rounding, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division and truthiness, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers and half rounding, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
@@ -262,7 +262,8 @@ all of it:
    selected with `is_complex_value`, the type of the parts of a complex
    `T` is `T::value_type`, and a function of a complex is called
    unqualified, as `conj(x)`, or after `using std::abs;` where a real
-   value takes the same path.
+   value takes the same path. A complex value is built from its two
+   parts, as `T(real, imag)`, and never converted from a scalar.
 6. A functor computes with the helpers of `numerical/`, and a program may
    use the functor of another operation.
 7. An operation that moves storage instead of computing with values, or

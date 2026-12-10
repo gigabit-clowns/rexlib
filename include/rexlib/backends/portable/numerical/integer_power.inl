@@ -6,14 +6,14 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace portable
 {
 
 namespace detail
 {
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<std::is_unsigned<T>::value, bool>::type
 is_negative(T) noexcept
 {
@@ -21,7 +21,7 @@ is_negative(T) noexcept
 }
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!std::is_unsigned<T>::value, bool>::type
 is_negative(T value) noexcept
 {
@@ -31,7 +31,7 @@ is_negative(T value) noexcept
 } // namespace detail
 
 template <typename T>
-inline
+REXLIB_PORTABLE_FUNCTION inline
 T integer_power(T base, T exponent) noexcept
 {
 	if (detail::is_negative(exponent))
@@ -71,5 +71,5 @@ T integer_power(T base, T exponent) noexcept
 	return static_cast<T>(result);
 }
 
-} // namespace cpu
+} // namespace portable
 } // namespace rexlib

@@ -2,11 +2,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/numerical/integer_power.hpp>
+#include <rexlib/backends/portable/numerical/integer_power.hpp>
 
 #include <cstdint>
 
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 
 TEST_CASE(
 	"integer_power should raise an integer to a non-negative power",
