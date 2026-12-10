@@ -4,11 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
 
-#include <boost/math/constants/constants.hpp>
+#include <rexlib/backends/portable/programs/trigonometric/radians_functor.hpp>
 
 namespace rexlib
 {
@@ -18,15 +18,8 @@ namespace cpu
 namespace
 {
 
-struct radians_kernel
+struct radians_kernel : functor_elementwise_kernel<portable::radians_functor>
 {
-	template <typename T>
-	void operator()(T *result, const T *x) const noexcept
-	{
-		using compute_type = typename element_compute_type<T>::type;
-		const auto value = load(x);
-		store(result, value * boost::math::constants::degree<compute_type>());
-	}
 };
 
 } // anonymous namespace

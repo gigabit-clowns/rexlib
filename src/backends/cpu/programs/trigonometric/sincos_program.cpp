@@ -4,12 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
 
-#include <cmath>
-#include <complex>
+#include <rexlib/backends/portable/programs/trigonometric/sincos_functor.hpp>
 
 namespace rexlib
 {
@@ -19,21 +18,8 @@ namespace cpu
 namespace
 {
 
-struct sincos_kernel
+struct sincos_kernel : functor_elementwise_kernel<portable::sincos_functor>
 {
-	// One load of the angle serves both results, which is the reason the
-	// operation exists beside sin and cos rather than being spelled as
-	// the two of them.
-	template <typename T>
-	void operator()(T *sine, T *cosine, const T *x) const noexcept
-	{
-		using std::sin;
-		using std::cos;
-
-		const auto angle = load(x);
-		store(sine, sin(angle));
-		store(cosine, cos(angle));
-	}
 };
 
 } // anonymous namespace
