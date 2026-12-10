@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 namespace rexlib
@@ -31,11 +32,9 @@ namespace test
  * so a test states what the operation computes and never restates which
  * types it accepts.
  *
- * The input is filled with a single value, so the answer depends only on
- * that value and on how many elements reach each output. A reference is
- * therefore a function of those two things, which is enough to describe
- * every operation in the family: a sum multiplies, an average returns the
- * value untouched, an extremum likewise, a count answers with the count.
+ * A case names a few values for the input, which are laid over its
+ * elements in turn, and a reference that computes an output from the
+ * elements folded into it.
  */
 class reduction_verb_fixture : public conformance_fixture
 {
@@ -203,27 +202,11 @@ protected:
 	}
 
 	/**
-	 * @brief The number of elements reaching each output element.
-	 *
-	 * @param extents The extents of the input.
-	 * @param axes The axes being reduced.
-	 * @return std::size_t The product of the reduced extents.
-	 */
-	static std::size_t reduction_count(
-		const std::vector<std::size_t> &extents,
-		const std::vector<std::ptrdiff_t> &axes
-	)
-	{
-		std::size_t result = 1;
-		for (const auto axis : axes)
-		{
-			result *= extents[static_cast<std::size_t>(axis)];
-		}
-		return result;
-	}
-
-	/**
 	 * @brief Check a one input reduction verb across every numerical type.
+	 *
+	 * Every admitted type runs once with the input in each operand_layout,
+	 * and once into an output that is a strided view of a larger array,
+	 * whose other elements must keep their guard.
 	 *
 	 * @tparam Op The operation the verb dispatches.
 	 * @tparam Restriction Domain this case is confined to, for a property
@@ -231,9 +214,9 @@ protected:
 	 * @param verb The verb under test.
 	 * @param axes The axes to reduce, ascending and non negative.
 	 * @param keep_dimensions Whether the reduced axes are kept at one.
-	 * @param x The value every element of the input takes.
-	 * @param reference Called with the widened input and the number of
-	 * elements folded into each output, giving the expected result. Only
+	 * @param x The values of the input, laid over its elements in turn.
+	 * @param reference Called with the widened elements folded into an
+	 * output, in the order of their indices, giving that output. Only
 	 * instantiated for the types the operation admits, so it may use
 	 * operators the rejected types do not have.
 	 * @param mode How closely the result must match.
@@ -247,7 +230,7 @@ protected:
 		verb_type verb,
 		std::vector<std::ptrdiff_t> axes,
 		bool keep_dimensions,
-		element_value x,
+		const element_values &x,
 		Reference &&reference,
 		comparison_mode mode = comparison_mode::exact
 	) const
@@ -276,34 +259,98 @@ protected:
 		);
 	}
 
+private:
 	/**
-	 * @brief Check the output of a reduction against an expected value.
-	 *
-	 * @tparam U The element type the output is expected to have.
-	 * @param result The output array.
-	 * @param extents The extents the output is expected to have.
-	 * @param expected The expected value, in its compute type.
-	 * @param mode How closely it must match.
+	 * @brief The elements of an input folded into each output of a
+	 * reduction, in the order of their indices.
 	 */
-	template <typename U, typename Expected>
+	template <typename T>
+	static std::vector<std::vector<T>> fold_groups(
+		const std::vector<T> &values,
+		const std::vector<std::size_t> &extents,
+		const std::vector<std::ptrdiff_t> &axes
+	)
+	{
+		std::vector<bool> reduced(extents.size(), false);
+		for (const auto axis : axes)
+		{
+			reduced[static_cast<std::size_t>(axis)] = true;
+		}
+
+		std::size_t group_count = 1;
+		for (std::size_t axis = 0; axis < extents.size(); ++axis)
+		{
+			if (!reduced[axis])
+			{
+				group_count *= extents[axis];
+			}
+		}
+
+		std::vector<std::vector<T>> result(group_count);
+		std::vector<std::size_t> index(extents.size(), 0);
+		for (const auto &value : values)
+		{
+			std::size_t group = 0;
+			for (std::size_t axis = 0; axis < extents.size(); ++axis)
+			{
+				if (!reduced[axis])
+				{
+					group = group * extents[axis] + index[axis];
+				}
+			}
+			result[group].push_back(value);
+
+			for (auto axis = extents.size(); axis > 0; --axis)
+			{
+				if (++index[axis - 1] < extents[axis - 1])
+				{
+					break;
+				}
+				index[axis - 1] = 0;
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * @brief Check the output of a reduction against the expected elements.
+	 */
+	template <typename U>
 	void check_output(
 		const array &result,
 		const std::vector<std::size_t> &extents,
-		const Expected &expected,
+		const std::vector<U> &expected,
 		comparison_mode mode
 	) const
 	{
-		const auto data_type = numerical_type_of<U>::value;
-		CHECK( result.get_descriptor() == make_descriptor(extents, data_type) );
+		const auto &descriptor = result.get_descriptor();
+		CHECK( descriptor.get_data_type() == numerical_type_of<U>::value );
+		std::vector<std::size_t> result_extents;
+		descriptor.get_layout().get_extents(result_extents);
+		CHECK( result_extents == extents );
 
-		const auto stored = numerical_cast<U>(expected);
-		for (const auto value : download<U>(result))
+		const auto values = download<U>(result);
+		REQUIRE( values.size() == expected.size() );
+		for (std::size_t i = 0; i < values.size(); ++i)
 		{
-			detail::element_checker<U>::apply(value, stored, mode);
+			INFO( "element " << i );
+			detail::element_checker<U>::apply(values[i], expected[i], mode);
 		}
 	}
 
-private:
+	static const std::vector<operand_layout>& input_layouts()
+	{
+		static const std::vector<operand_layout> result = {
+			operand_layout::contiguous,
+			operand_layout::strided,
+			operand_layout::reversed,
+			operand_layout::offset,
+			operand_layout::transposed,
+			operand_layout::broadcast
+		};
+		return result;
+	}
+
 	// A type the case restricted itself away from costs nothing at all.
 	template <typename Op, typename T, typename... Args>
 	void run_reduction(detail::skip_case, Args&&...) const
@@ -316,7 +363,7 @@ private:
 		verb_type verb,
 		const std::vector<std::ptrdiff_t> &axes,
 		bool keep_dimensions,
-		element_value x,
+		const element_values &x,
 		Reference &reference,
 		comparison_mode mode
 	) const
@@ -324,28 +371,76 @@ private:
 		using operands = operand_element_types<Op, T>;
 		using input_type = typename operands::template input_type<0>;
 		using output_type = typename operands::template output_type<0>;
+		using widened_type =
+			typename std::decay<decltype(widen(input_type()))>::type;
 
 		const auto extents = input_extents();
-		auto operand = make_operand<input_type>(extents, x);
-		const const_array_ref operand_ref = operand;
+		const auto count = rexlib::detail::count_elements(extents);
+		const auto result_extents =
+			output_extents(extents, axes, keep_dimensions);
 
-		const auto result = verb(
-			operand_ref,
-			make_span(axes),
-			keep_dimensions,
-			context,
-			nullptr
-		);
+		// Every layout of the input, then a contiguous input into a strided
+		// output.
+		for (std::size_t run = 0; run <= input_layouts().size(); ++run)
+		{
+			const auto strided_output = run == input_layouts().size();
+			const auto layout = strided_output ?
+				operand_layout::contiguous :
+				input_layouts()[run];
+			INFO(
+				"input " << layout <<
+				(strided_output ? ", strided output" : "")
+			);
 
-		check_output<output_type>(
-			result,
-			output_extents(extents, axes, keep_dimensions),
-			reference(
-				widen(x.as<input_type>()),
-				reduction_count(extents, axes)
-			),
-			mode
-		);
+			auto operand = upload_as(
+				extents,
+				layout,
+				spread_values<input_type>(x, count),
+				guard_value<input_type>()
+			);
+			std::vector<widened_type> widened;
+			for (const auto &value : download<input_type>(operand))
+			{
+				widened.push_back(widen(value));
+			}
+
+			std::vector<output_type> expected;
+			for (const auto &group : fold_groups(widened, extents, axes))
+			{
+				expected.push_back(
+					stored_as<output_type>(reference(group))
+				);
+			}
+
+			if (!strided_output)
+			{
+				const auto result = verb(
+					const_array_ref(operand),
+					make_span(axes),
+					keep_dimensions,
+					context,
+					nullptr
+				);
+				check_output<output_type>(
+					result, result_extents, expected, mode
+				);
+				continue;
+			}
+
+			auto out = guarded_output::make(
+				context, result_extents, guard_value<output_type>()
+			);
+			const auto result = verb(
+				const_array_ref(operand),
+				make_span(axes),
+				keep_dimensions,
+				context,
+				&out.get_view()
+			);
+			CHECK( result.get_storage() == out.get_view().get_storage() );
+			check_output<output_type>(result, result_extents, expected, mode);
+			out.check_guard(context, guard_value<output_type>());
+		}
 	}
 
 	template <typename Op, typename T, typename Reference>
@@ -354,7 +449,7 @@ private:
 		verb_type verb,
 		const std::vector<std::ptrdiff_t> &axes,
 		bool keep_dimensions,
-		element_value,
+		const element_values &,
 		Reference&,
 		comparison_mode
 	) const

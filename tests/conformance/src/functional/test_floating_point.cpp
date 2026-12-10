@@ -9,6 +9,8 @@
 #include <rexlib/ops/floating_point/copysign_operation.hpp>
 #include <rexlib/ops/floating_point/sign_bit_operation.hpp>
 
+#include <cmath>
+
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::element_value;
@@ -26,8 +28,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<sign_bit_operation>(
 		rexlib::sign_bit,
-		element_value(-1),
-		[](auto) { return true; }
+		{ -1, -2.5, -0.25 },
+		[](auto x) { return std::signbit(x); }
 	);
 }
 
@@ -41,8 +43,8 @@ TEST_CASE_METHOD(
 	// separates sign_bit from a comparison against zero.
 	check_unary<sign_bit_operation>(
 		rexlib::sign_bit,
-		element_value(-0.0),
-		[](auto) { return true; }
+		{ -0.0 },
+		[](auto x) { return std::signbit(x); }
 	);
 }
 
@@ -54,8 +56,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<sign_bit_operation>(
 		rexlib::sign_bit,
-		element_value(0.0),
-		[](auto) { return false; }
+		{ 0.0, 1, 2.5 },
+		[](auto x) { return std::signbit(x); }
 	);
 }
 
@@ -68,9 +70,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<copysign_operation>(
 		rexlib::copysign,
-		element_value(3),
-		element_value(-1),
-		[](auto, auto) { return -3; }
+		{ 3, 0.5, 2 },
+		{ -1, 2 },
+		[](auto x, auto y) { return std::copysign(x, y); }
 	);
 }
 
@@ -84,8 +86,8 @@ TEST_CASE_METHOD(
 	// operand each role belongs to.
 	check_binary<copysign_operation>(
 		rexlib::copysign,
-		element_value(-3),
-		element_value(1),
-		[](auto, auto) { return 3; }
+		{ -3, -0.5, 2 },
+		{ 1, -2 },
+		[](auto x, auto y) { return std::copysign(x, y); }
 	);
 }

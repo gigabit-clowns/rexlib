@@ -29,6 +29,7 @@ using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::comparison_mode;
 using rexlib::test::element_value;
+using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
 
 // Each case below sweeps every numerical type, running the verb for the
@@ -36,9 +37,10 @@ using rexlib::test::elementwise_verb_fixture;
 // Neither set is written down here: both come from the operation itself.
 //
 // A reference is spelled as the C++ operator when the operation is that
-// operator, and as a constant when the operation deliberately departs from
-// it, so that a divergence like the sign of a modulo is asserted against a
-// value rather than against a second copy of the kernel.
+// operator, and as a table of written results when the operation
+// deliberately departs from it, so that a divergence like the sign of a
+// modulo is asserted against values rather than against a second copy of
+// the kernel.
 
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
@@ -50,8 +52,8 @@ TEST_CASE_METHOD(
 	// promotion, both of which agree with the sum written here.
 	check_binary<add_operation>(
 		add,
-		element_value(2, 1),
-		element_value(3, 2),
+		{ element_value(2, 1), element_value(0.5, -1), element_value(3, 0) },
+		{ element_value(3, 2), element_value(1.25, 0.5) },
 		[](auto x, auto y) { return x + y; }
 	);
 }
@@ -64,8 +66,8 @@ TEST_CASE_METHOD(
 {
 	check_binary<subtract_operation>(
 		subtract,
-		element_value(5, 2),
-		element_value(2, 1),
+		{ element_value(5, 2), element_value(7.5, 1), element_value(4, -3) },
+		{ element_value(2, 1), element_value(3, 0.5) },
 		[](auto x, auto y) { return x - y; }
 	);
 }
@@ -78,8 +80,8 @@ TEST_CASE_METHOD(
 {
 	check_binary<multiply_operation>(
 		multiply,
-		element_value(2, 1),
-		element_value(3, 2),
+		{ element_value(2, 1), element_value(1.5, 0), element_value(3, -1) },
+		{ element_value(3, 2), element_value(0.5, 1) },
 		[](auto x, auto y) { return x * y; }
 	);
 }
@@ -95,8 +97,8 @@ TEST_CASE_METHOD(
 	// keeps the complex case just as simple.
 	check_binary<divide_operation>(
 		divide,
-		element_value(8, 4),
-		element_value(2, 0),
+		{ element_value(8, 4), element_value(6, -2), element_value(12, 6) },
+		{ element_value(2, 0), element_value(1, 0) },
 		[](auto x, auto y) { return x / y; }
 	);
 }
@@ -110,9 +112,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<divide_operation, floating_point_type_domain>(
 		divide,
-		element_value(9),
-		element_value(2),
-		[](auto, auto) { return 4.5; }
+		{ 9, -3, 7 },
+		{ 2, 4 },
+		[](auto x, auto y) { return x / y; }
 	);
 }
 
@@ -124,9 +126,16 @@ TEST_CASE_METHOD(
 {
 	check_binary<modulo_operation>(
 		modulo,
-		element_value(7),
-		element_value(3),
-		[](auto, auto) { return 1; }
+		{ 7, 8, 5 },
+		{ 3, 5 },
+		result_table({
+			{ { 7, 3 }, 1 },
+			{ { 8, 5 }, 3 },
+			{ { 5, 3 }, 2 },
+			{ { 7, 5 }, 2 },
+			{ { 8, 3 }, 2 },
+			{ { 5, 5 }, 0 }
+		})
 	);
 }
 
@@ -142,9 +151,16 @@ TEST_CASE_METHOD(
 	// requires them to be rejected.
 	check_binary<modulo_operation, signed_arithmetic_type_domain>(
 		modulo,
-		element_value(-7),
-		element_value(3),
-		[](auto, auto) { return 2; }
+		{ -7, -8, -1 },
+		{ 3, 5 },
+		result_table({
+			{ { -7, 3 }, 2 },
+			{ { -8, 5 }, 2 },
+			{ { -1, 3 }, 2 },
+			{ { -7, 5 }, 3 },
+			{ { -8, 3 }, 1 },
+			{ { -1, 5 }, 4 }
+		})
 	);
 }
 
@@ -157,9 +173,16 @@ TEST_CASE_METHOD(
 {
 	check_binary<modulo_operation, signed_arithmetic_type_domain>(
 		modulo,
-		element_value(7),
-		element_value(-3),
-		[](auto, auto) { return -2; }
+		{ 7, 8, 1 },
+		{ -3, -5 },
+		result_table({
+			{ { 7, -3 }, -2 },
+			{ { 8, -5 }, -2 },
+			{ { 1, -3 }, -2 },
+			{ { 7, -5 }, -3 },
+			{ { 8, -3 }, -1 },
+			{ { 1, -5 }, -4 }
+		})
 	);
 }
 
@@ -171,9 +194,16 @@ TEST_CASE_METHOD(
 {
 	check_binary<floor_divide_operation>(
 		floor_divide,
-		element_value(7),
-		element_value(3),
-		[](auto, auto) { return 2; }
+		{ 7, 8, 5 },
+		{ 3, 5 },
+		result_table({
+			{ { 7, 3 }, 2 },
+			{ { 8, 5 }, 1 },
+			{ { 5, 3 }, 1 },
+			{ { 7, 5 }, 1 },
+			{ { 8, 3 }, 2 },
+			{ { 5, 5 }, 1 }
+		})
 	);
 }
 
@@ -187,9 +217,16 @@ TEST_CASE_METHOD(
 	// keeps floor_divide and modulo the two halves of one division.
 	check_binary<floor_divide_operation, signed_arithmetic_type_domain>(
 		floor_divide,
-		element_value(-7),
-		element_value(3),
-		[](auto, auto) { return -3; }
+		{ -7, -8, -1 },
+		{ 3, 5 },
+		result_table({
+			{ { -7, 3 }, -3 },
+			{ { -8, 5 }, -2 },
+			{ { -1, 3 }, -1 },
+			{ { -7, 5 }, -2 },
+			{ { -8, 3 }, -3 },
+			{ { -1, 5 }, -1 }
+		})
 	);
 }
 
@@ -203,10 +240,24 @@ TEST_CASE_METHOD(
 	// C's truncating division would break for a negative dividend.
 	check_binary_pair<divmod_operation, signed_arithmetic_type_domain>(
 		divmod,
-		element_value(-7),
-		element_value(3),
-		[](auto, auto) { return -3; },
-		[](auto, auto) { return 2; }
+		{ -7, -8, -1 },
+		{ 3, 5 },
+		result_table({
+			{ { -7, 3 }, -3 },
+			{ { -8, 5 }, -2 },
+			{ { -1, 3 }, -1 },
+			{ { -7, 5 }, -2 },
+			{ { -8, 3 }, -3 },
+			{ { -1, 5 }, -1 }
+		}),
+		result_table({
+			{ { -7, 3 }, 2 },
+			{ { -8, 5 }, 2 },
+			{ { -1, 3 }, 2 },
+			{ { -7, 5 }, 3 },
+			{ { -8, 3 }, 1 },
+			{ { -1, 5 }, 4 }
+		})
 	);
 }
 
@@ -251,8 +302,12 @@ TEST_CASE_METHOD(
 	// axis, both report the same unit magnitude.
 	check_unary<sign_operation, signed_arithmetic_type_domain>(
 		sign,
-		element_value(-3),
-		[](auto) { return -1; }
+		{ -3, 2, -7 },
+		result_table({
+			{ { -3 }, -1 },
+			{ { 2 }, 1 },
+			{ { -7 }, -1 }
+		})
 	);
 }
 
@@ -264,8 +319,10 @@ TEST_CASE_METHOD(
 {
 	check_unary<sign_operation>(
 		sign,
-		element_value(0),
-		[](auto) { return 0; }
+		{ 0, -0.0 },
+		result_table({
+			{ { 0 }, 0 }
+		})
 	);
 }
 
@@ -278,7 +335,7 @@ TEST_CASE_METHOD(
 	// A Pythagorean pair again, so dividing by the magnitude is exact.
 	check_unary<sign_operation, complex_type_domain>(
 		sign,
-		element_value(3, 4),
+		{ element_value(3, 4), element_value(-6, 8), element_value(5, -12) },
 		[](auto x) { return x / std::abs(x); }
 	);
 }
@@ -291,7 +348,7 @@ TEST_CASE_METHOD(
 {
 	check_unary<negate_operation>(
 		negate,
-		element_value(2, 1),
+		{ element_value(2, 1), element_value(5, -0.5), element_value(0, 4) },
 		[](auto x) { return -x; }
 	);
 }
@@ -307,7 +364,7 @@ TEST_CASE_METHOD(
 	// case is exact in every precision.
 	check_unary<abs_operation, signed_arithmetic_type_domain>(
 		rexlib::abs,
-		element_value(-3, -4),
+		{ element_value(-3, -4), element_value(5, 12), element_value(-6, 8) },
 		[](auto x) { using std::abs; return abs(x); }
 	);
 }
@@ -320,7 +377,7 @@ TEST_CASE_METHOD(
 {
 	check_unary<abs_operation, unsigned_integer_type_domain>(
 		rexlib::abs,
-		element_value(3),
+		{ 3, 0, 7 },
 		[](auto x) { return x; }
 	);
 }

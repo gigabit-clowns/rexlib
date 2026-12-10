@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -43,19 +44,95 @@ namespace
 
 const double not_a_number = std::numeric_limits<double>::quiet_NaN();
 
-// The input is filled with one value, so a sum is that value repeated. Taking
-// it as one keeps the answer inside the narrowest type the operation admits,
-// which is what lets the whole domain be swept from a single case.
+// The sum of the elements. The cases name small values, so that the sum is
+// exact in any order and stays inside the narrowest type the operation
+// admits, which is what lets the whole domain be swept from a single case.
 template <typename T>
-T repeated(T value, std::size_t count) noexcept
+T total(const std::vector<T> &elements)
 {
-	return value * numerical_cast<T>(count);
+	T result = T();
+	for (const auto &element : elements)
+	{
+		result = static_cast<T>(result + element);
+	}
+	return result;
 }
 
-// A sum of booleans saturates, so only whether the run is empty matters.
-bool repeated(bool value, std::size_t count) noexcept
+// A sum of booleans saturates: it holds when an element does.
+bool total(const std::vector<bool> &elements)
 {
-	return value && count != 0;
+	return std::find(elements.begin(), elements.end(), true) !=
+		elements.end();
+}
+
+// The product of the elements, exact for the same reason.
+template <typename T>
+T multiplied(const std::vector<T> &elements)
+{
+	T result = static_cast<T>(1);
+	for (const auto &element : elements)
+	{
+		result = static_cast<T>(result * element);
+	}
+	return result;
+}
+
+// A product of booleans holds when every element does.
+bool multiplied(const std::vector<bool> &elements)
+{
+	return std::find(elements.begin(), elements.end(), false) ==
+		elements.end();
+}
+
+template <typename T>
+double average(const std::vector<T> &elements)
+{
+	double sum = 0.0;
+	for (const auto element : elements)
+	{
+		sum += static_cast<double>(element);
+	}
+	return sum / static_cast<double>(elements.size());
+}
+
+template <typename T>
+std::complex<double> average(const std::vector<std::complex<T>> &elements)
+{
+	std::complex<double> sum;
+	for (const auto &element : elements)
+	{
+		sum += std::complex<double>(element.real(), element.imag());
+	}
+	return sum / static_cast<double>(elements.size());
+}
+
+template <typename T>
+bool is_set(const T &element)
+{
+	return element != T();
+}
+
+template <typename T>
+std::int64_t count_set(const std::vector<T> &elements)
+{
+	std::int64_t count = 0;
+	for (const auto element : elements)
+	{
+		count += is_set<T>(element) ? 1 : 0;
+	}
+	return count;
+}
+
+template <typename T>
+bool any_set(const std::vector<T> &elements)
+{
+	return count_set(elements) != 0;
+}
+
+template <typename T>
+bool all_set(const std::vector<T> &elements)
+{
+	return static_cast<std::size_t>(count_set(elements)) == elements.size();
 }
 
 // The largest element plus the log1p of the exponentials of the others
@@ -154,8 +231,8 @@ TEST_CASE_METHOD(
 		rexlib::sum,
 		{ 2 },
 		false,
-		element_value(1),
-		[](auto x, std::size_t count) { return repeated(x, count); }
+		{ 1, 2, 0, 3, 4 },
+		[](const auto &elements) { return total(elements); }
 	);
 }
 
@@ -171,8 +248,8 @@ TEST_CASE_METHOD(
 		rexlib::sum,
 		{ 0 },
 		false,
-		element_value(1),
-		[](auto x, std::size_t count) { return repeated(x, count); }
+		{ 1, 2, 0, 3, 4 },
+		[](const auto &elements) { return total(elements); }
 	);
 }
 
@@ -186,8 +263,8 @@ TEST_CASE_METHOD(
 		rexlib::sum,
 		{ 0, 2 },
 		false,
-		element_value(1),
-		[](auto x, std::size_t count) { return repeated(x, count); }
+		{ 1, 2, 0, 3, 4 },
+		[](const auto &elements) { return total(elements); }
 	);
 }
 
@@ -203,8 +280,8 @@ TEST_CASE_METHOD(
 		rexlib::sum,
 		{ 0, 1, 2 },
 		false,
-		element_value(1),
-		[](auto x, std::size_t count) { return repeated(x, count); }
+		{ 1, 2, 0, 3, 4 },
+		[](const auto &elements) { return total(elements); }
 	);
 }
 
@@ -220,8 +297,8 @@ TEST_CASE_METHOD(
 		rexlib::sum,
 		{},
 		false,
-		element_value(1),
-		[](auto x, std::size_t count) { return repeated(x, count); }
+		{ 1, 2, 0, 3, 4 },
+		[](const auto &elements) { return total(elements); }
 	);
 }
 
@@ -235,8 +312,8 @@ TEST_CASE_METHOD(
 		rexlib::sum,
 		{ 1 },
 		true,
-		element_value(1),
-		[](auto x, std::size_t count) { return repeated(x, count); }
+		{ 1, 2, 0, 3, 4 },
+		[](const auto &elements) { return total(elements); }
 	);
 }
 
@@ -250,8 +327,8 @@ TEST_CASE_METHOD(
 		rexlib::product,
 		{ 1 },
 		false,
-		element_value(1),
-		[](auto x, std::size_t) { return x; }
+		{ 1, 2, 1, 3, 1 },
+		[](const auto &elements) { return multiplied(elements); }
 	);
 }
 
@@ -267,15 +344,15 @@ TEST_CASE_METHOD(
 		rexlib::amax,
 		{ 0, 2 },
 		false,
-		element_value(2),
-		[](auto x, std::size_t) { return x; }
+		{ 2 },
+		[](const auto &elements) { return elements.front(); }
 	);
 	check_reduction<amin_operation>(
 		rexlib::amin,
 		{ 0, 2 },
 		false,
-		element_value(2),
-		[](auto x, std::size_t) { return x; }
+		{ 2 },
+		[](const auto &elements) { return elements.front(); }
 	);
 }
 
@@ -419,14 +496,13 @@ TEST_CASE_METHOD(
 	"[array_reduction]"
 )
 {
-	// Every element being the same, the average is that element, whatever
-	// the count. The division is pinned by the case below instead.
 	check_reduction<mean_operation>(
 		rexlib::mean,
 		{ 1 },
 		false,
-		element_value(2),
-		[](auto x, std::size_t) { return x; }
+		{ 1, 2, 4, 3, 5 },
+		[](const auto &elements) { return average(elements); },
+		comparison_mode::approximate
 	);
 }
 
@@ -478,8 +554,8 @@ TEST_CASE_METHOD(
 		rexlib::count_nonzero,
 		{ 0 },
 		false,
-		element_value(1),
-		[](auto, std::size_t count) { return count; }
+		{ 1, 2, 0, 3, 0 },
+		[](const auto &elements) { return count_set(elements); }
 	);
 }
 
@@ -493,8 +569,8 @@ TEST_CASE_METHOD(
 		rexlib::count_nonzero,
 		{ 0 },
 		false,
-		element_value(0),
-		[](auto, std::size_t) { return 0; }
+		{ 0, -0.0 },
+		[](const auto &elements) { return count_set(elements); }
 	);
 }
 
@@ -526,19 +602,21 @@ TEST_CASE_METHOD(
 	"[array_reduction]"
 )
 {
+	// Some lines along the last axis hold the set element and others do
+	// not; some hold the unset element and others do not.
 	check_reduction<any_operation>(
 		rexlib::any,
 		{ 2 },
 		false,
-		element_value(1),
-		[](auto, std::size_t) { return true; }
+		{ 0, 0, 1, 0, 0, 0, 0 },
+		[](const auto &elements) { return any_set(elements); }
 	);
 	check_reduction<all_operation>(
 		rexlib::all,
 		{ 2 },
 		false,
-		element_value(1),
-		[](auto, std::size_t) { return true; }
+		{ 1, 2, 3, 0, 4, 5, 6 },
+		[](const auto &elements) { return all_set(elements); }
 	);
 }
 
@@ -552,15 +630,15 @@ TEST_CASE_METHOD(
 		rexlib::any,
 		{ 2 },
 		false,
-		element_value(0),
-		[](auto, std::size_t) { return false; }
+		{ 0, -0.0 },
+		[](const auto &elements) { return any_set(elements); }
 	);
 	check_reduction<all_operation>(
 		rexlib::all,
 		{ 2 },
 		false,
-		element_value(0),
-		[](auto, std::size_t) { return false; }
+		{ 0, -0.0 },
+		[](const auto &elements) { return all_set(elements); }
 	);
 }
 
@@ -649,15 +727,15 @@ TEST_CASE_METHOD(
 		rexlib::argmax,
 		{ 1 },
 		false,
-		element_value(2),
-		[](auto, std::size_t) { return 0; }
+		{ 2 },
+		[](const auto &) { return 0; }
 	);
 	check_reduction<argmin_operation>(
 		rexlib::argmin,
 		{ 1 },
 		false,
-		element_value(2),
-		[](auto, std::size_t) { return 0; }
+		{ 2 },
+		[](const auto &) { return 0; }
 	);
 }
 
@@ -904,10 +982,12 @@ TEST_CASE_METHOD(
 	"[array_reduction]"
 )
 {
-	const auto reference = [](auto x, std::size_t count)
+	const auto reference = [](const auto &elements)
 	{
+		const auto x = elements.front();
 		return static_cast<decltype(x)>(
-			static_cast<double>(x) + std::log(static_cast<double>(count))
+			static_cast<double>(x) +
+			std::log(static_cast<double>(elements.size()))
 		);
 	};
 
@@ -915,7 +995,7 @@ TEST_CASE_METHOD(
 		rexlib::logsumexp,
 		{ 2 },
 		false,
-		element_value(2),
+		{ 2 },
 		reference,
 		comparison_mode::approximate
 	);
@@ -923,7 +1003,7 @@ TEST_CASE_METHOD(
 		rexlib::logsumexp,
 		{ 0, 2 },
 		true,
-		element_value(-3),
+		{ -3 },
 		reference,
 		comparison_mode::approximate
 	);

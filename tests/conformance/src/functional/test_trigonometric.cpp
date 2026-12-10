@@ -24,6 +24,8 @@
 #include <rexlib/ops/trigonometric/tan_operation.hpp>
 #include <rexlib/ops/trigonometric/tanh_operation.hpp>
 
+#include <cmath>
+
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::comparison_mode;
@@ -47,8 +49,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<sin_operation>(
 		rexlib::sin,
-		element_value(1),
-		[](auto) { return 0.8414709848078965; },
+		{ 1, -0.5, 2.5 },
+		[](auto x) { return std::sin(x); },
 		comparison_mode::approximate
 	);
 }
@@ -61,8 +63,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<cos_operation>(
 		rexlib::cos,
-		element_value(1),
-		[](auto) { return 0.5403023058681398; },
+		{ 1, -0.5, 2.5 },
+		[](auto x) { return std::cos(x); },
 		comparison_mode::approximate
 	);
 }
@@ -75,8 +77,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<tan_operation>(
 		rexlib::tan,
-		element_value(1),
-		[](auto) { return 1.5574077246549023; },
+		{ 1, -0.5, 0.25 },
+		[](auto x) { return std::tan(x); },
 		comparison_mode::approximate
 	);
 }
@@ -89,8 +91,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<asin_operation>(
 		rexlib::asin,
-		element_value(0.5),
-		[](auto) { return 0.5235987755982989; },
+		{ 0.5, -0.25, 0.75 },
+		[](auto x) { return std::asin(x); },
 		comparison_mode::approximate
 	);
 }
@@ -103,8 +105,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<acos_operation>(
 		rexlib::acos,
-		element_value(0.5),
-		[](auto) { return 1.0471975511965979; },
+		{ 0.5, -0.25, 0.75 },
+		[](auto x) { return std::acos(x); },
 		comparison_mode::approximate
 	);
 }
@@ -117,8 +119,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<atan_operation>(
 		rexlib::atan,
-		element_value(1),
-		[](auto) { return 0.7853981633974483; },
+		{ 1, -2, 0.5 },
+		[](auto x) { return std::atan(x); },
 		comparison_mode::approximate
 	);
 }
@@ -131,8 +133,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<sinh_operation>(
 		rexlib::sinh,
-		element_value(1),
-		[](auto) { return 1.1752011936438014; },
+		{ 1, -0.5, 2 },
+		[](auto x) { return std::sinh(x); },
 		comparison_mode::approximate
 	);
 }
@@ -145,8 +147,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<cosh_operation>(
 		rexlib::cosh,
-		element_value(1),
-		[](auto) { return 1.5430806348152437; },
+		{ 1, -0.5, 2 },
+		[](auto x) { return std::cosh(x); },
 		comparison_mode::approximate
 	);
 }
@@ -159,8 +161,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<tanh_operation>(
 		rexlib::tanh,
-		element_value(1),
-		[](auto) { return 0.7615941559557649; },
+		{ 1, -0.5, 2 },
+		[](auto x) { return std::tanh(x); },
 		comparison_mode::approximate
 	);
 }
@@ -173,8 +175,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<asinh_operation>(
 		rexlib::asinh,
-		element_value(1),
-		[](auto) { return 0.881373587019543; },
+		{ 1, -2, 0.5 },
+		[](auto x) { return std::asinh(x); },
 		comparison_mode::approximate
 	);
 }
@@ -187,8 +189,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<acosh_operation>(
 		rexlib::acosh,
-		element_value(2),
-		[](auto) { return 1.3169578969248166; },
+		{ 2, 1.5, 3 },
+		[](auto x) { return std::acosh(x); },
 		comparison_mode::approximate
 	);
 }
@@ -201,8 +203,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<atanh_operation>(
 		rexlib::atanh,
-		element_value(0.5),
-		[](auto) { return 0.5493061443340549; },
+		{ 0.5, -0.25, 0.75 },
+		[](auto x) { return std::atanh(x); },
 		comparison_mode::approximate
 	);
 }
@@ -217,9 +219,9 @@ TEST_CASE_METHOD(
 	// this would be zero rather than a quarter turn.
 	check_binary<atan2_operation>(
 		rexlib::atan2,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return 1.5707963267948966; },
+		{ 1, -1, 0.5 },
+		{ 0, 2 },
+		[](auto x, auto y) { return std::atan2(x, y); },
 		comparison_mode::approximate
 	);
 }
@@ -232,9 +234,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<hypot_operation>(
 		rexlib::hypot,
-		element_value(3),
-		element_value(4),
-		[](auto, auto) { return 5; },
+		{ 3, 5, 1 },
+		{ 4, 12 },
+		[](auto x, auto y) { return std::hypot(x, y); },
 		comparison_mode::approximate
 	);
 }
@@ -247,8 +249,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<degrees_operation>(
 		rexlib::degrees,
-		element_value(1),
-		[](auto) { return 57.29577951308232; },
+		{ 1, -0.5, 2 },
+		[](auto x) { return x * (180.0 / 3.141592653589793); },
 		comparison_mode::approximate
 	);
 }
@@ -261,8 +263,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<radians_operation>(
 		rexlib::radians,
-		element_value(180),
-		[](auto) { return 3.141592653589793; },
+		{ 180, -90, 45 },
+		[](auto x) { return x * (3.141592653589793 / 180.0); },
 		comparison_mode::approximate
 	);
 }
@@ -275,9 +277,9 @@ TEST_CASE_METHOD(
 {
 	check_unary_pair<sincos_operation>(
 		rexlib::sincos,
-		element_value(1),
-		[](auto) { return 0.8414709848078965; },
-		[](auto) { return 0.5403023058681398; },
+		{ 1, -0.5, 2.5 },
+		[](auto x) { return std::sin(x); },
+		[](auto x) { return std::cos(x); },
 		comparison_mode::approximate
 	);
 }

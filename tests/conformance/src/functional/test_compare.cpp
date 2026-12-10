@@ -16,6 +16,7 @@
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::element_value;
+using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
 
 // The operands are zero and one throughout. Every admitted type holds both
@@ -35,9 +36,9 @@ TEST_CASE_METHOD(
 	// Both parts agree, so the complex types answer the same as the rest.
 	check_binary<equal_operation>(
 		rexlib::equal,
-		element_value(1, 2),
-		element_value(1, 2),
-		[](auto, auto) { return true; }
+		{ element_value(1, 2), 0 },
+		{ element_value(1, 2), 1, 0 },
+		[](auto x, auto y) { return x == y; }
 	);
 }
 
@@ -49,9 +50,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<equal_operation>(
 		rexlib::equal,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return false; }
+		{ 0, 1 },
+		{ 1, 0, 1 },
+		[](auto x, auto y) { return x == y; }
 	);
 }
 
@@ -63,9 +64,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<not_equal_operation>(
 		rexlib::not_equal,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 0, 1 },
+		{ 1, 1, 0 },
+		[](auto x, auto y) { return x != y; }
 	);
 }
 
@@ -77,9 +78,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<not_equal_operation>(
 		rexlib::not_equal,
-		element_value(1, 2),
-		element_value(1, 2),
-		[](auto, auto) { return false; }
+		{ element_value(1, 2), 0 },
+		{ element_value(1, 2), 1, 0 },
+		[](auto x, auto y) { return x != y; }
 	);
 }
 
@@ -91,9 +92,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<less_operation>(
 		rexlib::less,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 0, 1 },
+		{ 1, 0, 1 },
+		result_table({
+			{ { 0, 1 }, true },
+			{ { 1, 0 }, false },
+			{ { 0, 0 }, false },
+			{ { 1, 1 }, false }
+		})
 	);
 }
 
@@ -107,9 +113,14 @@ TEST_CASE_METHOD(
 	// same and this would fail.
 	check_binary<less_operation>(
 		rexlib::less,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return false; }
+		{ 1, 0 },
+		{ 0, 0, 1 },
+		result_table({
+			{ { 0, 1 }, true },
+			{ { 1, 0 }, false },
+			{ { 0, 0 }, false },
+			{ { 1, 1 }, false }
+		})
 	);
 }
 
@@ -121,9 +132,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<less_equal_operation>(
 		rexlib::less_equal,
-		element_value(1),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 1, 0 },
+		{ 1, 0, 0 },
+		result_table({
+			{ { 0, 1 }, true },
+			{ { 1, 0 }, false },
+			{ { 0, 0 }, true },
+			{ { 1, 1 }, true }
+		})
 	);
 }
 
@@ -135,9 +151,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<less_equal_operation>(
 		rexlib::less_equal,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return false; }
+		{ 1, 0 },
+		{ 0, 1, 1 },
+		result_table({
+			{ { 0, 1 }, true },
+			{ { 1, 0 }, false },
+			{ { 0, 0 }, true },
+			{ { 1, 1 }, true }
+		})
 	);
 }
 
@@ -149,9 +170,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<greater_operation>(
 		rexlib::greater,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return true; }
+		{ 1, 0 },
+		{ 0, 1, 0 },
+		result_table({
+			{ { 0, 1 }, false },
+			{ { 1, 0 }, true },
+			{ { 0, 0 }, false },
+			{ { 1, 1 }, false }
+		})
 	);
 }
 
@@ -163,9 +189,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<greater_operation>(
 		rexlib::greater,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return false; }
+		{ 0, 1 },
+		{ 1, 1, 0 },
+		result_table({
+			{ { 0, 1 }, false },
+			{ { 1, 0 }, true },
+			{ { 0, 0 }, false },
+			{ { 1, 1 }, false }
+		})
 	);
 }
 
@@ -177,9 +208,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<greater_equal_operation>(
 		rexlib::greater_equal,
-		element_value(1),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 1, 0 },
+		{ 1, 0, 1 },
+		result_table({
+			{ { 0, 1 }, false },
+			{ { 1, 0 }, true },
+			{ { 0, 0 }, true },
+			{ { 1, 1 }, true }
+		})
 	);
 }
 
@@ -191,8 +227,13 @@ TEST_CASE_METHOD(
 {
 	check_binary<greater_equal_operation>(
 		rexlib::greater_equal,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return false; }
+		{ 0, 1 },
+		{ 1, 0, 0 },
+		result_table({
+			{ { 0, 1 }, false },
+			{ { 1, 0 }, true },
+			{ { 0, 0 }, true },
+			{ { 1, 1 }, true }
+		})
 	);
 }

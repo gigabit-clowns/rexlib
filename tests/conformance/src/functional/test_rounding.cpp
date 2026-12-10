@@ -11,9 +11,12 @@
 #include <rexlib/ops/rounding/round_operation.hpp>
 #include <rexlib/ops/rounding/trunc_operation.hpp>
 
+#include <cmath>
+
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::element_value;
+using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
 
 // Every value here is exactly representable in every floating point type,
@@ -28,8 +31,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<ceil_operation>(
 		rexlib::ceil,
-		element_value(2.25),
-		[](auto) { return 3; }
+		{ 2.25, 0.5, 3 },
+		[](auto x) { return std::ceil(x); }
 	);
 }
 
@@ -41,8 +44,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<ceil_operation>(
 		rexlib::ceil,
-		element_value(-2.25),
-		[](auto) { return -2; }
+		{ -2.25, -0.75, -3 },
+		[](auto x) { return std::ceil(x); }
 	);
 }
 
@@ -54,8 +57,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<floor_operation>(
 		rexlib::floor,
-		element_value(2.75),
-		[](auto) { return 2; }
+		{ 2.75, 0.25, 3 },
+		[](auto x) { return std::floor(x); }
 	);
 }
 
@@ -67,8 +70,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<floor_operation>(
 		rexlib::floor,
-		element_value(-2.25),
-		[](auto) { return -3; }
+		{ -2.25, -0.5, -4 },
+		[](auto x) { return std::floor(x); }
 	);
 }
 
@@ -80,8 +83,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<trunc_operation>(
 		rexlib::trunc,
-		element_value(2.75),
-		[](auto) { return 2; }
+		{ 2.75, 0.5, 1 },
+		[](auto x) { return std::trunc(x); }
 	);
 }
 
@@ -93,8 +96,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<trunc_operation>(
 		rexlib::trunc,
-		element_value(-2.75),
-		[](auto) { return -2; }
+		{ -2.75, -0.25, -1 },
+		[](auto x) { return std::trunc(x); }
 	);
 }
 
@@ -106,8 +109,12 @@ TEST_CASE_METHOD(
 {
 	check_unary<round_operation>(
 		rexlib::round,
-		element_value(2.75),
-		[](auto) { return 3; }
+		{ 2.75, 2.25, -1.75 },
+		result_table({
+			{ { 2.75 }, 3 },
+			{ { 2.25 }, 2 },
+			{ { -1.75 }, -2 }
+		})
 	);
 }
 
@@ -121,8 +128,12 @@ TEST_CASE_METHOD(
 	// does, and what keeps a distribution of them from drifting upwards.
 	check_unary<round_operation>(
 		rexlib::round,
-		element_value(0.5),
-		[](auto) { return 0; }
+		{ 0.5, 2.5, -0.5 },
+		result_table({
+			{ { 0.5 }, 0 },
+			{ { 2.5 }, 2 },
+			{ { -0.5 }, -0.0 }
+		})
 	);
 }
 
@@ -134,8 +145,12 @@ TEST_CASE_METHOD(
 {
 	check_unary<round_operation>(
 		rexlib::round,
-		element_value(1.5),
-		[](auto) { return 2; }
+		{ 1.5, 3.5, -2.5 },
+		result_table({
+			{ { 1.5 }, 2 },
+			{ { 3.5 }, 4 },
+			{ { -2.5 }, -2 }
+		})
 	);
 }
 
@@ -147,8 +162,12 @@ TEST_CASE_METHOD(
 {
 	check_unary<round_operation>(
 		rexlib::round,
-		element_value(2.5),
-		[](auto) { return 2; }
+		{ 2.5, 4.5, 0.5 },
+		result_table({
+			{ { 2.5 }, 2 },
+			{ { 4.5 }, 4 },
+			{ { 0.5 }, 0 }
+		})
 	);
 }
 
@@ -161,7 +180,11 @@ TEST_CASE_METHOD(
 	// std::round would give -3.
 	check_unary<round_operation>(
 		rexlib::round,
-		element_value(-2.5),
-		[](auto) { return -2; }
+		{ -2.5, -1.5, -0.5 },
+		result_table({
+			{ { -2.5 }, -2 },
+			{ { -1.5 }, -2 },
+			{ { -0.5 }, -0.0 }
+		})
 	);
 }

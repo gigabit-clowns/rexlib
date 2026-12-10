@@ -13,10 +13,25 @@
 #include <rexlib/ops/bitwise/left_shift_operation.hpp>
 #include <rexlib/ops/bitwise/right_shift_operation.hpp>
 
+#include <cstdint>
+
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::element_value;
 using rexlib::test::elementwise_verb_fixture;
+
+namespace
+{
+
+// An element as a signed integer wide enough for every shift here, which
+// keeps a boolean from reaching a shift operator.
+template <typename T>
+std::int64_t widened(T x)
+{
+	return static_cast<std::int64_t>(x);
+}
+
+} // anonymous namespace
 
 // The combining operations admit booleans and characters as well as the
 // integers, and a boolean holds only the bits zero and one. Cases over the
@@ -32,9 +47,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<bitwise_and_operation>(
 		rexlib::bitwise_and,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return 0; }
+		{ 1, 0 },
+		{ 0, 1, 1 },
+		[](auto x, auto y) { return x & y; }
 	);
 }
 
@@ -47,9 +62,9 @@ TEST_CASE_METHOD(
 	// 0b1100 & 0b1010 == 0b1000
 	check_binary<bitwise_and_operation, integral_type_domain>(
 		rexlib::bitwise_and,
-		element_value(12),
-		element_value(10),
-		[](auto, auto) { return 8; }
+		{ 12, 7, 5 },
+		{ 10, 3 },
+		[](auto x, auto y) { return x & y; }
 	);
 }
 
@@ -61,9 +76,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<bitwise_or_operation>(
 		rexlib::bitwise_or,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return 1; }
+		{ 1, 0 },
+		{ 0, 1, 0 },
+		[](auto x, auto y) { return x | y; }
 	);
 }
 
@@ -76,9 +91,9 @@ TEST_CASE_METHOD(
 	// 0b1100 | 0b1010 == 0b1110
 	check_binary<bitwise_or_operation, integral_type_domain>(
 		rexlib::bitwise_or,
-		element_value(12),
-		element_value(10),
-		[](auto, auto) { return 14; }
+		{ 12, 7, 5 },
+		{ 10, 3 },
+		[](auto x, auto y) { return x | y; }
 	);
 }
 
@@ -90,9 +105,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<bitwise_xor_operation>(
 		rexlib::bitwise_xor,
-		element_value(1),
-		element_value(1),
-		[](auto, auto) { return 0; }
+		{ 1, 0 },
+		{ 1, 0, 0 },
+		[](auto x, auto y) { return x ^ y; }
 	);
 }
 
@@ -105,9 +120,9 @@ TEST_CASE_METHOD(
 	// 0b1100 ^ 0b1010 == 0b0110
 	check_binary<bitwise_xor_operation, integral_type_domain>(
 		rexlib::bitwise_xor,
-		element_value(12),
-		element_value(10),
-		[](auto, auto) { return 6; }
+		{ 12, 7, 5 },
+		{ 10, 3 },
+		[](auto x, auto y) { return x ^ y; }
 	);
 }
 
@@ -122,8 +137,8 @@ TEST_CASE_METHOD(
 	// depending on its width.
 	check_unary<bitwise_not_operation, signed_integer_type_domain>(
 		rexlib::bitwise_not,
-		element_value(12),
-		[](auto) { return -13; }
+		{ 12, -5, 0 },
+		[](auto x) { return ~x; }
 	);
 }
 
@@ -137,8 +152,8 @@ TEST_CASE_METHOD(
 	// converts back to true and would leave the operation doing nothing.
 	check_unary<bitwise_not_operation, boolean_type_domain>(
 		rexlib::bitwise_not,
-		element_value(1),
-		[](auto) { return false; }
+		{ 1, 0 },
+		[](auto x) { return !x; }
 	);
 }
 
@@ -151,9 +166,9 @@ TEST_CASE_METHOD(
 	// 0b0011 << 2 == 0b1100
 	check_binary<left_shift_operation>(
 		rexlib::left_shift,
-		element_value(3),
-		element_value(2),
-		[](auto, auto) { return 12; }
+		{ 3, 1, 0 },
+		{ 2, 1 },
+		[](auto x, auto y) { return widened(x) << widened(y); }
 	);
 }
 
@@ -166,9 +181,9 @@ TEST_CASE_METHOD(
 	// 0b1100 >> 2 == 0b0011
 	check_binary<right_shift_operation>(
 		rexlib::right_shift,
-		element_value(12),
-		element_value(2),
-		[](auto, auto) { return 3; }
+		{ 12, 7, 1 },
+		{ 2, 1 },
+		[](auto x, auto y) { return widened(x) >> widened(y); }
 	);
 }
 
@@ -182,8 +197,8 @@ TEST_CASE_METHOD(
 	// implementation performed anyway.
 	check_binary<right_shift_operation, signed_integer_type_domain>(
 		rexlib::right_shift,
-		element_value(-12),
-		element_value(2),
-		[](auto, auto) { return -3; }
+		{ -12, -7, -1 },
+		{ 2, 1 },
+		[](auto x, auto y) { return widened(x) >> widened(y); }
 	);
 }

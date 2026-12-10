@@ -11,12 +11,14 @@
 #include <rexlib/ops/selection/minimum_operation.hpp>
 #include <rexlib/ops/selection/where_operation.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
 using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::element_value;
+using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
 
 namespace
@@ -39,10 +41,10 @@ TEST_CASE_METHOD(
 	// driver builds it from the rule rather than from the swept type.
 	check_ternary<where_operation>(
 		rexlib::where,
-		element_value(1),
-		element_value(0),
-		element_value(1),
-		[](auto, auto, auto) { return 0; }
+		{ 1, 0 },
+		{ 0, 1, 1 },
+		{ 1, 0, 1 },
+		[](auto c, auto x, auto y) { return c ? x : y; }
 	);
 }
 
@@ -54,10 +56,10 @@ TEST_CASE_METHOD(
 {
 	check_ternary<where_operation>(
 		rexlib::where,
-		element_value(0),
-		element_value(0),
-		element_value(1),
-		[](auto, auto, auto) { return 1; }
+		{ 0, 1 },
+		{ 0, 1, 1 },
+		{ 1, 0, 1 },
+		[](auto c, auto x, auto y) { return c ? x : y; }
 	);
 }
 
@@ -69,10 +71,13 @@ TEST_CASE_METHOD(
 {
 	check_ternary<clip_operation>(
 		rexlib::clip,
-		element_value(2),
-		element_value(0),
-		element_value(3),
-		[](auto, auto, auto) { return 2; }
+		{ 2, 1, 3 },
+		{ 0 },
+		{ 3 },
+		[](auto x, auto lower, auto upper)
+		{
+			return std::min(std::max(x, lower), upper);
+		}
 	);
 }
 
@@ -84,10 +89,13 @@ TEST_CASE_METHOD(
 {
 	check_ternary<clip_operation>(
 		rexlib::clip,
-		element_value(5),
-		element_value(0),
-		element_value(3),
-		[](auto, auto, auto) { return 3; }
+		{ 5, 4, 7 },
+		{ 0 },
+		{ 3, 2 },
+		[](auto x, auto lower, auto upper)
+		{
+			return std::min(std::max(x, lower), upper);
+		}
 	);
 }
 
@@ -99,10 +107,13 @@ TEST_CASE_METHOD(
 {
 	check_ternary<clip_operation>(
 		rexlib::clip,
-		element_value(0),
-		element_value(1),
-		element_value(3),
-		[](auto, auto, auto) { return 1; }
+		{ 0, 1 },
+		{ 1, 2, 3 },
+		{ 3 },
+		[](auto x, auto lower, auto upper)
+		{
+			return std::min(std::max(x, lower), upper);
+		}
 	);
 }
 
@@ -116,10 +127,13 @@ TEST_CASE_METHOD(
 	// rather than reporting the bounds as an error.
 	check_ternary<clip_operation>(
 		rexlib::clip,
-		element_value(5),
-		element_value(3),
-		element_value(1),
-		[](auto, auto, auto) { return 1; }
+		{ 5, 0, 2 },
+		{ 3 },
+		{ 1 },
+		[](auto x, auto lower, auto upper)
+		{
+			return std::min(std::max(x, lower), upper);
+		}
 	);
 }
 
@@ -131,9 +145,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<maximum_operation>(
 		rexlib::maximum,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return 1; }
+		{ 0, 1 },
+		{ 1, 0, 1 },
+		result_table({
+			{ { 0, 1 }, 1 },
+			{ { 1, 0 }, 1 },
+			{ { 0, 0 }, 0 },
+			{ { 1, 1 }, 1 }
+		})
 	);
 }
 
@@ -145,9 +164,14 @@ TEST_CASE_METHOD(
 {
 	check_binary<minimum_operation>(
 		rexlib::minimum,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return 0; }
+		{ 0, 1 },
+		{ 1, 0, 1 },
+		result_table({
+			{ { 0, 1 }, 0 },
+			{ { 1, 0 }, 0 },
+			{ { 0, 0 }, 0 },
+			{ { 1, 1 }, 1 }
+		})
 	);
 }
 

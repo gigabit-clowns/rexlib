@@ -27,8 +27,8 @@ TEST_CASE_METHOD(
 	// complex types answer alike and one case covers both.
 	check_unary<angle_operation>(
 		rexlib::angle,
-		element_value(1),
-		[](auto) { return 0; }
+		{ 1, 2, 0.5 },
+		[](auto x) { return std::arg(x); }
 	);
 }
 
@@ -40,8 +40,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<angle_operation>(
 		rexlib::angle,
-		element_value(-1),
-		[](auto) { return 3.141592653589793; },
+		{ -1, -2, -3 },
+		[](auto x) { return std::arg(x); },
 		comparison_mode::approximate
 	);
 }
@@ -56,8 +56,8 @@ TEST_CASE_METHOD(
 	// can hold such an operand.
 	check_unary<angle_operation, complex_type_domain>(
 		rexlib::angle,
-		element_value(0, 1),
-		[](auto) { return 1.5707963267948966; },
+		{ element_value(0, 1), element_value(1, 1), element_value(-2, 3) },
+		[](auto x) { return std::arg(x); },
 		comparison_mode::approximate
 	);
 }
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(
 {
 	check_unary<conjugate_operation, real_arithmetic_type_domain>(
 		rexlib::conjugate,
-		element_value(2),
+		{ 2, 0, 5 },
 		[](auto x) { return x; }
 	);
 }
@@ -104,7 +104,7 @@ TEST_CASE_METHOD(
 {
 	check_unary<conjugate_operation, complex_type_domain>(
 		rexlib::conjugate,
-		element_value(2, 3),
+		{ element_value(2, 3), element_value(-1, 0.5), element_value(0, -4) },
 		[](auto x) { return std::conj(x); }
 	);
 }

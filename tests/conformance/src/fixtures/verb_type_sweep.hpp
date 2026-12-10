@@ -29,6 +29,7 @@
 
 #include <complex>
 #include <cstddef>
+#include <initializer_list>
 #include <stdexcept>
 #include <type_traits>
 #include <vector>
@@ -142,6 +143,113 @@ private:
  * @param value The stored element.
  * @return The element in its compute type.
  */
+/**
+ * @brief The values a case names for an operand, laid over its elements in
+ * turn: element i takes value i modulo their count.
+ */
+using element_values = std::vector<element_value>;
+
+/**
+ * @brief Spread the values a case names over the elements of an operand.
+ */
+template <typename T>
+std::vector<T> spread_values(const element_values &values, std::size_t count)
+{
+	REQUIRE( !values.empty() );
+	std::vector<T> result;
+	result.reserve(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		result.push_back(values[i % values.size()].as<T>());
+	}
+	return result;
+}
+
+/**
+ * @brief The results a case writes down for the inputs it names.
+ *
+ * The reference of an operation that deliberately departs from the C++
+ * operator, such as a modulo that takes the sign of the divisor, so that
+ * the departure is asserted against values rather than against a second
+ * copy of the kernel. Called with the elements of the inputs, it gives the
+ * result of the entry whose inputs, held in the types of those elements,
+ * equal them.
+ */
+class result_table
+{
+public:
+	struct entry
+	{
+		element_values inputs;
+		element_value result;
+	};
+
+	result_table(std::initializer_list<entry> entries)
+		: m_entries(entries)
+	{
+	}
+
+	template <typename... T>
+	element_value operator()(const T&... inputs) const
+	{
+		for (const auto &entry : m_entries)
+		{
+			REQUIRE( entry.inputs.size() == sizeof...(T) );
+			if (matches(entry.inputs, 0, inputs...))
+			{
+				return entry.result;
+			}
+		}
+		FAIL( "The case writes down no result for these inputs." );
+		return element_value();
+	}
+
+private:
+	static bool matches(const element_values &, std::size_t) noexcept
+	{
+		return true;
+	}
+
+	template <typename T, typename... Rest>
+	static bool matches(
+		const element_values &values,
+		std::size_t position,
+		const T &input,
+		const Rest&... rest
+	)
+	{
+		return values[position].as<T>() == input &&
+			matches(values, position + 1, rest...);
+	}
+
+	std::vector<entry> m_entries;
+};
+
+/**
+ * @brief A result of a reference in the type of an output.
+ */
+template <typename U, typename T>
+U stored_as(const T &value)
+{
+	return numerical_cast<U>(value);
+}
+
+template <typename U>
+U stored_as(const element_value &value)
+{
+	return value.as<U>();
+}
+
+/**
+ * @brief What the storage around an operand holds: a value no case names,
+ * so that reading it, or writing over it, shows.
+ */
+template <typename T>
+T guard_value() noexcept
+{
+	return element_value(97, 89).as<T>();
+}
+
 inline float32_t widen(float16_t value) noexcept
 {
 	return static_cast<float32_t>(value);

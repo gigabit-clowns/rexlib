@@ -38,6 +38,7 @@ using namespace rexlib;
 using namespace rexlib::ops;
 using rexlib::test::comparison_mode;
 using rexlib::test::element_value;
+using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinULP;
@@ -147,7 +148,7 @@ TEST_CASE_METHOD(
 	// (2 + i)^2 == 3 + 4i, so the complex case stays exact as well.
 	check_unary<square_operation>(
 		rexlib::square,
-		element_value(2, 1),
+		{ element_value(2, 1), element_value(1.5, -0.5), element_value(3, 0) },
 		[](auto x) { return x * x; }
 	);
 }
@@ -160,8 +161,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<reciprocal_operation>(
 		rexlib::reciprocal,
-		element_value(4),
-		[](auto) { return 0.25; }
+		{ 4, 0.5, -2 },
+		[](auto x) { return static_cast<decltype(x)>(1) / x; }
 	);
 }
 
@@ -173,8 +174,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<sqrt_operation>(
 		rexlib::sqrt,
-		element_value(4),
-		[](auto) { return 2; }
+		{ 4, 0.25, 9 },
+		[](auto x) { return std::sqrt(x); }
 	);
 }
 
@@ -186,8 +187,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<cbrt_operation>(
 		rexlib::cbrt,
-		element_value(8),
-		[](auto) { return 2; },
+		{ 8, 0.125, -27 },
+		[](auto x) { return std::cbrt(x); },
 		comparison_mode::approximate
 	);
 }
@@ -200,8 +201,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<exp_operation>(
 		rexlib::exp,
-		element_value(1),
-		[](auto) { return 2.718281828459045; },
+		{ 1, -0.5, 2 },
+		[](auto x) { return std::exp(x); },
 		comparison_mode::approximate
 	);
 }
@@ -214,8 +215,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<exp2_operation>(
 		rexlib::exp2,
-		element_value(3),
-		[](auto) { return 8; },
+		{ 3, -1, 0.5 },
+		[](auto x) { return std::exp2(x); },
 		comparison_mode::approximate
 	);
 }
@@ -228,8 +229,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<expm1_operation>(
 		rexlib::expm1,
-		element_value(1),
-		[](auto) { return 1.718281828459045; },
+		{ 1, -0.5, 0.25 },
+		[](auto x) { return std::expm1(x); },
 		comparison_mode::approximate
 	);
 }
@@ -242,8 +243,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<log_operation>(
 		rexlib::log,
-		element_value(2),
-		[](auto) { return 0.6931471805599453; },
+		{ 2, 0.5, 10 },
+		[](auto x) { return std::log(x); },
 		comparison_mode::approximate
 	);
 }
@@ -256,8 +257,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<log2_operation>(
 		rexlib::log2,
-		element_value(8),
-		[](auto) { return 3; },
+		{ 8, 0.5, 3 },
+		[](auto x) { return std::log2(x); },
 		comparison_mode::approximate
 	);
 }
@@ -270,8 +271,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<log10_operation>(
 		rexlib::log10,
-		element_value(100),
-		[](auto) { return 2; },
+		{ 100, 0.5, 2 },
+		[](auto x) { return std::log10(x); },
 		comparison_mode::approximate
 	);
 }
@@ -284,8 +285,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<log1p_operation>(
 		rexlib::log1p,
-		element_value(1),
-		[](auto) { return 0.6931471805599453; },
+		{ 1, 0.5, 3 },
+		[](auto x) { return std::log1p(x); },
 		comparison_mode::approximate
 	);
 }
@@ -301,9 +302,9 @@ TEST_CASE_METHOD(
 	// that reach this through a logarithm.
 	check_binary<power_operation>(
 		rexlib::power,
-		element_value(2),
-		element_value(3),
-		[](auto, auto) { return 8; },
+		{ 2, 3, 1.5 },
+		{ 3, 2 },
+		[](auto x, auto y) { return std::pow(x, y); },
 		comparison_mode::approximate
 	);
 }
@@ -319,9 +320,16 @@ TEST_CASE_METHOD(
 	// per-element kernel cannot do.
 	check_binary<power_operation, signed_integer_type_domain>(
 		rexlib::power,
-		element_value(2),
-		element_value(-1),
-		[](auto, auto) { return 0; }
+		{ 2, 3, 1 },
+		{ -1, -2 },
+		result_table({
+			{ { 2, -1 }, 0 },
+			{ { 3, -2 }, 0 },
+			{ { 1, -1 }, 1 },
+			{ { 2, -2 }, 0 },
+			{ { 3, -1 }, 0 },
+			{ { 1, -2 }, 1 }
+		})
 	);
 }
 
@@ -335,9 +343,16 @@ TEST_CASE_METHOD(
 	// representable.
 	check_binary<power_operation, signed_integer_type_domain>(
 		rexlib::power,
-		element_value(1),
-		element_value(-3),
-		[](auto, auto) { return 1; }
+		{ 1, -1 },
+		{ -3, -2, -1 },
+		result_table({
+			{ { 1, -3 }, 1 },
+			{ { -1, -2 }, 1 },
+			{ { 1, -1 }, 1 },
+			{ { -1, -3 }, -1 },
+			{ { 1, -2 }, 1 },
+			{ { -1, -1 }, -1 }
+		})
 	);
 }
 
@@ -352,7 +367,7 @@ TEST_CASE_METHOD(
 		array (*)(const_array_ref, const execution_context&, array*);
 	check_unary<softmax_operation>(
 		static_cast<verb_type>(rexlib::softmax),
-		element_value(2),
+		{ 2 },
 		[](auto) { return 1.0 / static_cast<double>(element_count); },
 		comparison_mode::approximate
 	);

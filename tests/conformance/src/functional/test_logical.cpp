@@ -14,6 +14,8 @@
 #include <rexlib/ops/logical/logical_or_operation.hpp>
 #include <rexlib/ops/logical/logical_xor_operation.hpp>
 
+#include <cmath>
+#include <complex>
 #include <limits>
 
 using namespace rexlib;
@@ -26,6 +28,49 @@ namespace
 
 const double not_a_number = std::numeric_limits<double>::quiet_NaN();
 const double infinity = std::numeric_limits<double>::infinity();
+
+// Whether an element is true: whether it differs from the zero of its type.
+template <typename T>
+bool is_true(const T &x)
+{
+	return x != T();
+}
+
+template <typename T>
+bool has_nan(const T &x)
+{
+	return std::isnan(static_cast<double>(x));
+}
+
+template <typename T>
+bool has_nan(const std::complex<T> &x)
+{
+	return has_nan(x.real()) || has_nan(x.imag());
+}
+
+template <typename T>
+bool has_inf(const T &x)
+{
+	return std::isinf(static_cast<double>(x));
+}
+
+template <typename T>
+bool has_inf(const std::complex<T> &x)
+{
+	return has_inf(x.real()) || has_inf(x.imag());
+}
+
+template <typename T>
+bool is_finite_value(const T &x)
+{
+	return std::isfinite(static_cast<double>(x));
+}
+
+template <typename T>
+bool is_finite_value(const std::complex<T> &x)
+{
+	return is_finite_value(x.real()) && is_finite_value(x.imag());
+}
 
 } // anonymous namespace
 
@@ -40,9 +85,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<logical_and_operation>(
 		rexlib::logical_and,
-		element_value(1),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 1, 2 },
+		{ 1, 1, 0 },
+		[](auto x, auto y) { return is_true(x) && is_true(y); }
 	);
 }
 
@@ -54,9 +99,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<logical_and_operation>(
 		rexlib::logical_and,
-		element_value(1),
-		element_value(0),
-		[](auto, auto) { return false; }
+		{ 1, 0 },
+		{ 0, 1, 0 },
+		[](auto x, auto y) { return is_true(x) && is_true(y); }
 	);
 }
 
@@ -68,9 +113,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<logical_or_operation>(
 		rexlib::logical_or,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 0, 1 },
+		{ 1, 0, 0 },
+		[](auto x, auto y) { return is_true(x) || is_true(y); }
 	);
 }
 
@@ -82,9 +127,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<logical_or_operation>(
 		rexlib::logical_or,
-		element_value(0),
-		element_value(0),
-		[](auto, auto) { return false; }
+		{ 0, 1 },
+		{ 0, 0, 1 },
+		[](auto x, auto y) { return is_true(x) || is_true(y); }
 	);
 }
 
@@ -96,9 +141,9 @@ TEST_CASE_METHOD(
 {
 	check_binary<logical_xor_operation>(
 		rexlib::logical_xor,
-		element_value(0),
-		element_value(1),
-		[](auto, auto) { return true; }
+		{ 0, 1 },
+		{ 1, 0, 0 },
+		[](auto x, auto y) { return is_true(x) != is_true(y); }
 	);
 }
 
@@ -111,9 +156,9 @@ TEST_CASE_METHOD(
 	// This is what separates it from logical_or.
 	check_binary<logical_xor_operation>(
 		rexlib::logical_xor,
-		element_value(1),
-		element_value(1),
-		[](auto, auto) { return false; }
+		{ 1, 0 },
+		{ 1, 1, 0 },
+		[](auto x, auto y) { return is_true(x) != is_true(y); }
 	);
 }
 
@@ -125,8 +170,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<logical_not_operation>(
 		rexlib::logical_not,
-		element_value(0),
-		[](auto) { return true; }
+		{ 0, 1 },
+		[](auto x) { return !is_true(x); }
 	);
 }
 
@@ -138,8 +183,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<logical_not_operation>(
 		rexlib::logical_not,
-		element_value(1),
-		[](auto) { return false; }
+		{ 1, 2 },
+		[](auto x) { return !is_true(x); }
 	);
 }
 
@@ -153,8 +198,8 @@ TEST_CASE_METHOD(
 	// axis is true however small its real part.
 	check_unary<logical_not_operation, complex_type_domain>(
 		rexlib::logical_not,
-		element_value(0, 2),
-		[](auto) { return false; }
+		{ element_value(0, 2), element_value(0, -0.5) },
+		[](auto x) { return !is_true(x); }
 	);
 }
 
@@ -172,8 +217,8 @@ TEST_CASE_METHOD(
 	// with such a part is not a number either, so one case covers both.
 	check_unary<is_nan_operation>(
 		rexlib::is_nan,
-		element_value(not_a_number),
-		[](auto) { return true; }
+		{ not_a_number, 1, 2 },
+		[](auto x) { return has_nan(x); }
 	);
 }
 
@@ -185,8 +230,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<is_nan_operation>(
 		rexlib::is_nan,
-		element_value(1),
-		[](auto) { return false; }
+		{ 1, 0, 2.5 },
+		[](auto x) { return has_nan(x); }
 	);
 }
 
@@ -198,8 +243,12 @@ TEST_CASE_METHOD(
 {
 	check_unary<is_nan_operation, complex_type_domain>(
 		rexlib::is_nan,
-		element_value(0, not_a_number),
-		[](auto) { return true; }
+		{
+			element_value(0, not_a_number),
+			element_value(not_a_number, 0),
+			element_value(1, 2)
+		},
+		[](auto x) { return has_nan(x); }
 	);
 }
 
@@ -211,8 +260,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<is_inf_operation>(
 		rexlib::is_inf,
-		element_value(infinity),
-		[](auto) { return true; }
+		{ infinity, -infinity, 1 },
+		[](auto x) { return has_inf(x); }
 	);
 }
 
@@ -226,8 +275,8 @@ TEST_CASE_METHOD(
 	// the negation of is_finite.
 	check_unary<is_inf_operation>(
 		rexlib::is_inf,
-		element_value(not_a_number),
-		[](auto) { return false; }
+		{ not_a_number, 0 },
+		[](auto x) { return has_inf(x); }
 	);
 }
 
@@ -239,8 +288,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<is_finite_operation>(
 		rexlib::is_finite,
-		element_value(1),
-		[](auto) { return true; }
+		{ 1, 0, 2.5 },
+		[](auto x) { return is_finite_value(x); }
 	);
 }
 
@@ -252,8 +301,8 @@ TEST_CASE_METHOD(
 {
 	check_unary<is_finite_operation>(
 		rexlib::is_finite,
-		element_value(infinity),
-		[](auto) { return false; }
+		{ infinity, -infinity, not_a_number },
+		[](auto x) { return is_finite_value(x); }
 	);
 }
 
@@ -267,7 +316,7 @@ TEST_CASE_METHOD(
 	// only one part to answer.
 	check_unary<is_finite_operation, complex_type_domain>(
 		rexlib::is_finite,
-		element_value(0, infinity),
-		[](auto) { return false; }
+		{ element_value(0, infinity), element_value(1, 2) },
+		[](auto x) { return is_finite_value(x); }
 	);
 }
