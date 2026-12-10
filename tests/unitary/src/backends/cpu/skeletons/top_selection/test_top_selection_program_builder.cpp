@@ -6,8 +6,10 @@
 #include <backends/cpu/skeletons/top_selection/top_selection_program_builder.hpp> // editorconfig-checker-disable-line
 
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
+#include <backends/cpu/numerical/branchless_ordering.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
+
+#include <rexlib/backends/portable/numerical/ordering.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
@@ -41,7 +43,7 @@ struct larger_first
 	template <typename Value>
 	bool operator()(const Value &x, const Value &y) const noexcept
 	{
-		return exceeds(x, y);
+		return portable::exceeds(x, y);
 	}
 
 	template <typename Value>

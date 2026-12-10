@@ -16,12 +16,12 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers and half rounding, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
-| `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding, the ordering of unordered values and the rounded square root of an integer, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
+| `random/` | The random key convention: the Philox generator, key derivation, draws. It does not depend on the backend, so it is the `random/` of [portable code](#portable-code) and no backend has one | The same code, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
 | `loops/` | What sees only layouts, pointers and a schedule: loop drivers, scheduling, strides (`strides/`), element indices (`indices/`), layout preparation (`layouts/`) | Launch geometry, grid-stride loops |
-| `parameters/<type>/` | The evaluation of a catalog parameter type, mirroring `ops/parameters/` | `__device__` evaluators |
+| `parameters/<type>/` | The evaluation of a catalog parameter type, mirroring `ops/parameters/`: what is derived from it once, on the host, and the forms that evaluate a run of points. The form that evaluates one point is the `parameters/<type>/` of [portable code](#portable-code) once a kernel has to call it | The same point forms, called from kernels |
 | `skeletons/` | Program templates shared by a family of operations, parameterized by what varies between them: a kernel, an algorithm or a policy. They see an operand descriptor or an operation. Each has a directory, and its builder derives from core's `rule_program_builder` | The same |
 | `libraries/<library>/<algorithm>/` | The adaptor over one algorithm of one algorithm library, named `<library>_<algorithm>` | `libraries/cufft/fft/`, `libraries/cublas/gemm/` |
 | `programs/<category>/` | The program of one operation, in the catalog's category | The same |
@@ -41,9 +41,12 @@ them. It has exactly one of five homes:
    it touches storage or needs a dependency, and of
    [portable code](#portable-code) otherwise. A constant or a special
    function is Boost.Math's, not a helper.
-2. It draws or derives random bits: `random/`.
+2. It draws or derives random bits: `random/`, of
+   [portable code](#portable-code).
 3. It evaluates a catalog parameter type: `parameters/<type>/`, as
-   `em/parameters/ctf_optics/` evaluates `em::ctf_optics`.
+   `em/parameters/ctf_optics/` evaluates `em::ctf_optics`, of
+   [portable code](#portable-code) for its value at one point and of the
+   backend for the rest.
 4. Its meaning comes from one operation's definition: that program's
    directory, as `centred_ball` defines the background of
    `standardize_background`.
@@ -64,7 +67,6 @@ skeleton both programs use.
 src/backends/cpu/
   config.hpp  cpu_plugin.hpp  cpu_plugin.cpp
   numerical/
-  random/
   hardware/
   dispatch/
   loops/          strides/  indices/  layouts/
@@ -244,21 +246,39 @@ The tree has the roles of a backend, for what a backend does not decide:
 include/rexlib/backends/portable/
   annotations.hpp
   numerical/              how a single value behaves
+  random/                 the Philox generator, key derivation, draws
   programs/<category>/    <operation>_functor: what an operation computes
                           for one element
+  em/parameters/<type>/   what a parameter type evaluates to at one point
 ```
 
 Everything is in `namespace rexlib::portable`, and these rules hold for
 all of it:
 
 1. It is C++14 over the standard library and nothing else: a public header
-   has no dependency, and an assertion would be one.
+   has no dependency, and an assertion would be one. A constant is
+   therefore a literal, the `double` nearest to it, converted to the type
+   of the element: Boost.Math, which gives the CPU backend its constants,
+   is not available here, and the test of the functor holds the value in
+   each type.
 2. Every function carries `REXLIB_PORTABLE_FUNCTION`, on its declaration
    and on its definition.
-3. A functor is a stateless `struct` whose `operator()` is the function of
-   the operation for one element: it takes the value of each input and
-   returns the value of the output. It sees no storage, so no pointer, no
-   `load` and no `store`, and an output may therefore be an input.
+3. A functor is a `struct` whose `operator()` is the function of the
+   operation for one element: it takes the value of each input and returns
+   the value of the output. It sees no storage, so no pointer, no `load`
+   and no `store`, and an output may therefore be an input. An element is
+   a function of three things, and each has one place:
+   - The values of the inputs are the arguments.
+   - The parameters of the operation are the state of the functor, in the
+     types the backend computes in. Such a functor is a class template
+     over that type, built from the parameters as the operation holds
+     them, and derives in its constructor what every element shares, as
+     `linspace_functor` derives its spacing. It is trivially copyable, so
+     a device takes it by value. A functor of an operation without
+     parameters is stateless.
+   - The position of the element is a `std::size_t`, the last argument.
+     Which position it is, along the whole output or along one axis, is
+     the skeleton's to say.
 4. An operation with several outputs has one functor, which returns them
    together in the operation's order, as a `std::pair` or a `std::tuple`.
    Such an operation exists because its outputs are computed at once, so
@@ -271,13 +291,19 @@ all of it:
    `T` is `T::value_type`, and a function of a complex is called
    unqualified, as `conj(x)`, or after `using std::abs;` where a real
    value takes the same path. A complex value is built from its two
-   parts, as `T(real, imag)`, and never converted from a scalar.
+   parts, as `T(real, imag)`, and never converted from a scalar. A
+   function of the standard library is called only where a device has it
+   too, and compiling there does not show that it has: it is run on a
+   device against the host first. `isgreater` and the other quiet
+   comparisons of `<cmath>` compile in a CUDA kernel and answer false for
+   every pair, so the test made of them, `exceeds_branchless`, is the
+   CPU's own. `std::arg` of a real value does not compile there, so
+   `angle_functor` computes it itself.
 6. A functor computes with the helpers of `numerical/`, and a program may
    use the functor of another operation.
-7. An operation that moves storage instead of computing with values, or
-   whose element depends on more than the values of its inputs, has no
-   functor until portable code has a form for it: its kernel stays the
-   backend's own.
+7. An operation that moves storage instead of computing with values, as
+   `copy` and `fill` do, has no functor: its kernel stays the backend's
+   own.
 8. Integer arithmetic wraps to the element type, on every backend alike.
    The operators do not: the overflow of a signed integer is undefined,
    and so is that of an unsigned one that promotes to `int`, such as the
@@ -289,13 +315,36 @@ all of it:
    is undefined for a negative value and for one whose bits leave the
    promoted type, so it is computed in the type `to_wrapping` converts to
    as well.
+9. The evaluator of a catalog parameter type has three parts, and portable
+   code holds the second:
+   - What is derived from the catalog type, once and on the host: it may
+     compute in double precision, use a dependency and allocate, as
+     `make_ctf_phase_coefficients` uses Boost.Math's pi. It is host code.
+   - The point form, which gives the value at one point from a small
+     state: `contrast_transfer_function_2d` at a frequency. Its state is
+     trivially copyable and its constructor is portable too, since a
+     kernel builds it from operands, one per image.
+   - The run form, which evaluates many points the way one backend's
+     loops want them, as the CPU evaluates a row of the function through
+     `evaluate_sine_run`. It is the backend's, and it calls the point
+     form.
+
+   Which point forms are here follows what kernels call, and it is not a
+   boundary. The windows of `gridding_window` have only run forms on the
+   CPU and stay there until a device program places samples one by one,
+   and a part moves between a backend and this tree whenever a program of
+   a second backend shows where it belongs.
 
 Each backend makes its kernel from a functor: on the CPU,
-`functor_elementwise_kernel` loads the inputs, calls it and stores what it
-returns, and on CUDA `functor_element` does. A CUDA build has to compile
-portable code with `--expt-relaxed-constexpr`, without which a kernel may
-not unpack a pair, and holds it to the rules of the device, so that an
-unmarked function called from it fails the build (see
+`functor_elementwise_kernel` loads the inputs, calls it, with the linear
+index of the element last when the loop gives one, and stores what it
+returns, and on CUDA `functor_element` loads, calls and stores. A CUDA
+build has to compile portable code with `--expt-relaxed-constexpr`, without
+which a kernel may not unpack a pair nor index the `std::array` of a Philox
+block, and `random/` as C++17 or later: until then the indexing of a
+`std::array` that is written to is not `constexpr`, which is what the flag
+lets a kernel call. It also holds portable code to the rules of the device,
+so that an unmarked function called from it fails the build (see
 [building](building.md#the-cuda-plugin)).
 
 The tests of portable code are host tests of the unitary suite, at the
@@ -303,7 +352,9 @@ mirrored path under `tests/unitary/src/backends/portable/` (see
 [tests](tests.md)).
 
 `random/` must draw the same bits on every backend (see
-[random numbers](random-numbers.md)). It, `default_kernel_factory` and the
-plans of the skeletons do not depend on the backend either. They stay in the
-CPU backend until a second backend implements a program that needs them,
-and moving them changes the plugin surface (see [plugins](plugins.md)).
+[random numbers](random-numbers.md)), which is why it is portable code.
+`default_kernel_factory`, the plans of the skeletons and what is derived
+on the host from a parameter type do not depend on the backend either.
+They stay in the CPU backend until a second backend implements a program
+that needs them, and moving them changes the plugin surface (see
+[plugins](plugins.md)).

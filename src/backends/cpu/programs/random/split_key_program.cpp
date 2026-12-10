@@ -6,9 +6,10 @@
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
-#include <backends/cpu/random/random_key.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+
+#include <rexlib/backends/portable/programs/random/fold_in_key_functor.hpp>
 
 #include <cstdint>
 
@@ -20,6 +21,13 @@ namespace cpu
 namespace
 {
 
+/**
+ * @brief Derives the key of an element from its position along the last
+ * axis.
+ *
+ * It is the function of `fold_in_key` for that position. Reading the
+ * position off the index of the element is this backend's own.
+ */
 struct split_key_kernel
 {
 	void operator()(
@@ -28,7 +36,8 @@ struct split_key_kernel
 		const multidimensional_index &index
 	) const noexcept
 	{
-		store(result, derive_key(load(key), index[index.get_rank() - 1]));
+		const auto position = index[index.get_rank() - 1];
+		store(result, portable::fold_in_key_functor()(load(key), position));
 	}
 };
 

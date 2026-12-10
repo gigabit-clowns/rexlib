@@ -6,10 +6,9 @@
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
-#include <backends/cpu/random/random_key.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 
-#include <cstdint>
+#include <rexlib/backends/portable/programs/random/fold_in_key_functor.hpp>
 
 namespace rexlib
 {
@@ -20,15 +19,8 @@ namespace
 {
 
 struct fold_in_key_kernel
+	: functor_elementwise_kernel<portable::fold_in_key_functor>
 {
-	void operator()(
-		std::uint64_t *result,
-		const std::uint64_t *key,
-		const std::uint64_t *data
-	) const noexcept
-	{
-		store(result, derive_key(load(key), load(data)));
-	}
 };
 
 } // anonymous namespace

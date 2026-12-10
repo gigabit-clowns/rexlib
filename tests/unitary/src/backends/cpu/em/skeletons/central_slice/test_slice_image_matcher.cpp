@@ -4,7 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_image_matcher.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
@@ -60,7 +60,7 @@ public:
 		, m_disc(data.get_slice_extent(), widest_shell_of(data))
 		, m_table(
 			ctf_transfer::make_table(
-				ctf_phase_coefficients(
+				make_ctf_phase_coefficients(
 					make_optics(), case_pixel_size, data.get_slice_extent()
 				),
 				m_plan.get_input_core(slice_score_statistic::transfer_index),

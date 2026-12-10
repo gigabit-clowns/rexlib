@@ -3,5 +3,5 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		ctf_phase_coefficients.cpp
+		make_ctf_phase_coefficients.cpp
 )

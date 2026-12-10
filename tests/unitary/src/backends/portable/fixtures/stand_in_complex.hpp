@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cmath>
+#include <complex>
 
 namespace rexlib
 {
@@ -131,40 +132,129 @@ T abs(const stand_in_complex<T> &x) noexcept
 	return std::hypot(x.real(), x.imag());
 }
 
+namespace detail
+{
+
+/**
+ * @brief The standard library's complex number of the same parts.
+ *
+ * Only the functions below use it, to compute what they return: nothing
+ * converts a stand_in_complex to it or from it implicitly.
+ */
+template <typename T>
+std::complex<T> to_standard(const stand_in_complex<T> &x) noexcept
+{
+	return std::complex<T>(x.real(), x.imag());
+}
+
+template <typename T>
+stand_in_complex<T> from_standard(const std::complex<T> &x) noexcept
+{
+	return stand_in_complex<T>(x.real(), x.imag());
+}
+
+} // namespace detail
+
+template <typename T>
+T arg(const stand_in_complex<T> &x) noexcept
+{
+	return std::arg(detail::to_standard(x));
+}
+
 template <typename T>
 stand_in_complex<T> exp(const stand_in_complex<T> &x) noexcept
 {
-	const T modulus = std::exp(x.real());
-	return stand_in_complex<T>(
-		modulus * std::cos(x.imag()),
-		modulus * std::sin(x.imag())
-	);
+	return detail::from_standard(std::exp(detail::to_standard(x)));
 }
 
 template <typename T>
 stand_in_complex<T> log(const stand_in_complex<T> &x) noexcept
 {
-	return stand_in_complex<T>(
-		std::log(abs(x)),
-		std::atan2(x.imag(), x.real())
-	);
+	return detail::from_standard(std::log(detail::to_standard(x)));
 }
 
 template <typename T>
 stand_in_complex<T> log10(const stand_in_complex<T> &x) noexcept
 {
-	return log(x) / std::log(T(10));
+	return detail::from_standard(std::log10(detail::to_standard(x)));
 }
 
 template <typename T>
 stand_in_complex<T> sqrt(const stand_in_complex<T> &x) noexcept
 {
-	const T modulus = std::sqrt(abs(x));
-	const T argument = std::atan2(x.imag(), x.real()) / T(2);
-	return stand_in_complex<T>(
-		modulus * std::cos(argument),
-		modulus * std::sin(argument)
-	);
+	return detail::from_standard(std::sqrt(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> sin(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::sin(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> cos(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::cos(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> tan(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::tan(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> asin(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::asin(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> acos(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::acos(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> atan(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::atan(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> sinh(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::sinh(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> cosh(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::cosh(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> tanh(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::tanh(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> asinh(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::asinh(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> acosh(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::acosh(detail::to_standard(x)));
+}
+
+template <typename T>
+stand_in_complex<T> atanh(const stand_in_complex<T> &x) noexcept
+{
+	return detail::from_standard(std::atanh(detail::to_standard(x)));
 }
 
 template <typename T>
@@ -173,7 +263,9 @@ stand_in_complex<T> pow(
 	const stand_in_complex<T> &y
 ) noexcept
 {
-	return exp(y * log(x));
+	return detail::from_standard(
+		std::pow(detail::to_standard(x), detail::to_standard(y))
+	);
 }
 
 } // namespace test
