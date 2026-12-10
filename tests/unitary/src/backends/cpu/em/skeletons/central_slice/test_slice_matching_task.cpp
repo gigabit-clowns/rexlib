@@ -5,7 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_task.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
@@ -108,7 +108,7 @@ std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 	);
 	const slice_disc call_disc(n, widest_shell_of(data));
 	const auto transfers = ctf_transfer::make_table(
-		ctf_phase_coefficients(make_optics(), case_pixel_size, n),
+		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
 		plan.get_input_core(statistic_type::transfer_index),
 		plan.get_input_layout(statistic_type::transfer_index),
 		data.get_parameters().data(),
@@ -193,7 +193,7 @@ std::vector<T> run_task(
 	);
 	const slice_disc call_disc(n, last_shell);
 	const auto transfers = ctf_transfer::make_table(
-		ctf_phase_coefficients(make_optics(), case_pixel_size, n),
+		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
 		plan.get_input_core(slice_score_statistic::transfer_index),
 		plan.get_input_layout(slice_score_statistic::transfer_index),
 		data.get_parameters().data(),

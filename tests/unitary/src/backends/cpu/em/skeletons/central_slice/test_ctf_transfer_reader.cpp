@@ -4,6 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer_reader.hpp>
 
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>
@@ -31,7 +32,7 @@ const std::vector<float> element_parameters = {
 ctf_transfer_evaluator<float> make_evaluator()
 {
 	return ctf_transfer_evaluator<float>(
-		ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.5, 8),
+		make_ctf_phase_coefficients(em::ctf_optics(300, 2.7, 0.1), 1.5, 8),
 		operand_core(1, {{ 4, 1, 1 }}, {{ 1, 0, 0 }}),
 		slice_disc(8, 3)
 	);

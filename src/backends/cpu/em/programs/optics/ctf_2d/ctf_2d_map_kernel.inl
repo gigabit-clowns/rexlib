@@ -2,6 +2,7 @@
 
 #include "ctf_2d_map_kernel.hpp"
 
+#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d_run.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 
 #include <algorithm>
@@ -14,7 +15,7 @@ namespace cpu
 template <typename T>
 inline
 ctf_2d_map_kernel<T>::ctf_2d_map_kernel(
-	const contrast_transfer_function_2d<T> &function,
+	const portable::contrast_transfer_function_2d<T> &function,
 	std::size_t extent
 ) noexcept
 	: m_function(function)
@@ -43,7 +44,7 @@ void ctf_2d_map_kernel<T>::operator()(
 	if (index.get_inner_axis() != 0)
 	{
 		const auto k_y = compute_row_frequency(row);
-		m_function.evaluate_run_along_x(k_x, k_y, count, values);
+		evaluate_run_along_x(m_function, k_x, k_y, count, values);
 		return;
 	}
 
@@ -52,13 +53,15 @@ void ctf_2d_map_kernel<T>::operator()(
 	const auto nonnegative = row < m_first_negative_row
 		? std::min(m_first_negative_row - row, count)
 		: std::size_t(0);
-	m_function.evaluate_run_along_y(
+	evaluate_run_along_y(
+		m_function,
 		k_x,
 		compute_row_frequency(row),
 		nonnegative,
 		values
 	);
-	m_function.evaluate_run_along_y(
+	evaluate_run_along_y(
+		m_function,
 		k_x,
 		compute_row_frequency(row + nonnegative),
 		count - nonnegative,

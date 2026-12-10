@@ -5,12 +5,12 @@
 #include "ctf_transfer_reader.hpp"
 #include "ctf_transfer_table.hpp"
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
+#include <rexlib/backends/portable/em/parameters/ctf_optics/ctf_phase_coefficients.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/layout/joint_layout.hpp>
 
 #include <cstddef>
@@ -32,7 +32,7 @@ public:
 	/**
 	 * @brief Parameters of the operation: the coefficients of the phase.
 	 */
-	using parameters_type = ctf_phase_coefficients;
+	using parameters_type = portable::ctf_phase_coefficients;
 
 	/**
 	 * @brief The transfer images of a call.

@@ -159,7 +159,8 @@ there touches plugins:
   `cpu_program_builder` of `include/rexlib/backends/cpu/`.
 - the portable code of `include/rexlib/backends/portable/`, which a
   backend's kernels may compile: the two marks, the helpers of `numerical/`
-  and the functors of `programs/` (see
+  and of `random/`, the functors of `programs/` and the point forms of
+  `em/parameters/` (see
   [backend layout](backend-layout.md#portable-code)). A change to it
   rebuilds every backend that includes it, and changes what every backend
   computes.

@@ -5,7 +5,8 @@
 #include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_shell_run.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/numerical/rounded_square_root.hpp>
+
+#include <rexlib/backends/portable/numerical/rounded_square_root.hpp>
 
 #include <cstdint>
 
@@ -77,7 +78,7 @@ void radial_half_spectrum_map_kernel<T>::operator()(
 		store(
 			&values[position],
 			read_shell(static_cast<std::size_t>(
-				rounded_square_root(squared_radius)
+				portable::rounded_square_root(squared_radius)
 			))
 		);
 	}

@@ -5,7 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_functor.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/ctf_phase_coefficients.hpp>
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
@@ -55,7 +55,7 @@ std::vector<T> run_matching_functor(
 	slice_matching_functor<T, ctf_transfer, slice_score_statistic> functor(
 		std::move(plan),
 		gridding,
-		ctf_phase_coefficients(
+		make_ctf_phase_coefficients(
 			make_optics(), case_pixel_size, data.get_slice_extent()
 		),
 		tuning
@@ -94,7 +94,7 @@ std::pair<std::vector<T>, std::vector<T>> run_correlation_functor(
 	slice_matching_functor<T, ctf_transfer, slice_shell_statistic> functor(
 		std::move(plan),
 		gridding,
-		ctf_phase_coefficients(
+		make_ctf_phase_coefficients(
 			make_optics(), case_pixel_size, data.get_slice_extent()
 		),
 		tuning

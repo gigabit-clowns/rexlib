@@ -5,5 +5,4 @@ target_sources(
 	PRIVATE
 		test_branchless_ordering.cpp
 		test_load_store.cpp
-		test_rounded_square_root.cpp
 )

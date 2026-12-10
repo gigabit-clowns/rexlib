@@ -2,7 +2,7 @@
 
 #include "ctf_transfer_evaluator.hpp"
 
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d_run.hpp> // editorconfig-checker-disable-line
 
 namespace rexlib
 {
@@ -12,7 +12,7 @@ namespace cpu
 template <typename T>
 inline
 ctf_transfer_evaluator<T>::ctf_transfer_evaluator(
-	const ctf_phase_coefficients &coefficients,
+	const portable::ctf_phase_coefficients &coefficients,
 	const operand_core &ctf_core,
 	const slice_disc &disc
 )
@@ -34,7 +34,7 @@ template <typename T>
 inline
 void ctf_transfer_evaluator<T>::evaluate(const T *ctf, T *image) const noexcept
 {
-	const contrast_transfer_function_2d<T> function(
+	const portable::contrast_transfer_function_2d<T> function(
 		m_coefficients,
 		static_cast<double>(ctf[0]),
 		static_cast<double>(ctf[m_stride]),
@@ -52,7 +52,8 @@ void ctf_transfer_evaluator<T>::evaluate(const T *ctf, T *image) const noexcept
 			continue;
 		}
 
-		function.evaluate_run_along_x(
+		evaluate_run_along_x(
+			function,
 			T(0),
 			static_cast<T>(m_disc.get_frequency(row)),
 			static_cast<std::size_t>(count),

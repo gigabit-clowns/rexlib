@@ -5,10 +5,11 @@
 // editorconfig-checker-disable-next-line
 #include <backends/cpu/em/programs/preprocessing/standardize_background/standardize_background_kernel.hpp> // editorconfig-checker-disable-line
 
-#include <backends/cpu/random/standard_normal.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 #include <backends/cpu/loops/indices/linear_index_run.hpp>
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+
+#include <rexlib/backends/portable/random/standard_normal.hpp>
 
 #include <rexlib/core/span.hpp>
 
@@ -20,6 +21,7 @@
 
 using namespace rexlib;
 using namespace rexlib::cpu;
+using rexlib::portable::standard_normal;
 
 namespace
 {
