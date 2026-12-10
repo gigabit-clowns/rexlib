@@ -16,7 +16,10 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	cosh,
 	elementwise_program_builder<
 		ops::cosh_operation,
-		functor_elementwise_launchers<ops::cosh_operation, portable::cosh_functor>
+		functor_elementwise_launchers<
+			ops::cosh_operation,
+			portable::cosh_functor
+		>
 	>
 );
 

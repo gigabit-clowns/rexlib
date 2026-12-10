@@ -16,7 +16,10 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	sqrt,
 	elementwise_program_builder<
 		ops::sqrt_operation,
-		functor_elementwise_launchers<ops::sqrt_operation, portable::sqrt_functor>
+		functor_elementwise_launchers<
+			ops::sqrt_operation,
+			portable::sqrt_functor
+		>
 	>
 );
 

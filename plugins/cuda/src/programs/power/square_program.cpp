@@ -16,7 +16,10 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	square,
 	elementwise_program_builder<
 		ops::square_operation,
-		functor_elementwise_launchers<ops::square_operation, portable::square_functor>
+		functor_elementwise_launchers<
+			ops::square_operation,
+			portable::square_functor
+		>
 	>
 );
 

@@ -16,7 +16,10 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	expm1,
 	elementwise_program_builder<
 		ops::expm1_operation,
-		functor_elementwise_launchers<ops::expm1_operation, portable::expm1_functor>
+		functor_elementwise_launchers<
+			ops::expm1_operation,
+			portable::expm1_functor
+		>
 	>
 );
 

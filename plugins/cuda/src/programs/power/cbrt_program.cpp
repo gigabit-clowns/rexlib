@@ -16,7 +16,10 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	cbrt,
 	elementwise_program_builder<
 		ops::cbrt_operation,
-		functor_elementwise_launchers<ops::cbrt_operation, portable::cbrt_functor>
+		functor_elementwise_launchers<
+			ops::cbrt_operation,
+			portable::cbrt_functor
+		>
 	>
 );
 

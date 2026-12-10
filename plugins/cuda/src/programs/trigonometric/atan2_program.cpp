@@ -16,7 +16,10 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	atan2,
 	elementwise_program_builder<
 		ops::atan2_operation,
-		functor_elementwise_launchers<ops::atan2_operation, portable::atan2_functor>
+		functor_elementwise_launchers<
+			ops::atan2_operation,
+			portable::atan2_functor
+		>
 	>
 );
 
