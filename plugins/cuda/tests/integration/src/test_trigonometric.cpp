@@ -15,8 +15,13 @@
 #include <rexlib/ops/trigonometric/cos_operation.hpp>
 #include <rexlib/ops/trigonometric/cosh_operation.hpp>
 #include <rexlib/ops/trigonometric/degrees_operation.hpp>
+#include <rexlib/ops/trigonometric/hypot_operation.hpp>
 #include <rexlib/ops/trigonometric/radians_operation.hpp>
+#include <rexlib/ops/trigonometric/sin_operation.hpp>
+#include <rexlib/ops/trigonometric/sincos_operation.hpp>
+#include <rexlib/ops/trigonometric/sinh_operation.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -36,7 +41,10 @@ std::vector<elementwise_subject> make_subjects()
 	const auto anywhere = elementwise_subject::anywhere;
 	const auto exactly = elementwise_subject::exactly;
 	const auto ulps = tolerance::make_within_ulps;
-	const auto epsilons = tolerance::make_within_modulus;
+	const auto epsilons = [] (std::uint64_t count)
+	{
+		return tolerance::make_within_modulus(count);
+	};
 
 	// A function of the mathematical library is within some ULP of the
 	// correctly rounded result on either side, so the two results are within
@@ -82,6 +90,38 @@ std::vector<elementwise_subject> make_subjects()
 		{ half, ulps(4), ulps(3) },
 		{ half_parts, epsilons(7), epsilons(6) }
 	);
+	// glibc: sin 1 and 1, sinh 2 and 2. NVIDIA: sin 2 and 2, sinh 3 and 2.
+	//
+	// The device takes the hyperbolic sine of a complex value as the
+	// products sinh x cos y and cosh x sin y, and its sine as the
+	// hyperbolic sine of the value turned a quarter. The first product, the
+	// worse of the two, is the second of the hyperbolic cosine above with a
+	// cosine for its sine, which has the same bound: 5.5 and 4.5 epsilons
+	// of itself. glibc's csin and csinh are within 1 ULP of each part. The
+	// parts are then within 6.5 and 5.5 epsilons of themselves.
+	const auto sine = make_tolerances_by_precision(
+		1,
+		{ half, ulps(3), ulps(3) },
+		{ half_parts, epsilons(7), epsilons(6) }
+	);
+	const auto hyperbolic_sine = make_tolerances_by_precision(
+		1,
+		{ half, ulps(5), ulps(4) },
+		{ half_parts, epsilons(7), epsilons(6) }
+	);
+	// The sine and the cosine above, one output each.
+	const auto sine_and_cosine = make_tolerances_by_precision(
+		2,
+		{ half, ulps(3), ulps(3) },
+		{ half_parts, epsilons(7), epsilons(6) }
+	);
+	// glibc: hypot 0 and 1. NVIDIA: 3 and 2. In double precision the
+	// device is an ULP above the largest finite value where the CPU gives
+	// it, which is infinity.
+	const auto hypotenuse = make_tolerances_by_precision(
+		1,
+		{ half, ulps(3), ulps(3) }
+	);
 
 	return {
 		{
@@ -110,10 +150,34 @@ std::vector<elementwise_subject> make_subjects()
 			exactly(1),
 		},
 		{
+			std::make_shared<ops::hypot_operation>(),
+			3,
+			anywhere(2),
+			hypotenuse,
+		},
+		{
 			std::make_shared<ops::radians_operation>(),
 			3,
 			anywhere(1),
 			exactly(1),
+		},
+		{
+			std::make_shared<ops::sin_operation>(),
+			6,
+			anywhere(1),
+			sine,
+		},
+		{
+			std::make_shared<ops::sincos_operation>(),
+			6,
+			anywhere(1),
+			sine_and_cosine,
+		},
+		{
+			std::make_shared<ops::sinh_operation>(),
+			6,
+			anywhere(1),
+			hyperbolic_sine,
 		},
 	};
 }

@@ -11,6 +11,14 @@ target_sources(
 		cosh_program.cpp
 		degrees_launch_table.cu
 		degrees_program.cpp
+		hypot_launch_table.cu
+		hypot_program.cpp
 		radians_launch_table.cu
 		radians_program.cpp
+		sin_launch_table.cu
+		sin_program.cpp
+		sincos_launch_table.cu
+		sincos_program.cpp
+		sinh_launch_table.cu
+		sinh_program.cpp
 )

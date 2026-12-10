@@ -11,6 +11,10 @@ target_sources(
 		exp2_program.cpp
 		expm1_launch_table.cu
 		expm1_program.cpp
+		log_launch_table.cu
+		log_program.cpp
+		log10_launch_table.cu
+		log10_program.cpp
 		log1p_launch_table.cu
 		log1p_program.cpp
 		log2_launch_table.cu
