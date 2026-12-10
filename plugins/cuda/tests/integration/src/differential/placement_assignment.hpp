@@ -3,10 +3,10 @@
 #pragma once
 
 #include "operand_placement.hpp"
+#include "output_placement.hpp"
 
 #include <rexlib/core/span.hpp>
 
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -17,8 +17,6 @@ namespace cuda
 
 /**
  * @brief Where every operand of an operation lies for one run of it.
- *
- * An output without a placement is left for the library to allocate.
  */
 class placement_assignment
 {
@@ -26,11 +24,14 @@ public:
 	/**
 	 * @brief Construct an assignment.
 	 *
-	 * @param outputs The placement of each output, or none.
+	 * @param outputs The placement of each output.
 	 * @param inputs The placement of each input.
+	 * @throws std::invalid_argument If an output is on an input the
+	 * assignment does not have, on the input another output is on, or on
+	 * an input that is broadcast, whose elements repeat.
 	 */
 	placement_assignment(
-		std::vector<std::optional<operand_placement>> outputs,
+		std::vector<output_placement> outputs,
 		std::vector<operand_placement> inputs
 	);
 
@@ -46,10 +47,9 @@ public:
 	/**
 	 * @brief Get the placement of each output.
 	 *
-	 * @return span<const std::optional<operand_placement>> The placements,
-	 * none where the library allocates the output.
+	 * @return span<const output_placement> The placements.
 	 */
-	span<const std::optional<operand_placement>> get_outputs() const noexcept;
+	span<const output_placement> get_outputs() const noexcept;
 
 	/**
 	 * @brief Get the placement of each input.
@@ -67,7 +67,7 @@ public:
 	std::string describe() const;
 
 private:
-	std::vector<std::optional<operand_placement>> m_outputs;
+	std::vector<output_placement> m_outputs;
 	std::vector<operand_placement> m_inputs;
 };
 

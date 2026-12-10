@@ -7,7 +7,8 @@
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/extremum_locator_kernel.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
+
+#include <rexlib/backends/portable/numerical/ordering.hpp>
 
 namespace rexlib
 {
@@ -29,7 +30,7 @@ struct maximum_order
 	template <typename T>
 	bool operator()(const T &candidate, const T &best) const noexcept
 	{
-		return exceeds(candidate, best);
+		return portable::exceeds(candidate, best);
 	}
 };
 

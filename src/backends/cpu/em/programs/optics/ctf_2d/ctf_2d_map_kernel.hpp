@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+
+#include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 
 #include <cstddef>
 #include <tuple>
@@ -34,7 +35,7 @@ public:
 	 * @param extent The number of pixels n along each axis of the image.
 	 */
 	ctf_2d_map_kernel(
-		const contrast_transfer_function_2d<T> &function,
+		const portable::contrast_transfer_function_2d<T> &function,
 		std::size_t extent
 	) noexcept;
 
@@ -57,7 +58,7 @@ public:
 private:
 	T compute_row_frequency(std::size_t row) const noexcept;
 
-	contrast_transfer_function_2d<T> m_function;
+	portable::contrast_transfer_function_2d<T> m_function;
 	std::size_t m_extent;
 	std::size_t m_first_negative_row;
 };

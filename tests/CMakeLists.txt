@@ -43,9 +43,13 @@ include(Catch)
 #
 # Catch2 lists the cases through CMake's JSON support, which CMake 3.18 does
 # not have, so there the single test is the only choice.
+#
+# An argument after the label is passed to every run of the executable, but
+# not to the run that lists its cases. Catch2 passes all of them to a case as
+# a single argument, so there is at most one, in the form --option=value.
 function(rexlib_register_tests TARGET LABEL)
 	if(REXLIB_REGISTER_TESTS_PER_BINARY OR CMAKE_VERSION VERSION_LESS 3.19)
-		add_test(NAME ${TARGET} COMMAND ${TARGET})
+		add_test(NAME ${TARGET} COMMAND ${TARGET} ${ARGN})
 		set_tests_properties(
 			${TARGET}
 			PROPERTIES
@@ -53,13 +57,18 @@ function(rexlib_register_tests TARGET LABEL)
 				LABELS ${LABEL}
 		)
 	else()
-		catch_discover_tests(${TARGET} PROPERTIES LABELS ${LABEL})
+		catch_discover_tests(
+			${TARGET}
+			EXTRA_ARGS ${ARGN}
+			PROPERTIES LABELS ${LABEL}
+		)
 	endif()
 endfunction()
 
 add_subdirectory(assets)
 add_subdirectory(unitary)
 add_subdirectory(integration)
+add_subdirectory(conformance)
 
 if(REXLIB_INSTALL)
 	add_subdirectory(install)

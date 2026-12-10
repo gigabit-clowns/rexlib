@@ -86,10 +86,22 @@ Options:
 `REXLIB_BUILD_TESTING` lets a project that embeds rexlib drop its tests without
 turning off `BUILD_TESTING` for its own.
 
-With `REXLIB_INSTALL` on, the tests include four labelled `install`, chained by
-fixtures. The first installs the build into a directory of the build tree. The
-next two build `tests/install/plugin`, a plugin of its own, against that
-install, and install it beside the library with `rexlib_install_plugin`. The
+With `REXLIB_INSTALL` and `REXLIB_BUILD_TESTING` on, the install rules also
+have the component `rexlib_conformance`, the conformance suite (see
+[tests](tests.md)) and its export file, which a plain install leaves out:
+
+```
+cmake --install build --prefix <prefix> --component rexlib_conformance
+```
+
+The package then finds it as the component `conformance`, the executable
+`rexlib::conformance-tests`; see [plugins](plugins.md).
+
+With `REXLIB_INSTALL` on, the tests include five labelled `install`, chained by
+fixtures. The first two install the build into a directory of the build tree,
+with the conformance suite. The next two build `tests/install/plugin`, a
+plugin of its own, against that install, run the suite on its device, and
+install it beside the library with `rexlib_install_plugin`. The
 last builds `tests/install/consumer`, a C++14 project that finds rexlib with
 `find_package` and nothing else, and runs it, on Windows with the installed
 library's directory on `PATH`. The consumer loads the plugin from the default
@@ -279,6 +291,29 @@ compiler. `REXLIB_CUDA_WARNINGS_AS_ERRORS` sets CMake's
 (`-Werror all-warnings`), and adds `-Xcompiler=-Werror` for the host
 compiler's. nvcc's note that architectures before 75 are deprecated, which
 CUDA 12's `all-major` prints, is not among them.
+
+rexlib's [portable code](backend-layout.md#portable-code) is compiled for the
+device in the plugin's CUDA sources, and has to follow the device's rules
+there: device code calls only what is marked for the device. nvcc merely
+warns of a call that is not (20011 from a function marked for the host and
+the device, 20014 from one marked for the device), and says nothing when the
+call is in a system header, as the headers of an imported target are; the
+kernel then computes garbage without a CUDA error. So
+`rexlib_cuda_hold_portable_code_to_device_rules` stops treating rexlib's
+headers as system headers (`IMPORTED_NO_SYSTEM`, and `SYSTEM` for CMake 3.25
+and later), which also holds them to the plugin's warnings, and
+`--diag-error=20011,20014` makes both warnings errors in every CUDA source,
+whatever `REXLIB_CUDA_WARNINGS_AS_ERRORS` says. Either alone changes nothing,
+so the configuration compiles `cmake/checks/portable_code_device_rules.cu`
+twice: a kernel that hands rexlib's `sum_of` a value whose sum is not marked
+for the device must fail, in rexlib's header, and must compile once the sum
+is marked. A configuration that fails there would have let such a kernel
+through. The answer is kept for the compiler and the headers it was found
+for. One case cannot be held: headers in a directory the compiler searches
+by default, such as `/usr/local/include`, are system headers to nvcc
+whatever it is told, so against a rexlib installed there the configuration
+warns that nothing is checked and goes on. CI and a development build
+install rexlib elsewhere.
 
 Options:
 

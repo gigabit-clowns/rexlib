@@ -4,6 +4,8 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/span.hpp>
@@ -64,7 +66,7 @@ TEST_CASE(
 {
 	const em::ctf_optics optics(200, 2.0, 0.07);
 	const auto window = em::gridding_window::linear();
-	const ctf_phase_coefficients expected(optics, 1.25, 96);
+	const auto expected = make_ctf_phase_coefficients(optics, 1.25, 96);
 
 	SECTION( "a matching" )
 	{
@@ -109,7 +111,7 @@ TEST_CASE(
 {
 	const operand_core core(1, {{ 4, 1, 1 }}, {{ 1, 0, 0 }});
 	const auto elements = make_elements();
-	const ctf_transfer::parameters_type parameters(
+	const auto parameters = make_ctf_phase_coefficients(
 		em::ctf_optics(300, 2.7, 0.1), 1.5, 8
 	);
 	const slice_disc disc(8, 3);

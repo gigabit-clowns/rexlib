@@ -20,6 +20,10 @@ namespace rexlib
 namespace cuda
 {
 
+/// The size in bytes of the parameters every architecture lets a kernel
+/// take.
+constexpr std::size_t max_kernel_parameter_size = 4096;
+
 /**
  * @brief Get the index of the first element a thread takes in a grid-stride
  * loop.
@@ -144,6 +148,12 @@ void launch_elementwise(
 	const Functor &functor
 )
 {
+	static_assert(
+		sizeof(Functor) + sizeof(flat_layout<Operands>) <=
+			max_kernel_parameter_size,
+		"The parameters of the kernel are larger than a kernel can take."
+	);
+
 	if (geometry.grid_size == 0)
 	{
 		return;

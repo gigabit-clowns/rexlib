@@ -41,6 +41,7 @@ value_domain make_floating_range()
 
 value_domain::value_domain() noexcept
 	: m_automatic(true)
+	, m_notable(false)
 	, m_low(0)
 	, m_high(0)
 {
@@ -48,6 +49,7 @@ value_domain::value_domain() noexcept
 
 value_domain::value_domain(double low, double high)
 	: m_automatic(false)
+	, m_notable(false)
 	, m_low(low)
 	, m_high(high)
 {
@@ -107,9 +109,23 @@ value_domain value_domain::make_type_range(numerical_type type)
 	}
 }
 
+value_domain value_domain::make_notable() noexcept
+{
+	return value_domain(
+		true,
+		-std::numeric_limits<double>::infinity(),
+		std::numeric_limits<double>::infinity()
+	);
+}
+
 bool value_domain::is_automatic() const noexcept
 {
 	return m_automatic;
+}
+
+bool value_domain::is_notable() const noexcept
+{
+	return m_notable;
 }
 
 double value_domain::get_low() const noexcept
@@ -142,7 +158,7 @@ value_domain value_domain::intersect(const value_domain &other) const
 		);
 	}
 
-	return value_domain(low, high);
+	return value_domain(m_notable || other.m_notable, low, high);
 }
 
 std::string value_domain::describe() const
@@ -151,11 +167,24 @@ std::string value_domain::describe() const
 	{
 		return "automatic";
 	}
+	if (m_notable && std::isinf(m_low) && std::isinf(m_high))
+	{
+		return "notable";
+	}
 
 	std::ostringstream result;
 	result.precision(std::numeric_limits<double>::max_digits10);
-	result << "[" << m_low << ", " << m_high << "]";
+	result << (m_notable ? "notable in [" : "[")
+		<< m_low << ", " << m_high << "]";
 	return result.str();
+}
+
+value_domain::value_domain(bool notable, double low, double high) noexcept
+	: m_automatic(false)
+	, m_notable(notable)
+	, m_low(low)
+	, m_high(high)
+{
 }
 
 } // namespace cuda

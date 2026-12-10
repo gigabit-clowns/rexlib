@@ -5,6 +5,8 @@
 
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 
+#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -46,7 +48,7 @@ TEST_CASE(
 		96
 	);
 
-	const ctf_phase_coefficients expected(optics, 1.25, 96);
+	const auto expected = make_ctf_phase_coefficients(optics, 1.25, 96);
 	CHECK( parameters.get_defocus_scale() == expected.get_defocus_scale() );
 	CHECK( parameters.get_aberration() == expected.get_aberration() );
 	CHECK(
@@ -61,7 +63,7 @@ TEST_CASE(
 )
 {
 	const em::ctf_optics optics(300, 2.7, 0.1);
-	const ctf_weight::parameters_type parameters(optics, 1.5, 64);
+	const auto parameters = make_ctf_phase_coefficients(optics, 1.5, 64);
 	// Strided by 2, so that the stride of the core is honoured.
 	const std::vector<float> ctf = {
 		15000, -1, 12000, -1, 0.4f, -1, 0.2f, -1
@@ -71,7 +73,7 @@ TEST_CASE(
 		ctf.data(),
 		operand_core(1, { 4, 0, 0 }, { 2, 0, 0 })
 	);
-	const contrast_transfer_function_2d<float> expected(
+	const portable::contrast_transfer_function_2d<float> expected(
 		parameters,
 		15000, 12000, 0.4f, 0.2f
 	);

@@ -86,6 +86,20 @@ public:
 	std::uint64_t get_worst_ulps() const noexcept;
 
 	/**
+	 * @brief Get the greatest distance between two finite floating point
+	 * elements of the view, whether they agree or not.
+	 *
+	 * This is what a bound is checked against: it tells how much of the
+	 * bound the results use.
+	 *
+	 * @return double The distance in the unit of the tolerance: epsilons of
+	 * the modulus under a bound relative to it, and units in the last place
+	 * of the component that is furthest otherwise. 0 when the view holds no
+	 * such elements.
+	 */
+	double get_greatest_distance() const noexcept;
+
+	/**
 	 * @brief Describe the result: how many elements differ, the worst
 	 * distance, and the first differences, each with its index in the view
 	 * or its position outside it and both values.
@@ -98,6 +112,8 @@ private:
 	std::size_t m_element_count;
 	std::size_t m_difference_count;
 	std::uint64_t m_worst_ulps;
+	double m_worst_epsilons;
+	double m_greatest_distance;
 	std::vector<std::string> m_examples;
 };
 

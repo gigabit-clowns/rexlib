@@ -91,10 +91,16 @@ Machine: Debian 12, glibc 2.36, g++ 12.2 as nvcc's host compiler, RTX A500
   - Fine on float and double: `isnan isfinite isinf signbit llround fmax
     copysign pow atan2 hypot fmod`, and everything `e2_math.cu` ran.
   - **`constexpr` host functions**: `std::min`, `std::max`,
-    `std::isgreater`, `std::numeric_limits<T>::max()` and the like,
+    `std::numeric_limits<T>::max()` and the like,
     `std::array::operator[]`. Called from a host-device function nvcc warns
     (20013 or 20015) and the code works; called directly from a kernel it
     is an error. `--expt-relaxed-constexpr` removes both.
+  - **`std::isgreater` compiles the same way and is wrong** (found after
+    the spike, by running it): with 12.9 it and the other quiet
+    comparisons, `isless`, `islessequal`, `isgreaterequal`,
+    `islessgreater` and `isunordered`, answer false for every pair in a
+    kernel. The code 12.9 and 13.4 generate for `isgreater` stores a
+    constant 0.
   - `::cuda::std::complex`, unqualified: `arg conj abs norm log10 pow ==
     real()` all compile. `std::arg(x)` and `std::conj(x)`, as the CPU
     writes them, cannot: the names do not exist without `<complex>`, and

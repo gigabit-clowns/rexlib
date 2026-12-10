@@ -7,6 +7,7 @@
 #include "differential_case.hpp"
 #include "differential_run.hpp"
 #include "operand_placement.hpp"
+#include "output_placement.hpp"
 #include "placement_assignment.hpp"
 #include "placement_sweep.hpp"
 #include "tolerance.hpp"
@@ -16,12 +17,12 @@
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/ops/arithmetic/add_operation.hpp>
+#include <rexlib/ops/arithmetic/divmod_operation.hpp>
 #include <rexlib/ops/assignment/copy_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
 
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <vector>
 
@@ -30,6 +31,7 @@ using rexlib::cuda::differential_case;
 using rexlib::cuda::differential_outcome;
 using rexlib::cuda::differential_run;
 using rexlib::cuda::operand_placement;
+using rexlib::cuda::output_placement;
 using rexlib::cuda::placement_assignment;
 using rexlib::cuda::tolerance;
 using rexlib::cuda::value_domain;
@@ -133,6 +135,138 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"differential_run should run a case whose outputs are its inputs",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const differential_case test(
+		std::make_shared<ops::divmod_operation>(),
+		{
+			operand_specification({ 3, 5 }, numerical_type::int32),
+			operand_specification({ 3, 5 }, numerical_type::int32),
+		},
+		{ value_domain(), value_domain(1.0, 100.0) },
+		{ tolerance(), tolerance() }
+	);
+	const auto assignments = cuda::make_in_place_assignments(
+		test,
+		operand_placement(
+			operand_placement::layout::strided,
+			placement_memory::device
+		)
+	);
+
+	const auto compared = cuda::check_agreement(
+		runner,
+		test,
+		make_span(assignments),
+		1
+	);
+
+	CHECK( assignments.size() == 6 );
+	CHECK( compared == assignments.size() );
+}
+
+TEST_CASE(
+	"differential_run should write an output on an input in the base of "
+	"the input",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const operand_placement strided(
+		operand_placement::layout::strided,
+		placement_memory::device
+	);
+	const differential_case test(
+		std::make_shared<ops::add_operation>(),
+		{
+			operand_specification({ 4, 6 }, numerical_type::float32),
+			operand_specification({ 4, 6 }, numerical_type::float32),
+		},
+		{ value_domain(), value_domain() },
+		{ tolerance() }
+	);
+
+	const auto outcome = runner.run(
+		test,
+		placement_assignment(
+			{ output_placement::make_on_input(1) },
+			{ strided, strided }
+		),
+		1
+	);
+
+	CHECK( outcome.get_kind() == differential_outcome::kind::compared );
+	CHECK( outcome.agrees() );
+}
+
+TEST_CASE(
+	"differential_run should reject an output on an input of another type "
+	"or extents",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const operand_placement contiguous(
+		operand_placement::layout::contiguous,
+		placement_memory::device
+	);
+	const differential_case converting(
+		std::make_shared<ops::copy_operation>(),
+		{ operand_specification({ 3 }, numerical_type::float64) },
+		{ operand_specification({ 3 }, numerical_type::int32) },
+		{ value_domain() },
+		{ tolerance() }
+	);
+	const differential_case broadcasting(
+		std::make_shared<ops::add_operation>(),
+		{
+			operand_specification({ 3, 5 }, numerical_type::int32),
+			operand_specification({ 5 }, numerical_type::int32),
+		},
+		{ value_domain(), value_domain() },
+		{ tolerance() }
+	);
+
+	CHECK_THROWS_AS(
+		runner.run(
+			converting,
+			placement_assignment(
+				{ output_placement::make_on_input(0) },
+				{ contiguous }
+			),
+			1
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		runner.run(
+			broadcasting,
+			placement_assignment(
+				{ output_placement::make_on_input(1) },
+				{ contiguous, contiguous }
+			),
+			1
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"differential_run should tell when neither context has a program",
 	"[differential_run][cpu]"
 )
@@ -191,13 +325,23 @@ TEST_CASE(
 	);
 
 	CHECK_THROWS_AS(
-		runner.run(test, placement_assignment({ contiguous }, {}), 1),
+		runner.run(
+			test,
+			placement_assignment(
+				{ output_placement::make_placed(contiguous) },
+				{}
+			),
+			1
+		),
 		std::invalid_argument
 	);
 	CHECK_THROWS_AS(
 		runner.run(
 			test,
-			placement_assignment({ std::nullopt }, { contiguous }),
+			placement_assignment(
+				{ output_placement::make_allocated() },
+				{ contiguous }
+			),
 			1
 		),
 		std::invalid_argument

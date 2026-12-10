@@ -126,6 +126,9 @@ find_package(
 	rexlib ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR} REQUIRED
 )
 
+include(rexlib_cuda_hold_portable_code_to_device_rules)
+rexlib_cuda_hold_portable_code_to_device_rules()
+
 add_subdirectory(src)
 
 if(REXLIB_CUDA_BUILD_TESTING)

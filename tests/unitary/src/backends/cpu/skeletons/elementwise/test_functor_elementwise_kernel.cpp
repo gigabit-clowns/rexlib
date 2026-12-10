@@ -7,6 +7,7 @@
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
 #include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <tuple>
 #include <utility>
@@ -85,6 +86,46 @@ struct seven_functor
 	std::int32_t operator()() const noexcept
 	{
 		return 7;
+	}
+};
+
+// Holds a parameter of its operation.
+class offset_functor
+{
+public:
+	explicit offset_functor(std::int32_t offset) noexcept
+		: m_offset(offset)
+	{
+	}
+
+	std::int32_t operator()(std::int32_t x) const noexcept
+	{
+		return x + m_offset;
+	}
+
+private:
+	std::int32_t m_offset;
+};
+
+// Takes the index of the element, and no input.
+struct tenfold_index_functor
+{
+	std::int64_t operator()(std::size_t index) const noexcept
+	{
+		return static_cast<std::int64_t>(index) * 10;
+	}
+};
+
+// Takes the index of the element after its inputs.
+struct weighted_index_functor
+{
+	double operator()(
+		float x,
+		double weight,
+		std::size_t index
+	) const noexcept
+	{
+		return x + weight * static_cast<double>(index);
 	}
 };
 
@@ -237,4 +278,51 @@ TEST_CASE(
 	kernel(&result, &x);
 
 	CHECK( static_cast<float>(result) == 1.5F );
+}
+
+TEST_CASE(
+	"functor_elementwise_kernel should compute with the functor it is "
+	"given",
+	"[functor_elementwise_kernel]"
+)
+{
+	const functor_elementwise_kernel<offset_functor> kernel(
+		offset_functor(100)
+	);
+	const std::int32_t x = 5;
+	std::int32_t result = 0;
+
+	kernel(&result, &x);
+
+	CHECK( result == 105 );
+}
+
+TEST_CASE(
+	"functor_elementwise_kernel should pass the index of the element to a "
+	"functor without inputs",
+	"[functor_elementwise_kernel]"
+)
+{
+	const auto kernel = functor_elementwise_kernel<tenfold_index_functor>();
+	std::int64_t result = 0;
+
+	kernel(&result, std::size_t(4));
+
+	CHECK( result == 40 );
+}
+
+TEST_CASE(
+	"functor_elementwise_kernel should pass the index of the element "
+	"after the inputs",
+	"[functor_elementwise_kernel]"
+)
+{
+	const auto kernel = functor_elementwise_kernel<weighted_index_functor>();
+	const float16_t x(1.5F);
+	const double weight = 0.25;
+	double result = 0.0;
+
+	kernel(&result, &x, &weight, std::size_t(6));
+
+	CHECK( result == 3.0 );
 }

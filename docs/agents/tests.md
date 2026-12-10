@@ -11,9 +11,9 @@ interface is in [test-doubles](test-doubles.md); the install test is in
 ctest --test-dir build
 ```
 
-`tests/unitary/` and `tests/integration/` are Catch2 suites. Each suite
-carries its name as a CTest label, so `ctest -L unitary` and
-`ctest -L integration` run one of them. The label is set whichever way the
+`tests/unitary/`, `tests/integration/` and `tests/conformance/` are Catch2
+suites. Each suite carries its name as a CTest label, so `ctest -L unitary`,
+`ctest -L integration` and `ctest -L conformance` run one of them. The label is set whichever way the
 cases were registered. Under CMake 3.18 each suite is a single test, since
 listing the cases needs the JSON support of CMake 3.19.
 
@@ -21,8 +21,11 @@ The unitary suite tests one component from the inside: it sees `src/` and
 embeds the objects of the library without the CPU programs, so a case of it
 finds no program registered. The integration suite tests the components
 together through the public headers, linked to the shared library and to
-nothing else of it: it runs the programs through the library, and since it
-does not link Boost, its tests use no Boost.Math constant.
+nothing else of it, and since it does not link Boost, its tests use no
+Boost.Math constant. The conformance suite runs the operations of
+`functional/` and `em/functional/` on a device, through the public headers
+too; the integration suite keeps the plugin manager, the CPU plugin and what
+only the CPU promises, under `src/backends/cpu/`.
 
 The test tree mirrors the source tree. Every header that has a function with
 a body, public or under `src/`, has one test file, `test_<header>.cpp` at the
@@ -56,7 +59,9 @@ A case's name is a sentence about the behaviour it checks, such as
 the unit it exercises, in `snake_case`: the class or function, as in
 `[strided_axis]`, `[array_<module>]` for an operation of `functional/` and
 `[em_<module>]` for one of `em/functional/`. A case of the integration suite
-adds the tag of the backend it runs on, `[cpu]`. A tag selects the cases of
+that only the CPU passes adds the tag of that backend, `[cpu]`; a case of the
+conformance suite has no backend tag, since its device is chosen when it
+runs. A tag selects the cases of
 one unit: `rexlib-unitary-tests "[strided_axis]"`. A name used as a filter
 has its commas escaped, `\,`.
 
@@ -94,6 +99,49 @@ On Windows the library and the test executables are built into one
 directory, `bin/` of the build tree, unless `CMAKE_RUNTIME_OUTPUT_DIRECTORY`
 is given: Windows finds a library beside the executable that loads it, and
 a plugin a test loads finds `rexlib.dll` there too.
+
+### The conformance suite
+
+`rexlib-conformance-tests` checks that a device computes what an operation
+promises, whichever device it is:
+
+```
+rexlib-conformance-tests --device <backend[:id]> [--unsupported skip|fail]
+```
+
+The device is `cpu` unless `--device` names another. Its `main`
+(`tests/conformance/src/main.cpp`) loads the plugins of the search path,
+`REXLIB_PLUGINS_PATH` first, opens a session on the device once, and fails
+the run if it cannot. A case goes through the device as a user would: its
+inputs are host arrays sent with `to_device` (`upload`), its results come
+back with `to_host_copy` and are read through their layout (`download`), so a
+view yields its own elements and not its storage's. `conformance_fixture` of
+`src/fixtures/` gives these and the case's `context`.
+
+An operation the device cannot build a program for is not a failure of the
+device. The context's dispatcher, a `conformance_dispatcher`, asks the
+program service before each dispatch and, under `--unsupported skip`, the
+default, skips the case with the operation's name; under `fail` the case
+fails. A type sweep skips only the types that are not supported and reports
+them. Operands the operation rejects are rejected on every device and still
+assert `std::invalid_argument`. A skip is an exception that Catch2 catches
+only at the case, so a call that can skip is never wrapped in
+`CHECK_NOTHROW`, which would report the skip as a failure.
+
+In the tree the suite runs on the CPU with `--unsupported=fail`, since the
+CPU runs every operation. That is the one argument a run of it is given:
+Catch2's discovery passes every extra argument to a case as a single one, so
+there is at most one, written `--option=value`.
+
+The elementwise and reduction fixtures run each case over every layout of
+its operands, contiguous, strided, reversed, offset, transposed and
+broadcast, with distinct values per element and a strided output written
+between guard elements, so a program that ignores a stride or an offset, or
+writes beyond its output, fails there. A case lists its values; they are
+spread over the elements, and its reference is applied element by element.
+
+A plugin runs the suite on its own device with the installed executable; see
+[plugins](plugins.md).
 
 ## The binding
 
@@ -176,7 +224,10 @@ ctest --test-dir build/cuda --output-on-failure
 ```
 
 The unitary suite embeds the plugin's objects and exercises its internals,
-mostly the caching allocator against mocks. The integration suite loads the
+mostly the caching allocator against mocks. A skeleton is tested there
+without a device, over launchers that record what they are called with, and
+the launch table of each program against the type rule of its operation
+(`check_functor_launch_table`). The integration suite loads the
 built plugin through rexlib's plugin manager, which is why the plugin is
 copied beside the test executable. The labels and the registration are as
 the library's. A test that needs a GPU skips itself when no CUDA capable
@@ -206,14 +257,15 @@ back from both sides and compared.
 
 | Class | Is |
 |---|---|
-| `value_domain` | The interval an operand's values are drawn from, per component, or automatic |
-| `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow |
+| `value_domain` | The interval an operand's values are drawn from, per component, or automatic; or the notable values of its type, all or those in an interval |
+| `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow; hands out the notable ones in a set order |
 | `operand_placement` | A layout and a memory: the base an operand lies in and its view over it |
 | `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
-| `tolerance` | How two outputs must agree: exactly, or within a number of ULPs |
+| `tolerance` | How two outputs must agree: exactly, within a number of ULPs, or within a number of epsilons of the modulus |
 | `comparison_report` | The elements of two bases that disagree under a tolerance, as a message |
 | `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output |
-| `placement_assignment` | A placement per operand of a case, or an output left for the library to allocate |
+| `output_placement` | Where an output lies: left to the library, in a base of its own, or on an input |
+| `placement_assignment` | A placement per input of a case and an `output_placement` per output |
 | `differential_run` | Runs a case under an assignment on both contexts and gives its `differential_outcome` |
 
 `make_layout_sweep` gives the assignments a case is run under: the outputs
@@ -227,6 +279,15 @@ no coalescing merges), behind a leading axis (`offset`), the axes reversed
 the subject's `device` and `host` memory and, for an operation that reads
 pageable memory such as `copy`, the reference's (`foreign_host`).
 
+`make_in_place_assignments` gives the assignments under which an operation
+writes where it reads: each output on an input of its type and extents, or
+in a base of its own, in every combination with at least one output on an
+input and no two on the same one. `divmod` of two arrays gets six: both
+outputs on both inputs in either pairing, and each output alone on each
+input. The output is then the input's view, and what is compared is the
+input's whole base. An input placed broadcast takes no output. A case of an
+elementwise operation that admits it runs these besides its sweep.
+
 The draws are portable: `std::mt19937_64`, mapped to values and permuted by
 hand, since `<random>`'s distributions and `std::shuffle` differ between
 standard libraries. A seed printed by a failure reproduces it anywhere.
@@ -238,6 +299,22 @@ where an operation is undefined outside it, such as a converting `copy`,
 which draws in the intersection of both types' ranges
 (`value_domain::make_type_range`): a float out of an integer's range converts
 to an undefined value on either backend.
+
+Random values rarely meet the values where arithmetic changes regime, so a
+case also runs on the notable values of its types
+(`value_domain::make_notable`), which are not drawn but handed out in order
+(`notable_values.hpp`): for a float both zeros and, of either sign, the
+smallest subnormal and normal values, 1, the largest finite value and
+infinity, then a NaN; for an integer its bounds, 0, 1 and -1; both booleans.
+A part of a complex element takes both zeros, 1 and infinity of either sign
+and a NaN, in every pair: the values for which C's Annex G sets the class of
+a result. `make_notable_case` lays each input along an axis of its own, with
+one element per notable value, so that the inputs broadcast to every
+combination. It runs contiguous, since a broadcast placement keeps one value
+of an input. A case intersects the notable domain with an interval to leave
+out what is undefined, never what disagrees: an interval excludes the NaN,
+and integer bounds are compared with it as integers, so the lowest 64 bit
+integer can be left out without its neighbour in `double`.
 
 #### Writing a differential case
 
@@ -265,6 +342,27 @@ so that the host walks the axes past a kernel's.
 The self-tests of the harness run the CPU against itself and need no GPU, so
 they carry `[cpu]` and run in hosted CI.
 
+#### Elementwise operations
+
+The elementwise operations are all compared the same way, so their cases are
+written once, in `tests/integration/src/elementwise/`, and a category's file,
+`test_<category>.cpp`, only lists its subjects and calls them.
+
+| Name | Is |
+|---|---|
+| `elementwise_subject` | An operation, the count of types its rule admits, the sets of domains that cover the inputs it defines a result for and the tolerance of each output for a type; and, where the inputs are not all of the type under test, as `where`'s condition, the types of the inputs for it |
+| `elementwise_input_kind` | A type under test, the types of the inputs for it and one set of domains |
+| `precision_tolerances` | A tolerance for each of half, single and double precision; `make_tolerances_by_precision` gives a subject its tolerances from one for the real types and one for the complex ones, any other type being exact |
+| `check_agreement_across_layouts` | Every subject and admitted type over the layout sweep in both of the device's memories, on a scalar, an empty array, three axes and, with several inputs, each input in turn narrower than the others |
+| `check_agreement_into_larger_outputs` | A given output larger than what the inputs broadcast to, on a sample of types |
+| `check_agreement_on_large_arrays` | 2^17 elements contiguous and strided, two strided axes of 2^9 and 17 alternating axes, on a sample of types |
+| `check_agreement_in_place` | Every in-place assignment; a subject with no output of the type and extents of an input has none, and passes |
+| `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains |
+
+The first also `CHECK`s the count of types the rule admits against the
+subject's, so a rule that gains or loses a type fails until the subject says
+so. Each `CHECK`s that some run of every subject compared outputs.
+
 #### Tolerance
 
 An output is compared exactly unless its case says otherwise: integers,
@@ -274,11 +372,34 @@ and from half precision. Exact compares bits, a NaN matching any NaN of its
 type.
 
 A case may bound the distance between floats in ULPs, per real component,
-and states the reason beside it: a citation, or a measurement such as A0's,
-which found every real transcendental of CUDA 12.9 within 3 ULP of the CPU.
+and states the reason beside it. For a function of the mathematical library
+the reason is the sum of two documented bounds, since each side is within
+its own of the correctly rounded result: glibc's, from its table of known
+errors for x86_64 (`sysdeps/x86_64/fpu/libm-test-ulps`, of the version CI
+runs), and NVIDIA's, from the table of the CUDA programming guide
+(Floating-Point Computation). Half precision is computed in single precision
+on both sides and rounded once, so such a function is within 1 ULP there.
 A bound is never widened until a case passes. A bound of 0 ULP is not exact:
 `-0` and `0` are 0 ULP apart. An infinity agrees only with itself, and
 outside the view the bases are compared exactly whatever the tolerance.
+
+A bound per component cannot hold where a component cancels: the real part
+of a complex product is a difference of two products, and when they nearly
+cancel, two correct implementations share none of its digits. Such an
+output takes `tolerance::make_within_modulus(n)`: the modulus of the
+difference of the two elements is at most `n` epsilons of the modulus of the
+reference's, which is how the error of such a formula is bounded. The
+modulus is taken as at least the smallest normal value, so the bound stays
+an absolute one among subnormal results, and it is computed scaled, so it
+does not overflow near the largest finite value. An element with a part
+that is not finite has no such distance: its parts agree as within 0 ULP.
+Like a bound in ULPs, it does not tell `-0` from `0`: only an exact
+comparison does.
+`n` comes from the error analysis of the formula on both sides, written
+beside the bound with its sources, and is then checked against a
+measurement: `comparison_report::get_greatest_distance` tells how much of a
+bound the results use. A measurement never sets `n`; one above the analysis
+means the analysis, or an implementation, is wrong.
 
 This differs from the relative tolerance of the library's tests
 (`verb_type_sweep.hpp`) because they compare with a value worked out by hand,

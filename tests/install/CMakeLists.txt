@@ -2,8 +2,9 @@
 
 # Installs the library into a directory of the build tree, then builds a
 # plugin and a program against what was installed and nothing else, as
-# whoever installed rexlib would. The plugin is installed beside the library,
-# and the program loads it and runs its program. A header that is not
+# whoever installed rexlib would. The plugin runs the installed conformance
+# suite on its device, is installed beside the library, and the program loads
+# it and runs its program. A header that is not
 # installed, a package that does not describe the library, or a plugin SDK
 # that is not enough fails here rather than in their build.
 set(REXLIB_INSTALL_TEST_PREFIX ${CMAKE_CURRENT_BINARY_DIR}/prefix)
@@ -15,6 +16,18 @@ add_test(
 		--install ${PROJECT_BINARY_DIR}
 		--prefix ${REXLIB_INSTALL_TEST_PREFIX}
 		--config $<CONFIG>
+)
+
+# The conformance suite is a component of its own, which a plain install
+# leaves out.
+add_test(
+	NAME rexlib-install-conformance
+	COMMAND
+		${CMAKE_COMMAND}
+		--install ${PROJECT_BINARY_DIR}
+		--prefix ${REXLIB_INSTALL_TEST_PREFIX}
+		--config $<CONFIG>
+		--component rexlib_conformance
 )
 
 # The plugin and the consumer are given the compiler and the flags of this
@@ -55,6 +68,7 @@ add_test(
 		${REXLIB_INSTALL_TEST_GENERATOR}
 		--build-config $<CONFIG>
 		--build-options ${REXLIB_INSTALL_TEST_OPTIONS}
+		--test-command ${CMAKE_CTEST_COMMAND} -C $<CONFIG> --output-on-failure
 )
 
 add_test(
@@ -84,6 +98,7 @@ add_test(
 set_property(
 	GLOBAL APPEND PROPERTY REXLIB_MEMCHECK_IGNORE
 	rexlib-install
+	rexlib-install-conformance
 	rexlib-install-plugin-build
 	rexlib-install-plugin
 	rexlib-install-consumer
@@ -91,6 +106,7 @@ set_property(
 
 set_tests_properties(
 	rexlib-install
+	rexlib-install-conformance
 	PROPERTIES
 		FIXTURES_SETUP rexlib-installed
 		LABELS install

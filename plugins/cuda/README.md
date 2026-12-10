@@ -28,10 +28,28 @@ cmake --install build/cuda --prefix build/rexlib-install
 It runs `fill`, and so `full`, `zeros` and `ones`, on arrays in the device's
 memory and in page locked host memory, and `copy`, converting between element
 types as the CPU does, between any of those and the CPU's memory: so
-`to_device`, `to_host` and their `_copy` forms work on a CUDA context. Every
-other operation is still the CPU's alone. The integration tests check, on a
-GPU, that each of them writes the CPU's bits, over random values and every
-layout and memory it accepts.
+`to_device`, `to_host` and their `_copy` forms work on a CUDA context. It
+runs these elementwise operations on arrays in either of the device's
+memories:
+
+| Category | Operations |
+|---|---|
+| arithmetic | `abs`, `add`, `divide`, `divmod`, `floor_divide`, `modulo`, `multiply`, `negate`, `sign`, `subtract` |
+| bitwise | `bitwise_and`, `bitwise_not`, `bitwise_or`, `bitwise_xor`, `left_shift`, `right_shift` |
+| compare | `equal`, `greater`, `greater_equal`, `less`, `less_equal`, `not_equal` |
+| complex | `angle`, `conjugate` |
+| floating_point | `copysign`, `sign_bit` |
+| logical | `is_finite`, `is_inf`, `is_nan`, `logical_and`, `logical_not`, `logical_or`, `logical_xor` |
+| random | `fold_in_key` |
+| rounding | `ceil`, `floor`, `round`, `trunc` |
+| selection | `clip`, `maximum`, `minimum`, `where` |
+
+Every other operation is still the CPU's alone. The integration tests check,
+on a GPU, that each of them agrees with the CPU over random values and every
+layout and memory it accepts: bit for bit, except for the complex products,
+quotients, moduli and signs, which agree within a few rounding errors, for
+the angle of a complex value, which is within a few units in the last place
+of the CPU's, and for the sign of a zero part of a complex quotient.
 
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).
