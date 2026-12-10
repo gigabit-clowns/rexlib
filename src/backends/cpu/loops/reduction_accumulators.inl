@@ -445,7 +445,9 @@ void reduction_accumulators<
 >::set_identity(std::size_t, std::false_type) const
 {
 	// The rule of an operation without an identity admits no empty
-	// reduction.
+	// reduction. Every kernel without one instantiates this, so the check
+	// can only be made when it runs.
+	// NOLINTNEXTLINE(misc-static-assert)
 	REXLIB_ASSERT(false);
 }
 
