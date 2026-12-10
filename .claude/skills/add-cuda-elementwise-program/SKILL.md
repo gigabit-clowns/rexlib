@@ -64,7 +64,8 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
   disagreement there is a defect to report, not a tolerance to widen.
 - A tolerance that is not exact is the bound of an error analysis of both
   sides, written beside it: the sum of the documented bounds of a library
-  function (glibc's and NVIDIA's tables, see
+  function (glibc's and NVIDIA's tables, and for a function of a complex
+  value the pull request of NVIDIA/cccl that wrote it, see
   [tests](../../../docs/agents/tests.md#tolerance)), or a count of
   roundings. `make_tolerances_by_precision` gives a bound to each precision
   of the real types and of the complex ones. The device may
@@ -78,6 +79,11 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
   (`tolerance::make_within_modulus`), any other within ULPs per part.
 - A class that disagrees on the notable values, such as a NaN against an
   infinity, is reported in the pull request. It is not narrowed away.
+- A value that disagrees on them through a library the plugin does not
+  write, where no rule of agreement covers it, is set apart with
+  `except_notable_values_of` and compared in the category's `[!shouldfail]`
+  case (see [tests](../../../docs/agents/tests.md#elementwise-operations)),
+  and reported in the pull request.
 - No bound tells `-0` from `0`. Run the notable case once with every
   tolerance exact and report the zeros whose signs differ.
 

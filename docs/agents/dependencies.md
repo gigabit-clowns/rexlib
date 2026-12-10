@@ -103,13 +103,37 @@ groups of `pyproject.toml`; see [the tools from PyPI](#the-tools-from-pypi).
 
 Every dependency but rexlib and the CUDA Toolkit is built with the plugin by
 default, static and position independent, from `plugins/cuda/third_party/`:
-Boost (Container, Intrusive and Unordered, linked as `Boost::headers`) and
-spdlog, and for the tests Catch2 and trompeloeil. Turning
+Boost (Container, Intrusive and Unordered, linked as `Boost::headers`),
+spdlog and CCCL, and for the tests Catch2 and trompeloeil. Turning
 `REXLIB_CUDA_USE_SYSTEM_DEPENDENCIES` on finds them all installed instead,
 with `find_package`. Turning on `REXLIB_CUDA_USE_SYSTEM_<DEP>` (`BOOST`,
-`SPDLOG`, `CATCH2`, `TROMPELOEIL`) does that for one of them.
+`SPDLOG`, `CCCL`, `CATCH2`, `TROMPELOEIL`) does that for one of them.
 `cmake_dependent_option` declares those toggles, so that the global one forces
 the others on.
+
+CCCL is the plugin's own although every toolkit carries one. The device's
+complex functions are those of its libcu++, and how close they come to the
+CPU's depends on its version: CUDA 12.9 carries CCCL 2.8, whose inverse
+functions lose every digit for large values, and CUDA 13.4 carries 3.4.3,
+whose do not. With one CCCL the plugin computes the same under every toolkit,
+which CCCL supports for a toolkit of its own major series or the one before,
+and the [differential tests](tests.md) hold it to the bounds of that one.
+The pin is 3.5.0, the first whose arc cosine and hyperbolic tangent are
+rewritten with a measured error, as the other complex functions already
+were. Its complex exponential in double precision is half an epsilon off for
+each time the logarithm of two goes into the real part: its range reduction
+lost the constant it was written for (NVIDIA/cccl#4955). The bounds of `exp`
+and of `power` in `test_power.cpp` carry that term until a release computes
+it well.
+
+Only the headers of libcu++ are used, so nothing of CCCL is built. They are
+an ordinary include directory, not a system one: nvcc searches the toolkit's
+headers before every system directory, where the toolkit's CCCL would be the
+one included. `numerical/element_types.hpp`, through which every kernel
+reaches libcu++, refuses an older CCCL. Found, it is
+`find_package(CCCL 3.5.0 CONFIG COMPONENTS libcudacxx)`, which a toolkit's
+own CCCL satisfies once it is that new. CCCL's sources are laid out as an
+install prefix, so `CCCL_ROOT` may name a checkout of them.
 
 A dependency is a branch where it is used, in `plugins/cuda/CMakeLists.txt`
 for the plugin and in `plugins/cuda/tests/CMakeLists.txt` for the tests, as
@@ -156,7 +180,9 @@ Renovate keeps the pins up to date through `renovate.json`, each update
 - the submodules of `third_party/` and `plugins/cuda/third_party/`, to the
   newest release tag, every Boost library in one pull request, and a
   dependency the library and the plugin share in both at once; pocketfft to
-  the newest commit of its `cpp` branch;
+  the newest commit of its `cpp` branch; the plugin's CCCL in a pull request
+  Renovate does not merge itself, since it changes the device's complex
+  functions and CI has no GPU to run the differential tests on;
 - the baseline of `.github/vcpkg/vcpkg.json`, to vcpkg's newest commit, once
   a month;
 - uv's `required-version`, and the `gh-actions-lock` version of the Lint job

@@ -7,6 +7,7 @@ target_link_libraries(
 	rexlib-cuda-deps
 	INTERFACE
 		rexlib::rexlib
+		CCCL::libcudacxx
 		CUDA::cudart
 		Boost::headers # Container, Intrusive and Unordered
 		spdlog::spdlog

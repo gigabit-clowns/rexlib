@@ -278,15 +278,18 @@ newer toolkit.
 CMake 3.24 is the minimum, the first with `all-major`. The plugin is C++17,
 its CUDA sources included, and CMake requires that standard rather than
 preferring it, so that nothing newer gets in unnoticed. C++17 is the floor
-and the ceiling of its device code: CUDA 13's libcu++, cub and thrust refuse
-anything older, and CMake 3.24 knows no flag that asks nvcc for C++20. The
+and the ceiling of its device code: the libcu++ of the plugin's
+[CCCL](dependencies.md#the-cuda-plugin) refuses anything older, and CMake
+3.24 knows no flag that asks nvcc for C++20. The
 host sources share it, so that the module is built in one dialect and a header
 or type serves a `.cpp` and a `.cu` alike. rexlib's public headers are C++14,
 so its abstractions ask for nothing newer.
 
 Each language gets its own warnings. A CUDA source goes without `-Wpedantic`,
 which warns on every line directive of the source nvcc hands the host
-compiler. `REXLIB_CUDA_WARNINGS_AS_ERRORS` sets CMake's
+compiler, and without `-Wundef`: CCCL's headers are not system headers to
+the compiler until they say so themselves, and the one that works out the
+byte order tests two macros gcc does not define before any does. `REXLIB_CUDA_WARNINGS_AS_ERRORS` sets CMake's
 `COMPILE_WARNING_AS_ERROR`, which makes nvcc's own warnings errors
 (`-Werror all-warnings`), and adds `-Xcompiler=-Werror` for the host
 compiler's. nvcc's note that architectures before 75 are deprecated, which

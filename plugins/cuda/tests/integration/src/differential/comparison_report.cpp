@@ -297,13 +297,11 @@ bool is_finite(numerical_type type, const unsigned char *element) noexcept
 
 /// How many epsilons of the modulus of the expected element the modulus of
 /// the difference of two finite floating point elements is. The modulus of
-/// the expected element is taken as at least the smallest normal value, and
-/// as a floor if that is greater.
+/// the expected element is taken as at least the smallest normal value.
 double measure_modulus_distance(
 	numerical_type type,
 	const unsigned char *expected,
-	const unsigned char *actual,
-	double floor
+	const unsigned char *actual
 ) noexcept
 {
 	const auto component_type = make_real(type);
@@ -345,7 +343,7 @@ double measure_modulus_distance(
 	);
 	const auto modulus = std::max(
 		std::hypot(scale(expected_parts[0]), scale(expected_parts[1])),
-		scale(std::max(get_smallest_normal(component_type), floor))
+		scale(get_smallest_normal(component_type))
 	);
 
 	return difference / (get_epsilon(component_type) * modulus);
@@ -378,12 +376,7 @@ element_comparison compare_in_view(
 		is_finite(type, actual);
 	if (by_modulus)
 	{
-		const auto epsilons = measure_modulus_distance(
-			type,
-			expected,
-			actual,
-			bound.get_floor()
-		);
+		const auto epsilons = measure_modulus_distance(type, expected, actual);
 		const bool agree =
 			epsilons <= static_cast<double>(bound.get_epsilons());
 		return { agree, true, epsilons, incomparable };

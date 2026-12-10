@@ -243,6 +243,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # No package manager carries the CCCL the plugin needs, so its sources
+      # stand for an installed one: they are laid out as a prefix.
+      - name: Check out the plugin's CCCL
+        run: git submodule update --init --depth 1 -- plugins/cuda/third_party/cccl
+
       - name: Install valgrind
         run: |
           sudo apt-get update
@@ -343,6 +348,7 @@ jobs:
           rexlib_ROOT: ${{ runner.temp }}/rexlib
           CUDAToolkit_ROOT: /usr/local/cuda-${{ matrix.cuda }}
           CUDACXX: /usr/local/cuda-${{ matrix.cuda }}/bin/nvcc
+          CCCL_ROOT: ${{ github.workspace }}/plugins/cuda/third_party/cccl
         working-directory: plugins/cuda
         run: >-
           cmake --preset coverage
@@ -653,6 +659,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # No package manager carries the CCCL the plugin needs, so its sources
+      # stand for an installed one: they are laid out as a prefix.
+      - name: Check out the plugin's CCCL
+        run: git submodule update --init --depth 1 -- plugins/cuda/third_party/cccl
+
       - name: Set up the compiler cache
         uses: hendrikmuhs/ccache-action@v1.2.26
         with:
@@ -720,6 +731,7 @@ jobs:
           rexlib_ROOT: ${{ runner.temp }}/rexlib
           CUDAToolkit_ROOT: /usr/local/cuda-${{ matrix.cuda }}
           CUDACXX: /usr/local/cuda-${{ matrix.cuda }}/bin/nvcc
+          CCCL_ROOT: ${{ github.workspace }}/plugins/cuda/third_party/cccl
         run: >-
           cmake -S plugins/cuda -B build-cuda
           -DCMAKE_BUILD_TYPE=Debug

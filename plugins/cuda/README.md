@@ -40,11 +40,11 @@ memories:
 | complex | `angle`, `conjugate` |
 | floating_point | `copysign`, `sign_bit` |
 | logical | `is_finite`, `is_inf`, `is_nan`, `logical_and`, `logical_not`, `logical_or`, `logical_xor` |
-| power | `cbrt`, `exp`, `exp2`, `expm1`, `log`, `log10`, `log1p`, `log2`, `reciprocal`, `sqrt`, `square` |
+| power | `cbrt`, `exp`, `exp2`, `expm1`, `log`, `log10`, `log1p`, `log2`, `power`, `reciprocal`, `sqrt`, `square` |
 | random | `fold_in_key` |
 | rounding | `ceil`, `floor`, `round`, `trunc` |
 | selection | `clip`, `maximum`, `minimum`, `where` |
-| trigonometric | `atan2`, `cos`, `cosh`, `degrees`, `hypot`, `radians`, `sin`, `sincos`, `sinh` |
+| trigonometric | `acos`, `acosh`, `asin`, `asinh`, `atan`, `atan2`, `atanh`, `cos`, `cosh`, `degrees`, `hypot`, `radians`, `sin`, `sincos`, `sinh`, `tan`, `tanh` |
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
@@ -52,10 +52,15 @@ layout and memory it accepts. They agree bit for bit, except where a result
 comes from the mathematical library, whose functions are within a few units
 in the last place of the CPU's, or is complex and comes from complex
 arithmetic or a complex function: it then agrees within a few rounding
-errors of its modulus, or of one for a complex logarithm near zero, and a
-zero part of it may differ in sign, as may an infinite part beside a NaN
-one. A result that the CPU gives as the largest finite value may be infinite
-on the device, as `hypot` of that value is in double precision.
+errors of its modulus, and a zero part of it may differ in sign, as may an
+infinite part beside a NaN one. The power of a complex value agrees within
+a few rounding errors for each unit of its exponent times the logarithm of
+its base. A result that the CPU gives as the largest finite value may be
+infinite on the device, as `hypot` of that value is in double precision.
+
+The complex functions of the device are those of the CCCL the plugin is
+built with, its own whatever the toolkit, so they compute the same under
+every CUDA.
 
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).

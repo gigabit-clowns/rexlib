@@ -7,6 +7,7 @@
 #include <rexlib/core/operation/operation_descriptor.hpp>
 #include <rexlib/core/operation/operation_signature.hpp>
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -208,6 +209,37 @@ std::vector<tolerance>
 elementwise_subject::make_tolerances(numerical_type type) const
 {
 	return m_make_tolerances(type);
+}
+
+elementwise_subject elementwise_subject::except_notable_values_of(
+	std::vector<numerical_type> types
+) const
+{
+	for (const auto type : types)
+	{
+		if (!admits(type))
+		{
+			throw std::invalid_argument(
+				"elementwise_subject::except_notable_values_of: The type "
+				"rule does not admit a type."
+			);
+		}
+	}
+
+	auto result = *this;
+	result.m_excepted_notable_types = std::move(types);
+	return result;
+}
+
+bool elementwise_subject::excepts_notable_values_of(
+	numerical_type type
+) const noexcept
+{
+	return std::find(
+		m_excepted_notable_types.cbegin(),
+		m_excepted_notable_types.cend(),
+		type
+	) != m_excepted_notable_types.cend();
 }
 
 elementwise_subject::domain_sets_maker

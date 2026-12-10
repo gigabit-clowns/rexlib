@@ -3,8 +3,20 @@
 target_sources(
 	rexlib-cuda-objects
 	PRIVATE
+		acos_launch_table.cu
+		acos_program.cpp
+		acosh_launch_table.cu
+		acosh_program.cpp
+		asin_launch_table.cu
+		asin_program.cpp
+		asinh_launch_table.cu
+		asinh_program.cpp
+		atan_launch_table.cu
+		atan_program.cpp
 		atan2_launch_table.cu
 		atan2_program.cpp
+		atanh_launch_table.cu
+		atanh_program.cpp
 		cos_launch_table.cu
 		cos_program.cpp
 		cosh_launch_table.cu
@@ -21,4 +33,8 @@ target_sources(
 		sincos_program.cpp
 		sinh_launch_table.cu
 		sinh_program.cpp
+		tan_launch_table.cu
+		tan_program.cpp
+		tanh_launch_table.cu
+		tanh_program.cpp
 )

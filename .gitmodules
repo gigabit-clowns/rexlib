@@ -313,3 +313,8 @@
 	url = https://github.com/boostorg/headers.git
 	branch = boost-1.92.0
 	shallow = true
+[submodule "plugins/cuda/third_party/cccl"]
+	path = plugins/cuda/third_party/cccl
+	url = https://github.com/NVIDIA/cccl.git
+	branch = v3.5.0
+	shallow = true

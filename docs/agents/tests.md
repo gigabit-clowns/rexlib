@@ -128,6 +128,11 @@ assert `std::invalid_argument`. A skip is an exception that Catch2 catches
 only at the case, so a call that can skip is never wrapped in
 `CHECK_NOTHROW`, which would report the skip as a failure.
 
+A case names no device and branches on none. What a device cannot do shows
+in what it supports, which the dispatcher asks; a value one device alone
+disagrees on is declared in that device's own tests, as the CUDA plugin's
+[differential cases](#elementwise-operations) do, never here.
+
 In the tree the suite runs on the CPU with `--unsupported=fail`, since the
 CPU runs every operation. That is the one argument a run of it is given:
 Catch2's discovery passes every extra argument to a case as a single one, so
@@ -357,11 +362,24 @@ written once, in `tests/integration/src/elementwise/`, and a category's file,
 | `check_agreement_into_larger_outputs` | A given output larger than what the inputs broadcast to, on a sample of types |
 | `check_agreement_on_large_arrays` | 2^17 elements contiguous and strided, two strided axes of 2^9 and 17 alternating axes, on a sample of types |
 | `check_agreement_in_place` | Every in-place assignment; a subject with no output of the type and extents of an input has none, and passes |
-| `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains |
+| `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains, but for the types a subject sets apart |
+| `check_agreement_on_excepted_notable_values` | The same, for the types each subject sets apart and no others |
 
 The first also `CHECK`s the count of types the rule admits against the
 subject's, so a rule that gains or loses a type fails until the subject says
 so. Each `CHECK`s that some run of every subject compared outputs.
+
+Where the two sides disagree on notable values through a library the plugin
+does not write, and no rule of agreement covers it, the disagreement is
+declared, not left out in silence.
+`elementwise_subject::except_notable_values_of` sets apart the notable
+values of the types it names, with what differs in a comment beside it.
+`check_agreement_on_notable_values` leaves those types out, and
+`check_agreement_on_excepted_notable_values` compares them alone, in a test
+case of the category tagged `[!shouldfail]`: every run on a GPU reports it
+as failed as expected, with the elements that differ, and it fails once
+they agree, which is when the exception goes. Every other case still
+compares those types.
 
 #### Tolerance
 
@@ -405,12 +423,15 @@ that is not finite has no such distance: its parts agree as within 0 ULP.
 Like a bound in ULPs, it does not tell `-0` from `0`: only an exact
 comparison does.
 
-Some formulas bound the absolute error of a result that may be near zero:
-the real part of a complex logarithm is the logarithm of a modulus, which
-vanishes on the unit circle while its error does not.
-`tolerance::make_within_modulus(n, floor)` takes the modulus as `floor` at
-least, so the bound is `n` epsilons of the modulus above the floor and
-`n * floor` epsilons below it. The floor is part of the analysis, as `n` is.
+A function of a complex value takes a bound relative to the modulus, from
+two sources of the same kind as those of a real one. On the device it is
+libcu++'s, of the plugin's own [CCCL](dependencies.md#the-cuda-plugin),
+whose documentation gives no bound: the greatest error NVIDIA found for each
+part is in the pull request of NVIDIA/cccl that wrote the function. glibc's
+is in its table of known errors. An ULP of a part is at most an epsilon of
+it in proportion, so the sum of both for the worse part bounds the
+difference in epsilons of the modulus. The bounds are those of the pinned
+CCCL, so an update of it is merged only after the cases ran on a GPU.
 
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a
