@@ -4,6 +4,7 @@ target_sources(
 	rexlib-unitary-tests
 	PRIVATE
 		test_arithmetic.cpp
+		test_boolean_cast.cpp
 		test_floor_division.cpp
 		test_is_complex_value.cpp
 		test_sign.cpp

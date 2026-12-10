@@ -57,6 +57,15 @@ constexpr bool operator==(
 }
 
 template <typename T>
+constexpr bool operator!=(
+	const stand_in_complex<T> &x,
+	const stand_in_complex<T> &y
+) noexcept
+{
+	return !(x == y);
+}
+
+template <typename T>
 constexpr stand_in_complex<T> conj(const stand_in_complex<T> &x) noexcept
 {
 	return stand_in_complex<T>(x.real(), -x.imag());
