@@ -4,14 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/integer_power.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
 
-#include <cmath>
-#include <complex>
-#include <type_traits>
+#include <rexlib/backends/portable/programs/power/power_functor.hpp>
 
 namespace rexlib
 {
@@ -21,24 +18,8 @@ namespace cpu
 namespace
 {
 
-struct power_kernel
+struct power_kernel : functor_elementwise_kernel<portable::power_functor>
 {
-	template <typename T>
-	typename std::enable_if<std::is_integral<T>::value, void>::type
-	operator()(T *result, const T *x, const T *y) const noexcept
-	{
-		store(result, integer_power(load(x), load(y)));
-	}
-
-	// Also serves float16_t, which load() widens into a type std::pow
-	// accepts, and the complex types.
-	template <typename T>
-	typename std::enable_if<!std::is_integral<T>::value, void>::type
-	operator()(T *result, const T *x, const T *y) const noexcept
-	{
-		using std::pow;
-		store(result, pow(load(x), load(y)));
-	}
 };
 
 } // anonymous namespace

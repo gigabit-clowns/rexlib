@@ -2,7 +2,7 @@
 
 #include "boolean_lift.hpp"
 
-#include <backends/cpu/numerical/boolean_cast.hpp>
+#include <rexlib/backends/portable/numerical/boolean_cast.hpp>
 
 namespace rexlib
 {
@@ -13,7 +13,7 @@ template <typename Accumulator, typename T>
 inline
 Accumulator boolean_lift::apply(const T &value) noexcept
 {
-	return boolean_cast(value);
+	return portable::boolean_cast(value);
 }
 
 } // namespace cpu

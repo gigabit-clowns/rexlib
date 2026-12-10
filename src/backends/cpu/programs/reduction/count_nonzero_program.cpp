@@ -8,7 +8,8 @@
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
 #include <backends/cpu/skeletons/reduction/sum_fold.hpp>
-#include <backends/cpu/numerical/boolean_cast.hpp>
+
+#include <rexlib/backends/portable/numerical/boolean_cast.hpp>
 
 namespace rexlib
 {
@@ -30,7 +31,7 @@ struct nonzero_lift
 	template <typename Accumulator, typename T>
 	static Accumulator apply(const T &value) noexcept
 	{
-		return boolean_cast(value) ? Accumulator(1) : Accumulator(0);
+		return portable::boolean_cast(value) ? Accumulator(1) : Accumulator(0);
 	}
 };
 

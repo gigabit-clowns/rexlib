@@ -4,9 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
+
+#include <rexlib/backends/portable/programs/bitwise/bitwise_xor_functor.hpp>
 
 namespace rexlib
 {
@@ -17,17 +19,8 @@ namespace
 {
 
 struct bitwise_xor_kernel
+	: functor_elementwise_kernel<portable::bitwise_xor_functor>
 {
-	void operator()(bool *result, const bool *x, const bool *y) const noexcept
-	{
-		store(result, load(x) != load(y));
-	}
-
-	template <typename T>
-	void operator()(T *result, const T *x, const T *y) const noexcept
-	{
-		store(result, static_cast<T>(load(x) ^ load(y)));
-	}
 };
 
 } // anonymous namespace
