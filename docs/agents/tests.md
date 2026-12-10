@@ -176,7 +176,10 @@ ctest --test-dir build/cuda --output-on-failure
 ```
 
 The unitary suite embeds the plugin's objects and exercises its internals,
-mostly the caching allocator against mocks. The integration suite loads the
+mostly the caching allocator against mocks. A skeleton is tested there
+without a device, over launchers that record what they are called with, and
+the launch table of each program against the type rule of its operation
+(`check_functor_launch_table`). The integration suite loads the
 built plugin through rexlib's plugin manager, which is why the plugin is
 copied beside the test executable. The labels and the registration are as
 the library's. A test that needs a GPU skips itself when no CUDA capable

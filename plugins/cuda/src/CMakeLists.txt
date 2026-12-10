@@ -31,7 +31,8 @@ endif()
 
 # What the portable code of rexlib marks is compiled for the device in the
 # CUDA sources, and stays host code everywhere else. std::array and the other
-# constexpr functions of the standard library are called from device code.
+# constexpr functions of the standard library are called from device code,
+# and a call to anything else that is not marked for the device is an error.
 target_compile_definitions(
 	rexlib-cuda-deps
 	INTERFACE
@@ -42,6 +43,7 @@ target_compile_options(
 	rexlib-cuda-deps
 	INTERFACE
 		$<$<COMPILE_LANGUAGE:CUDA>:--expt-relaxed-constexpr>
+		"$<$<COMPILE_LANGUAGE:CUDA>:${REXLIB_CUDA_DEVICE_RULE_OPTIONS}>"
 )
 
 # Compile the sources once into an object library, so that both the plugin and

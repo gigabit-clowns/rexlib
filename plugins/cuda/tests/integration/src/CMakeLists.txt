@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-cuda-integration-tests
 	PRIVATE
+		test_arithmetic.cpp
 		test_copy.cpp
 		test_fill.cpp
 		test_fixture.cpp

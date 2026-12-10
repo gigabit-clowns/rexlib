@@ -103,7 +103,9 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  programs/       assignment/copy/  assignment/fill/
+  skeletons/      elementwise/
+  programs/       arithmetic/
+                  assignment/copy/  assignment/fill/
 ```
 
 ## Rules
@@ -149,7 +151,13 @@ plugins/cuda/src/
    per element type translation units included. The catalog category decides
    the directory, never the skeleton the program uses. Its `CMakeLists.txt`
    adds the sources to `rexlib-cpu-programs-obj`, the component of the
-   programs; the rest of the backend is `rexlib-cpu-obj`.
+   programs; the rest of the backend is `rexlib-cpu-obj`. On CUDA a program
+   is the builder, in a `.cpp`, and the kernels, in a `.cu`, so a program
+   that a skeleton instantiates is the pair
+   `programs/<category>/<operation>_program.cpp` and
+   `<operation>_launch_table.cu`, in the directory of its category, and one
+   with more files than those gets its directory (see
+   [CUDA conventions](cuda-conventions.md)).
 10. Tests and benchmarks mirror the tree. A test may include any role. A
     header with a function body has a test file of its own,
     `test_<header>.cpp`. A program has none: the functional tests of its
@@ -280,8 +288,11 @@ all of it:
 
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it and stores what it
-returns. A CUDA build has to compile portable code with
-`--expt-relaxed-constexpr`, without which a kernel may not unpack a pair.
+returns, and on CUDA `functor_element` does. A CUDA build has to compile
+portable code with `--expt-relaxed-constexpr`, without which a kernel may
+not unpack a pair, and holds it to the rules of the device, so that an
+unmarked function called from it fails the build (see
+[building](building.md#the-cuda-plugin)).
 
 The tests of portable code are host tests of the unitary suite, at the
 mirrored path under `tests/unitary/src/backends/portable/` (see

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+// Device code: included by `.cu` files only.
+
+#include "functor_element.hpp"
+#include "functor_elementwise_launchers.hpp"
+
+#include "../../loops/elementwise_launch.hpp"
+#include "../../numerical/element_types.hpp"
+
+#include <rexlib/core/meta/type_list.hpp>
+#include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/numerical/numerical_type_traits.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_operand_types.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_pivots_in_domain.hpp>
+
+#include <cstddef>
+#include <type_traits>
+#include <utility>
+
+namespace rexlib
+{
+namespace cuda
+{
+
+/**
+ * @brief Launch a portable functor over the elements of operands of given
+ * storage types.
+ *
+ * An @ref elementwise_launcher.
+ *
+ * @tparam Functor The functor.
+ * @tparam Outputs type_list of the storage type of each output.
+ * @tparam Inputs type_list of the storage type of each input.
+ */
+template <typename Functor, typename Outputs, typename Inputs>
+void launch_functor_elementwise(
+	cudaStream_t stream,
+	const launch_geometry &geometry,
+	const flat_layout<
+		type_list_size<Outputs>::value + type_list_size<Inputs>::value
+	> &layout,
+	const std::array<void*, type_list_size<Outputs>::value> &outputs,
+	const std::array<const void*, type_list_size<Inputs>::value> &inputs
+);
+
+/**
+ * @brief Get the launcher of a portable functor over operands of given
+ * element types.
+ *
+ * @tparam Functor The functor.
+ * @tparam Outs The element type of each output.
+ * @tparam Ins The element type of each input.
+ * @return elementwise_launcher The launcher over their storage types.
+ */
+template <typename Functor, typename... Outs, typename... Ins>
+constexpr elementwise_launcher<sizeof...(Outs), sizeof...(Ins)>
+get_functor_launcher(
+	type_list<Outs...> output_element_types,
+	type_list<Ins...> input_element_types
+) noexcept;
+
+/**
+ * @brief Make the launcher of a portable functor for an element type of the
+ * pivot that a type rule admits.
+ *
+ * @tparam Rule The type rule. It has one pivot.
+ * @tparam Functor The functor.
+ * @tparam Pivot The element type of the pivot.
+ * @return elementwise_launcher The launcher over the operand types the rule
+ * gives for @p Pivot.
+ */
+template <typename Rule, typename Functor, typename Pivot>
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count>
+make_functor_launcher(std::true_type admitted) noexcept;
+
+/**
+ * @brief Make no launcher, for an element type of the pivot that a type
+ * rule does not admit.
+ *
+ * @return elementwise_launcher Null.
+ */
+template <typename Rule, typename Functor, typename Pivot>
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count>
+make_functor_launcher(std::false_type admitted) noexcept;
+
+/**
+ * @brief Make the launchers of a portable functor for a type rule.
+ *
+ * @tparam Rule The type rule. It has one pivot.
+ * @tparam Functor The functor.
+ * @tparam Types The index of every element type, in the order of
+ * numerical_type.
+ * @return elementwise_launch_table One launcher for each element type the
+ * rule admits for its pivot, null for the others.
+ */
+template <typename Rule, typename Functor, std::size_t... Types>
+constexpr elementwise_launch_table<Rule::output_count, Rule::input_count>
+make_functor_launch_table(std::index_sequence<Types...> types) noexcept;
+
+} // namespace cuda
+} // namespace rexlib
+
+#include "functor_elementwise_launch.inl"
