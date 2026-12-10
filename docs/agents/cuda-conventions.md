@@ -146,6 +146,9 @@ gives, not what a run measured. A new program adds its subject there, and
 its launch table to the unit test of the category, which holds it to the
 types the type rule takes.
 
+The steps to add such a program, the gates it passes and what makes it done
+are the skill `add-cuda-elementwise-program`, in `.claude/skills/`.
+
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.
 

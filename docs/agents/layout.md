@@ -28,6 +28,7 @@ tests and build files.
 | `docs/doxygen/` | The reference of the C++ headers, with Doxygen |
 | `docs/templates/source/` | Templates of a header, an inline file and a source |
 | `docs/agents/` | The docs that `AGENTS.md` indexes |
+| `.claude/skills/` | The procedure of a recurring task, for an agent to follow: one directory each, with a `SKILL.md` that names the docs it rests on |
 | `VERSION` | The version of the library, the binding and every distribution of a release; `plugins/cuda/VERSION` holds the plugin's, the same before 1.0 |
 | `pyproject.toml`, `uv.lock` | The `rexlib` wheel, the dependency groups of development and of the examples, and the lock that pins them |
 | `third_party/` | The sources of the library's and the binding's dependencies: git submodules at release tags, Boost one per library under `boost/libs/`, and a copy of half; see [dependencies](dependencies.md) |
