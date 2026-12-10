@@ -380,8 +380,17 @@ runs), and NVIDIA's, from the table of the CUDA programming guide
 (Floating-Point Computation). Half precision is computed in single precision
 on both sides and rounded once, so such a function is within 1 ULP there.
 A bound is never widened until a case passes. A bound of 0 ULP is not exact:
-`-0` and `0` are 0 ULP apart. An infinity agrees only with itself, and
-outside the view the bases are compared exactly whatever the tolerance.
+`-0` and `0` are 0 ULP apart. An infinity is the value after the largest
+finite one, as in the encoding and in the rule for overflow, so a result
+within its bound of the largest finite value may be infinite on one side;
+when exact, an infinity agrees only with itself. Outside the view the bases
+are compared exactly whatever the tolerance.
+
+Under a bound of either kind, two complex elements with a NaN part beside an
+infinite one agree whatever the sign of the infinity. C's Annex G counts
+such an element as an infinity whatever its other part, and for several
+functions it leaves that sign unspecified (`csinh(inf + inf i)` is
+`±inf + nan i`), so two conforming libraries differ in it.
 
 A bound per component cannot hold where a component cancels: the real part
 of a complex product is a difference of two products, and when they nearly
@@ -395,6 +404,14 @@ does not overflow near the largest finite value. An element with a part
 that is not finite has no such distance: its parts agree as within 0 ULP.
 Like a bound in ULPs, it does not tell `-0` from `0`: only an exact
 comparison does.
+
+Some formulas bound the absolute error of a result that may be near zero:
+the real part of a complex logarithm is the logarithm of a modulus, which
+vanishes on the unit circle while its error does not.
+`tolerance::make_within_modulus(n, floor)` takes the modulus as `floor` at
+least, so the bound is `n` epsilons of the modulus above the floor and
+`n * floor` epsilons below it. The floor is part of the analysis, as `n` is.
+
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a
 measurement: `comparison_report::get_greatest_distance` tells how much of a
