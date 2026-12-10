@@ -25,17 +25,19 @@ namespace cuda
  * @brief Check that the launchers of an operation that a portable functor
  * computes are those of the element types the operation takes.
  *
- * For an operation whose inputs all take the type of the pivot of its type
- * rule: there must be a launcher for an element type exactly when the
- * operation deduces its outputs for inputs of that type and the type
- * dispatch of the rule takes them.
+ * There must be a launcher for an element type exactly when the operation
+ * deduces its outputs for the inputs that follow from the pivot of its type
+ * rule taking that type, and the type dispatch of the rule takes them.
  *
  * @tparam Op The operation. Default constructible.
  * @tparam Functor The functor.
+ * @tparam InputTypes Called with the type of the pivot, returns the type of
+ * each input as a `std::vector<numerical_type>`.
+ * @param make_input_types Gives the types of the inputs.
  * @return std::size_t The number of launchers.
  */
-template <typename Op, typename Functor>
-std::size_t check_functor_launch_table()
+template <typename Op, typename Functor, typename InputTypes>
+std::size_t check_functor_launch_table(InputTypes make_input_types)
 {
 	const Op operation;
 	const auto &table = functor_elementwise_launchers<Op, Functor>::get();
@@ -46,11 +48,13 @@ std::size_t check_functor_launch_table()
 		const auto pivot = static_cast<numerical_type>(type);
 		INFO( to_string(pivot) );
 
+		const std::vector<numerical_type> input_types = make_input_types(pivot);
 		std::vector<operand_specification> outputs(Op::output_operand_count);
-		const std::vector<operand_specification> inputs(
-			Op::input_operand_count,
-			operand_specification({}, pivot)
-		);
+		std::vector<operand_specification> inputs;
+		for (const auto input_type : input_types)
+		{
+			inputs.emplace_back(std::vector<std::size_t>(), input_type);
+		}
 		bool is_taken = true;
 		try
 		{
@@ -71,10 +75,6 @@ std::size_t check_functor_launch_table()
 			{
 				output_types.push_back(output.get_data_type());
 			}
-			const std::vector<numerical_type> input_types(
-				Op::input_operand_count,
-				pivot
-			);
 			is_taken =
 				rule_type_dispatch<typename Op::type_rule_type>::is_supported(
 					make_span(output_types),
@@ -87,6 +87,25 @@ std::size_t check_functor_launch_table()
 	}
 
 	return count;
+}
+
+/**
+ * @brief Check the launchers of an operation whose inputs all take the type
+ * of the pivot of its type rule.
+ *
+ * @tparam Op The operation. Default constructible.
+ * @tparam Functor The functor.
+ * @return std::size_t The number of launchers.
+ */
+template <typename Op, typename Functor>
+std::size_t check_functor_launch_table()
+{
+	return check_functor_launch_table<Op, Functor>(
+		[] (numerical_type pivot)
+		{
+			return std::vector<numerical_type>(Op::input_operand_count, pivot);
+		}
+	);
 }
 
 } // namespace cuda

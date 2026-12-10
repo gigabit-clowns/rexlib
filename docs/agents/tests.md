@@ -342,6 +342,27 @@ so that the host walks the axes past a kernel's.
 The self-tests of the harness run the CPU against itself and need no GPU, so
 they carry `[cpu]` and run in hosted CI.
 
+#### Elementwise operations
+
+The elementwise operations are all compared the same way, so their cases are
+written once, in `tests/integration/src/elementwise/`, and a category's file,
+`test_<category>.cpp`, only lists its subjects and calls them.
+
+| Name | Is |
+|---|---|
+| `elementwise_subject` | An operation, the count of types its rule admits, the sets of domains that cover the inputs it defines a result for and the tolerance of each output for a type; and, where the inputs are not all of the type under test, as `where`'s condition, the types of the inputs for it |
+| `elementwise_input_kind` | A type under test, the types of the inputs for it and one set of domains |
+| `precision_tolerances` | A tolerance for each of half, single and double precision; `make_tolerances_by_precision` gives a subject its tolerances from one for the real types and one for the complex ones, any other type being exact |
+| `check_agreement_across_layouts` | Every subject and admitted type over the layout sweep in both of the device's memories, on a scalar, an empty array, three axes and, with several inputs, each input in turn narrower than the others |
+| `check_agreement_into_larger_outputs` | A given output larger than what the inputs broadcast to, on a sample of types |
+| `check_agreement_on_large_arrays` | 2^17 elements contiguous and strided, two strided axes of 2^9 and 17 alternating axes, on a sample of types |
+| `check_agreement_in_place` | Every in-place assignment; a subject with no output of the type and extents of an input has none, and passes |
+| `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains |
+
+The first also `CHECK`s the count of types the rule admits against the
+subject's, so a rule that gains or loses a type fails until the subject says
+so. Each `CHECK`s that some run of every subject compared outputs.
+
 #### Tolerance
 
 An output is compared exactly unless its case says otherwise: integers,
@@ -351,8 +372,13 @@ and from half precision. Exact compares bits, a NaN matching any NaN of its
 type.
 
 A case may bound the distance between floats in ULPs, per real component,
-and states the reason beside it: a citation, or a measurement such as A0's,
-which found every real transcendental of CUDA 12.9 within 3 ULP of the CPU.
+and states the reason beside it. For a function of the mathematical library
+the reason is the sum of two documented bounds, since each side is within
+its own of the correctly rounded result: glibc's, from its table of known
+errors for x86_64 (`sysdeps/x86_64/fpu/libm-test-ulps`, of the version CI
+runs), and NVIDIA's, from the table of the CUDA programming guide
+(Floating-Point Computation). Half precision is computed in single precision
+on both sides and rounded once, so such a function is within 1 ULP there.
 A bound is never widened until a case passes. A bound of 0 ULP is not exact:
 `-0` and `0` are 0 ULP apart. An infinity agrees only with itself, and
 outside the view the bases are compared exactly whatever the tolerance.

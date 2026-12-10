@@ -135,16 +135,19 @@ sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
 integration suite's test file of its operation, beside the cases of what
 only the plugin does, such as waiting for the CPU or copying an array onto
 itself. The elementwise operations of a category share one file,
-`test_<category>.cpp`, whose cases run over a list of subjects: an operation,
-the count of types its rule admits, the inputs it defines a result for and
-the tolerance of each output. The inputs are sets of domains that together
-cover what is defined and nothing else: an integer division takes any
-dividend over a positive divisor, any but the lowest over a negative one,
-and the lowest over a divisor below minus one. A tolerance that is not exact
-has its error analysis written beside it, and is the bound the analysis
-gives, not what a run measured. A new program adds its subject there, and
-its launch table to the unit test of the category, which holds it to the
-types the type rule takes.
+`test_<category>.cpp`, which lists its subjects: an operation, the count of
+types its rule admits, the inputs it defines a result for and the tolerance
+of each output. Its cases are those of every category, written once in
+`tests/integration/src/elementwise/` (see
+[tests](tests.md#elementwise-operations)), and each is a call over the
+subjects. The inputs are sets of domains that together cover what is defined
+and nothing else: an integer division takes any dividend over a positive
+divisor, any but the lowest over a negative one, and the lowest over a
+divisor below minus one. A tolerance that is not exact has its error
+analysis written beside it, and is the bound the analysis gives, not what a
+run measured. A new program adds its subject there, and its launch table to
+the unit test of the category, which holds it to the types the type rule
+takes.
 
 The steps to add such a program, the gates it passes and what makes it done
 are the skill `add-cuda-elementwise-program`, in `.claude/skills/`.

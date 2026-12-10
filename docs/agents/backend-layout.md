@@ -106,8 +106,8 @@ plugins/cuda/src/
   dispatch/
   loops/
   skeletons/      elementwise/
-  programs/       arithmetic/
-                  assignment/copy/  assignment/fill/
+  programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
+                  compare/  logical/
 ```
 
 ## Rules
