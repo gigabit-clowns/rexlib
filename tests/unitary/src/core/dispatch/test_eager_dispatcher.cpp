@@ -158,18 +158,7 @@ protected:
 	// output shape and data type from its single input.
 	void expect_unary_operation(shape_type out_shape, numerical_type out_type)
 	{
-		expectations.push_back(
-			NAMED_ALLOW_CALL(op, get_descriptor())
-				.LR_RETURN(mock_descriptor())
-		);
-		expectations.push_back(
-			NAMED_ALLOW_CALL(op, get_signature())
-				.LR_RETURN(signature)
-		);
-		expectations.push_back(
-			NAMED_ALLOW_CALL(signature, get_arity())
-				.RETURN(operation_arity(1, 1))
-		);
+		allow_unary_signature();
 		expectations.push_back(
 			NAMED_REQUIRE_CALL(
 				signature,
@@ -185,11 +174,12 @@ protected:
 		);
 	}
 
-	// Expect the signature to be queried for admissibility. This only happens
-	// when at least one output is pre-allocated; the mock accepts whatever
-	// it is given.
-	void expect_signature_accept()
+	// Set up @ref op as a unary operation whose output is pre-allocated, so
+	// that its signature is only asked to accept it, which the mock does
+	// whatever it is given. Nothing is deduced.
+	void expect_supplied_output()
 	{
+		allow_unary_signature();
 		expectations.push_back(
 			NAMED_REQUIRE_CALL(
 				signature,
@@ -199,6 +189,22 @@ protected:
 					ANY(span<const operand_specification>)
 				)
 			)
+		);
+	}
+
+	void allow_unary_signature()
+	{
+		expectations.push_back(
+			NAMED_ALLOW_CALL(op, get_descriptor())
+				.LR_RETURN(mock_descriptor())
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(op, get_signature())
+				.LR_RETURN(signature)
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(signature, get_arity())
+				.RETURN(operation_arity(1, 1))
 		);
 	}
 
@@ -412,9 +418,10 @@ TEST_CASE_METHOD(
 	"[eager_dispatcher]"
 )
 {
-	// The operation deduces a contiguous {4} float32 output. A pre-allocated
-	// output that differs in shape or data type is forwarded to the signature's
-	// accept(), which decides its admissibility; here it admits it.
+	// The operation would deduce a contiguous {4} float32 output. A
+	// pre-allocated output that differs in shape or data type is forwarded to
+	// the signature's accept(), which decides its admissibility; here it
+	// admits it. Nothing is deduced when every output is supplied.
 	shape_type user_shape;
 	numerical_type user_type;
 	std::tie(user_shape, user_type) = GENERATE(
@@ -424,7 +431,7 @@ TEST_CASE_METHOD(
 		})
 	);
 
-	expect_unary_operation(shape_type{4}, numerical_type::float32);
+	allow_unary_signature();
 
 	// The signature is queried with the user-supplied output and accepts it.
 	const operand_specification user_output(user_shape, user_type);
@@ -676,8 +683,7 @@ TEST_CASE_METHOD(
 		})
 	);
 
-	expect_unary_operation(out_shape, out_type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
@@ -789,8 +795,7 @@ TEST_CASE_METHOD(
 	const shape_type shape{4};
 	const auto type = numerical_type::float32;
 
-	expect_unary_operation(shape, type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
@@ -834,8 +839,7 @@ TEST_CASE_METHOD(
 	const shape_type shape{4};
 	const auto type = numerical_type::float32;
 
-	expect_unary_operation(shape, type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 
@@ -942,8 +946,7 @@ TEST_CASE_METHOD(
 	const shape_type shape{4};
 	const auto type = numerical_type::float32;
 
-	expect_unary_operation(shape, type);
-	expect_signature_accept();
+	expect_supplied_output();
 	register_program_builder();
 	expect_program_scratch(); // No scratch required.
 

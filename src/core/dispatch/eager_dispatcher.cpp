@@ -3,8 +3,8 @@
 #include "eager_dispatcher.hpp"
 
 #include <rexlib/core/binary/bit.hpp>
-#include <rexlib/core/dispatch/admitted_operands.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/output_placement.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
 #include <rexlib/core/hardware/command.hpp>
@@ -17,7 +17,9 @@
 #include <rexlib/core/hardware/program_scratch_requirement.hpp>
 #include <rexlib/core/ndarray/access_hazard_tracker.hpp>
 #include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
+#include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/operation/operation.hpp>
 
 #include <core/logger.hpp>
@@ -99,6 +101,37 @@ void collect_supplied_outputs(
 		}
 	}
 }
+
+// A deduced output is contiguous, in the memory of the allocator its storage
+// comes from.
+class contiguous_output_placement final
+	: public output_placement
+{
+public:
+	explicit contiguous_output_placement(
+		const memory_resource &resource
+	) noexcept
+		: m_resource(&resource)
+	{
+	}
+
+	operand_descriptor place(
+		std::size_t,
+		const operand_specification &specification
+	) const override
+	{
+		return operand_descriptor(
+			strided_layout::make_contiguous_layout(
+				make_span(specification.get_shape())
+			),
+			specification.get_data_type(),
+			m_resource
+		);
+	}
+
+private:
+	const memory_resource *m_resource;
+};
 
 std::vector<std::shared_ptr<buffer>> resolve_output_storage(
 	span<array> output_operands,
@@ -300,21 +333,21 @@ void eager_dispatcher::dispatch(
 	);
 	REXLIB_ASSERT(allocator);
 
-	// The signature runs once: it deduces the outputs that were not supplied
-	// and decides on those that were.
-	const auto operands = admitted_operands::deduce(
-		op,
-		make_span(supplied_outputs.data(), supplied_outputs.size()),
-		make_span(input_descriptors.data(), input_descriptors.size()),
-		&allocator->get_memory_resource()
-	);
-
-	// Built before any output is allocated, so that neither a rejection nor a
+	// The signature runs once, in build: it deduces the outputs that were
+	// not supplied and decides on those that were. The program is built
+	// before any output is allocated, so that neither a rejection nor a
 	// missing program leaves the caller's outputs changed.
+	const contiguous_output_placement placement(
+		allocator->get_memory_resource()
+	);
+	output_descriptors_type output_descriptors(output_operands.size());
 	REXLIB_ASSERT(m_program_service);
 	auto prog = m_program_service->build(
 		op,
-		operands,
+		make_span(supplied_outputs.data(), supplied_outputs.size()),
+		make_span(input_descriptors.data(), input_descriptors.size()),
+		placement,
+		make_span(output_descriptors.data(), output_descriptors.size()),
 		*queue,
 		&m_program_cache
 	);
@@ -322,7 +355,7 @@ void eager_dispatcher::dispatch(
 
 	auto output_storages = resolve_output_storage(
 		output_operands,
-		operands.get_outputs(),
+		make_span(output_descriptors.data(), output_descriptors.size()),
 		*allocator,
 		device_context,
 		*queue

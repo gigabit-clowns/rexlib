@@ -3,12 +3,12 @@
 target_sources(
 	rexlib-core-obj
 	PRIVATE
-		admitted_operands.cpp
 		dispatcher.cpp
 		eager_dispatcher.cpp
 		execute.cpp
 		execution_context.cpp
 		operand_descriptor.cpp
+		output_placement.cpp
 		program_builder.cpp
 		program_cache.cpp
 		program_cache_key.cpp

@@ -78,8 +78,9 @@ public:
 	 *
 	 * This method may not be called if get_suitability() returns
 	 * backend_priority::unsupported, nor for operands the signature of the
-	 * operation does not admit: program_service builds only from
-	 * admitted_operands, so a builder throws no argument error of its own.
+	 * operation does not admit: program_service::build resolves the
+	 * operands through the signature before it asks a builder, so a builder
+	 * throws no argument error of its own.
 	 *
 	 * @param operation The operation. Its ID must be equal to the ID returned
 	 * by get_operation_id.

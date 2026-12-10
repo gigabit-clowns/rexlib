@@ -6,7 +6,6 @@
 #include <rexlib/core/dispatch/program_service.hpp>
 
 #include <rexlib/core/backend_priority.hpp>
-#include <rexlib/core/dispatch/admitted_operands.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
 #include <rexlib/core/operation/operand_names.hpp>
@@ -69,11 +68,8 @@ std::shared_ptr<program> build_mock_operation(
 
 	return programs.build(
 		op,
-		admitted_operands::admit(
-			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors)
-		),
+		make_span(output_descriptors),
+		make_span(input_descriptors),
 		queue
 	);
 }
