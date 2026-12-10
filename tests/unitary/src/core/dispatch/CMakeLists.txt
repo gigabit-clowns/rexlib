@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_admitted_operands.cpp
 		test_eager_dispatcher.cpp
 		test_execute.cpp
 		test_execution_context.cpp

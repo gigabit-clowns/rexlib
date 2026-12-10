@@ -1,18 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <rexlib/core/dispatch/program_cache.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
 
+#include <rexlib/core/dispatch/admitted_operands.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
+#include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/ndarray/array_descriptor.hpp>
+#include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/operation/operand_names.hpp>
+#include <rexlib/core/operation/operand_specification.hpp>
+#include <rexlib/core/operation/operation_arity.hpp>
+#include <rexlib/core/operation/operation_descriptor.hpp>
 
 #include "../operation/mock/mock_operation.hpp"
+#include "../operation/mock/mock_operation_signature.hpp"
 #include "mock/mock_program_builder.hpp"
 #include "../hardware/mock/mock_program.hpp"
 #include "../hardware/mock/mock_command_queue.hpp"
 
+#include <trompeloeil.hpp>
+
+#include <algorithm>
 #include <array>
+#include <memory>
+#include <stdexcept>
+#include <vector>
 
 using namespace rexlib;
 
@@ -30,6 +46,58 @@ struct mock_operation_b
 {
 	~mock_operation_b() override = default;
 };
+
+// The operation the tests build for: two outputs and four inputs, as the
+// operand descriptors they pass.
+const operation_descriptor& mock_descriptor()
+{
+	static REXLIB_CONST_CONSTEXPR auto outputs =
+		make_operand_names("first", "second");
+	static REXLIB_CONST_CONSTEXPR auto inputs =
+		make_operand_names("a", "b", "c", "d");
+	static const operation_descriptor instance =
+		make_operation_descriptor("rexlib.test", "mock", outputs, inputs);
+	return instance;
+}
+
+// Admit the operands through a signature of @p op that takes two outputs
+// and four inputs, and accepts whatever it is given.
+admitted_operands admit(
+	const mock_operation &op,
+	span<const operand_descriptor> output_descriptors,
+	span<const operand_descriptor> input_descriptors
+)
+{
+	const mock_operation_signature signature;
+	ALLOW_CALL(op, get_descriptor())
+		.LR_RETURN(mock_descriptor());
+	ALLOW_CALL(op, get_signature())
+		.LR_RETURN(signature);
+	ALLOW_CALL(signature, get_arity())
+		.RETURN(operation_arity(2, 4));
+	ALLOW_CALL(
+		signature,
+		accept(
+			ANY(const operation_descriptor&),
+			ANY(span<const operand_specification>),
+			ANY(span<const operand_specification>)
+		)
+	);
+	return admitted_operands::admit(op, output_descriptors, input_descriptors);
+}
+
+operand_descriptor make_operand(
+	std::vector<std::size_t> extents,
+	numerical_type data_type
+)
+{
+	return operand_descriptor(
+		array_descriptor(
+			strided_layout::make_contiguous_layout(make_span(extents)),
+			data_type
+		)
+	);
+}
 
 } // anonymous namespace
 
@@ -87,6 +155,11 @@ TEST_CASE(
 	const std::array<operand_descriptor, 2> output_descriptors;
 	const std::array<operand_descriptor, 4> input_descriptors;
 	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
 
 	auto builder1 = std::make_unique<mock_program_builder>();
 	auto builder2 = std::make_unique<mock_program_builder>();
@@ -135,8 +208,7 @@ TEST_CASE(
 	CHECK(
 		programs.build(
 			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors),
+			operands,
 			queue
 		) == prog
 	);
@@ -153,6 +225,11 @@ TEST_CASE(
 	const std::array<operand_descriptor, 2> output_descriptors;
 	const std::array<operand_descriptor, 4> input_descriptors;
 	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
 
 	auto builder_a = std::make_unique<mock_program_builder>();
 	auto builder_b = std::make_unique<mock_program_builder>();
@@ -192,8 +269,7 @@ TEST_CASE(
 	CHECK(
 		programs.build(
 			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors),
+			operands,
 			queue
 		) == prog
 	);
@@ -210,6 +286,11 @@ TEST_CASE(
 	const std::array<operand_descriptor, 2> output_descriptors;
 	const std::array<operand_descriptor, 4> input_descriptors;
 	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
 
 	auto builder = std::make_unique<mock_program_builder>();
 	const auto prog = std::make_shared<mock_program>();
@@ -244,8 +325,7 @@ TEST_CASE(
 	CHECK(
 		programs.build(
 			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors),
+			operands,
 			queue
 		) == prog
 	);
@@ -264,6 +344,11 @@ TEST_CASE(
 	const std::array<operand_descriptor, 4> input_descriptors;
 	program_cache cache(4);
 	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
 
 	auto builder = std::make_unique<mock_program_builder>();
 	const auto prog = std::make_shared<mock_program>();
@@ -298,8 +383,7 @@ TEST_CASE(
 	CHECK(
 		programs.build(
 			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors),
+			operands,
 			queue,
 			&cache
 		) == prog
@@ -318,6 +402,11 @@ TEST_CASE(
 	const std::array<operand_descriptor, 2> output_descriptors;
 	const std::array<operand_descriptor, 4> input_descriptors;
 	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
 
 	auto builder = std::make_unique<mock_program_builder>();
 	REQUIRE_CALL(*builder, get_operation_id())
@@ -328,8 +417,7 @@ TEST_CASE(
 	CHECK_THROWS_AS(
 		programs.build(
 			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors),
+			operands,
 			queue
 		),
 		unsupported_operation_error
@@ -348,6 +436,11 @@ TEST_CASE(
 	const std::array<operand_descriptor, 2> output_descriptors;
 	const std::array<operand_descriptor, 4> input_descriptors;
 	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
 
 	auto builder1 = std::make_unique<mock_program_builder>();
 	auto builder2 = std::make_unique<mock_program_builder>();
@@ -384,11 +477,124 @@ TEST_CASE(
 	CHECK_THROWS_AS(
 		programs.build(
 			op,
-			make_span(output_descriptors),
-			make_span(input_descriptors),
+			operands,
 			queue
 		),
 		unsupported_operation_error
+	);
+}
+
+TEST_CASE(
+	"program_service::build hands the builders the admitted operands",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_a op;
+	const std::array<operand_descriptor, 2> output_descriptors = {
+		make_operand({ 2, 3 }, numerical_type::float32),
+		make_operand({ 3 }, numerical_type::int64),
+	};
+	const std::array<operand_descriptor, 4> input_descriptors = {
+		make_operand({ 2, 3 }, numerical_type::float32),
+		make_operand({ 1, 3 }, numerical_type::float32),
+		make_operand({}, numerical_type::complex_float32),
+		make_operand({ 0 }, numerical_type::uint8),
+	};
+	mock_command_queue queue;
+	const auto operands = admit(
+		op,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
+
+	const auto same_operands = [&output_descriptors, &input_descriptors](
+		span<const operand_descriptor> outputs,
+		span<const operand_descriptor> inputs
+	)
+	{
+		return
+			std::equal(
+				outputs.begin(), outputs.end(),
+				output_descriptors.begin(), output_descriptors.end()
+			) &&
+			std::equal(
+				inputs.begin(), inputs.end(),
+				input_descriptors.begin(), input_descriptors.end()
+			);
+	};
+
+	auto builder = std::make_unique<mock_program_builder>();
+	const auto prog = std::make_shared<mock_program>();
+	REQUIRE_CALL(*builder, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.LR_WITH(&_1 == &op)
+		.LR_WITH(same_operands(_2, _3))
+		.RETURN(backend_priority::normal);
+	REQUIRE_CALL(
+		*builder,
+		build(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&),
+			ANY(program_cache*)
+		)
+	)
+		.LR_WITH(&_1 == &op)
+		.LR_WITH(same_operands(_2, _3))
+		.RETURN(prog);
+
+	REQUIRE( programs.register_builder(std::move(builder)) );
+
+	CHECK( programs.build(op, operands, queue) == prog );
+}
+
+TEST_CASE(
+	"program_service::build refuses operands admitted by another operation",
+	"[program_service]"
+)
+{
+	using Catch::Matchers::ContainsSubstring;
+
+	program_service programs;
+
+	const mock_operation_a admitting;
+	const mock_operation_a op;
+	const std::array<operand_descriptor, 2> output_descriptors;
+	const std::array<operand_descriptor, 4> input_descriptors;
+	mock_command_queue queue;
+	const auto operands = admit(
+		admitting,
+		make_span(output_descriptors),
+		make_span(input_descriptors)
+	);
+
+	ALLOW_CALL(op, get_descriptor())
+		.LR_RETURN(mock_descriptor());
+
+	// No expectation on get_suitability or build: calling either fails the
+	// test.
+	auto builder = std::make_unique<mock_program_builder>();
+	REQUIRE_CALL(*builder, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+
+	REQUIRE( programs.register_builder(std::move(builder)) );
+
+	CHECK_THROWS_WITH(
+		programs.build(op, operands, queue),
+		ContainsSubstring("rexlib.test.mock: ") &&
+			ContainsSubstring("another operation")
 	);
 }
 

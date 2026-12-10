@@ -16,6 +16,7 @@ class program;
 class command_queue;
 
 
+class admitted_operands;
 class operation;
 class operand_descriptor;
 class program_builder;
@@ -57,9 +58,10 @@ public:
 	 *
 	 * True when a registered builder for the operation supports these
 	 * operand descriptors on this queue, that is, when build() would not
-	 * throw unsupported_operation_error. The arguments of the operation are
-	 * not checked: build() may still reject them with std::invalid_argument.
-	 * Nothing is built.
+	 * throw unsupported_operation_error for these operands once admitted.
+	 * The operands are not checked against the signature of the operation:
+	 * that is admitted_operands' part, whatever this answers. Nothing is
+	 * built.
 	 *
 	 * @param operation The operation for which the program would be built.
 	 * @param output_descriptors The output operand descriptors involved in the
@@ -80,25 +82,27 @@ public:
 	 * @brief Build an executable operation program for a given launch
 	 * configuration.
 	 *
+	 * The operands come admitted by the signature of the operation, so a
+	 * builder only ever builds for operands the operation admits, and every
+	 * backend rejects the same arguments with the same error.
+	 *
 	 * @param operation The operation for which the program is built.
-	 * @param output_descriptors The output operand descriptors involved in the
-	 * operation.
-	 * @param input_descriptors The input operand descriptors involved in the
-	 * operation.
+	 * @param operands The operands, admitted by @p operation.
 	 * @param queue The command queue where the built program is
 	 * intended to be used.
 	 * @param cache Optional cache for backend-private resources, forwarded
 	 * to the selected builder.
 	 * @return std::shared_ptr<program> The executable program suited
 	 * for the requested operation and operand descriptors.
+	 * @throws std::invalid_argument When @p operands were admitted by
+	 * another operation, another instance of the same one included.
 	 * @throws unsupported_operation_error If no registered builder supports
-	 * the operation with these operand descriptors on this queue, that is,
-	 * if is_supported() is false.
+	 * the operation with these operands on this queue, that is, if
+	 * is_supported() is false for them.
 	 */
 	std::shared_ptr<program> build(
 		const operation &operation,
-		span<const operand_descriptor> output_descriptors,
-		span<const operand_descriptor> input_descriptors,
+		const admitted_operands &operands,
 		command_queue &queue,
 		program_cache *cache = nullptr
 	) const;

@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-core-obj
 	PRIVATE
+		admitted_operands.cpp
 		dispatcher.cpp
 		eager_dispatcher.cpp
 		execute.cpp

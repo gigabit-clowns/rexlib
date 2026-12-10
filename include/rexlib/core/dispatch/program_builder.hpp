@@ -50,6 +50,10 @@ public:
 	 * @brief Get the suitability of this builder for a given launch
 	 * configuration.
 	 *
+	 * The operands may be ones the signature of the operation does not
+	 * admit, since a support query does not check them; the answer is then
+	 * of no consequence, but it is given without throwing.
+	 *
 	 * @param operation The operation. Its ID must be equal to the ID returned
 	 * by get_operation_id.
 	 * @param output_descriptors The output operand descriptors involved in the
@@ -73,7 +77,9 @@ public:
 	 * configuration.
 	 *
 	 * This method may not be called if get_suitability() returns
-	 * backend_priority::unsupported.
+	 * backend_priority::unsupported, nor for operands the signature of the
+	 * operation does not admit: program_service builds only from
+	 * admitted_operands, so a builder throws no argument error of its own.
 	 *
 	 * @param operation The operation. Its ID must be equal to the ID returned
 	 * by get_operation_id.

@@ -2,13 +2,17 @@
 
 #include <rexlib/core/dispatch/program_service.hpp>
 
+#include <rexlib/core/dispatch/admitted_operands.hpp>
 #include <rexlib/core/dispatch/program_builder.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
 #include <rexlib/core/operation/operation.hpp>
+#include <rexlib/core/operation/operation_descriptor.hpp>
 #include <rexlib/core/operation/operation_id.hpp>
 
 #include <core/find_most_suitable_backend.hpp>
 
+#include <sstream>
+#include <stdexcept>
 #include <vector>
 #include <unordered_map>
 
@@ -83,12 +87,21 @@ public:
 
 	std::shared_ptr<program> build(
 		const operation &operation,
-		span<const operand_descriptor> output_descriptors,
-		span<const operand_descriptor> input_descriptors,
+		const admitted_operands &operands,
 		command_queue &queue,
 		program_cache *cache
 	) const
 	{
+		if (!operands.is_admitted_by(operation))
+		{
+			std::ostringstream oss;
+			oss << operation.get_descriptor() << ": the operands were "
+				<< "admitted by another operation.";
+			throw std::invalid_argument(oss.str());
+		}
+
+		const auto output_descriptors = operands.get_outputs();
+		const auto input_descriptors = operands.get_inputs();
 		const auto *builder = get_most_suitable_builder(
 			operation,
 			output_descriptors,
@@ -154,16 +167,14 @@ bool program_service::is_supported(
 std::shared_ptr<program>
 program_service::build(
 	const operation &operation,
-	span<const operand_descriptor> output_descriptors,
-	span<const operand_descriptor> input_descriptors,
+	const admitted_operands &operands,
 	command_queue &queue,
 	program_cache *cache
 ) const
 {
 	return get_implementation().build(
 		operation,
-		output_descriptors,
-		input_descriptors,
+		operands,
 		queue,
 		cache
 	);

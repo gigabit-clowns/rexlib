@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <rexlib/core/dispatch/admitted_operands.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
 #include <rexlib/core/hardware/command_queue.hpp>
@@ -43,10 +44,16 @@ TEST_CASE(
 		)
 	};
 
-	const auto program = catalog.get_service<program_service>()->build(
-		ops::fill_operation(scalar_value(1.0F)),
+	const ops::fill_operation fill(scalar_value(1.0F));
+	const auto operands = admitted_operands::admit(
+		fill,
 		make_span(outputs),
-		span<const operand_descriptor>(),
+		span<const operand_descriptor>()
+	);
+
+	const auto program = catalog.get_service<program_service>()->build(
+		fill,
+		operands,
 		*session->get_default_queue()
 	);
 
