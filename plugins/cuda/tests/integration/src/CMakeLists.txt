@@ -12,3 +12,4 @@ target_sources(
 		test_queue.cpp
 )
 add_subdirectory(differential)
+add_subdirectory(elementwise)
