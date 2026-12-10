@@ -35,7 +35,8 @@ runs the arithmetic operations on arrays in either of the device's memories:
 alone. The integration tests check, on a GPU, that each of them agrees with
 the CPU over random values and every layout and memory it accepts: bit for
 bit, except for the complex products, quotients, moduli and signs, which
-agree within a few rounding errors.
+agree within a few rounding errors, and for the sign of a zero part of a
+complex quotient.
 
 Its conventions are in [AGENTS.md](../../AGENTS.md) and
 [docs/agents/](../../docs/agents/).

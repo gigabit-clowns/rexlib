@@ -36,6 +36,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -112,9 +113,14 @@ std::vector<domain_set> make_division_domains(numerical_type type)
 
 	const auto range = value_domain::make_type_range(type);
 	const auto low = range.get_low();
-	const auto high = range.get_high();
+	// The double after the greatest value of the range, which for 64 bit
+	// integers is below the greatest of the type: no value lies between.
+	const auto high = std::nextafter(
+		range.get_high(),
+		std::numeric_limits<double>::infinity()
+	);
 	std::vector<domain_set> result = {
-		{ range, value_domain(1.0, high) },
+		{ value_domain(low, high), value_domain(1.0, high) },
 	};
 	if (low < 0.0)
 	{

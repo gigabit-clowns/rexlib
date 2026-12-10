@@ -319,6 +319,8 @@ modulus is taken as at least the smallest normal value, so the bound stays
 an absolute one among subnormal results, and it is computed scaled, so it
 does not overflow near the largest finite value. An element with a part
 that is not finite has no such distance: its parts agree as within 0 ULP.
+Like a bound in ULPs, it does not tell `-0` from `0`: only an exact
+comparison does.
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a
 measurement: `comparison_report::get_greatest_distance` tells how much of a
