@@ -6,7 +6,8 @@
 #include <backends/cpu/skeletons/top_selection/top_selection_heap.hpp>
 
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
+
+#include <rexlib/backends/portable/numerical/ordering.hpp>
 
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
@@ -31,7 +32,7 @@ struct larger_first
 	template <typename Value>
 	bool operator()(const Value &x, const Value &y) const noexcept
 	{
-		return exceeds(x, y);
+		return portable::exceeds(x, y);
 	}
 };
 
@@ -114,7 +115,7 @@ std::vector<std::int64_t> order_positions(const std::vector<float> &elements)
 		result.end(),
 		[&elements] (std::int64_t left, std::int64_t right)
 		{
-			return exceeds(
+			return portable::exceeds(
 				elements[static_cast<std::size_t>(left)],
 				elements[static_cast<std::size_t>(right)]
 			);
@@ -246,7 +247,7 @@ TEST_CASE(
 	heap.build();
 	for (auto i = count; i < mixed_elements.size(); ++i)
 	{
-		if (exceeds(mixed_elements[i], *values.get_first()))
+		if (portable::exceeds(mixed_elements[i], *values.get_first()))
 		{
 			heap.replace_worst(
 				mixed_elements[i],

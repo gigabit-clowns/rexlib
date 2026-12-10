@@ -16,7 +16,7 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers and half rounding, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding and the ordering of unordered values, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
@@ -246,7 +246,11 @@ Everything is in `namespace rexlib::portable`, and these rules hold for
 all of it:
 
 1. It is C++14 over the standard library and nothing else: a public header
-   has no dependency, and an assertion would be one.
+   has no dependency, and an assertion would be one. A constant is
+   therefore a literal, the `double` nearest to it, converted to the type
+   of the element: Boost.Math, which gives the CPU backend its constants,
+   is not available here, and the test of the functor holds the value in
+   each type.
 2. Every function carries `REXLIB_PORTABLE_FUNCTION`, on its declaration
    and on its definition.
 3. A functor is a stateless `struct` whose `operator()` is the function of
@@ -265,7 +269,14 @@ all of it:
    `T` is `T::value_type`, and a function of a complex is called
    unqualified, as `conj(x)`, or after `using std::abs;` where a real
    value takes the same path. A complex value is built from its two
-   parts, as `T(real, imag)`, and never converted from a scalar.
+   parts, as `T(real, imag)`, and never converted from a scalar. A
+   function of the standard library is called only where a device has it
+   too, and compiling there does not show that it has: it is run on a
+   device against the host first. `isgreater` and the other quiet
+   comparisons of `<cmath>` compile in a CUDA kernel and answer false for
+   every pair, so the test made of them, `exceeds_branchless`, is the
+   CPU's own. `std::arg` of a real value does not compile there, so
+   `angle_functor` computes it itself.
 6. A functor computes with the helpers of `numerical/`, and a program may
    use the functor of another operation.
 7. An operation that moves storage instead of computing with values, or

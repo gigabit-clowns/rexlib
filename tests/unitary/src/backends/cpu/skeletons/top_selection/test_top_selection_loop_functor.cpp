@@ -6,8 +6,10 @@
 #include <backends/cpu/skeletons/top_selection/top_selection_loop_functor.hpp>
 
 #include <backends/cpu/loops/parallel_grain.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
+#include <backends/cpu/numerical/branchless_ordering.hpp>
 #include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+
+#include <rexlib/backends/portable/numerical/ordering.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -40,7 +42,7 @@ struct larger_first
 	template <typename Value>
 	bool operator()(const Value &x, const Value &y) const noexcept
 	{
-		return exceeds(x, y);
+		return portable::exceeds(x, y);
 	}
 
 	template <typename Value>
@@ -195,7 +197,7 @@ selection_type select_serially(
 				[&] (std::int64_t left, std::int64_t right)
 				{
 					const auto step = strides[axis];
-					return exceeds(
+					return portable::exceeds(
 						source[line + static_cast<std::size_t>(left) * step],
 						source[line + static_cast<std::size_t>(right) * step]
 					);

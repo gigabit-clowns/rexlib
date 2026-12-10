@@ -4,10 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
+
+#include <rexlib/backends/portable/programs/selection/clip_functor.hpp>
 
 namespace rexlib
 {
@@ -17,19 +18,8 @@ namespace cpu
 namespace
 {
 
-struct clip_kernel
+struct clip_kernel : functor_elementwise_kernel<portable::clip_functor>
 {
-	template <typename T>
-	void operator()(
-		T *result,
-		const T *value,
-		const T *lower,
-		const T *upper
-	) const noexcept
-	{
-		const auto bounded_below = maximum_of(load(value), load(lower));
-		store(result, minimum_of(bounded_below, load(upper)));
-	}
 };
 
 } // anonymous namespace

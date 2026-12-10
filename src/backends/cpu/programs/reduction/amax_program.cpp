@@ -7,7 +7,8 @@
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/numerical/ordering.hpp>
+
+#include <rexlib/backends/portable/numerical/ordering.hpp>
 
 namespace rexlib
 {
@@ -31,7 +32,7 @@ struct maximum_fold
 	template <typename T>
 	T operator()(const T &accumulator, const T &value) const noexcept
 	{
-		return maximum_of(accumulator, value);
+		return portable::maximum_of(accumulator, value);
 	}
 };
 
