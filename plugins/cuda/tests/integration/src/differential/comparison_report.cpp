@@ -144,8 +144,9 @@ bool is_infinite(std::uint64_t bits, std::size_t size) noexcept
 	return (bits & exponent) == exponent && (bits & mantissa) == 0;
 }
 
-/// The number of representable values from one finite component to
-/// another, -0 and 0 being the same.
+/// The number of representable values from one component to another,
+/// neither a NaN: -0 and 0 are the same, and an infinity is the value after
+/// the largest finite one, as it is in the encoding.
 std::uint64_t count_ulps(
 	std::uint64_t first,
 	std::uint64_t second,
@@ -185,10 +186,6 @@ std::pair<bool, std::uint64_t> compare_component(
 	{
 		return { expected_nan && actual_nan, incomparable };
 	}
-	if (is_infinite(expected_bits, size) || is_infinite(actual_bits, size))
-	{
-		return { expected_bits == actual_bits, incomparable };
-	}
 
 	const auto distance = count_ulps(expected_bits, actual_bits, size);
 	const bool agree = bound.is_exact() ?
@@ -205,8 +202,42 @@ bool is_floating(numerical_type type) noexcept
 		category == numerical_type_category::complex;
 }
 
+/// Whether two complex elements each have a NaN part and an infinite one,
+/// in the same places.
+bool are_infinities_beside_nan(
+	const unsigned char *expected,
+	const unsigned char *actual,
+	std::size_t component_size
+) noexcept
+{
+	const std::array<std::uint64_t, 2> expected_bits = {
+		read_bits(expected, component_size),
+		read_bits(expected + component_size, component_size),
+	};
+	const std::array<std::uint64_t, 2> actual_bits = {
+		read_bits(actual, component_size),
+		read_bits(actual + component_size, component_size),
+	};
+	for (std::size_t part = 0; part < 2; ++part)
+	{
+		const auto other = 1 - part;
+		const bool matches =
+			is_nan(expected_bits[part], component_size) &&
+			is_nan(actual_bits[part], component_size) &&
+			is_infinite(expected_bits[other], component_size) &&
+			is_infinite(actual_bits[other], component_size);
+		if (matches)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 /// Whether two elements agree, and the greatest distance of their
-/// components.
+/// components. Under a bound, two complex elements with a NaN part beside
+/// an infinite one agree whatever the sign of the infinity.
 std::pair<bool, std::uint64_t> compare_element(
 	numerical_type type,
 	const unsigned char *expected,
@@ -221,6 +252,15 @@ std::pair<bool, std::uint64_t> compare_element(
 	}
 
 	const auto component_size = get_size(make_real(type));
+	const bool agrees_as_infinity =
+		!bound.is_exact() &&
+		size > component_size &&
+		are_infinities_beside_nan(expected, actual, component_size);
+	if (agrees_as_infinity)
+	{
+		return { true, incomparable };
+	}
+
 	bool agree = true;
 	std::uint64_t distance = 0;
 	for (std::size_t offset = 0; offset < size; offset += component_size)
@@ -257,11 +297,13 @@ bool is_finite(numerical_type type, const unsigned char *element) noexcept
 
 /// How many epsilons of the modulus of the expected element the modulus of
 /// the difference of two finite floating point elements is. The modulus of
-/// the expected element is taken as at least the smallest normal value.
+/// the expected element is taken as at least the smallest normal value, and
+/// as a floor if that is greater.
 double measure_modulus_distance(
 	numerical_type type,
 	const unsigned char *expected,
-	const unsigned char *actual
+	const unsigned char *actual,
+	double floor
 ) noexcept
 {
 	const auto component_type = make_real(type);
@@ -303,7 +345,7 @@ double measure_modulus_distance(
 	);
 	const auto modulus = std::max(
 		std::hypot(scale(expected_parts[0]), scale(expected_parts[1])),
-		scale(get_smallest_normal(component_type))
+		scale(std::max(get_smallest_normal(component_type), floor))
 	);
 
 	return difference / (get_epsilon(component_type) * modulus);
@@ -321,7 +363,7 @@ struct element_comparison
 
 /// Compare two elements of the view under a bound. A bound relative to the
 /// modulus takes finite floating point elements whole; with a part that is
-/// not finite, the parts agree by class and the finite ones exactly.
+/// not finite, the element agrees as within 0 units in the last place.
 element_comparison compare_in_view(
 	numerical_type type,
 	const unsigned char *expected,
@@ -336,7 +378,12 @@ element_comparison compare_in_view(
 		is_finite(type, actual);
 	if (by_modulus)
 	{
-		const auto epsilons = measure_modulus_distance(type, expected, actual);
+		const auto epsilons = measure_modulus_distance(
+			type,
+			expected,
+			actual,
+			bound.get_floor()
+		);
 		const bool agree =
 			epsilons <= static_cast<double>(bound.get_epsilons());
 		return { agree, true, epsilons, incomparable };

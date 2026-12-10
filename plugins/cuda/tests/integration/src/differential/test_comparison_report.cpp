@@ -229,24 +229,171 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"comparison_report should match an infinity only with itself",
+	"comparison_report should take an infinity as the value after the "
+	"largest finite one under a bound",
 	"[comparison_report][cpu]"
 )
 {
 	const auto infinity = std::numeric_limits<float>::infinity();
 	const auto largest = std::numeric_limits<float>::max();
-	const std::vector<float> expected = { infinity, infinity };
-	const std::vector<float> actual = { infinity, largest };
+	const auto second_largest = std::nextafter(largest, 0.0F);
+	const std::vector<float> expected = {
+		infinity,
+		largest,
+		second_largest,
+		-largest,
+	};
+	const std::vector<float> actual = {
+		infinity,
+		infinity,
+		infinity,
+		-infinity,
+	};
 
-	const auto report = compare_all(
+	const auto within_one = compare_all(
+		numerical_type::float32,
+		tolerance::make_within_ulps(1),
+		expected,
+		actual
+	);
+	const auto within_two = compare_all(
+		numerical_type::float32,
+		tolerance::make_within_ulps(2),
+		expected,
+		actual
+	);
+
+	CHECK( within_one.get_difference_count() == 1 );
+	CHECK( within_one.get_worst_ulps() == 2 );
+	CHECK( contains(within_one.describe(), "view element 2") );
+	CHECK( within_two.agrees() );
+	CHECK( within_two.get_greatest_distance() == 2.0 );
+}
+
+TEST_CASE(
+	"comparison_report should not match an infinity with a finite value "
+	"when exact, nor with the other infinity under a bound",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto largest = std::numeric_limits<float>::max();
+	const std::vector<float> expected = { infinity, largest, infinity };
+	const std::vector<float> actual = { infinity, infinity, -infinity };
+
+	const auto exact = compare_all(
+		numerical_type::float32,
+		tolerance(),
+		expected,
+		actual
+	);
+	const auto within_many = compare_all(
 		numerical_type::float32,
 		tolerance::make_within_ulps(1000),
 		expected,
 		actual
 	);
 
+	CHECK( exact.get_difference_count() == 2 );
+	CHECK( within_many.get_difference_count() == 1 );
+	CHECK( contains(within_many.describe(), "view element 2") );
+}
+
+TEST_CASE(
+	"comparison_report should take half precision infinity as the value "
+	"after the largest finite one",
+	"[comparison_report][cpu]"
+)
+{
+	// 0x7bff is the largest finite value and 0x7c00 infinity.
+	const std::vector<std::uint16_t> expected = { 0x7bff, 0x7bfe };
+	const std::vector<std::uint16_t> actual = { 0x7c00, 0x7c00 };
+
+	const auto report = compare_all(
+		numerical_type::float16,
+		tolerance::make_within_ulps(1),
+		expected,
+		actual
+	);
+
 	CHECK( report.get_difference_count() == 1 );
-	CHECK( report.get_worst_ulps() == 0 );
+	CHECK( report.get_worst_ulps() == 2 );
+}
+
+TEST_CASE(
+	"comparison_report should match infinities of either sign beside a "
+	"NaN part under a bound",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	const std::vector<float> expected = {
+		infinity, nan,
+		nan, -infinity,
+	};
+	const std::vector<float> actual = {
+		-infinity, nan,
+		nan, infinity,
+	};
+
+	const auto exact = compare(
+		numerical_type::complex_float32,
+		tolerance(),
+		expected,
+		actual,
+		list_all(2)
+	);
+	const auto within_ulps = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_ulps(0),
+		expected,
+		actual,
+		list_all(2)
+	);
+	const auto within_modulus = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(1),
+		expected,
+		actual,
+		list_all(2)
+	);
+
+	CHECK( exact.get_difference_count() == 2 );
+	CHECK( within_ulps.agrees() );
+	CHECK( within_modulus.agrees() );
+}
+
+TEST_CASE(
+	"comparison_report should not match an infinity beside a NaN part "
+	"with another class of element",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	const std::vector<float> expected = {
+		infinity, nan,
+		infinity, nan,
+		infinity, nan,
+		infinity, 0.0F,
+	};
+	const std::vector<float> actual = {
+		nan, infinity,
+		nan, nan,
+		-1.0F, nan,
+		-infinity, 0.0F,
+	};
+
+	const auto report = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(1000),
+		expected,
+		actual,
+		list_all(4)
+	);
+
+	CHECK( report.get_difference_count() == 4 );
 }
 
 TEST_CASE(
@@ -440,6 +587,51 @@ TEST_CASE(
 	CHECK( within_one.get_greatest_distance() == 1.0 );
 	CHECK( within_two.get_difference_count() == 1 );
 	CHECK( within_two.get_greatest_distance() == 3.0 );
+}
+
+TEST_CASE(
+	"comparison_report should take the modulus as the floor of the bound "
+	"where it is less",
+	"[comparison_report][cpu]"
+)
+{
+	const auto epsilon = std::numeric_limits<float>::epsilon();
+	// Three epsilons of one from an element near zero, and from one of
+	// modulus four, which is three quarters of an epsilon of its own.
+	const std::vector<float> expected = { 0.0F, epsilon, 4.0F, 0.0F };
+	const std::vector<float> actual = {
+		3.0F * epsilon,
+		epsilon,
+		4.0F,
+		3.0F * epsilon,
+	};
+
+	const auto without = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(3),
+		expected,
+		actual,
+		list_all(2)
+	);
+	const auto within_three = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(3, 1.0),
+		expected,
+		actual,
+		list_all(2)
+	);
+	const auto within_two = compare(
+		numerical_type::complex_float32,
+		tolerance::make_within_modulus(2, 1.0),
+		expected,
+		actual,
+		list_all(2)
+	);
+
+	CHECK( without.get_difference_count() == 1 );
+	CHECK( within_three.agrees() );
+	CHECK( within_three.get_greatest_distance() == 3.0 );
+	CHECK( within_two.get_difference_count() == 1 );
 }
 
 TEST_CASE(

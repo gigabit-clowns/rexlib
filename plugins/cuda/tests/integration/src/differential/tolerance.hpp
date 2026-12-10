@@ -15,12 +15,15 @@ namespace cuda
  *
  * Exact agreement compares bits, a NaN matching any NaN of its type. A bound
  * in units in the last place applies to each floating point component: two
- * NaN agree, a NaN agrees with nothing else, an infinity only with itself,
- * and two finite values when as many representable values or fewer lie
- * between them, `-0` and `0` being none apart. A bound relative to the
- * modulus applies to the floating point element as a whole (see
- * @ref make_within_modulus). Integers, booleans and characters always agree
- * exactly.
+ * NaN agree, a NaN agrees with nothing else, and two other values when as
+ * many representable values or fewer lie between them, `-0` and `0` being
+ * none apart and an infinity being the value after the largest finite one,
+ * so that a result within its bound of the largest may overflow. A bound
+ * relative to the modulus applies to the floating point element as a whole
+ * (see @ref make_within_modulus). Under either bound two complex elements
+ * with a NaN part beside an infinite one agree whatever the sign of the
+ * infinity: C's Annex G counts such an element as an infinity whatever its
+ * other part. Integers, booleans and characters always agree exactly.
  */
 class tolerance
 {
@@ -68,6 +71,23 @@ public:
 	static tolerance make_within_modulus(std::uint64_t epsilons) noexcept;
 
 	/**
+	 * @brief Make a bound relative to the modulus of the expected element,
+	 * taken as a given value at least.
+	 *
+	 * As @ref make_within_modulus(std::uint64_t), with a floor for the
+	 * modulus above the smallest normal value. This is the bound of an
+	 * operation whose error is absolute where its result is small: the
+	 * logarithm of a complex element near one is near zero, while its error
+	 * is that of the modulus of the element, an epsilon of one.
+	 *
+	 * @param epsilons The greatest distance allowed.
+	 * @param floor The least value the modulus is taken as.
+	 * @return tolerance The tolerance.
+	 * @throws std::invalid_argument If @p floor is not finite and positive.
+	 */
+	static tolerance make_within_modulus(std::uint64_t epsilons, double floor);
+
+	/**
 	 * @brief Check whether agreement is exact.
 	 *
 	 * @return true Bits are compared.
@@ -101,8 +121,17 @@ public:
 	std::uint64_t get_epsilons() const noexcept;
 
 	/**
-	 * @brief Describe the tolerance, as "exact", "within 3 ULP" or
-	 * "within 3 epsilons of the modulus".
+	 * @brief Get the least value the modulus is taken as.
+	 *
+	 * @return double The floor, or zero if the bound has none of its own.
+	 * @pre The tolerance is relative to the modulus.
+	 */
+	double get_floor() const noexcept;
+
+	/**
+	 * @brief Describe the tolerance, as "exact", "within 3 ULP",
+	 * "within 3 epsilons of the modulus" or "within 3 epsilons of the
+	 * modulus, taken as 1 at least".
 	 *
 	 * @return std::string The description.
 	 */
@@ -118,8 +147,9 @@ private:
 
 	kind m_kind;
 	std::uint64_t m_bound;
+	double m_floor;
 
-	tolerance(kind bound_kind, std::uint64_t bound) noexcept;
+	tolerance(kind bound_kind, std::uint64_t bound, double floor) noexcept;
 };
 
 } // namespace cuda

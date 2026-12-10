@@ -15,12 +15,15 @@
 #include <rexlib/ops/power/exp2_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
 #include <rexlib/ops/power/expm1_operation.hpp>
+#include <rexlib/ops/power/log10_operation.hpp>
 #include <rexlib/ops/power/log1p_operation.hpp>
 #include <rexlib/ops/power/log2_operation.hpp>
+#include <rexlib/ops/power/log_operation.hpp>
 #include <rexlib/ops/power/reciprocal_operation.hpp>
 #include <rexlib/ops/power/sqrt_operation.hpp>
 #include <rexlib/ops/power/square_operation.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -38,7 +41,14 @@ std::vector<elementwise_subject> make_subjects()
 {
 	const auto anywhere = elementwise_subject::anywhere;
 	const auto ulps = tolerance::make_within_ulps;
-	const auto epsilons = tolerance::make_within_modulus;
+	const auto epsilons = [] (std::uint64_t count)
+	{
+		return tolerance::make_within_modulus(count);
+	};
+	const auto epsilons_or_of_one = [] (std::uint64_t count)
+	{
+		return tolerance::make_within_modulus(count, 1.0);
+	};
 
 	// A function of the mathematical library is within some ULP of the
 	// correctly rounded result on either side, so the two results are within
@@ -86,6 +96,46 @@ std::vector<elementwise_subject> make_subjects()
 	const auto near_zero = make_tolerances_by_precision(
 		1,
 		{ half, ulps(2), ulps(2) }
+	);
+	// glibc: log 1 and 1. NVIDIA: 1 and 1.
+	//
+	// The device takes the logarithm of a complex value as that of its
+	// modulus beside its argument. The modulus is a hypot, within 3 and 2
+	// ULP, which moves its logarithm by as many epsilons whatever the
+	// result is, and the logarithm adds 1 ULP of itself. The argument is an
+	// atan2, within 3 and 2 ULP. glibc's clog is within 3 ULP of the real
+	// part and 1 of the imaginary one. So the real parts are within 3 and 2
+	// epsilons and 4 of themselves, and the imaginary ones within 4 and 3
+	// of themselves: 7 and 6 epsilons of the modulus where it is above one,
+	// and of one below, where the result is near zero and only its
+	// absolute error is bounded. In half precision the first term is far
+	// below an epsilon.
+	const auto logarithm = make_tolerances_by_precision(
+		1,
+		{ half, ulps(2), ulps(2) },
+		{
+			epsilons_or_of_one(2),
+			epsilons_or_of_one(7),
+			epsilons_or_of_one(6),
+		}
+	);
+	// glibc: log10 2 and 2. NVIDIA: 2 and 1.
+	//
+	// The device divides the logarithm of a complex value by that of ten,
+	// which is within 1 ULP, part by part, each division adding half an
+	// epsilon: the bounds above over the logarithm of ten, 1.3 and 0.9
+	// epsilons, and 2.5 epsilons of the real part, 4.5 and 3.5 of the
+	// imaginary one. glibc's clog10 is within 4 and 3 ULP of the real part
+	// and 2 of the imaginary one. Together, 7.8 and 6.4 epsilons of the
+	// modulus or of one.
+	const auto decimal_logarithm = make_tolerances_by_precision(
+		1,
+		{ half, ulps(4), ulps(3) },
+		{
+			epsilons_or_of_one(2),
+			epsilons_or_of_one(8),
+			epsilons_or_of_one(7),
+		}
 	);
 	// glibc: log2 1 and 2. NVIDIA: 1 and 1.
 	const auto binary_logarithm = make_tolerances_by_precision(
@@ -150,6 +200,18 @@ std::vector<elementwise_subject> make_subjects()
 			3,
 			anywhere(1),
 			near_zero,
+		},
+		{
+			std::make_shared<ops::log_operation>(),
+			6,
+			anywhere(1),
+			logarithm,
+		},
+		{
+			std::make_shared<ops::log10_operation>(),
+			6,
+			anywhere(1),
+			decimal_logarithm,
 		},
 		{
 			std::make_shared<ops::log1p_operation>(),

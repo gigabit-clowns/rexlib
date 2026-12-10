@@ -8,8 +8,10 @@
 #include <rexlib/backends/portable/programs/power/exp2_functor.hpp>
 #include <rexlib/backends/portable/programs/power/exp_functor.hpp>
 #include <rexlib/backends/portable/programs/power/expm1_functor.hpp>
+#include <rexlib/backends/portable/programs/power/log10_functor.hpp>
 #include <rexlib/backends/portable/programs/power/log1p_functor.hpp>
 #include <rexlib/backends/portable/programs/power/log2_functor.hpp>
+#include <rexlib/backends/portable/programs/power/log_functor.hpp>
 #include <rexlib/backends/portable/programs/power/reciprocal_functor.hpp>
 #include <rexlib/backends/portable/programs/power/sqrt_functor.hpp>
 #include <rexlib/backends/portable/programs/power/square_functor.hpp>
@@ -17,8 +19,10 @@
 #include <rexlib/ops/power/exp2_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
 #include <rexlib/ops/power/expm1_operation.hpp>
+#include <rexlib/ops/power/log10_operation.hpp>
 #include <rexlib/ops/power/log1p_operation.hpp>
 #include <rexlib/ops/power/log2_operation.hpp>
+#include <rexlib/ops/power/log_operation.hpp>
 #include <rexlib/ops/power/reciprocal_operation.hpp>
 #include <rexlib/ops/power/sqrt_operation.hpp>
 #include <rexlib/ops/power/square_operation.hpp>
@@ -75,6 +79,32 @@ TEST_CASE(
 	>();
 
 	CHECK( count == 3 );
+}
+
+TEST_CASE(
+	"the launchers of log should be those of the types it takes",
+	"[power][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::log_operation,
+		portable::log_functor
+	>();
+
+	CHECK( count == 6 );
+}
+
+TEST_CASE(
+	"the launchers of log10 should be those of the types it takes",
+	"[power][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::log10_operation,
+		portable::log10_functor
+	>();
+
+	CHECK( count == 6 );
 }
 
 TEST_CASE(
