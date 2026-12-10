@@ -162,8 +162,10 @@ plugins/cuda/src/
    [CUDA conventions](cuda-conventions.md)).
 10. Tests and benchmarks mirror the tree. A test may include any role. A
     header with a function body has a test file of its own,
-    `test_<header>.cpp`. A program has none: the functional tests of its
-    operation test it.
+    `test_<header>.cpp`. A program has none: the conformance cases of its
+    operation test it, on whatever device runs them, and what only this
+    backend promises beyond them is tested under
+    `tests/integration/src/backends/<backend>/`.
 11. A program is compiled once per element type and, for an elementwise
     one, once per combination of the strides of its operands, three to the
     power of their number. An operation of many operands widens a type in

@@ -11,9 +11,9 @@ interface is in [test-doubles](test-doubles.md); the install test is in
 ctest --test-dir build
 ```
 
-`tests/unitary/` and `tests/integration/` are Catch2 suites. Each suite
-carries its name as a CTest label, so `ctest -L unitary` and
-`ctest -L integration` run one of them. The label is set whichever way the
+`tests/unitary/`, `tests/integration/` and `tests/conformance/` are Catch2
+suites. Each suite carries its name as a CTest label, so `ctest -L unitary`,
+`ctest -L integration` and `ctest -L conformance` run one of them. The label is set whichever way the
 cases were registered. Under CMake 3.18 each suite is a single test, since
 listing the cases needs the JSON support of CMake 3.19.
 
@@ -21,8 +21,11 @@ The unitary suite tests one component from the inside: it sees `src/` and
 embeds the objects of the library without the CPU programs, so a case of it
 finds no program registered. The integration suite tests the components
 together through the public headers, linked to the shared library and to
-nothing else of it: it runs the programs through the library, and since it
-does not link Boost, its tests use no Boost.Math constant.
+nothing else of it, and since it does not link Boost, its tests use no
+Boost.Math constant. The conformance suite runs the operations of
+`functional/` and `em/functional/` on a device, through the public headers
+too; the integration suite keeps the plugin manager, the CPU plugin and what
+only the CPU promises, under `src/backends/cpu/`.
 
 The test tree mirrors the source tree. Every header that has a function with
 a body, public or under `src/`, has one test file, `test_<header>.cpp` at the
@@ -56,7 +59,9 @@ A case's name is a sentence about the behaviour it checks, such as
 the unit it exercises, in `snake_case`: the class or function, as in
 `[strided_axis]`, `[array_<module>]` for an operation of `functional/` and
 `[em_<module>]` for one of `em/functional/`. A case of the integration suite
-adds the tag of the backend it runs on, `[cpu]`. A tag selects the cases of
+that only the CPU passes adds the tag of that backend, `[cpu]`; a case of the
+conformance suite has no backend tag, since its device is chosen when it
+runs. A tag selects the cases of
 one unit: `rexlib-unitary-tests "[strided_axis]"`. A name used as a filter
 has its commas escaped, `\,`.
 
@@ -94,6 +99,49 @@ On Windows the library and the test executables are built into one
 directory, `bin/` of the build tree, unless `CMAKE_RUNTIME_OUTPUT_DIRECTORY`
 is given: Windows finds a library beside the executable that loads it, and
 a plugin a test loads finds `rexlib.dll` there too.
+
+### The conformance suite
+
+`rexlib-conformance-tests` checks that a device computes what an operation
+promises, whichever device it is:
+
+```
+rexlib-conformance-tests --device <backend[:id]> [--unsupported skip|fail]
+```
+
+The device is `cpu` unless `--device` names another. Its `main`
+(`tests/conformance/src/main.cpp`) loads the plugins of the search path,
+`REXLIB_PLUGINS_PATH` first, opens a session on the device once, and fails
+the run if it cannot. A case goes through the device as a user would: its
+inputs are host arrays sent with `to_device` (`upload`), its results come
+back with `to_host_copy` and are read through their layout (`download`), so a
+view yields its own elements and not its storage's. `conformance_fixture` of
+`src/fixtures/` gives these and the case's `context`.
+
+An operation the device cannot build a program for is not a failure of the
+device. The context's dispatcher, a `conformance_dispatcher`, asks the
+program service before each dispatch and, under `--unsupported skip`, the
+default, skips the case with the operation's name; under `fail` the case
+fails. A type sweep skips only the types that are not supported and reports
+them. Operands the operation rejects are rejected on every device and still
+assert `std::invalid_argument`. A skip is an exception that Catch2 catches
+only at the case, so a call that can skip is never wrapped in
+`CHECK_NOTHROW`, which would report the skip as a failure.
+
+In the tree the suite runs on the CPU with `--unsupported=fail`, since the
+CPU runs every operation. That is the one argument a run of it is given:
+Catch2's discovery passes every extra argument to a case as a single one, so
+there is at most one, written `--option=value`.
+
+The elementwise and reduction fixtures run each case over every layout of
+its operands, contiguous, strided, reversed, offset, transposed and
+broadcast, with distinct values per element and a strided output written
+between guard elements, so a program that ignores a stride or an offset, or
+writes beyond its output, fails there. A case lists its values; they are
+spread over the elements, and its reference is applied element by element.
+
+A plugin runs the suite on its own device with the installed executable; see
+[plugins](plugins.md).
 
 ## The binding
 

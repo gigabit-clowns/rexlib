@@ -104,6 +104,40 @@ program or fails. Its `pyproject.toml` builds it as the wheel
 `test_wheel.py` checks that the default catalog loads it. It is the template
 for a new backend plugin.
 
+## Running the conformance suite
+
+A plugin's device is checked by rexlib's conformance suite (see
+[tests](tests.md)), installed with the library when rexlib was built with
+its tests and installed with the component `rexlib_conformance`. The package
+gives it as the executable `rexlib::conformance-tests` of the component
+`conformance`, which a plugin asks for without requiring it:
+
+```cmake
+find_package(rexlib REQUIRED OPTIONAL_COMPONENTS conformance)
+
+if(TARGET rexlib::conformance-tests)
+	enable_testing()
+	add_test(
+		NAME my-plugin-conformance
+		COMMAND rexlib::conformance-tests --device my-backend
+	)
+	set_tests_properties(
+		my-plugin-conformance
+		PROPERTIES
+			ENVIRONMENT "REXLIB_PLUGINS_PATH=$<TARGET_FILE_DIR:my-plugin>"
+			SKIP_RETURN_CODE 4
+	)
+endif()
+```
+
+`REXLIB_PLUGINS_PATH` points the suite at the plugin as built, ahead of an
+installed copy of it, which is then skipped as a duplicate. Every case whose
+operation the device cannot build a program for skips, so a plugin with few
+programs passes with the cases it has; `--unsupported fail` makes those fail
+instead, for a plugin meant to run everything. Catch2 exits with 4 when every
+case skipped, which CTest reports as a skip. The sample plugin runs the suite
+this way: its `arange` cases into int32 pass and the rest skip.
+
 ## The backend surface
 
 A plugin uses the part of the public headers made for it, and only a change

@@ -86,10 +86,22 @@ Options:
 `REXLIB_BUILD_TESTING` lets a project that embeds rexlib drop its tests without
 turning off `BUILD_TESTING` for its own.
 
-With `REXLIB_INSTALL` on, the tests include four labelled `install`, chained by
-fixtures. The first installs the build into a directory of the build tree. The
-next two build `tests/install/plugin`, a plugin of its own, against that
-install, and install it beside the library with `rexlib_install_plugin`. The
+With `REXLIB_INSTALL` and `REXLIB_BUILD_TESTING` on, the install rules also
+have the component `rexlib_conformance`, the conformance suite (see
+[tests](tests.md)) and its export file, which a plain install leaves out:
+
+```
+cmake --install build --prefix <prefix> --component rexlib_conformance
+```
+
+The package then finds it as the component `conformance`, the executable
+`rexlib::conformance-tests`; see [plugins](plugins.md).
+
+With `REXLIB_INSTALL` on, the tests include five labelled `install`, chained by
+fixtures. The first two install the build into a directory of the build tree,
+with the conformance suite. The next two build `tests/install/plugin`, a
+plugin of its own, against that install, run the suite on its device, and
+install it beside the library with `rexlib_install_plugin`. The
 last builds `tests/install/consumer`, a C++14 project that finds rexlib with
 `find_package` and nothing else, and runs it, on Windows with the installed
 library's directory on `PATH`. The consumer loads the plugin from the default
