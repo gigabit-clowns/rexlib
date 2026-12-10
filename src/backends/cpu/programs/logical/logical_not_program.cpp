@@ -4,12 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
+#include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
-#include <backends/cpu/numerical/boolean_cast.hpp>
-#include <backends/cpu/numerical/load_store.hpp>
 
-#include <complex>
+#include <rexlib/backends/portable/programs/logical/logical_not_functor.hpp>
 
 namespace rexlib
 {
@@ -20,12 +19,8 @@ namespace
 {
 
 struct logical_not_kernel
+	: functor_elementwise_kernel<portable::logical_not_functor>
 {
-	template <typename T>
-	void operator()(bool *result, const T *x) const noexcept
-	{
-		store(result, !boolean_cast(load(x)));
-	}
 };
 
 } // anonymous namespace

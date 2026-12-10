@@ -3,7 +3,6 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_boolean_cast.cpp
 		test_integer_power.cpp
 		test_load_store.cpp
 		test_ordering.cpp

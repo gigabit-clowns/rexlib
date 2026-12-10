@@ -16,7 +16,7 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, truthiness, integer powers, half rounding, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign and floor division, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, integer powers, half rounding, the ordering of unordered values. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division and truthiness, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws | The same, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
@@ -276,7 +276,10 @@ all of it:
    fit is therefore computed with `sum_of`, `difference_of` and
    `product_of`, or in the type `to_wrapping` converts to, and its test
    holds the bounds of the 32 and 64 bit types, which the suite built with
-   the sanitizers then checks.
+   the sanitizers then checks. A left shift is a product: before C++20 it
+   is undefined for a negative value and for one whose bits leave the
+   promoted type, so it is computed in the type `to_wrapping` converts to
+   as well.
 
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it and stores what it
