@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/random.hpp>
 
-#include "fixtures/cpu_execution_context_fixture.hpp"
+#include "../fixtures/conformance_fixture.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/layout/dynamic_subscript.hpp>
@@ -31,22 +31,14 @@ array make_keys(
 	const key_list_type &values
 )
 {
-	auto result = empty(
+	return upload(
+		context,
 		array_descriptor(
 			strided_layout::make_contiguous_layout(make_span(extents)),
 			numerical_type::uint64
 		),
-		memory_resource_affinity::device,
-		context
+		values
 	);
-
-	auto *data =
-		static_cast<std::uint64_t*>(result.get_storage()->get_host_ptr());
-	for (std::size_t i = 0; i < values.size(); ++i)
-	{
-		data[i] = values[i];
-	}
-	return result;
 }
 
 extent_list_type extents_of(const array &value)
@@ -59,9 +51,9 @@ extent_list_type extents_of(const array &value)
 } // anonymous namespace
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"make_key holds the seed in a uint64 array without axes",
-	"[array_random][cpu]"
+	"[array_random]"
 )
 {
 	const auto key = make_key(0x0123456789abcdefu, context);
@@ -70,13 +62,13 @@ TEST_CASE_METHOD(
 	CHECK(
 		key.get_descriptor().get_data_type() == numerical_type::uint64
 	);
-	CHECK( read_host<std::uint64_t>(key, 1)[0] == 0x0123456789abcdefu );
+	CHECK( download<std::uint64_t>(key)[0] == 0x0123456789abcdefu );
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"fold_in_key derives the known keys of a key and some values",
-	"[array_random][cpu]"
+	"[array_random]"
 )
 {
 	const auto key = make_key(42, context);
@@ -86,7 +78,7 @@ TEST_CASE_METHOD(
 
 	CHECK( extents_of(result) == extent_list_type{ 3 } );
 	CHECK(
-		read_host<std::uint64_t>(result, 3) == key_list_type{
+		download<std::uint64_t>(result) == key_list_type{
 			0x9807e02220439b04u,
 			0x5a936ff51f858d22u,
 			0x97af2590207eb3d4u
@@ -95,9 +87,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"fold_in_key broadcasts the keys against the values",
-	"[array_random][cpu]"
+	"[array_random]"
 )
 {
 	const auto keys = make_keys(context, { 2, 1 }, { 42, 7 });
@@ -106,17 +98,17 @@ TEST_CASE_METHOD(
 	const auto result = fold_in_key(keys, data, context);
 
 	CHECK( extents_of(result) == extent_list_type{ 2, 3 } );
-	const auto values = read_host<std::uint64_t>(result, 6);
+	const auto values = download<std::uint64_t>(result);
 	CHECK( values[0] == 0x9807e02220439b04u );
 	CHECK( values[1] == 0x5a936ff51f858d22u );
 	CHECK( values[5] == 0x89ec9187b1dfe290u );
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"split_key derives the keys fold_in_key derives from each key and the "
 	"positions along a new last axis",
-	"[array_random][cpu]"
+	"[array_random]"
 )
 {
 	const auto keys = make_keys(context, { 2 }, { 42, 7 });
@@ -128,16 +120,16 @@ TEST_CASE_METHOD(
 
 	CHECK( extents_of(result) == extent_list_type{ 2, 4 } );
 	CHECK(
-		read_host<std::uint64_t>(result, 8) ==
-		read_host<std::uint64_t>(expected, 8)
+		download<std::uint64_t>(result) ==
+		download<std::uint64_t>(expected)
 	);
-	CHECK( read_host<std::uint64_t>(result, 8)[2] == 0x97af2590207eb3d4u );
+	CHECK( download<std::uint64_t>(result)[2] == 0x97af2590207eb3d4u );
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"split_key splits a key without axes into a sequence",
-	"[array_random][cpu]"
+	"[array_random]"
 )
 {
 	const auto key = make_key(42, context);
@@ -146,7 +138,7 @@ TEST_CASE_METHOD(
 
 	CHECK( extents_of(result) == extent_list_type{ 2 } );
 	CHECK(
-		read_host<std::uint64_t>(result, 2) == key_list_type{
+		download<std::uint64_t>(result) == key_list_type{
 			0x9807e02220439b04u,
 			0x5a936ff51f858d22u
 		}
@@ -154,9 +146,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"split_key reads strided and reversed views",
-	"[array_random][cpu]"
+	"[array_random]"
 )
 {
 	auto base = make_keys(context, { 2, 6 }, {
@@ -175,7 +167,7 @@ TEST_CASE_METHOD(
 
 	CHECK( extents_of(from_view) == extent_list_type{ 2, 3, 3 } );
 	CHECK(
-		read_host<std::uint64_t>(from_view, 18) ==
-		read_host<std::uint64_t>(from_copy, 18)
+		download<std::uint64_t>(from_view) ==
+		download<std::uint64_t>(from_copy)
 	);
 }

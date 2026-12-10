@@ -5,9 +5,8 @@
 
 #include <rexlib/functional/fourier.hpp>
 
-#include "fixtures/fourier_verb_fixture.hpp"
+#include "../fixtures/fourier_verb_fixture.hpp"
 
-#include <rexlib/core/exceptions/unsupported_operation_error.hpp>
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
@@ -39,7 +38,7 @@ const std::vector<element_value> ramp_spectrum = {
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft transforms a real signal into its full spectrum",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// A real operand is admitted and comes out complex, redundant halves and
@@ -58,7 +57,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft transforms a complex signal",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// One turn of the unit circle per sample, which is the single frequency
@@ -84,7 +83,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft treats every axis it is not given as a batch dimension",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The two rows are transformed independently, so a constant row comes out
@@ -114,7 +113,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft transforms along an axis that is not the last",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The transformed axis is then the one with the larger stride, so this is
@@ -141,7 +140,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft counts an axis from the end when it is negative",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float32_t>({ 4 }, ramp);
@@ -158,7 +157,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft2 transforms the last two axes together",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float32_t>({ 2, 2 }, { 1, 2, 3, 4 });
@@ -179,7 +178,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft along no axis at all writes the operand out unchanged",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// A transform along nothing is the identity, and pocketfft has no way of
@@ -199,7 +198,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"ifft undoes fft",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto spectrum = make_operand<std::complex<float32_t>>(
@@ -218,7 +217,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"ifft divides by the number of samples",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The whole of the difference between a transform and its inverse, beyond
@@ -241,7 +240,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"rfft stores only the half a real signal needs",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The other half is the conjugate of this one, so an axis of four samples
@@ -259,7 +258,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"rfft keeps every transformed axis but the last whole",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The symmetry relates a coefficient to the one at the negated index
@@ -288,7 +287,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"rfft halves the last axis named, wherever it lies",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Naming the axes back to front halves the first one, which has two
@@ -319,7 +318,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"irfft restores the last axis named, wherever it lies",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	const std::vector<element_value> samples = { 1, 2, 3, 4, 5, 6, 7, 8 };
@@ -341,7 +340,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"irfft restores the signal rfft came from",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float32_t>({ 4 }, ramp);
@@ -360,7 +359,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"irfft restores an odd signal from the same count of coefficients",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Five samples store three coefficients and so do four, which is the one
@@ -385,7 +384,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"irfft turns away an extent the coefficients do not come from",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Four samples store three coefficients, and ten would store six.
@@ -404,7 +403,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"the transforms compute in double precision when the operand does",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float64_t>({ 4 }, ramp);
@@ -421,7 +420,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft writes into an array it is given",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float32_t>({ 4 }, ramp);
@@ -438,27 +437,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
-	"the transforms turn half precision away",
-	"[array_fourier][cpu]"
-)
-{
-	// A transform cannot be widened element by element the way an elementwise
-	// kernel can, so this backend has no half precision transform to offer
-	// and says so rather than pretending. The operation itself admits the
-	// type, which is why this surfaces from dispatch rather than from typing.
-	auto signal = make_operand<float16_t>({ 4 }, ramp);
-	const const_array_ref signal_ref = signal;
-
-	CHECK_THROWS_AS(
-		rexlib::fft(signal_ref, context, nullptr),
-		unsupported_operation_error
-	);
-}
-
-TEST_CASE_METHOD(
-	fourier_verb_fixture,
 	"the transforms reject an operand that cannot hold a fraction",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<std::int32_t>({ 4 }, ramp);
@@ -473,7 +453,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"rfft rejects a complex operand",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// A complex signal's spectrum has no symmetry to exploit, so storing half
@@ -490,7 +470,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"the transforms turn away an axis with no samples",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The shape of a spectrum does not go empty with the signal: a half
@@ -508,7 +488,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"the transforms admit an empty axis they do not transform",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// A batch dimension with nothing in it asks for no transform rather than
@@ -527,7 +507,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft along no axis writes out an operand that has none either",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// A scalar has no axis to transform and cannot be given one, so the only
@@ -547,7 +527,7 @@ TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft splits the scaling with its inverse when asked for an orthonormal "
 	"transform",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Four samples, so each transform of the pair carries a half rather than
@@ -575,7 +555,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fft carries the whole of the scaling when asked to",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The zero frequency is then the mean of the signal rather than its
@@ -604,7 +584,7 @@ TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"ifft leaves the result alone when the forward transform carried the "
 	"scaling",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto spectrum = make_operand<std::complex<float32_t>>(
@@ -628,7 +608,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"a transform and its inverse undo one another under every convention",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The property the convention is named for rather than the factor. The
@@ -659,7 +639,7 @@ TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"a real transform and its inverse undo one another under every "
 	"convention",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// The scaling of a real transform is measured against the signal rather
@@ -689,7 +669,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"rfft scales against the signal rather than against what it stores",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Four samples come out as three coefficients, and it is the four that
@@ -716,7 +696,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"a numbered transform counts every axis it transforms into the scaling",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Two axes of two, so the orthonormal factor is the square root of four
@@ -744,7 +724,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"a transform told no convention scales as the default one does",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Pins which of the three the shorter spelling picked, so that it cannot
@@ -767,7 +747,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fftshift moves the zero frequency to the centre",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Odd extent: fftshift and ifftshift disagree by one element, which is
@@ -785,7 +765,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"ifftshift undoes fftshift",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto shifted = make_operand<float32_t>({ 5 }, { 3, 4, 0, 1, 2 });
@@ -801,7 +781,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fftshift with an even extent shifts by half",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float32_t>({ 4 }, { 0, 1, 2, 3 });
@@ -817,7 +797,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fftshift along every axis shifts each one independently",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	// Exercises the block decomposition with more than one shifted axis:
@@ -838,7 +818,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	fourier_verb_fixture,
 	"fftshift along a single axis leaves the other untouched",
-	"[array_fourier][cpu]"
+	"[array_fourier]"
 )
 {
 	auto signal = make_operand<float32_t>(

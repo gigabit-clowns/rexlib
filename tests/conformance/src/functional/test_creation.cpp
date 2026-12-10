@@ -5,7 +5,7 @@
 
 #include <rexlib/functional/creation.hpp>
 
-#include "fixtures/cpu_execution_context_fixture.hpp"
+#include "../fixtures/conformance_fixture.hpp"
 
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/ndarray/array.hpp>
@@ -28,7 +28,7 @@ namespace
 
 // TEMPLATE_LIST_TEST_CASE_METHOD requires the fixture to be a class template.
 template <typename T>
-class cpu_execution_context_fixture_tmpl : public cpu_execution_context_fixture
+class conformance_fixture_tmpl : public conformance_fixture
 {
 };
 
@@ -68,9 +68,9 @@ using inexact_types = type_list_cat_t<
 
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"empty produces a host-accessible array carrying the requested descriptor",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto descriptor = make_descriptor({ 2, 3 });
@@ -91,9 +91,9 @@ TEST_CASE_METHOD(
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"zeros sets every element of a host array to zero",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	all_types
 )
 {
@@ -108,16 +108,16 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 
 	CHECK( result.get_descriptor() == descriptor );
 
-	for (const auto value : this->template read_host<TestType>(result, 6))
+	for (const auto value : this->template download<TestType>(result))
 	{
 		CHECK( value == static_cast<TestType>(0) );
 	}
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"ones sets every element of a host array to one",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	all_types
 )
 {
@@ -132,16 +132,16 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 
 	CHECK( result.get_descriptor() == descriptor );
 
-	for (const auto value : this->template read_host<TestType>(result, 6))
+	for (const auto value : this->template download<TestType>(result))
 	{
 		CHECK( value == static_cast<TestType>(1) );
 	}
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"full sets every element of a host array to the requested value",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	all_types
 )
 {
@@ -155,16 +155,16 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 		this->context
 	);
 
-	for (const auto value : this->template read_host<TestType>(result, 4))
+	for (const auto value : this->template download<TestType>(result))
 	{
 		CHECK( value == static_cast<TestType>(3) );
 	}
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"fill overwrites the contents of an existing host array",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	all_types
 )
 {
@@ -180,16 +180,16 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 
 	fill(result, scalar_value(static_cast<TestType>(2)), this->context);
 
-	for (const auto value : this->template read_host<TestType>(result, 5))
+	for (const auto value : this->template download<TestType>(result))
 	{
 		CHECK( value == static_cast<TestType>(2) );
 	}
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange counts from zero up to the stop it is given",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = arange(
@@ -204,15 +204,15 @@ TEST_CASE_METHOD(
 		make_descriptor({ 5 }, numerical_type::int32)
 	);
 	CHECK(
-		read_host<std::int32_t>(result, 5) ==
+		download<std::int32_t>(result) ==
 		std::vector<std::int32_t>{ 0, 1, 2, 3, 4 }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange counts from a start that is not zero",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = arange(
@@ -224,15 +224,15 @@ TEST_CASE_METHOD(
 	);
 
 	CHECK(
-		read_host<std::int32_t>(result, 5) ==
+		download<std::int32_t>(result) ==
 		std::vector<std::int32_t>{ 2, 3, 4, 5, 6 }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange stops before the stop it is given",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	// The range is half open, so a stop the step lands on exactly is left
@@ -246,7 +246,7 @@ TEST_CASE_METHOD(
 		context
 	);
 	CHECK(
-		read_host<std::int32_t>(exact, 3) ==
+		download<std::int32_t>(exact) ==
 		std::vector<std::int32_t>{ 0, 3, 6 }
 	);
 
@@ -259,15 +259,15 @@ TEST_CASE_METHOD(
 		context
 	);
 	CHECK(
-		read_host<std::int32_t>(overshooting, 4) ==
+		download<std::int32_t>(overshooting) ==
 		std::vector<std::int32_t>{ 0, 3, 6, 9 }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange counts down on a negative step",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = arange(
@@ -284,15 +284,15 @@ TEST_CASE_METHOD(
 		make_descriptor({ 4 }, numerical_type::int32)
 	);
 	CHECK(
-		read_host<std::int32_t>(result, 4) ==
+		download<std::int32_t>(result) ==
 		std::vector<std::int32_t>{ 10, 7, 4, 1 }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange takes a fractional step",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = arange(
@@ -305,15 +305,15 @@ TEST_CASE_METHOD(
 	);
 
 	CHECK(
-		read_host<float32_t>(result, 4) ==
+		download<float32_t>(result) ==
 		std::vector<float32_t>{ 0.0F, 0.25F, 0.5F, 0.75F }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange produces an empty array when the step points away from the stop",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = arange(
@@ -332,9 +332,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange rejects a step that never advances",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	CHECK_THROWS_AS(
@@ -363,9 +363,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange rejects an element type it cannot enumerate",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	// A progression has to be asked where it stops, which needs an ordering
@@ -393,9 +393,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"arange writes into an output array it is handed",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	auto destination = zeros(
@@ -418,15 +418,15 @@ TEST_CASE_METHOD(
 	// allocation the caller would have to go looking for.
 	CHECK( result.get_storage() == storage );
 	CHECK(
-		read_host<std::int32_t>(result, 4) ==
+		download<std::int32_t>(result) ==
 		std::vector<std::int32_t>{ 1, 2, 3, 4 }
 	);
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"arange enumerates every type on the real line",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	real_arithmetic_types
 )
 {
@@ -437,7 +437,7 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 		this->context
 	);
 
-	const auto values = this->template read_host<TestType>(result, 4);
+	const auto values = this->template download<TestType>(result);
 	for (std::size_t i = 0; i < values.size(); ++i)
 	{
 		INFO( "element " << i );
@@ -446,9 +446,9 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace samples a segment including both of its ends",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = linspace(
@@ -465,15 +465,15 @@ TEST_CASE_METHOD(
 		make_descriptor({ 5 }, numerical_type::float32)
 	);
 	CHECK(
-		read_host<float32_t>(result, 5) ==
+		download<float32_t>(result) ==
 		std::vector<float32_t>{ 0.0F, 0.25F, 0.5F, 0.75F, 1.0F }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace lands exactly on the stop even when the spacing does not",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	// A third of a segment is not representable, so an accumulated or
@@ -487,15 +487,15 @@ TEST_CASE_METHOD(
 		context
 	);
 
-	const auto values = read_host<float64_t>(result, 4);
+	const auto values = download<float64_t>(result);
 	CHECK( values.front() == 0.0 );
 	CHECK( values.back() == 1.0 );
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace leaves the stop out when asked",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	// The half open samples of one segment continue into those of the next
@@ -511,15 +511,15 @@ TEST_CASE_METHOD(
 	);
 
 	CHECK(
-		read_host<float32_t>(result, 4) ==
+		download<float32_t>(result) ==
 		std::vector<float32_t>{ 0.0F, 0.25F, 0.5F, 0.75F }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace samples a descending segment",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = linspace(
@@ -532,15 +532,15 @@ TEST_CASE_METHOD(
 	);
 
 	CHECK(
-		read_host<float32_t>(result, 5) ==
+		download<float32_t>(result) ==
 		std::vector<float32_t>{ 1.0F, 0.75F, 0.5F, 0.25F, 0.0F }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace gives a single sample the start rather than the stop",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	// One sample has no interval to span, so there is nothing for it to be
@@ -559,15 +559,15 @@ TEST_CASE_METHOD(
 		make_descriptor({ 1 }, numerical_type::float32)
 	);
 	CHECK(
-		read_host<float32_t>(result, 1) ==
+		download<float32_t>(result) ==
 		std::vector<float32_t>{ 2.0F }
 	);
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace produces an empty array when asked for no samples",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	const auto result = linspace(
@@ -586,9 +586,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace samples a segment of the complex plane",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	using complex_type = std::complex<float32_t>;
@@ -603,7 +603,7 @@ TEST_CASE_METHOD(
 	);
 
 	CHECK(
-		read_host<complex_type>(result, 3) ==
+		download<complex_type>(result) ==
 		std::vector<complex_type>{
 			complex_type(0.0F, 0.0F),
 			complex_type(1.0F, 2.0F),
@@ -613,9 +613,9 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(
-	cpu_execution_context_fixture,
+	conformance_fixture,
 	"linspace rejects an element type without a fractional part",
-	"[array_creation][cpu]"
+	"[array_creation]"
 )
 {
 	// Evenly spaced samples are generally not whole numbers, so an integer
@@ -635,9 +635,9 @@ TEST_CASE_METHOD(
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"linspace samples with every inexact type",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	inexact_types
 )
 {
@@ -650,7 +650,7 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 		this->context
 	);
 
-	const auto values = this->template read_host<TestType>(result, 5);
+	const auto values = this->template download<TestType>(result);
 	for (std::size_t i = 0; i < values.size(); ++i)
 	{
 		INFO( "element " << i );
@@ -659,9 +659,9 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 }
 
 TEMPLATE_LIST_TEST_CASE_METHOD(
-	cpu_execution_context_fixture_tmpl,
+	conformance_fixture_tmpl,
 	"copy duplicates the source contents into independent storage",
-	"[array_creation][cpu]",
+	"[array_creation]",
 	all_types
 )
 {
@@ -682,7 +682,7 @@ TEMPLATE_LIST_TEST_CASE_METHOD(
 	// The copy owns a distinct buffer from the source.
 	CHECK( result.get_storage() != source.get_storage() );
 
-	for (const auto value : this->template read_host<TestType>(result, 6))
+	for (const auto value : this->template download<TestType>(result))
 	{
 		CHECK( value == static_cast<TestType>(4) );
 	}

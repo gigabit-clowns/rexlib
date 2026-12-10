@@ -5,7 +5,7 @@
 
 #include <rexlib/functional/indexing.hpp>
 
-#include "fixtures/reduction_verb_fixture.hpp"
+#include "../fixtures/reduction_verb_fixture.hpp"
 
 #include <rexlib/functional/reduction.hpp>
 
@@ -23,7 +23,7 @@ using rexlib::test::reduction_verb_fixture;
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis takes the elements at the indices of each line",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>(
@@ -50,7 +50,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis counts an index below zero from the end",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand =
@@ -68,7 +68,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis takes the nearest end for an index outside the axis",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand =
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis takes along an axis that is not the last",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	// Three rows of two columns; the indices select a row for each column.
@@ -111,7 +111,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis broadcasts the other axes of its operands",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto table = make_sequence_operand<float32_t>(
@@ -165,7 +165,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis keeps the type of its value",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto indices =
@@ -197,7 +197,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis at the indices of argmax gives amax",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3, 2 };
@@ -215,17 +215,16 @@ TEST_CASE_METHOD(
 	const auto largest = rexlib::amax(operand, make_span(axes), true, context);
 
 	CHECK( taken.get_descriptor() == largest.get_descriptor() );
-	const std::size_t count = 12 / extents[static_cast<std::size_t>(axis)];
 	CHECK(
-		read_host<float32_t>(taken, count) ==
-		read_host<float32_t>(largest, count)
+		download<float32_t>(taken) ==
+		download<float32_t>(largest)
 	);
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis of a transposed view follows its axes",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	auto operand = make_sequence_operand<float32_t>(
@@ -255,7 +254,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis writes into the output it is given",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand =
@@ -272,7 +271,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis of no index has no element",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>(
@@ -291,7 +290,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis rejects a value without elements along the axis",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>({ 2, 0 }, {});
@@ -312,7 +311,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis rejects indices that are not int64",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand =
@@ -334,7 +333,7 @@ TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis rejects an axis its operands do not have and operands "
 	"that do not broadcast",
-	"[array_indexing][cpu]"
+	"[array_indexing]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>(

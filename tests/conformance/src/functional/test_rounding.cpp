@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/rounding.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/rounding/ceil_operation.hpp>
 #include <rexlib/ops/rounding/floor_operation.hpp>
@@ -23,7 +23,7 @@ using rexlib::test::elementwise_verb_fixture;
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"ceil takes each element up to an integer",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<ceil_operation>(
@@ -36,7 +36,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"ceil of a negative element goes towards zero",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<ceil_operation>(
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"floor takes each element down to an integer",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<floor_operation>(
@@ -62,7 +62,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"floor of a negative element goes away from zero",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<floor_operation>(
@@ -75,7 +75,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"trunc drops the fractional part of each element",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<trunc_operation>(
@@ -88,7 +88,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"trunc of a negative element goes towards zero, unlike floor",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<trunc_operation>(
@@ -101,7 +101,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"round takes each element to the nearest integer",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<round_operation>(
@@ -114,7 +114,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"round sends a half to the even neighbour, not away from zero",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	// std::round would give 1 here. Rounding halves to even is what NumPy
@@ -129,7 +129,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"round sends a half up when the lower neighbour is odd",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<round_operation>(
@@ -142,7 +142,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"round sends a half down when the lower neighbour is even",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	check_unary<round_operation>(
@@ -155,7 +155,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"round breaks a negative half towards the even neighbour as well",
-	"[array_rounding][cpu]"
+	"[array_rounding]"
 )
 {
 	// std::round would give -3.

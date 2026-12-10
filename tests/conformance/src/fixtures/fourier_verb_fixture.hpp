@@ -2,14 +2,11 @@
 
 #pragma once
 
-#include "cpu_execution_context_fixture.hpp"
+#include "conformance_fixture.hpp"
 #include "verb_type_sweep.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <rexlib/functional/creation.hpp>
-
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 
@@ -31,7 +28,7 @@ namespace test
  * transform computes is one thing, stated once, and the types it is stated at
  * are chosen by the case. The precision is what the tolerance is for.
  */
-class fourier_verb_fixture : public cpu_execution_context_fixture
+class fourier_verb_fixture : public conformance_fixture
 {
 protected:
 	/**
@@ -49,23 +46,17 @@ protected:
 		const std::vector<element_value> &values
 	) const
 	{
-		auto result = empty(
-			make_descriptor(std::move(extents), numerical_type_of<T>::value),
-			memory_resource_affinity::device,
-			context
-		);
-
-		auto *storage = result.get_storage();
-		REQUIRE( storage != nullptr );
-		auto *data = static_cast<T*>(storage->get_host_ptr());
-		REQUIRE( data != nullptr );
-
-		for (std::size_t i = 0; i < values.size(); ++i)
+		std::vector<T> elements;
+		elements.reserve(values.size());
+		for (const auto &value : values)
 		{
-			data[i] = values[i].as<T>();
+			elements.push_back(value.as<T>());
 		}
 
-		return result;
+		return upload(
+			make_descriptor(std::move(extents), numerical_type_of<T>::value),
+			elements
+		);
 	}
 
 	/**
@@ -93,7 +84,7 @@ protected:
 		const auto data_type = numerical_type_of<U>::value;
 		CHECK( result.get_descriptor() == make_descriptor(extents, data_type) );
 
-		const auto values = read_host<U>(result, expected.size());
+		const auto values = download<U>(result);
 		for (std::size_t i = 0; i < expected.size(); ++i)
 		{
 			INFO( "element " << i );

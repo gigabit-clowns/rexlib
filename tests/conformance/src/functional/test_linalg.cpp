@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/linalg.hpp>
 
-#include "fixtures/reduction_verb_fixture.hpp"
+#include "../fixtures/reduction_verb_fixture.hpp"
 
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/ops/linalg/matvec_operation.hpp>
@@ -29,7 +29,7 @@ using rexlib::test::reduction_verb_fixture;
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot contracts two vectors along their last axis",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>({ 3 }, { 1, 2, 3 });
@@ -47,7 +47,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot contracts a stack of vectors",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -71,7 +71,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot broadcasts the operand that is a single vector",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	// Every other axis is a batch dimension, so a stack contracts with one
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot contracts along an axis other than the last",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -118,7 +118,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot conjugates its first operand",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	// A vector contracted with itself is then its squared magnitude, a real
@@ -137,7 +137,7 @@ TEST_CASE_METHOD(
 		rexlib::vecdot(operand_ref, operand_ref, context, nullptr);
 
 	// |3 + 4i|^2 + |1 - 2i|^2 = 25 + 5, with no imaginary part left.
-	const auto value = read_host<complex_type>(result, 1).front();
+	const auto value = download<complex_type>(result).front();
 	CHECK( value.real() == 30.0F );
 	CHECK( value.imag() == 0.0F );
 }
@@ -145,7 +145,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matmul multiplies a matrix by a matrix",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -167,7 +167,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matmul broadcasts a stack of matrices against a single one",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	std::vector<element_value> left_values;
@@ -204,7 +204,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matmul takes the fixed size fast path for small square matrices",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	// A matrix times the identity is left unchanged, which keeps the
@@ -229,7 +229,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matmul takes the fixed size fast path for 4x4 matrices",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -253,7 +253,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matmul takes the fixed size fast path for a rectangular matrix",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -276,7 +276,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matvec multiplies a matrix by a vector",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -296,7 +296,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matvec broadcasts a stack of matrices against a single vector",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	std::vector<element_value> left_values;
@@ -331,7 +331,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matvec broadcasts a single matrix against a stack of vectors",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -364,7 +364,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matvec does not conjugate its matrix operand",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	// Unlike vecmat, matvec's matrix is a plain linear map with no
@@ -394,7 +394,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecmat multiplies a vector by a matrix",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>({ 3 }, { 1, 1, 1 });
@@ -414,7 +414,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecmat broadcasts a single vector against a stack of matrices",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>({ 3 }, { 1, 1, 1 });
@@ -453,7 +453,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecmat broadcasts a stack of vectors against a single matrix",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -492,7 +492,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecmat conjugates its vector operand",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	// NumPy's vecmat conjugates the vector it treats as a row, the same
@@ -522,7 +522,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cross takes the cross product of two vectors",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>({ 3 }, { 1, 0, 0 });
@@ -540,7 +540,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cross takes the cross product of half-precision vectors",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float16_t>({ 3 }, { 1, 2, 3 });
@@ -558,7 +558,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cross takes the cross product of 8-bit integer vectors",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<std::int8_t>({ 3 }, { 1, 2, 3 });
@@ -576,7 +576,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cross broadcasts a stack of vectors against a single one",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -607,7 +607,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cross takes the product along an axis other than the last",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	// Axis 0 (extent three) is the one the product is taken along; axis 1
@@ -646,7 +646,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot does not broadcast the axis it contracts",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -666,7 +666,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"vecdot rejects stacks that do not broadcast together",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -689,7 +689,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cross does not broadcast the axis of the components",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto left = make_sequence_operand<float32_t>(
@@ -709,7 +709,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"matmul rejects an operand that is not a matrix",
-	"[array_linalg][cpu]"
+	"[array_linalg]"
 )
 {
 	auto vector = make_sequence_operand<float32_t>({ 3 }, { 1, 2, 3 });

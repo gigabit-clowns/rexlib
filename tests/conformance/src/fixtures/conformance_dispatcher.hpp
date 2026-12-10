@@ -5,7 +5,9 @@
 #include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
 
+#include <cstddef>
 #include <memory>
+#include <stdexcept>
 
 namespace rexlib
 {
@@ -22,6 +24,16 @@ enum class unsupported_policy
 };
 
 /**
+ * @brief What a conformance_dispatcher throws, inside a sweep, for an
+ * operation its device cannot run.
+ */
+class skipped_operation : public std::runtime_error
+{
+public:
+	using std::runtime_error::runtime_error;
+};
+
+/**
  * @brief A dispatcher that skips or fails the case when the device cannot
  * run an operation.
  *
@@ -29,6 +41,10 @@ enum class unsupported_policy
  * built for the operands. When none can, it skips or fails the running case,
  * as its policy says; otherwise, and for operands the operation rejects, it
  * hands the operation to the dispatcher it wraps.
+ *
+ * Inside a sweep, which runs one part of a case after another, an operation
+ * the device cannot run under unsupported_policy::skip throws
+ * skipped_operation instead, so that only that part is left out.
  */
 class conformance_dispatcher : public dispatcher
 {
@@ -46,10 +62,24 @@ public:
 		const device_context &device
 	) override;
 
+	/**
+	 * @brief Begin or end a sweep.
+	 *
+	 * @param sweeping Whether a sweep is running.
+	 */
+	void set_sweeping(bool sweeping) noexcept;
+
+	/**
+	 * @brief Get how many operations were handed to this dispatcher.
+	 */
+	std::size_t get_dispatch_count() const noexcept;
+
 private:
 	std::shared_ptr<dispatcher> m_dispatcher;
 	std::shared_ptr<const program_service> m_programs;
 	unsupported_policy m_policy;
+	bool m_sweeping;
+	std::size_t m_dispatch_count;
 };
 
 } // namespace rexlib

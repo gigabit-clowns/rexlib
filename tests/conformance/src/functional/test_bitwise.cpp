@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/bitwise.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/bitwise/bitwise_and_operation.hpp>
 #include <rexlib/ops/bitwise/bitwise_not_operation.hpp>
@@ -27,7 +27,7 @@ using rexlib::test::elementwise_verb_fixture;
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_and keeps the bits set in both elements",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	check_binary<bitwise_and_operation>(
@@ -41,7 +41,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_and combines the bits of two integers",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// 0b1100 & 0b1010 == 0b1000
@@ -56,7 +56,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_or keeps the bits set in either element",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	check_binary<bitwise_or_operation>(
@@ -70,7 +70,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_or combines the bits of two integers",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// 0b1100 | 0b1010 == 0b1110
@@ -85,7 +85,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_xor keeps the bits set in exactly one element",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	check_binary<bitwise_xor_operation>(
@@ -99,7 +99,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_xor combines the bits of two integers",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// 0b1100 ^ 0b1010 == 0b0110
@@ -114,7 +114,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_not complements the bits of a signed integer",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// Complementing a two's complement integer negates it and subtracts
@@ -130,7 +130,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"bitwise_not negates a boolean rather than complementing its storage",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// Complementing the byte a boolean occupies would give -2, which
@@ -145,7 +145,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"left_shift moves the bits of each element up",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// 0b0011 << 2 == 0b1100
@@ -160,7 +160,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"right_shift moves the bits of each element down",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// 0b1100 >> 2 == 0b0011
@@ -175,7 +175,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"right_shift of a negative element keeps its sign",
-	"[array_bitwise][cpu]"
+	"[array_bitwise]"
 )
 {
 	// An arithmetic shift, which C++20 requires and every earlier

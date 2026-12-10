@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/compare.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/compare/equal_operation.hpp>
 #include <rexlib/ops/compare/greater_equal_operation.hpp>
@@ -29,7 +29,7 @@ using rexlib::test::elementwise_verb_fixture;
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"equal holds where the elements agree",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	// Both parts agree, so the complex types answer the same as the rest.
@@ -44,7 +44,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"equal fails where the elements differ",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<equal_operation>(
@@ -58,7 +58,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"not_equal holds where the elements differ",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<not_equal_operation>(
@@ -72,7 +72,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"not_equal fails where the elements agree",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<not_equal_operation>(
@@ -86,7 +86,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"less holds where the first element is smaller",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<less_operation>(
@@ -100,7 +100,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"less fails the other way round",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	// The operands swapped, so a symmetric comparison would answer the
@@ -116,7 +116,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"less_equal holds where the elements are equal",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<less_equal_operation>(
@@ -130,7 +130,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"less_equal fails where the first element is larger",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<less_equal_operation>(
@@ -144,7 +144,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"greater holds where the first element is larger",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<greater_operation>(
@@ -158,7 +158,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"greater fails the other way round",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<greater_operation>(
@@ -172,7 +172,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"greater_equal holds where the elements are equal",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<greater_equal_operation>(
@@ -186,7 +186,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"greater_equal fails where the first element is smaller",
-	"[array_compare][cpu]"
+	"[array_compare]"
 )
 {
 	check_binary<greater_equal_operation>(

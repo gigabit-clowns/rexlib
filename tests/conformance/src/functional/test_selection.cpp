@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/selection.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/selection/clip_operation.hpp>
 #include <rexlib/ops/selection/maximum_operation.hpp>
@@ -32,7 +32,7 @@ const double not_a_number = std::numeric_limits<double>::quiet_NaN();
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"where takes the second operand where the condition holds",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	// The condition is boolean whatever is being selected between, so the
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"where takes the third operand where the condition fails",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	check_ternary<where_operation>(
@@ -64,7 +64,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"clip leaves an element between the bounds alone",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	check_ternary<clip_operation>(
@@ -79,7 +79,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"clip brings an element above the upper bound down to it",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	check_ternary<clip_operation>(
@@ -94,7 +94,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"clip brings an element below the lower bound up to it",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	check_ternary<clip_operation>(
@@ -109,7 +109,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"clip with bounds that cross leaves the upper one winning",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	// Applying the lower bound first and the upper second, as NumPy does,
@@ -126,7 +126,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"maximum takes the larger of each pair",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	check_binary<maximum_operation>(
@@ -140,7 +140,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"minimum takes the smaller of each pair",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	check_binary<minimum_operation>(
@@ -154,7 +154,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"maximum and minimum propagate an unordered element from either side",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	// Spelled out rather than driven, because the driver compares with
@@ -177,19 +177,19 @@ TEST_CASE_METHOD(
 	const auto smaller_second =
 		rexlib::minimum(ordinary_ref, unordered_ref, context, nullptr);
 
-	for (const auto value : read_host<float32_t>(larger_first, 6))
+	for (const auto value : download<float32_t>(larger_first))
 	{
 		CHECK( std::isnan(value) );
 	}
-	for (const auto value : read_host<float32_t>(larger_second, 6))
+	for (const auto value : download<float32_t>(larger_second))
 	{
 		CHECK( std::isnan(value) );
 	}
-	for (const auto value : read_host<float32_t>(smaller_first, 6))
+	for (const auto value : download<float32_t>(smaller_first))
 	{
 		CHECK( std::isnan(value) );
 	}
-	for (const auto value : read_host<float32_t>(smaller_second, 6))
+	for (const auto value : download<float32_t>(smaller_second))
 	{
 		CHECK( std::isnan(value) );
 	}
@@ -198,7 +198,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"clip propagates an unordered element through both bounds",
-	"[array_selection][cpu]"
+	"[array_selection]"
 )
 {
 	auto unordered = make_operand<float32_t>(element_value(not_a_number));
@@ -212,7 +212,7 @@ TEST_CASE_METHOD(
 		unordered_ref, lower_ref, upper_ref, context, nullptr
 	);
 
-	for (const auto value : read_host<float32_t>(result, 6))
+	for (const auto value : download<float32_t>(result))
 	{
 		CHECK( std::isnan(value) );
 	}

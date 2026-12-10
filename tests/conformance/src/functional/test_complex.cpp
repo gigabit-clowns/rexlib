@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/complex.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/complex/angle_operation.hpp>
 #include <rexlib/ops/complex/conjugate_operation.hpp>
@@ -20,7 +20,7 @@ using rexlib::test::elementwise_verb_fixture;
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"angle of an element on the positive real axis is zero",
-	"[array_complex][cpu]"
+	"[array_complex]"
 )
 {
 	// A real operand is the point on the real axis, so the real and the
@@ -35,7 +35,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"angle of an element on the negative real axis is half a turn",
-	"[array_complex][cpu]"
+	"[array_complex]"
 )
 {
 	check_unary<angle_operation>(
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"angle of an element off the real axis is its argument",
-	"[array_complex][cpu]"
+	"[array_complex]"
 )
 {
 	// Straight up from the origin, a quarter turn. Only the complex types
@@ -65,7 +65,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"angle produces the real counterpart of a complex element type",
-	"[array_complex][cpu]"
+	"[array_complex]"
 )
 {
 	// The result type is asserted by the driver, which reifies it from
@@ -86,7 +86,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"conjugate leaves a real element alone",
-	"[array_complex][cpu]"
+	"[array_complex]"
 )
 {
 	check_unary<conjugate_operation, real_arithmetic_type_domain>(
@@ -99,7 +99,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"conjugate flips the sign of an imaginary part",
-	"[array_complex][cpu]"
+	"[array_complex]"
 )
 {
 	check_unary<conjugate_operation, complex_type_domain>(

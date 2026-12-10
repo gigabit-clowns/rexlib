@@ -26,10 +26,48 @@
 
 #include <cstddef>
 #include <memory>
+#include <sstream>
 #include <vector>
 
 namespace rexlib
 {
+
+// A contiguous array in host memory holding values, in the order of its
+// indices with the last axis fastest.
+template <typename T>
+array make_host_array(
+	const execution_context &context,
+	const array_descriptor &descriptor,
+	const std::vector<T> &values
+)
+{
+	REQUIRE( get_size(descriptor.get_data_type()) == sizeof(T) );
+	REQUIRE(
+		descriptor.get_layout().compute_storage_requirement() ==
+		values.size()
+	);
+
+	auto result =
+		empty(descriptor, memory_resource_affinity::host, context);
+	auto *data = static_cast<T*>(get_host_data(array_ref(result)));
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		data[i] = values[i];
+	}
+	return result;
+}
+
+// The array of make_host_array, in the device memory of the context.
+template <typename T>
+array upload(
+	const execution_context &context,
+	const array_descriptor &descriptor,
+	const std::vector<T> &values
+)
+{
+	auto host = make_host_array(context, descriptor, values);
+	return to_device(host, context);
+}
 
 /**
  * @brief The base of every case of the conformance suite.
@@ -42,11 +80,22 @@ class conformance_fixture
 {
 public:
 	conformance_fixture()
-		: context(make_context(conformance_environment::get_current()))
+		: m_dispatcher(make_dispatcher(conformance_environment::get_current()))
+		, context(
+			device_context(
+				conformance_environment::get_current().get_session()
+			),
+			m_dispatcher
+		)
 	{
 	}
 
+private:
+	std::shared_ptr<conformance_dispatcher> m_dispatcher;
+
 protected:
+	execution_context context;
+
 	array_descriptor make_descriptor(
 		std::vector<std::size_t> extents = { 2, 3 },
 		numerical_type data_type = numerical_type::float32
@@ -58,39 +107,22 @@ protected:
 		);
 	}
 
-	// A contiguous array in host memory holding values, in the order of its
-	// indices with the last axis fastest.
 	template <typename T>
 	array make_host_array(
 		const array_descriptor &descriptor,
 		const std::vector<T> &values
 	) const
 	{
-		REQUIRE( get_size(descriptor.get_data_type()) == sizeof(T) );
-		REQUIRE(
-			descriptor.get_layout().compute_storage_requirement() ==
-			values.size()
-		);
-
-		auto result =
-			empty(descriptor, memory_resource_affinity::host, context);
-		auto *data = static_cast<T*>(get_host_data(array_ref(result)));
-		for (std::size_t i = 0; i < values.size(); ++i)
-		{
-			data[i] = values[i];
-		}
-		return result;
+		return rexlib::make_host_array(context, descriptor, values);
 	}
 
-	// The array of make_host_array, in the device memory of the context.
 	template <typename T>
 	array upload(
 		const array_descriptor &descriptor,
 		const std::vector<T> &values
 	) const
 	{
-		auto host = make_host_array(descriptor, values);
-		return to_device(host, context);
+		return rexlib::upload(context, descriptor, values);
 	}
 
 	// The values of an array, in the order of its indices with the last axis
@@ -112,22 +144,98 @@ protected:
 		return read_host_values<T>(copy);
 	}
 
-	execution_context context;
+	// Runs run once per type. A type whose operations the device cannot run
+	// is left out; the types left out are reported, and the case is skipped
+	// when no type ran an operation.
+	template <typename Run>
+	void sweep(const std::vector<numerical_type> &types, Run &&run) const
+	{
+		std::vector<numerical_type> skipped;
+		bool has_dispatched = false;
+		for (const auto type : types)
+		{
+			INFO( "element type " << type );
+			const auto dispatch_count = m_dispatcher->get_dispatch_count();
+			const sweep_scope scope(*m_dispatcher);
+			try
+			{
+				run(type);
+			}
+			catch (const skipped_operation &)
+			{
+				skipped.push_back(type);
+				continue;
+			}
+
+			if (m_dispatcher->get_dispatch_count() != dispatch_count)
+			{
+				has_dispatched = true;
+			}
+		}
+
+		report_skipped(skipped, has_dispatched);
+	}
 
 private:
-	static execution_context make_context(
+	class sweep_scope
+	{
+	public:
+		explicit sweep_scope(conformance_dispatcher &dispatcher) noexcept
+			: m_dispatcher(dispatcher)
+		{
+			m_dispatcher.set_sweeping(true);
+		}
+
+		sweep_scope(const sweep_scope &other) = delete;
+		sweep_scope(sweep_scope &&other) = delete;
+
+		~sweep_scope()
+		{
+			m_dispatcher.set_sweeping(false);
+		}
+
+		sweep_scope& operator=(const sweep_scope &other) = delete;
+		sweep_scope& operator=(sweep_scope &&other) = delete;
+
+	private:
+		conformance_dispatcher &m_dispatcher;
+	};
+
+	static std::shared_ptr<conformance_dispatcher> make_dispatcher(
 		const conformance_environment &environment
 	)
 	{
 		const auto &programs = environment.get_program_service();
-		return execution_context(
-			device_context(environment.get_session()),
-			std::make_shared<conformance_dispatcher>(
-				make_eager_dispatcher(programs),
-				programs,
-				environment.get_unsupported_policy()
-			)
+		return std::make_shared<conformance_dispatcher>(
+			make_eager_dispatcher(programs),
+			programs,
+			environment.get_unsupported_policy()
 		);
+	}
+
+	static void report_skipped(
+		const std::vector<numerical_type> &skipped,
+		bool has_dispatched
+	)
+	{
+		if (skipped.empty())
+		{
+			return;
+		}
+
+		std::ostringstream message;
+		message << "Not supported on this device for";
+		for (const auto type : skipped)
+		{
+			message << ' ' << type;
+		}
+		message << '.';
+
+		if (!has_dispatched)
+		{
+			SKIP( message.str() );
+		}
+		WARN( message.str() );
 	}
 
 	template <typename T>

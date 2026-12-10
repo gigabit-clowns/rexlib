@@ -25,6 +25,8 @@ conformance_dispatcher::conformance_dispatcher(
 	: m_dispatcher(std::move(wrapped))
 	, m_programs(std::move(programs))
 	, m_policy(policy)
+	, m_sweeping(false)
+	, m_dispatch_count(0)
 {
 }
 
@@ -35,6 +37,7 @@ void conformance_dispatcher::dispatch(
 	const device_context &device
 )
 {
+	++m_dispatch_count;
 	const auto support = query_operation_support(
 		*m_programs,
 		operation,
@@ -49,12 +52,26 @@ void conformance_dispatcher::dispatch(
 			<< " is not supported with these operands.";
 		if (m_policy == unsupported_policy::skip)
 		{
+			if (m_sweeping)
+			{
+				throw skipped_operation(message.str());
+			}
 			SKIP( message.str() );
 		}
 		FAIL( message.str() );
 	}
 
 	m_dispatcher->dispatch(operation, output_operands, input_operands, device);
+}
+
+void conformance_dispatcher::set_sweeping(bool sweeping) noexcept
+{
+	m_sweeping = sweeping;
+}
+
+std::size_t conformance_dispatcher::get_dispatch_count() const noexcept
+{
+	return m_dispatch_count;
 }
 
 } // namespace rexlib

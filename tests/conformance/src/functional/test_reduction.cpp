@@ -6,7 +6,7 @@
 
 #include <rexlib/functional/reduction.hpp>
 
-#include "fixtures/reduction_verb_fixture.hpp"
+#include "../fixtures/reduction_verb_fixture.hpp"
 
 #include <rexlib/core/numerical/numerical_cast.hpp>
 
@@ -145,7 +145,7 @@ std::vector<T> accumulate_serially(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum adds the elements along one axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// The last axis is the contiguous one, so this is the orientation whose
@@ -162,7 +162,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum adds the elements along an outer axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// The surviving axes are the contiguous ones here, which is the other
@@ -179,7 +179,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum adds the elements along several axes at once",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<sum_operation>(
@@ -194,7 +194,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum adds every element when every axis is reduced",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Leaves an output of rank zero, which is the shape the surviving space
@@ -211,7 +211,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum leaves the array alone when no axis is reduced",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// An empty axis list is not a request to reduce everything, so this is a
@@ -228,7 +228,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum keeps the reduced axes at one when asked to",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<sum_operation>(
@@ -243,7 +243,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"product multiplies the elements along an axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<product_operation>(
@@ -258,7 +258,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"amax and amin carry a constant array through unchanged",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Every element being equal, this pins the typing and the shape rather
@@ -282,7 +282,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"product multiplies elements that differ",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Two rows of three, reduced along the rows.
@@ -302,7 +302,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"amax takes the largest element and amin the smallest",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3 };
@@ -344,7 +344,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"amax and amin propagate an unordered element",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// std::max would propagate it only from one side, leaving the answer
@@ -366,14 +366,14 @@ TEST_CASE_METHOD(
 	const auto smallest =
 		rexlib::amin(operand_ref, make_span(axes), false, context, nullptr);
 
-	CHECK( std::isnan(read_host<float32_t>(largest, 1).front()) );
-	CHECK( std::isnan(read_host<float32_t>(smallest, 1).front()) );
+	CHECK( std::isnan(download<float32_t>(largest).front()) );
+	CHECK( std::isnan(download<float32_t>(smallest).front()) );
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"amax and amin reject a reduction over no elements",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// There is no largest element of nothing, and the lowest representable
@@ -396,7 +396,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"sum answers a reduction over no elements with zero",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// An empty sum has an answer where an empty extremum does not, which is
@@ -416,7 +416,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"mean averages the elements along an axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Every element being the same, the average is that element, whatever
@@ -433,7 +433,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"mean divides the total by the number of elements",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3 };
@@ -452,7 +452,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"mean of an integer array answers in an inexact type",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// The rule asks for the inexact counterpart of the operand type, so an
@@ -471,7 +471,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"count_nonzero counts the elements that are set",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<count_nonzero_operation>(
@@ -486,7 +486,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"count_nonzero answers with zero for elements that are not set",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<count_nonzero_operation>(
@@ -501,7 +501,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"count_nonzero counts a mixture",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	auto operand = make_sequence_operand<float32_t>(
@@ -523,7 +523,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"any holds when an element is set and all when every one is",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<any_operation>(
@@ -545,7 +545,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"any fails and all fails when no element is set",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	check_reduction<any_operation>(
@@ -567,7 +567,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"any and all separate on a mixture",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// The only case that tells the two apart, both answering the same way
@@ -594,7 +594,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"any and all answer a reduction over no elements with their identity",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// A disjunction of nothing holds of nothing and a conjunction of nothing
@@ -618,7 +618,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"mean answers a reduction over no elements with a not-a-number",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// A total of nothing divided by nothing. The result type is inexact by
@@ -631,7 +631,7 @@ TEST_CASE_METHOD(
 	const auto result =
 		rexlib::mean(operand_ref, make_span(axes), false, context, nullptr);
 
-	for (const auto value : read_host<float32_t>(result, 3))
+	for (const auto value : download<float32_t>(result))
 	{
 		CHECK( std::isnan(value) );
 	}
@@ -640,7 +640,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax and argmin answer with the first place of a constant array",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Every element being equal, both report the first, which is what pins
@@ -664,7 +664,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax and argmin locate the extremum along an axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3 };
@@ -730,7 +730,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax counts positions with the last reduced axis running fastest",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Reducing several axes at once leaves the answer to say where in the
@@ -753,7 +753,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax and argmin locate a not-a-number wherever it sits",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// The same rule amax and amin take an extremum by: a not-a-number wins
@@ -782,7 +782,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax and argmin keep the first of several not-a-numbers",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Nothing displaces one already held, so a later one does not take its
@@ -810,7 +810,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax and argmin reject a reduction over no elements",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	auto operand = make_sequence_operand<float32_t>({ 0, 3 }, {});
@@ -830,7 +830,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax counts positions across axes that are not adjacent",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Reducing the first and last axes of a rank three array leaves a
@@ -857,7 +857,7 @@ TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"argmax and argmin resolve a tie to the smallest index when the reduced "
 	"space is walked out of index order",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// A transposed 3x4x5 array is walked with its first axis innermost, while
@@ -901,7 +901,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp of equal elements adds the logarithm of their count",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const auto reference = [](auto x, std::size_t count)
@@ -932,7 +932,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp agrees with the stable form along each axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3 };
@@ -942,9 +942,8 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = operand;
 
 	const std::vector<std::ptrdiff_t> outer = { 0 };
-	const auto columns = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(outer), false, context),
-		3
+	const auto columns = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(outer), false, context)
 	);
 	CHECK_THAT(
 		columns[0],
@@ -969,9 +968,8 @@ TEST_CASE_METHOD(
 	);
 
 	const std::vector<std::ptrdiff_t> inner = { 1 };
-	const auto rows = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(inner), false, context),
-		2
+	const auto rows = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(inner), false, context)
 	);
 	CHECK_THAT(
 		rows[0],
@@ -997,7 +995,7 @@ TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp reduces every axis, keeps the reduced ones and writes into "
 	"an output",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3 };
@@ -1014,7 +1012,7 @@ TEST_CASE_METHOD(
 		whole.get_descriptor() ==
 		make_descriptor({}, numerical_type::float64)
 	);
-	CHECK_THAT( read_host<float64_t>(whole, 1)[0], WithinULP(expected, 4) );
+	CHECK_THAT( download<float64_t>(whole)[0], WithinULP(expected, 4) );
 
 	const std::vector<std::ptrdiff_t> axes = { -2, -1 };
 	const auto kept =
@@ -1023,17 +1021,17 @@ TEST_CASE_METHOD(
 		kept.get_descriptor() ==
 		make_descriptor({ 1, 1 }, numerical_type::float64)
 	);
-	CHECK_THAT( read_host<float64_t>(kept, 1)[0], WithinULP(expected, 4) );
+	CHECK_THAT( download<float64_t>(kept)[0], WithinULP(expected, 4) );
 
 	auto output = make_operand<float64_t>({}, element_value(0));
 	rexlib::logsumexp(operand_ref, context, &output);
-	CHECK_THAT( read_host<float64_t>(output, 1)[0], WithinULP(expected, 4) );
+	CHECK_THAT( download<float64_t>(output)[0], WithinULP(expected, 4) );
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp reduces a transposed view",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<element_value> values =
@@ -1049,9 +1047,8 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = transposed;
 
 	const std::vector<std::ptrdiff_t> axes = { 0 };
-	const auto rows = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(axes), false, context),
-		2
+	const auto rows = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context)
 	);
 
 	CHECK_THAT(
@@ -1077,7 +1074,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp does not overflow where the exponentials do",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const auto largest = static_cast<double>(
@@ -1093,9 +1090,8 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = operand;
 
 	const std::vector<std::ptrdiff_t> axes = { 1 };
-	const auto rows = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(axes), false, context),
-		4
+	const auto rows = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context)
 	);
 
 	CHECK_THAT(
@@ -1125,7 +1121,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp handles elements that are infinite or not a number",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const auto highest = std::numeric_limits<double>::infinity();
@@ -1141,9 +1137,8 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = operand;
 
 	const std::vector<std::ptrdiff_t> axes = { 1 };
-	const auto rows = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(axes), false, context),
-		6
+	const auto rows = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(axes), false, context)
 	);
 
 	CHECK_THAT(
@@ -1163,7 +1158,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp answers a reduction over no elements with -inf",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	auto operand = make_sequence_operand<float32_t>({ 0, 3 }, {});
@@ -1173,7 +1168,7 @@ TEST_CASE_METHOD(
 	const auto result =
 		rexlib::logsumexp(operand_ref, make_span(axes), false, context);
 
-	for (const auto value : read_host<float32_t>(result, 3))
+	for (const auto value : download<float32_t>(result))
 	{
 		CHECK( value == -std::numeric_limits<float>::infinity() );
 	}
@@ -1182,7 +1177,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp counts equal elements beyond the precision of their type",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// A sum of ones in float16 stops growing at 2^11.
@@ -1194,13 +1189,13 @@ TEST_CASE_METHOD(
 	const auto expected = float16_t(
 		static_cast<float>(1.5 + std::log(5000.0))
 	);
-	CHECK( read_host<float16_t>(result, 1)[0] == expected );
+	CHECK( download<float16_t>(result)[0] == expected );
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"logsumexp stays accurate over many elements along either axis",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// The elements ascend in memory order, so a fold along the rows rescales
@@ -1216,14 +1211,13 @@ TEST_CASE_METHOD(
 
 	const auto whole = rexlib::logsumexp(operand_ref, context);
 	CHECK_THAT(
-		read_host<float32_t>(whole, 1)[0],
+		download<float32_t>(whole)[0],
 		WithinULP(static_cast<float>(stable_logsumexp(ramp)), 2)
 	);
 
 	const std::vector<std::ptrdiff_t> inner = { 1 };
-	const auto rows = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(inner), false, context),
-		row_count
+	const auto rows = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(inner), false, context)
 	);
 	for (std::size_t i = 0; i < row_count; ++i)
 	{
@@ -1239,9 +1233,8 @@ TEST_CASE_METHOD(
 	}
 
 	const std::vector<std::ptrdiff_t> outer = { 0 };
-	const auto columns = read_host<float32_t>(
-		rexlib::logsumexp(operand_ref, make_span(outer), false, context),
-		column_count
+	const auto columns = download<float32_t>(
+		rexlib::logsumexp(operand_ref, make_span(outer), false, context)
 	);
 	for (std::size_t j = 0; j < column_count; ++j)
 	{
@@ -1261,7 +1254,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum adds, along each axis, the elements up to each one",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	// Along the last axis the lines are added one by one. Along the others
@@ -1281,11 +1274,11 @@ TEST_CASE_METHOD(
 
 		CHECK( result.get_descriptor() == operand.get_descriptor() );
 		CHECK(
-			read_host<element_type>(result, count) ==
+			download<element_type>(result) ==
 			accumulate_serially(
 				extents,
 				static_cast<std::size_t>(axis),
-				read_host<element_type>(operand, count)
+				download<element_type>(operand)
 			)
 		);
 	};
@@ -1298,7 +1291,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum counts a negative axis from the end",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>(
@@ -1321,7 +1314,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum adds in the element type",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	SECTION( "integers wrap" )
@@ -1367,7 +1360,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum of a transposed view follows its axes",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	auto operand = make_sequence_operand<float32_t>(
@@ -1398,7 +1391,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum writes over its input",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const std::vector<std::size_t> extents = { 4, 3, 128 };
@@ -1406,12 +1399,12 @@ TEST_CASE_METHOD(
 	const auto axis = GENERATE(0, 1, 2);
 	auto operand =
 		make_sequence_operand<float32_t>(extents, make_addends(count));
-	const auto addends = read_host<float32_t>(operand, count);
+	const auto addends = download<float32_t>(operand);
 
 	rexlib::cumulative_sum(operand, axis, context, &operand);
 
 	CHECK(
-		read_host<float32_t>(operand, count) ==
+		download<float32_t>(operand) ==
 		accumulate_serially(
 			extents,
 			static_cast<std::size_t>(axis),
@@ -1423,7 +1416,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum of an array without elements has none",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>({ 3, 0 }, {});
@@ -1438,7 +1431,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"cumulative_sum rejects an axis its operand does not have",
-	"[array_reduction][cpu]"
+	"[array_reduction]"
 )
 {
 	const auto operand =

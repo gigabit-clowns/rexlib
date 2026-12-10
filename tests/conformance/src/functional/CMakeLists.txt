@@ -3,5 +3,23 @@
 target_sources(
 	rexlib-conformance-tests
 	PRIVATE
+		test_arithmetic.cpp
+		test_bitwise.cpp
+		test_cast.cpp
+		test_compare.cpp
+		test_complex.cpp
+		test_creation.cpp
+		test_floating_point.cpp
+		test_fourier.cpp
+		test_indexing.cpp
+		test_linalg.cpp
+		test_logical.cpp
+		test_power.cpp
+		test_random.cpp
+		test_reduction.cpp
+		test_rounding.cpp
+		test_selection.cpp
+		test_sorting.cpp
 		test_transfer.cpp
+		test_trigonometric.cpp
 )

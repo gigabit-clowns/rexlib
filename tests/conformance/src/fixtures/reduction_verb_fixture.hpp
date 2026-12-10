@@ -2,19 +2,15 @@
 
 #pragma once
 
-#include "cpu_execution_context_fixture.hpp"
+#include "conformance_fixture.hpp"
 #include "verb_type_sweep.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <rexlib/functional/creation.hpp>
-
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/numerical/numerical_cast.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/numerical/scalar_value.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -41,7 +37,7 @@ namespace test
  * every operation in the family: a sum multiplies, an average returns the
  * value untouched, an extremum likewise, a count answers with the count.
  */
-class reduction_verb_fixture : public cpu_execution_context_fixture
+class reduction_verb_fixture : public conformance_fixture
 {
 protected:
 	/**
@@ -89,12 +85,11 @@ protected:
 		element_value value
 	) const
 	{
-		return full(
-			make_descriptor(std::move(extents), numerical_type_of<T>::value),
-			memory_resource_affinity::device,
-			scalar_value(value.as<T>()),
-			context
-		);
+		const auto descriptor =
+			make_descriptor(std::move(extents), numerical_type_of<T>::value);
+		const auto count =
+			descriptor.get_layout().compute_storage_requirement();
+		return upload(descriptor, std::vector<T>(count, value.as<T>()));
 	}
 
 	/**
@@ -131,23 +126,17 @@ protected:
 		const std::vector<element_value> &values
 	) const
 	{
-		auto result = empty(
-			make_descriptor(std::move(extents), numerical_type_of<T>::value),
-			memory_resource_affinity::device,
-			context
-		);
-
-		auto *storage = result.get_storage();
-		REQUIRE( storage != nullptr );
-		auto *data = static_cast<T*>(storage->get_host_ptr());
-		REQUIRE( data != nullptr );
-
-		for (std::size_t i = 0; i < values.size(); ++i)
+		std::vector<T> elements;
+		elements.reserve(values.size());
+		for (const auto &value : values)
 		{
-			data[i] = values[i].as<T>();
+			elements.push_back(value.as<T>());
 		}
 
-		return result;
+		return upload(
+			make_descriptor(std::move(extents), numerical_type_of<T>::value),
+			elements
+		);
 	}
 
 	/**
@@ -168,7 +157,8 @@ protected:
 		const auto data_type = numerical_type_of<U>::value;
 		CHECK( result.get_descriptor() == make_descriptor(extents, data_type) );
 
-		const auto values = read_host<U>(result, expected.size());
+		const auto values = download<U>(result);
+		REQUIRE( values.size() == expected.size() );
 		for (std::size_t i = 0; i < expected.size(); ++i)
 		{
 			INFO( "element " << i );
@@ -262,26 +252,28 @@ protected:
 		comparison_mode mode = comparison_mode::exact
 	) const
 	{
-		for (const auto type : all_numerical_types())
-		{
-			INFO( "element type " << type );
-			dispatch_numerical_types(
-				[&](auto tag)
-				{
-					using pivot_type = typename decltype(tag)::type;
-					this->template run_reduction<Op, pivot_type>(
-						detail::select_case<Op, Restriction, pivot_type>(),
-						verb,
-						axes,
-						keep_dimensions,
-						x,
-						reference,
-						mode
-					);
-				},
-				type
-			);
-		}
+		sweep(
+			all_numerical_types(),
+			[&](numerical_type type)
+			{
+				dispatch_numerical_types(
+					[&](auto tag)
+					{
+						using pivot_type = typename decltype(tag)::type;
+						this->template run_reduction<Op, pivot_type>(
+							detail::select_case<Op, Restriction, pivot_type>(),
+							verb,
+							axes,
+							keep_dimensions,
+							x,
+							reference,
+							mode
+						);
+					},
+					type
+				);
+			}
+		);
 	}
 
 	/**
@@ -304,14 +296,8 @@ protected:
 		const auto data_type = numerical_type_of<U>::value;
 		CHECK( result.get_descriptor() == make_descriptor(extents, data_type) );
 
-		std::size_t count = 1;
-		for (const auto extent : extents)
-		{
-			count *= extent;
-		}
-
 		const auto stored = numerical_cast<U>(expected);
-		for (const auto value : read_host<U>(result, count))
+		for (const auto value : download<U>(result))
 		{
 			detail::element_checker<U>::apply(value, stored, mode);
 		}

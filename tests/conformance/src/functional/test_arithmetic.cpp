@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/arithmetic.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/arithmetic/abs_operation.hpp>
 #include <rexlib/ops/arithmetic/add_operation.hpp>
@@ -43,7 +43,7 @@ using rexlib::test::elementwise_verb_fixture;
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"add computes the element-wise sum of two arrays",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// Booleans reach the kernel's disjunction and characters its integral
@@ -59,7 +59,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"subtract computes the element-wise difference of two arrays",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_binary<subtract_operation>(
@@ -73,7 +73,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"multiply computes the element-wise product of two arrays",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_binary<multiply_operation>(
@@ -87,7 +87,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"divide computes the element-wise quotient of two arrays",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// Operands chosen so the quotient is exact for every admitted type,
@@ -105,7 +105,7 @@ TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"divide gives a fractional result for floating point arrays, "
 	"unlike integer division",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_binary<divide_operation, floating_point_type_domain>(
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"modulo computes the element-wise modulo of two arrays",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_binary<modulo_operation>(
@@ -134,7 +134,7 @@ TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"modulo result takes the sign of the divisor for a negative dividend, "
 	"unlike C's modulo",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// Restricted to the types that can hold a negative dividend at all.
@@ -152,7 +152,7 @@ TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"modulo result takes the sign of the divisor for a negative divisor, "
 	"unlike C's modulo",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_binary<modulo_operation, signed_arithmetic_type_domain>(
@@ -166,7 +166,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"floor_divide computes the element-wise quotient rounded down",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_binary<floor_divide_operation>(
@@ -180,7 +180,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"floor_divide rounds towards negative infinity, unlike C's division",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// C truncates -7 / 3 to -2. Rounding down gives -3, which is what
@@ -196,7 +196,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"divmod computes the quotient and the remainder of one division",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// The pair satisfies quotient * divisor + remainder == dividend, which
@@ -213,7 +213,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"divmod computes both results when its outputs are its inputs",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// Each result is written over an operand the other result is computed
@@ -231,11 +231,11 @@ TEST_CASE_METHOD(
 
 	divmod(x, y, context, &x, &y);
 
-	for (const auto value : read_host<float>(x, 6))
+	for (const auto value : download<float>(x))
 	{
 		CHECK( value == -3.0f );
 	}
-	for (const auto value : read_host<float>(y, 6))
+	for (const auto value : download<float>(y))
 	{
 		CHECK( value == 2.0f );
 	}
@@ -244,7 +244,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sign reports the sign of each element",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// A negative real, and a complex number lying along the negative real
@@ -259,7 +259,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sign is zero for a zero element",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_unary<sign_operation>(
@@ -272,7 +272,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sign of a complex element is the unit vector along it",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// A Pythagorean pair again, so dividing by the magnitude is exact.
@@ -286,7 +286,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"negate computes the element-wise negation of an array",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_unary<negate_operation>(
@@ -300,7 +300,7 @@ TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"abs computes the element-wise absolute value of a signed array, "
 	"producing the real equivalent type for a complex one",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// The parts are a Pythagorean pair, so the magnitude of the complex
@@ -315,7 +315,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"abs is the identity for an unsigned array",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	check_unary<abs_operation, unsigned_integer_type_domain>(
@@ -328,7 +328,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"an elementwise verb reuses the storage of the provided output array",
-	"[array_arithmetic][cpu]"
+	"[array_arithmetic]"
 )
 {
 	// Output reuse belongs to the builder rather than to any one kernel,
@@ -352,7 +352,7 @@ TEST_CASE_METHOD(
 	const auto result = add(x_ref, y_ref, context, &out);
 
 	CHECK( result.get_storage() == out_storage );
-	for (const auto value : read_host<float>(result, 6))
+	for (const auto value : download<float>(result))
 	{
 		CHECK( value == 5.0f );
 	}

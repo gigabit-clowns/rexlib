@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/logical.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/logical/is_finite_operation.hpp>
 #include <rexlib/ops/logical/is_inf_operation.hpp>
@@ -35,7 +35,7 @@ const double infinity = std::numeric_limits<double>::infinity();
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_and holds where both elements are true",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_binary<logical_and_operation>(
@@ -49,7 +49,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_and fails where one element is false",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_binary<logical_and_operation>(
@@ -63,7 +63,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_or holds where one element is true",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_binary<logical_or_operation>(
@@ -77,7 +77,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_or fails where both elements are false",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_binary<logical_or_operation>(
@@ -91,7 +91,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_xor holds where exactly one element is true",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_binary<logical_xor_operation>(
@@ -105,7 +105,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_xor fails where both elements are true",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	// This is what separates it from logical_or.
@@ -120,7 +120,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_not holds where the element is false",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<logical_not_operation>(
@@ -133,7 +133,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"logical_not fails where the element is true",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<logical_not_operation>(
@@ -146,7 +146,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"a complex element is true when only its imaginary part is",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	// The zero of a complex type is the origin, so a number off the real
@@ -165,7 +165,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_nan holds for an element that is not a number",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	// A complex operand takes it as its real part, and a complex number
@@ -180,7 +180,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_nan fails for an ordinary element",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<is_nan_operation>(
@@ -193,7 +193,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_nan holds when only the imaginary part is not a number",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<is_nan_operation, complex_type_domain>(
@@ -206,7 +206,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_inf holds for an infinite element",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<is_inf_operation>(
@@ -219,7 +219,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_inf fails for an element that is not a number",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	// Neither finite nor infinite, which is what keeps is_inf from being
@@ -234,7 +234,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_finite holds for an ordinary element",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<is_finite_operation>(
@@ -247,7 +247,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_finite fails for an infinite element",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	check_unary<is_finite_operation>(
@@ -260,7 +260,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"is_finite fails when only the imaginary part is infinite",
-	"[array_logical][cpu]"
+	"[array_logical]"
 )
 {
 	// Both parts must be finite, unlike is_nan and is_inf, which need

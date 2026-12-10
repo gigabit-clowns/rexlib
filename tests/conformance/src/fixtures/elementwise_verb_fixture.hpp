@@ -2,22 +2,20 @@
 
 #pragma once
 
-#include "cpu_execution_context_fixture.hpp"
+#include "conformance_fixture.hpp"
 #include "verb_type_sweep.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <rexlib/functional/creation.hpp>
 
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/numerical/numerical_cast.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/numerical/scalar_value.hpp>
 
 #include <cstddef>
 #include <stdexcept>
+#include <vector>
 
 namespace rexlib
 {
@@ -33,7 +31,7 @@ namespace test
  * by the rule, so a test states what the operation computes and never
  * restates which types it accepts.
  */
-class elementwise_verb_fixture : public cpu_execution_context_fixture
+class elementwise_verb_fixture : public conformance_fixture
 {
 protected:
 	/// Number of elements every operand in these drivers holds.
@@ -49,11 +47,9 @@ protected:
 	template <typename T>
 	array make_operand(element_value value) const
 	{
-		return full(
+		return upload(
 			make_descriptor({ 2, 3 }, numerical_type_of<T>::value),
-			memory_resource_affinity::device,
-			scalar_value(value.as<T>()),
-			context
+			std::vector<T>(element_count, value.as<T>())
 		);
 	}
 
@@ -98,24 +94,26 @@ protected:
 		comparison_mode mode = comparison_mode::exact
 	) const
 	{
-		for (const auto type : all_numerical_types())
-		{
-			INFO( "element type " << type );
-			dispatch_numerical_types(
-				[&](auto tag)
-				{
-					using pivot_type = typename decltype(tag)::type;
-					this->template run_unary<Op, pivot_type>(
-						detail::select_case<Op, Restriction, pivot_type>(),
-						verb,
-						x,
-						reference,
-						mode
-					);
-				},
-				type
-			);
-		}
+		sweep(
+			all_numerical_types(),
+			[&](numerical_type type)
+			{
+				dispatch_numerical_types(
+					[&](auto tag)
+					{
+						using pivot_type = typename decltype(tag)::type;
+						this->template run_unary<Op, pivot_type>(
+							detail::select_case<Op, Restriction, pivot_type>(),
+							verb,
+							x,
+							reference,
+							mode
+						);
+					},
+					type
+				);
+			}
+		);
 	}
 
 	/**
@@ -143,25 +141,27 @@ protected:
 		comparison_mode mode = comparison_mode::exact
 	) const
 	{
-		for (const auto type : all_numerical_types())
-		{
-			INFO( "element type " << type );
-			dispatch_numerical_types(
-				[&](auto tag)
-				{
-					using pivot_type = typename decltype(tag)::type;
-					this->template run_binary<Op, pivot_type>(
-						detail::select_case<Op, Restriction, pivot_type>(),
-						verb,
-						x,
-						y,
-						reference,
-						mode
-					);
-				},
-				type
-			);
-		}
+		sweep(
+			all_numerical_types(),
+			[&](numerical_type type)
+			{
+				dispatch_numerical_types(
+					[&](auto tag)
+					{
+						using pivot_type = typename decltype(tag)::type;
+						this->template run_binary<Op, pivot_type>(
+							detail::select_case<Op, Restriction, pivot_type>(),
+							verb,
+							x,
+							y,
+							reference,
+							mode
+						);
+					},
+					type
+				);
+			}
+		);
 	}
 
 	/**
@@ -191,26 +191,28 @@ protected:
 		comparison_mode mode = comparison_mode::exact
 	) const
 	{
-		for (const auto type : all_numerical_types())
-		{
-			INFO( "element type " << type );
-			dispatch_numerical_types(
-				[&](auto tag)
-				{
-					using pivot_type = typename decltype(tag)::type;
-					this->template run_ternary<Op, pivot_type>(
-						detail::select_case<Op, Restriction, pivot_type>(),
-						verb,
-						x,
-						y,
-						z,
-						reference,
-						mode
-					);
-				},
-				type
-			);
-		}
+		sweep(
+			all_numerical_types(),
+			[&](numerical_type type)
+			{
+				dispatch_numerical_types(
+					[&](auto tag)
+					{
+						using pivot_type = typename decltype(tag)::type;
+						this->template run_ternary<Op, pivot_type>(
+							detail::select_case<Op, Restriction, pivot_type>(),
+							verb,
+							x,
+							y,
+							z,
+							reference,
+							mode
+						);
+					},
+					type
+				);
+			}
+		);
 	}
 
 	/**
@@ -240,25 +242,27 @@ protected:
 		comparison_mode mode = comparison_mode::exact
 	) const
 	{
-		for (const auto type : all_numerical_types())
-		{
-			INFO( "element type " << type );
-			dispatch_numerical_types(
-				[&](auto tag)
-				{
-					using pivot_type = typename decltype(tag)::type;
-					this->template run_unary_pair<Op, pivot_type>(
-						detail::select_case<Op, Restriction, pivot_type>(),
-						verb,
-						x,
-						first_reference,
-						second_reference,
-						mode
-					);
-				},
-				type
-			);
-		}
+		sweep(
+			all_numerical_types(),
+			[&](numerical_type type)
+			{
+				dispatch_numerical_types(
+					[&](auto tag)
+					{
+						using pivot_type = typename decltype(tag)::type;
+						this->template run_unary_pair<Op, pivot_type>(
+							detail::select_case<Op, Restriction, pivot_type>(),
+							verb,
+							x,
+							first_reference,
+							second_reference,
+							mode
+						);
+					},
+					type
+				);
+			}
+		);
 	}
 
 	/**
@@ -290,26 +294,28 @@ protected:
 		comparison_mode mode = comparison_mode::exact
 	) const
 	{
-		for (const auto type : all_numerical_types())
-		{
-			INFO( "element type " << type );
-			dispatch_numerical_types(
-				[&](auto tag)
-				{
-					using pivot_type = typename decltype(tag)::type;
-					this->template run_binary_pair<Op, pivot_type>(
-						detail::select_case<Op, Restriction, pivot_type>(),
-						verb,
-						x,
-						y,
-						first_reference,
-						second_reference,
-						mode
-					);
-				},
-				type
-			);
-		}
+		sweep(
+			all_numerical_types(),
+			[&](numerical_type type)
+			{
+				dispatch_numerical_types(
+					[&](auto tag)
+					{
+						using pivot_type = typename decltype(tag)::type;
+						this->template run_binary_pair<Op, pivot_type>(
+							detail::select_case<Op, Restriction, pivot_type>(),
+							verb,
+							x,
+							y,
+							first_reference,
+							second_reference,
+							mode
+						);
+					},
+					type
+				);
+			}
+		);
 	}
 
 	/**
@@ -333,7 +339,7 @@ protected:
 		);
 
 		const auto stored = numerical_cast<U>(expected);
-		for (const auto value : read_host<U>(result, element_count))
+		for (const auto value : download<U>(result))
 		{
 			detail::element_checker<U>::apply(value, stored, mode);
 		}

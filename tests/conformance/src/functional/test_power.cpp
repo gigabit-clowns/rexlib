@@ -5,7 +5,7 @@
 
 #include <rexlib/functional/power.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp2_operation.hpp>
@@ -53,17 +53,14 @@ array make_array(
 	const std::vector<T> &elements
 )
 {
-	auto result = empty(
+	return upload(
+		context,
 		array_descriptor(
 			strided_layout::make_contiguous_layout(make_span(extents)),
 			numerical_type_of<T>::value
 		),
-		memory_resource_affinity::device,
-		context
+		elements
 	);
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-	std::copy(elements.begin(), elements.end(), data);
-	return result;
 }
 
 // The exponential of each score relative to the largest one, over the sum
@@ -144,7 +141,7 @@ std::vector<float> make_scores(std::size_t length, float offset)
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"square multiplies each element by itself",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	// (2 + i)^2 == 3 + 4i, so the complex case stays exact as well.
@@ -158,7 +155,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"reciprocal divides one by each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<reciprocal_operation>(
@@ -171,7 +168,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sqrt takes the square root of each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<sqrt_operation>(
@@ -184,7 +181,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"cbrt takes the cube root of each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<cbrt_operation>(
@@ -198,7 +195,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"exp raises e to each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<exp_operation>(
@@ -212,7 +209,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"exp2 raises two to each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<exp2_operation>(
@@ -226,7 +223,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"expm1 raises e to each element and subtracts one",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<expm1_operation>(
@@ -240,7 +237,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"log takes the natural logarithm of each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<log_operation>(
@@ -254,7 +251,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"log2 takes the base two logarithm of each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<log2_operation>(
@@ -268,7 +265,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"log10 takes the base ten logarithm of each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<log10_operation>(
@@ -282,7 +279,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"log1p takes the natural logarithm of one plus each element",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	check_unary<log1p_operation>(
@@ -296,7 +293,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"power raises each element to the corresponding exponent",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	// Integers are compared exactly whatever the mode, which is what makes
@@ -314,7 +311,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"power of an integer to a negative exponent is zero",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	// The result lies strictly between minus one and one, so truncating it
@@ -331,7 +328,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"power of one to a negative exponent is still one",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	// One and minus one are the two bases whose negative powers remain
@@ -347,7 +344,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax of equal elements divides one among them",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	// The overload over every axis: the operand has six elements.
@@ -364,7 +361,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax divides the exponentials by their sum along each axis",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const std::vector<double> scores = { 1.0, -2.0, 3.5, 0.25, 3.5, -7.0 };
@@ -372,17 +369,15 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = operand;
 
 	const std::vector<std::ptrdiff_t> inner = { -1 };
-	const auto along_rows = read_host<double>(
-		rexlib::softmax(operand_ref, make_span(inner), context),
-		6
+	const auto along_rows = download<double>(
+		rexlib::softmax(operand_ref, make_span(inner), context)
 	);
 	check_softmax_line(along_rows, scores, 0, 1, 3);
 	check_softmax_line(along_rows, scores, 3, 1, 3);
 
 	const std::vector<std::ptrdiff_t> outer = { 0 };
-	const auto along_columns = read_host<double>(
-		rexlib::softmax(operand_ref, make_span(outer), context),
-		6
+	const auto along_columns = download<double>(
+		rexlib::softmax(operand_ref, make_span(outer), context)
 	);
 	check_softmax_line(along_columns, scores, 0, 3, 2);
 	check_softmax_line(along_columns, scores, 1, 3, 2);
@@ -390,13 +385,13 @@ TEST_CASE_METHOD(
 
 	const auto whole = rexlib::softmax(operand_ref, context);
 	CHECK( whole.get_descriptor() == operand.get_descriptor() );
-	check_softmax_line(read_host<double>(whole, 6), scores, 0, 1, 6);
+	check_softmax_line(download<double>(whole), scores, 0, 1, 6);
 }
 
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax takes its sum over axes that are not adjacent",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const auto scores = make_scores(2 * 3 * 4, 0.0F);
@@ -404,9 +399,8 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = operand;
 
 	const std::vector<std::ptrdiff_t> axes = { 0, 2 };
-	const auto result = read_host<float>(
-		rexlib::softmax(operand_ref, make_span(axes), context),
-		scores.size()
+	const auto result = download<float>(
+		rexlib::softmax(operand_ref, make_span(axes), context)
 	);
 
 	for (std::size_t j = 0; j < 3; ++j)
@@ -429,7 +423,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax does not change when a constant is added to the scores",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	// The scores are multiples of 2^-6, the spacing of float32 at 2^17, so
@@ -445,13 +439,11 @@ TEST_CASE_METHOD(
 		make_array(context, { row_count, column_count }, high);
 
 	const std::vector<std::ptrdiff_t> axes = { 1 };
-	const auto low_result = read_host<float>(
-		rexlib::softmax(low_operand, make_span(axes), context),
-		low.size()
+	const auto low_result = download<float>(
+		rexlib::softmax(low_operand, make_span(axes), context)
 	);
-	const auto high_result = read_host<float>(
-		rexlib::softmax(high_operand, make_span(axes), context),
-		high.size()
+	const auto high_result = download<float>(
+		rexlib::softmax(high_operand, make_span(axes), context)
 	);
 
 	CHECK( high_result == low_result );
@@ -470,7 +462,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax stays accurate over many elements along either axis",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const std::size_t row_count = 96;
@@ -481,9 +473,8 @@ TEST_CASE_METHOD(
 	const const_array_ref operand_ref = operand;
 
 	const std::vector<std::ptrdiff_t> inner = { 1 };
-	const auto along_rows = read_host<float>(
-		rexlib::softmax(operand_ref, make_span(inner), context),
-		scores.size()
+	const auto along_rows = download<float>(
+		rexlib::softmax(operand_ref, make_span(inner), context)
 	);
 	for (std::size_t i = 0; i < row_count; ++i)
 	{
@@ -497,9 +488,8 @@ TEST_CASE_METHOD(
 	}
 
 	const std::vector<std::ptrdiff_t> outer = { 0 };
-	const auto along_columns = read_host<float>(
-		rexlib::softmax(operand_ref, make_span(outer), context),
-		scores.size()
+	const auto along_columns = download<float>(
+		rexlib::softmax(operand_ref, make_span(outer), context)
 	);
 	for (std::size_t j = 0; j < column_count; ++j)
 	{
@@ -510,7 +500,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax writes over its input",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const auto scores = make_scores(4 * 500, 3.0F);
@@ -518,28 +508,26 @@ TEST_CASE_METHOD(
 	const auto untouched = make_array(context, { 4, 500 }, scores);
 
 	const std::vector<std::ptrdiff_t> axes = { 1 };
-	const auto expected = read_host<float>(
-		rexlib::softmax(untouched, make_span(axes), context),
-		scores.size()
+	const auto expected = download<float>(
+		rexlib::softmax(untouched, make_span(axes), context)
 	);
 	rexlib::softmax(operand, make_span(axes), context, &operand);
 
-	CHECK( read_host<float>(operand, scores.size()) == expected );
+	CHECK( download<float>(operand) == expected );
 }
 
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax of one element is one",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const std::vector<float> scores = { -3.0F, 0.0F, 2.5e30F };
 	const auto operand = make_array(context, { 3, 1 }, scores);
 
 	const std::vector<std::ptrdiff_t> axes = { 1 };
-	const auto result = read_host<float>(
-		rexlib::softmax(operand, make_span(axes), context),
-		3
+	const auto result = download<float>(
+		rexlib::softmax(operand, make_span(axes), context)
 	);
 
 	CHECK( result == std::vector<float>{ 1.0F, 1.0F, 1.0F } );
@@ -549,7 +537,7 @@ TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax gives not-a-numbers along the axes that hold +inf or a "
 	"not-a-number, or only -inf",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const auto highest = std::numeric_limits<float>::infinity();
@@ -563,9 +551,8 @@ TEST_CASE_METHOD(
 	const auto operand = make_array(context, { 4, 3 }, scores);
 
 	const std::vector<std::ptrdiff_t> axes = { 1 };
-	const auto result = read_host<float>(
-		rexlib::softmax(operand, make_span(axes), context),
-		scores.size()
+	const auto result = download<float>(
+		rexlib::softmax(operand, make_span(axes), context)
 	);
 
 	CHECK( result[0] == 0.0F );
@@ -581,7 +568,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax of a transposed view follows its axes",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const std::vector<double> scores = { 1.0, -2.0, 3.5, 0.25, 3.5, -7.0 };
@@ -598,7 +585,7 @@ TEST_CASE_METHOD(
 	// so element (j, i) of the view is at j * 2 + i.
 	const std::vector<std::ptrdiff_t> axes = { 0 };
 	const auto result = rexlib::softmax(transposed, make_span(axes), context);
-	const auto quotients = read_host<double>(result, 6);
+	const auto quotients = download<double>(result);
 
 	CHECK(
 		result.get_descriptor() ==
@@ -613,7 +600,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"softmax of an array without elements has none",
-	"[array_power][cpu]"
+	"[array_power]"
 )
 {
 	const auto operand = make_array(context, { 3, 0 }, std::vector<float>{});

@@ -5,7 +5,7 @@
 
 #include <rexlib/functional/sorting.hpp>
 
-#include "fixtures/reduction_verb_fixture.hpp"
+#include "../fixtures/reduction_verb_fixture.hpp"
 
 #include <rexlib/functional/indexing.hpp>
 #include <rexlib/functional/reduction.hpp>
@@ -150,7 +150,7 @@ TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k gives the largest elements of each line, in decreasing order, "
 	"and their positions",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto operand = make_sequence_operand<float32_t>(
@@ -186,7 +186,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k selects along each axis as a stable sort does",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	// Along the last axis the lines are selected one by one. Along the
@@ -200,7 +200,6 @@ TEST_CASE_METHOD(
 		extents[axis]
 	);
 	const auto kept_extents = replace_extent(extents, axis, kept_count);
-	const auto kept_element_count = count_elements(kept_extents);
 	const auto check = [&] (auto zero)
 	{
 		using element_type = decltype(zero);
@@ -220,7 +219,7 @@ TEST_CASE_METHOD(
 			extents,
 			axis,
 			kept_count,
-			read_host<element_type>(operand, count)
+			download<element_type>(operand)
 		);
 		CHECK(
 			selection.first.get_descriptor() ==
@@ -234,11 +233,11 @@ TEST_CASE_METHOD(
 			make_descriptor(kept_extents, numerical_type::int64)
 		);
 		CHECK(
-			read_host<element_type>(selection.first, kept_element_count) ==
+			download<element_type>(selection.first) ==
 			expected.first
 		);
 		CHECK(
-			read_host<std::int64_t>(selection.second, kept_element_count) ==
+			download<std::int64_t>(selection.second) ==
 			expected.second
 		);
 	};
@@ -260,10 +259,10 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k selects from a long line as a stable sort does",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
-	// A line long enough for the threads to share it, alone and beside
+	// A line long enough for a device to split it, alone and beside
 	// another.
 	const std::size_t line_size = 400000;
 	const auto line_count = GENERATE(std::size_t(1), std::size_t(2));
@@ -286,15 +285,14 @@ TEST_CASE_METHOD(
 		extents,
 		2,
 		kept_count,
-		read_host<float32_t>(operand, count)
+		download<float32_t>(operand)
 	);
-	const auto kept_element_count = line_count * kept_count;
 	CHECK(
-		read_host<float32_t>(selection.first, kept_element_count) ==
+		download<float32_t>(selection.first) ==
 		expected.first
 	);
 	CHECK(
-		read_host<std::int64_t>(selection.second, kept_element_count) ==
+		download<std::int64_t>(selection.second) ==
 		expected.second
 	);
 }
@@ -302,7 +300,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k puts the smaller position first among equal elements",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto operand = make_sequence_operand<std::int32_t>(
@@ -319,7 +317,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k counts a not-a-number as larger than every number",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto check = [this] (auto zero)
@@ -333,7 +331,7 @@ TEST_CASE_METHOD(
 		const auto selection = rexlib::top_k(operand, 4, 0, context);
 
 		check_values<std::int64_t>(selection.second, { 4 }, { 1, 4, 2, 5 });
-		const auto values = read_host<element_type>(selection.first, 4);
+		const auto values = download<element_type>(selection.first);
 		CHECK( std::isnan(widen(values[0])) );
 		CHECK( std::isnan(widen(values[1])) );
 		CHECK( widen(values[2]) == infinite );
@@ -348,7 +346,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k takes a negative zero and a positive zero as equal",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto operand = make_sequence_operand<float64_t>(
@@ -359,7 +357,7 @@ TEST_CASE_METHOD(
 	const auto selection = rexlib::top_k(operand, 3, 0, context);
 
 	check_values<std::int64_t>(selection.second, { 3 }, { 1, 2, 3 });
-	const auto values = read_host<float64_t>(selection.first, 3);
+	const auto values = download<float64_t>(selection.first);
 	CHECK( std::signbit(values[0]) );
 	CHECK_FALSE( std::signbit(values[1]) );
 	CHECK( std::signbit(values[2]) );
@@ -368,7 +366,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k of one element gives amax and argmax",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const std::vector<std::size_t> extents = { 2, 3, 2 };
@@ -384,23 +382,22 @@ TEST_CASE_METHOD(
 	const auto largest = rexlib::amax(operand, make_span(axes), true, context);
 	const auto positions =
 		rexlib::argmax(operand, make_span(axes), true, context);
-	const std::size_t count = 12 / extents[static_cast<std::size_t>(axis)];
 	CHECK( selection.first.get_descriptor() == largest.get_descriptor() );
 	CHECK( selection.second.get_descriptor() == positions.get_descriptor() );
 	CHECK(
-		read_host<float32_t>(selection.first, count) ==
-		read_host<float32_t>(largest, count)
+		download<float32_t>(selection.first) ==
+		download<float32_t>(largest)
 	);
 	CHECK(
-		read_host<std::int64_t>(selection.second, count) ==
-		read_host<std::int64_t>(positions, count)
+		download<std::int64_t>(selection.second) ==
+		download<std::int64_t>(positions)
 	);
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"take_along_axis at the indices of top_k gives its values",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const std::vector<std::size_t> extents = { 3, 4, 5 };
@@ -412,19 +409,17 @@ TEST_CASE_METHOD(
 
 	const auto taken =
 		rexlib::take_along_axis(operand, selection.second, axis, context);
-	const std::size_t count =
-		60 / extents[static_cast<std::size_t>(axis)] * 2;
 	CHECK( taken.get_descriptor() == selection.first.get_descriptor() );
 	CHECK(
-		read_host<float32_t>(taken, count) ==
-		read_host<float32_t>(selection.first, count)
+		download<float32_t>(taken) ==
+		download<float32_t>(selection.first)
 	);
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k of a view follows its axes",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	auto operand = make_sequence_operand<float32_t>(
@@ -508,7 +503,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k writes into the outputs given",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto operand =
@@ -536,7 +531,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k of no elements gives outputs without elements",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto operand =
@@ -566,7 +561,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k rejects more elements than the axis has",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto operand =
@@ -580,13 +575,14 @@ TEST_CASE_METHOD(
 		rexlib::top_k(operand, 3, 0, context),
 		std::invalid_argument
 	);
-	CHECK_NOTHROW( rexlib::top_k(operand, 3, 1, context) );
+	const auto admitted = rexlib::top_k(operand, 3, 1, context);
+	CHECK( admitted.first.get_storage() != nullptr );
 }
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
 	"top_k rejects a complex operand",
-	"[array_sorting][cpu]"
+	"[array_sorting]"
 )
 {
 	const auto single = make_rejected_operand<std::complex<float32_t>>();

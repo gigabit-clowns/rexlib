@@ -4,7 +4,7 @@
 
 #include <rexlib/functional/trigonometric.hpp>
 
-#include "fixtures/elementwise_verb_fixture.hpp"
+#include "../fixtures/elementwise_verb_fixture.hpp"
 
 #include <rexlib/ops/trigonometric/acos_operation.hpp>
 #include <rexlib/ops/trigonometric/acosh_operation.hpp>
@@ -42,7 +42,7 @@ using rexlib::test::elementwise_verb_fixture;
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sin takes the sine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<sin_operation>(
@@ -56,7 +56,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"cos takes the cosine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<cos_operation>(
@@ -70,7 +70,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"tan takes the tangent of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<tan_operation>(
@@ -84,7 +84,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"asin takes the arc sine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<asin_operation>(
@@ -98,7 +98,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"acos takes the arc cosine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<acos_operation>(
@@ -112,7 +112,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"atan takes the arc tangent of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<atan_operation>(
@@ -126,7 +126,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sinh takes the hyperbolic sine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<sinh_operation>(
@@ -140,7 +140,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"cosh takes the hyperbolic cosine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<cosh_operation>(
@@ -154,7 +154,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"tanh takes the hyperbolic tangent of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<tanh_operation>(
@@ -168,7 +168,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"asinh takes the inverse hyperbolic sine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<asinh_operation>(
@@ -182,7 +182,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"acosh takes the inverse hyperbolic cosine of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<acosh_operation>(
@@ -196,7 +196,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"atanh takes the inverse hyperbolic tangent of each element",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<atanh_operation>(
@@ -210,7 +210,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"atan2 takes the ordinate first, so a zero abscissa gives a right angle",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	// Deliberately asymmetric: were the operands taken the other way round
@@ -227,7 +227,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"hypot takes the length of the hypotenuse of each pair",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_binary<hypot_operation>(
@@ -242,7 +242,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"degrees converts each element out of radians",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<degrees_operation>(
@@ -256,7 +256,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"radians converts each element into radians",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary<radians_operation>(
@@ -270,7 +270,7 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	elementwise_verb_fixture,
 	"sincos gives the sine and the cosine of each element in that order",
-	"[array_trigonometric][cpu]"
+	"[array_trigonometric]"
 )
 {
 	check_unary_pair<sincos_operation>(
