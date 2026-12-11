@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace rexlib
@@ -71,6 +72,36 @@ struct product_line
 };
 
 /**
+ * @brief What the bound of a logarithm of a sum of exponentials needs to
+ * know of the elements it folds into one element of its output.
+ *
+ * Over the finite elements, with `M` the largest of them, it holds `L`, the
+ * sum of `exp(x − M)`, and the spread, the sum of `exp(x − M)·(M − x)`:
+ * an element's exponential is taken of a difference that rounds by its
+ * distance from the largest, which the spread weighs by its share. Both
+ * are measured in one pass, rescaled whenever a larger element comes.
+ */
+struct logsumexp_line
+{
+	/// The number of elements folded.
+	std::uint64_t count = 0;
+	/// The number of finite elements.
+	std::uint64_t finite_count = 0;
+	/// Whether some element is a NaN.
+	bool has_nan = false;
+	/// Whether some element is +inf.
+	bool has_positive_infinity = false;
+	/// The largest finite element, or -inf where there is none.
+	double largest = -std::numeric_limits<double>::infinity();
+	/// The sum of the exponentials of the finite elements relative to the
+	/// largest one, at least 1 where there is one.
+	double total = 0.0;
+	/// The sum of the same exponentials, each times its element's distance
+	/// below the largest.
+	double spread = 0.0;
+};
+
+/**
  * @brief Measure the lines of an array that a reduction along some axes
  * folds, for the bound of a sum.
  *
@@ -103,6 +134,23 @@ std::vector<reduction_line> measure_reduction_lines(
  * axis is out of range.
  */
 std::vector<product_line> measure_product_lines(
+	const_array_ref input,
+	span<const std::size_t> axes
+);
+
+/**
+ * @brief Measure the lines of an array that a reduction along some axes
+ * folds, for the bound of a logarithm of a sum of exponentials.
+ *
+ * @param input The array, on the host, of a real floating point type.
+ * @param axes The axes reduced, each below the rank of @p input, in any
+ * order.
+ * @return std::vector<logsumexp_line> One line per element of the output,
+ * in row-major order over the axes kept.
+ * @throws std::invalid_argument If @p input is not of a real floating
+ * point type, or an axis is out of range.
+ */
+std::vector<logsumexp_line> measure_logsumexp_lines(
 	const_array_ref input,
 	span<const std::size_t> axes
 );

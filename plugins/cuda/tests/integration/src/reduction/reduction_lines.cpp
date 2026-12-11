@@ -102,6 +102,52 @@ void add_factor(product_line &line, double modulus)
 	}
 }
 
+/// Add an element to the line of a logarithm of a sum of exponentials.
+void add_exponent(logsumexp_line &line, double value) noexcept
+{
+	++line.count;
+	if (std::isnan(value))
+	{
+		line.has_nan = true;
+		return;
+	}
+	if (std::isinf(value))
+	{
+		line.has_positive_infinity = line.has_positive_infinity || value > 0;
+		return;
+	}
+
+	++line.finite_count;
+	if (line.finite_count == 1)
+	{
+		line.largest = value;
+		line.total = 1.0;
+		return;
+	}
+	if (value > line.largest)
+	{
+		// Every term is rescaled to the new largest, and moves that much
+		// further below it.
+		const auto rise = value - line.largest;
+		const auto scale = std::exp(-rise);
+		// Terms that far below vanish, however far they moved.
+		line.spread = scale == 0.0
+			? 0.0
+			: (line.spread + line.total * rise) * scale;
+		line.total = line.total * scale + 1.0;
+		line.largest = value;
+		return;
+	}
+
+	const auto distance = line.largest - value;
+	const auto term = std::exp(-distance);
+	line.total += term;
+	if (term > 0.0)
+	{
+		line.spread += term * distance;
+	}
+}
+
 /**
  * Call `prepare(count)` with the number of lines, one per element of the
  * output in row-major order over the axes kept, and then `visit(line,
@@ -254,6 +300,32 @@ std::vector<product_line> measure_product_lines(
 				? read_component(component_type, data + component_size)
 				: 0.0;
 			add_factor(current, std::hypot(real, imaginary));
+		},
+		[&] (std::size_t count) { lines.resize(count); }
+	);
+	return lines;
+}
+
+std::vector<logsumexp_line> measure_logsumexp_lines(
+	const_array_ref input,
+	span<const std::size_t> axes
+)
+{
+	const auto type = input.get_descriptor().get_data_type();
+	if (get_category(type) != numerical_type_category::floating_point)
+	{
+		throw std::invalid_argument(
+			"measure_logsumexp_lines: Expected a real floating point array."
+		);
+	}
+
+	std::vector<logsumexp_line> lines;
+	walk_lines(
+		input,
+		axes,
+		[&] (std::size_t line, const unsigned char *data)
+		{
+			add_exponent(lines[line], read_component(type, data));
 		},
 		[&] (std::size_t count) { lines.resize(count); }
 	);
