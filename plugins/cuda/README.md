@@ -47,6 +47,9 @@ memories:
 | selection | `clip`, `maximum`, `minimum`, `where` |
 | trigonometric | `acos`, `acosh`, `asin`, `asinh`, `atan`, `atan2`, `atanh`, `cos`, `cosh`, `degrees`, `hypot`, `radians`, `sin`, `sincos`, `sinh`, `tan`, `tanh` |
 
+It also runs `sum`, along any set of axes, kept or not, on arrays in
+either of the device's memories.
+
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
 layout and memory it accepts. They agree bit for bit, except where a result
@@ -56,7 +59,10 @@ arithmetic or a complex function: it then agrees within a few rounding
 errors of its modulus, and a zero part of it may differ in sign, as may an
 infinite part beside a NaN one. The power of a complex value agrees within
 a few rounding errors for each unit of its exponent times the logarithm of
-its base. A result that the CPU gives as the largest finite value may be
+its base. A floating point sum adds its terms in another order than the
+CPU's, so it agrees within the rounding errors of a sum in any order:
+exactly where its terms are whole numbers small enough that no partial sum
+rounds. It gives the same bits on every run on the same device. A result that the CPU gives as the largest finite value may be
 infinite on the device, as `hypot` of that value is in double precision.
 
 The complex functions of the device are those of the CCCL the plugin is
