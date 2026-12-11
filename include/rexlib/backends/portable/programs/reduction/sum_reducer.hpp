@@ -12,7 +12,7 @@ namespace portable
 {
 
 /**
- * @brief The arithmetic of @ref sum_reducer: add two values.
+ * @brief The arithmetic of @ref sum_reducer, which adds two values.
  */
 struct sum_arithmetic
 {

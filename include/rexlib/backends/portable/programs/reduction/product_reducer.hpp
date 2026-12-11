@@ -12,7 +12,8 @@ namespace portable
 {
 
 /**
- * @brief The arithmetic of @ref product_reducer: multiply two values.
+ * @brief The arithmetic of @ref product_reducer, which multiplies two
+ * values.
  */
 struct product_arithmetic
 {
