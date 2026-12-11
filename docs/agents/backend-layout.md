@@ -313,6 +313,16 @@ all of it:
    used only by a reduction over no elements: `sum` of `-0` alone is `-0`,
    and a reducer without an identity, such as a minimum, rejects empty
    reductions.
+
+   Reducers that differ in one choice share a class template over it and
+   derive from it, so that each operation keeps its reducer's name:
+   `sum_reducer` and `product_reducer` derive from `arithmetic_reducer`
+   over a policy `struct` in their own header, which supplies the
+   operation, and `amin_reducer` and `amax_reducer` from
+   `extremum_reducer` over an `extremum`. A choice that decides a
+   comparison is a template argument, never a policy function that
+   returns a `bool`: a device keeps such a `bool` in a register instead of
+   a predicate, and pays for it in every merge.
 6. The values are in the types the backend computes in, which are not its
    storage types: half precision is computed in `float`, and a complex is
    whatever complex type the backend's kernels have. Portable code

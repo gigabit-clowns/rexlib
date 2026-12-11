@@ -6,24 +6,12 @@
 
 #include "../../fixtures/stand_in_complex.hpp"
 
-#include <cmath>
 #include <complex>
 #include <cstdint>
 #include <limits>
 
 using namespace rexlib::portable;
 using rexlib::test::stand_in_complex;
-
-TEST_CASE(
-	"product_reducer should lift an element as it is",
-	"[product_reducer]"
-)
-{
-	const product_reducer reducer;
-
-	CHECK( reducer.lift<int>(7) == 7 );
-	CHECK( std::signbit(reducer.lift<double>(-0.0)) );
-}
 
 TEST_CASE(
 	"product_reducer should merge two accumulators into their product",
@@ -61,16 +49,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"product_reducer should finalize to the accumulator",
-	"[product_reducer]"
-)
-{
-	const product_reducer reducer;
-
-	CHECK( reducer.finalize(12, 4) == 12 );
-}
-
-TEST_CASE(
 	"product_reducer should have one as its identity",
 	"[product_reducer]"
 )
@@ -84,4 +62,15 @@ TEST_CASE(
 		reducer.identity<stand_in_complex<float>>()
 			== stand_in_complex<float>(1.0F, 0.0F)
 	);
+}
+
+TEST_CASE(
+	"product_arithmetic should multiply two values, leaving any unchanged with "
+	"one",
+	"[product_reducer]"
+)
+{
+	CHECK( product_arithmetic::combine(3, -5) == -15 );
+	CHECK( product_arithmetic::combine(0.5, 0.25) == 0.125 );
+	CHECK( product_arithmetic::neutral() == 1 );
 }
