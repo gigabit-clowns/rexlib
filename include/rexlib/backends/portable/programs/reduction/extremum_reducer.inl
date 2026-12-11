@@ -39,15 +39,18 @@ extremum_reducer<Which>::merge(A accumulator, A other) const noexcept
 	using std::isnan;
 	using std::signbit;
 
+	constexpr bool largest = Which == extremum::largest;
+	// `other` comes first if it is below the accumulator for the smallest,
+	// and above it for the largest.
+	const A before = largest ? accumulator : other;
+	const A after = largest ? other : accumulator;
+
 	// The first NaN wins, then the extremum, and of two zeros the one of
 	// the extremum's sign.
 	const bool takes_other = isnan(other)
 		? !isnan(accumulator)
-		: Which == extremum::largest
-			? accumulator < other
-				|| (other == accumulator && !signbit(other))
-			: other < accumulator
-				|| (other == accumulator && signbit(other));
+		: before < after
+			|| (other == accumulator && signbit(other) != largest);
 	return takes_other ? other : accumulator;
 }
 
