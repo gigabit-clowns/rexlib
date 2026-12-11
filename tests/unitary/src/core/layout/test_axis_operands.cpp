@@ -2,8 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/loops/layouts/axis_operands.hpp>
-
+#include <rexlib/core/layout/axis_operands.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -14,7 +13,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {
@@ -121,12 +119,12 @@ TEST_CASE(
 
 TEST_CASE(
 	"add_operand_along and add_displacement_along reject an axis beyond "
-	"the rank",
+	"the rank of the operand",
 	"[axis_operands]"
 )
 {
 	const auto operand_layout = make_operand_layout();
-	const std::vector<std::size_t> axes = { 0, 3 };
+	const std::vector<std::size_t> axes = { 1, 3 };
 	joint_layout_builder builder;
 
 	CHECK_THROWS_AS(

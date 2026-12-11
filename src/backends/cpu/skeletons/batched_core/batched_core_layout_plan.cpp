@@ -6,6 +6,7 @@
 #include <backends/cpu/skeletons/batched_core/own_core.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/layout/counter_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 
@@ -142,14 +143,9 @@ void add_core_index(
 )
 {
 	const auto shared_axes = find_shared_axes(frame, own_core_batches);
-	const auto strides = make_row_major_strides(
+	const auto counter = make_counter_layout(
 		frame.get_frame_extents(),
 		make_span(shared_axes)
-	);
-
-	const auto counter = strided_layout::make_custom_layout(
-		frame.get_frame_extents(),
-		make_span(strides)
 	);
 	add_batch_operand(frame, counter, batch_builder);
 	add_core_operand(frame, counter, core_builder);

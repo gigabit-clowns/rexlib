@@ -362,3 +362,12 @@ on the host from a parameter type do not depend on the backend either.
 They stay in the CPU backend until a second backend implements a program
 that needs them, and moving them changes the plugin surface (see
 [plugins](plugins.md)).
+
+An index that a kernel is handed, such as the position of an element, is a
+counter: a layout from core's `make_counter_layout`, which counts some axes
+of a traversal in row-major order, added to the traversal beside its
+operands. The traversal reorders and merges its axes with theirs, and its
+offset at an element stays the index. What a backend decides is which axes
+its tags count and how its kernels read a counter: the CPU hands a kernel
+that wants coordinates one counter per axis, while a CUDA kernel takes a
+fixed number of operands, so it is handed a linear counter only.

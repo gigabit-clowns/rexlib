@@ -35,12 +35,10 @@ void add_index_operands(
  * @brief Add the operand whose offset is the index of the element being
  * visited within the core of the outputs.
  *
- * The operand has row-major strides over the last @p core_rank axes, none
- * over the others, and no offset. Its elements are one unit apart, so that a
+ * The operand is the counter of the last @p core_rank axes,
+ * @ref make_counter_layout. Its elements are one byte apart, so that a
  * kernel finds the index where it finds the offset in bytes of any other
- * operand. The builder reorders and coalesces it together with every other
- * operand, so its offset stays the index whatever order the axes are walked
- * in.
+ * operand.
  *
  * @param builder The builder. Its iteration space must have @p extents, and
  * it must already hold every other operand.

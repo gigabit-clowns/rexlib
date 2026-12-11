@@ -3,9 +3,11 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_axis_operands.cpp
 		test_axis_values.cpp
 		test_broadcast.cpp
 		test_core_frame.cpp
+		test_counter_layout.cpp
 		test_dynamic_subscript.cpp
 		test_index.cpp
 		test_joint_cursor.cpp
