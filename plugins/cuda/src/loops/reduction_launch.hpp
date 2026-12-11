@@ -12,6 +12,8 @@
 #include "../hardware/error.hpp"
 #include "../numerical/load_store.hpp"
 
+#include <rexlib/backends/portable/programs/reduction/accumulate.hpp>
+
 #include <cub/block/block_reduce.cuh>
 #include <cub/warp/warp_reduce.cuh>
 
@@ -151,6 +153,41 @@ __device__ inline Accumulator lift_inputs(
 ) noexcept
 {
 	return reducer.template lift<Accumulator>(
+		load(
+			reinterpret_cast<const Ins*>(
+				inputs[InputIndices] + kept_offsets[InputIndices] +
+				reduced_offsets[InputIndices]
+			)
+		)...
+	);
+}
+
+/**
+ * @brief Fold the element of every input at an offset into an accumulator.
+ *
+ * @return Accumulator The accumulator of the elements before and this one,
+ * through the reducer's `accumulate` where it has one, or the merge of
+ * what it lifts the loaded values into.
+ */
+template <
+	typename Accumulator,
+	typename Reducer,
+	typename... Ins,
+	std::size_t Inputs,
+	std::size_t... InputIndices
+>
+__device__ inline Accumulator accumulate_inputs(
+	const Reducer &reducer,
+	const Accumulator &accumulator,
+	const std::array<const char*, Inputs> &inputs,
+	const std::array<std::int64_t, Inputs + 1> &kept_offsets,
+	const std::array<std::int64_t, Inputs> &reduced_offsets,
+	std::index_sequence<InputIndices...> /*input_indices*/
+) noexcept
+{
+	return portable::accumulate(
+		reducer,
+		accumulator,
 		load(
 			reinterpret_cast<const Ins*>(
 				inputs[InputIndices] + kept_offsets[InputIndices] +
@@ -457,17 +494,22 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 			bool is_seeded = false;
 			for (; index < end; index += rows)
 			{
-				const auto value =
-					lift_inputs<accumulator_type, Reducer, Ins...>(
+				accumulator = is_seeded
+					? accumulate_inputs<accumulator_type, Reducer, Ins...>(
+						reducer,
+						accumulator,
+						pointers.inputs,
+						kept_offsets,
+						reduced_offsets,
+						std::index_sequence_for<Ins...>()
+					)
+					: lift_inputs<accumulator_type, Reducer, Ins...>(
 						reducer,
 						pointers.inputs,
 						kept_offsets,
 						reduced_offsets,
 						std::index_sequence_for<Ins...>()
 					);
-				accumulator = is_seeded
-					? reducer.merge(accumulator, value)
-					: value;
 				is_seeded = true;
 
 				position += rows;

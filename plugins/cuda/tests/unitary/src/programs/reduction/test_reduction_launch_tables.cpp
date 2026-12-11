@@ -9,6 +9,7 @@
 #include <rexlib/backends/portable/programs/reduction/amin_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/any_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/count_nonzero_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/logsumexp_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/mean_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/product_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
@@ -17,6 +18,7 @@
 #include <rexlib/ops/reduction/amin_operation.hpp>
 #include <rexlib/ops/reduction/any_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
@@ -105,6 +107,19 @@ TEST_CASE(
 	>(ops::count_nonzero_operation(ops::axis_list{}, false));
 
 	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of logsumexp should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	// float16, float32 and float64.
+	const auto count = cuda::check_reducer_launch_table<
+		portable::logsumexp_reducer
+	>(ops::logsumexp_operation(ops::axis_list{}, false));
+
+	CHECK( count == 3 );
 }
 
 TEST_CASE(

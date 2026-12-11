@@ -395,8 +395,8 @@ are written once, in `tests/integration/src/reduction/`, and
 | Name | Is |
 |---|---|
 | `reduction_subject` | How to make the operation along some axes, kept or not, the count of input types its rule admits, and the tolerance of its output for a type and the axes; and, where the defaults do not suit it, the domain of its arrays across layouts (`with_domain`), that of its large arrays per type, or none to leave a type out (`with_large_domain`), and that its shape rule rejects empty axes (`without_empty_axes`) |
-| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them |
-| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance` | The tolerance of a sum, a mean and a product, from those lines (see [Tolerance](#tolerance)) |
+| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them; `measure_logsumexp_lines`, the largest finite element, the sum of the exponentials relative to it and their spread below it |
+| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance`, `make_logsumexp_tolerance` | The tolerance of a sum, a mean, a product and a logarithm of a sum of exponentials, from those lines (see [Tolerance](#tolerance)) |
 | `check_reduction_across_layouts` | Every subject and admitted type on three axes, along each, along adjacent and non-adjacent pairs, along all and along none, and twice keeping the axes, over the layout sweep in both of the device's memories, drawn from the subject's domain |
 | `check_reduction_over_empty_axes` | Axes without elements reduced, into some elements and into one, and arrays without elements to keep, for the subjects that admit them |
 | `check_reduction_on_notable_values` | Pairs of notable values, each reduced on its own so that a NaN spoils one element only: each value with those some steps after it, all of them where they are few |
@@ -489,8 +489,15 @@ by `n`, the rounding of the division. A product of real factors is within
 `√5·u` in modulus, within `2·((1 + √5·u)^(n−1) − 1)·Π|z|` per part, plus
 what a part that underflows adds; a product is infinite where a partial
 product in some order may leave the normal range, which the moduli above
-and below one bound. `sum_tolerance.hpp` and `product_tolerance.hpp` hold
-the analyses. Reducers whose merge is exact, as a minimum, and those of
+and below one bound. A logarithm of a sum of exponentials is bounded from
+`L = Σ exp(x − M)` and its spread `Σ exp(x − M)·(M − x)`: each term
+carries the error of its exponential and of the difference it is taken
+of, which grows with its distance below the largest element `M`, and of
+its rescalings and additions in double; the result then adds `log1p`'s
+error and the roundings in the compute type, which leave a result near
+zero, where `M` and the logarithm cancel, with an absolute bound.
+`sum_tolerance.hpp`, `product_tolerance.hpp` and `logsumexp_tolerance.hpp`
+hold the analyses. Reducers whose merge is exact, as a minimum, and those of
 integers or booleans, compare exactly.
 
 `n` comes from the error analysis of the formula on both sides, written

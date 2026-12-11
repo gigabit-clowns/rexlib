@@ -4,6 +4,7 @@
 
 #include "differential/differential_run.hpp"
 #include "reduction/check_reduction_agreement.hpp"
+#include "reduction/logsumexp_tolerance.hpp"
 #include "reduction/product_tolerance.hpp"
 #include "reduction/reduction_subject.hpp"
 #include "reduction/sum_tolerance.hpp"
@@ -16,6 +17,7 @@
 #include <rexlib/ops/reduction/amin_operation.hpp>
 #include <rexlib/ops/reduction/any_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
@@ -120,6 +122,11 @@ std::vector<reduction_subject> make_subjects()
 			make_reduction<ops::mean_operation>,
 			cuda::make_mean_tolerance,
 			14
+		),
+		reduction_subject(
+			make_reduction<ops::logsumexp_operation>,
+			cuda::make_logsumexp_tolerance,
+			3
 		),
 	};
 }

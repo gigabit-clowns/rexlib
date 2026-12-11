@@ -4,10 +4,11 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/skeletons/reduction/logsumexp_kernel.hpp>
+#include <rexlib/backends/portable/programs/reduction/accumulate.hpp>
+#include <rexlib/backends/portable/programs/reduction/logsumexp_reducer.hpp>
+
 #include <backends/cpu/numerical/load_store.hpp>
 
-#include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
 #include <algorithm>
@@ -15,39 +16,39 @@
 #include <cstddef>
 #include <limits>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
+using namespace rexlib::portable;
 using Catch::Matchers::WithinULP;
 
 namespace
 {
 
 template <typename T>
-using compute_type = typename element_compute_type<T>::type;
+using compute_type = typename cpu::element_compute_type<T>::type;
 
 template <typename T>
-using partial_type = std::pair<compute_type<T>, double>;
+using partial_type = logsumexp_reducer::accumulator_type<
+	compute_type<T>,
+	compute_type<T>
+>;
 
-// Fold elements the way run_reduction_loop does: seed from the first and
-// combine the rest, or take the identity when there is none.
+// Fold elements the way the CPU's loop does: lift the first and accumulate
+// the rest, or take the identity when there is none.
 template <typename T>
-partial_type<T> accumulate(const std::vector<T> &elements)
+partial_type<T> fold(const std::vector<T> &elements)
 {
-	const logsumexp_kernel kernel;
-	partial_type<T> partial;
+	const logsumexp_reducer reducer;
 	if (elements.empty())
 	{
-		kernel.identity(partial.first, partial.second);
-		return partial;
+		return reducer.identity<partial_type<T>>();
 	}
 
-	kernel.seed(partial.first, partial.second, &elements[0]);
+	auto partial = reducer.lift<partial_type<T>>(cpu::load(&elements[0]));
 	for (std::size_t i = 1; i < elements.size(); ++i)
 	{
-		kernel.combine(partial.first, partial.second, &elements[i]);
+		partial = accumulate(reducer, partial, cpu::load(&elements[i]));
 	}
 	return partial;
 }
@@ -56,31 +57,25 @@ template <typename T>
 T finish(const partial_type<T> &partial, std::size_t element_count)
 {
 	T answer{};
-	logsumexp_kernel().finalize(
-		&answer,
-		partial.first,
-		partial.second,
-		element_count
-	);
+	cpu::store(&answer, logsumexp_reducer().finalize(partial, element_count));
 	return answer;
 }
 
 template <typename T>
 T reduce(const std::vector<T> &elements)
 {
-	return finish<T>(accumulate(elements), elements.size());
+	return finish<T>(fold(elements), elements.size());
 }
 
 // Fold one element repeated, without holding the repetitions.
 template <typename T>
 T reduce_repeated(T element, std::size_t repetitions)
 {
-	const logsumexp_kernel kernel;
-	partial_type<T> partial;
-	kernel.seed(partial.first, partial.second, &element);
+	const logsumexp_reducer reducer;
+	auto partial = reducer.lift<partial_type<T>>(cpu::load(&element));
 	for (std::size_t i = 1; i < repetitions; ++i)
 	{
-		kernel.combine(partial.first, partial.second, &element);
+		partial = accumulate(reducer, partial, cpu::load(&element));
 	}
 	return finish<T>(partial, repetitions);
 }
@@ -93,21 +88,19 @@ T reduce_in_two(
 	bool merges_into_second
 )
 {
-	const logsumexp_kernel kernel;
-	auto first = accumulate(
+	const logsumexp_reducer reducer;
+	const auto first = fold(
 		std::vector<T>(elements.begin(), elements.begin() + position)
 	);
-	auto second = accumulate(
+	const auto second = fold(
 		std::vector<T>(elements.begin() + position, elements.end())
 	);
-	if (merges_into_second)
-	{
-		kernel.merge(second.first, second.second, first.first, first.second);
-		return finish<T>(second, elements.size());
-	}
-
-	kernel.merge(first.first, first.second, second.first, second.second);
-	return finish<T>(first, elements.size());
+	return finish<T>(
+		merges_into_second
+			? reducer.merge(second, first)
+			: reducer.merge(first, second),
+		elements.size()
+	);
 }
 
 // The largest element plus the log1p of the exponentials of the others
@@ -133,44 +126,35 @@ long double stable_form(const std::vector<T> &elements)
 } // anonymous namespace
 
 TEST_CASE(
-	"logsumexp_kernel keeps the largest element in the computation type "
-	"and the sum in double",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer keeps the largest element in the type the input is "
+	"computed in and the sum in double",
+	"[logsumexp_reducer]"
 )
 {
 	STATIC_REQUIRE(
 		std::is_same<
-			logsumexp_kernel::accumulators<
-				type_list<float>,
-				type_list<float>
-			>::type,
-			type_list<float, double>
+			partial_type<float>,
+			logsumexp_accumulator<float>
 		>::value
 	);
 	STATIC_REQUIRE(
 		std::is_same<
-			logsumexp_kernel::accumulators<
-				type_list<float16_t>,
-				type_list<float16_t>
-			>::type,
-			type_list<compute_type<float16_t>, double>
+			partial_type<float16_t>,
+			logsumexp_accumulator<compute_type<float16_t>>
 		>::value
 	);
 	STATIC_REQUIRE(
-		std::is_same<
-			logsumexp_kernel::accumulators<
-				type_list<double>,
-				type_list<double>
-			>::type,
-			type_list<double, double>
-		>::value
+		std::is_same<decltype(partial_type<double>::sum), double>::value
+	);
+	STATIC_REQUIRE(
+		has_accumulate<logsumexp_reducer, partial_type<float>, float>::value
 	);
 }
 
 TEST_CASE(
-	"logsumexp_kernel should agree with the stable form on moderate "
+	"logsumexp_reducer should agree with the stable form on moderate "
 	"elements",
-	"[logsumexp_kernel]"
+	"[logsumexp_reducer]"
 )
 {
 	const std::vector<float> singles =
@@ -189,8 +173,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should not overflow where the exponentials do",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should not overflow where the exponentials do",
+	"[logsumexp_reducer]"
 )
 {
 	const auto largest_single = std::numeric_limits<float>::max();
@@ -227,8 +211,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should return one element as it is",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should return one element as it is",
+	"[logsumexp_reducer]"
 )
 {
 	const auto element = GENERATE(3.7F, -1.0e-30F, 2.5e30F, -0.3F);
@@ -237,9 +221,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should keep the small part a dominant element "
+	"logsumexp_reducer should keep the small part a dominant element "
 	"leaves",
-	"[logsumexp_kernel]"
+	"[logsumexp_reducer]"
 )
 {
 	const auto elements = GENERATE(
@@ -257,26 +241,24 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should count equal elements beyond the precision of "
+	"logsumexp_reducer should count equal elements beyond the precision of "
 	"their type",
-	"[logsumexp_kernel]"
+	"[logsumexp_reducer]"
 )
 {
 	// A sum of ones in float stops growing at 2^24, and in float16 at 2^11.
 	// 2^25 equal elements are made by merging a partial accumulation with
 	// a copy of itself 25 times; 1001 more are then added one by one.
-	const logsumexp_kernel kernel;
+	const logsumexp_reducer reducer;
 	const float element = 2.5F;
-	partial_type<float> partial;
-	kernel.seed(partial.first, partial.second, &element);
+	auto partial = reducer.lift<partial_type<float>>(element);
 	for (int doubling = 0; doubling < 25; ++doubling)
 	{
-		const auto copy = partial;
-		kernel.merge(partial.first, partial.second, copy.first, copy.second);
+		partial = reducer.merge(partial, partial);
 	}
 	for (int added = 0; added < 1001; ++added)
 	{
-		kernel.combine(partial.first, partial.second, &element);
+		partial = accumulate(reducer, partial, element);
 	}
 	const auto element_count = (std::size_t(1) << 25) + 1001;
 
@@ -292,13 +274,13 @@ TEST_CASE(
 
 	const auto half_answer = reduce_repeated(float16_t(1.5F), 5000);
 	float16_t half_expected{};
-	store(&half_expected, static_cast<float>(1.5 + std::log(5000.0)));
-	CHECK( load(&half_answer) == load(&half_expected) );
+	cpu::store(&half_expected, static_cast<float>(1.5 + std::log(5000.0)));
+	CHECK( cpu::load(&half_answer) == cpu::load(&half_expected) );
 }
 
 TEST_CASE(
-	"logsumexp_kernel should stay accurate on a long run in any order",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should stay accurate on a long run in any order",
+	"[logsumexp_reducer]"
 )
 {
 	// In an ascending run every element exceeds the ones before it, so the
@@ -318,8 +300,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should merge partial accumulations in either order",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should merge partial accumulations in either order",
+	"[logsumexp_reducer]"
 )
 {
 	const std::vector<double> elements =
@@ -334,48 +316,33 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should leave accumulators as they were when it "
+	"logsumexp_reducer should leave accumulators as they were when it "
 	"merges the identity",
-	"[logsumexp_kernel]"
+	"[logsumexp_reducer]"
 )
 {
-	const logsumexp_kernel kernel;
+	const logsumexp_reducer reducer;
 	const auto elements = GENERATE(
 		std::vector<float>{ 1.0F, 2.0F, 3.0F },
 		std::vector<float>{ -std::numeric_limits<float>::infinity() },
 		std::vector<float>{ std::numeric_limits<float>::infinity(), 1.0F },
 		std::vector<float>{}
 	);
-	const auto expected = accumulate(elements);
+	const auto expected = fold(elements);
+	const auto identity = reducer.identity<partial_type<float>>();
 
-	auto partial = expected;
-	float identity_largest = 0.0F;
-	double identity_sum = 0.0;
-	kernel.identity(identity_largest, identity_sum);
-	kernel.merge(
-		partial.first,
-		partial.second,
-		identity_largest,
-		identity_sum
-	);
+	const auto after = reducer.merge(expected, identity);
+	CHECK( after.largest == expected.largest );
+	CHECK( after.sum == expected.sum );
 
-	CHECK( partial.first == expected.first );
-	CHECK( partial.second == expected.second );
-
-	kernel.merge(
-		identity_largest,
-		identity_sum,
-		expected.first,
-		expected.second
-	);
-
-	CHECK( identity_largest == expected.first );
-	CHECK( identity_sum == expected.second );
+	const auto before = reducer.merge(identity, expected);
+	CHECK( before.largest == expected.largest );
+	CHECK( before.sum == expected.sum );
 }
 
 TEST_CASE(
-	"logsumexp_kernel should add nothing for an element that is -inf",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should add nothing for an element that is -inf",
+	"[logsumexp_reducer]"
 )
 {
 	const auto lowest = -std::numeric_limits<float>::infinity();
@@ -390,8 +357,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should give +inf when an element is +inf",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should give +inf when an element is +inf",
+	"[logsumexp_reducer]"
 )
 {
 	const auto highest = std::numeric_limits<float>::infinity();
@@ -405,8 +372,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"logsumexp_kernel should give a not-a-number when an element is one",
-	"[logsumexp_kernel]"
+	"logsumexp_reducer should give a not-a-number when an element is one",
+	"[logsumexp_reducer]"
 )
 {
 	const auto unordered = std::numeric_limits<float>::quiet_NaN();

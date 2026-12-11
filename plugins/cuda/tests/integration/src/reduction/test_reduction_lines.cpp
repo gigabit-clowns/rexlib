@@ -237,3 +237,101 @@ TEST_CASE(
 	REQUIRE( complex.size() == 1 );
 	CHECK( std::abs(complex[0].log2_modulus - std::log2(5.0)) < 1e-6 );
 }
+
+TEST_CASE(
+	"measure_logsumexp_lines should keep the sum and the spread of the "
+	"exponentials relative to the largest finite element, in any order",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	// Rows reduced along axis 1: ascending, descending, with -inf, with a
+	// NaN and +inf, and all -inf.
+	const auto input = make_floats(
+		{ 5, 3 },
+		numerical_type::float32,
+		{
+			1.0F, 2.0F, 3.0F,
+			3.0F, 2.0F, 1.0F,
+			-infinity, 3.0F, 1.0F,
+			nan, infinity, 1.0F,
+			-infinity, -infinity, -infinity
+		},
+		fixture.get_cpu_context()
+	);
+	const std::vector<std::size_t> rows = { 1 };
+
+	const auto lines =
+		cuda::measure_logsumexp_lines(const_array_ref(input), make_span(rows));
+	// The two ends of float64, whose difference overflows a double, either
+	// way round.
+	auto ends = empty(
+		make_contiguous_array_descriptor(
+			make_span(std::vector<std::size_t>{ 3 }),
+			numerical_type::float64
+		),
+		memory_resource_affinity::host,
+		fixture.get_cpu_context()
+	);
+	const double ends_values[] = {
+		-std::numeric_limits<double>::max(),
+		std::numeric_limits<double>::max(),
+		-std::numeric_limits<double>::max()
+	};
+	std::memcpy(
+		get_host_data(array_ref(ends)),
+		ends_values,
+		sizeof(ends_values)
+	);
+	const std::vector<std::size_t> all = { 0 };
+	const auto ends_lines =
+		cuda::measure_logsumexp_lines(const_array_ref(ends), make_span(all));
+
+	const auto total = 1.0 + std::exp(-1.0) + std::exp(-2.0);
+	const auto spread = std::exp(-1.0) + 2.0 * std::exp(-2.0);
+	REQUIRE( lines.size() == 5 );
+	for (std::size_t row = 0; row < 2; ++row)
+	{
+		CHECK( lines[row].count == 3 );
+		CHECK( lines[row].finite_count == 3 );
+		CHECK( lines[row].largest == 3.0 );
+		CHECK( std::abs(lines[row].total - total) < 1e-15 );
+		CHECK( std::abs(lines[row].spread - spread) < 1e-15 );
+	}
+	CHECK( lines[2].finite_count == 2 );
+	CHECK( lines[2].largest == 3.0 );
+	CHECK( std::abs(lines[2].total - (1.0 + std::exp(-2.0))) < 1e-15 );
+	CHECK( lines[3].has_nan );
+	CHECK( lines[3].has_positive_infinity );
+	CHECK( lines[4].count == 3 );
+	CHECK( lines[4].finite_count == 0 );
+	CHECK_FALSE( lines[4].has_positive_infinity );
+	CHECK( lines[4].largest == -std::numeric_limits<double>::infinity() );
+	REQUIRE( ends_lines.size() == 1 );
+	CHECK( ends_lines[0].total == 1.0 );
+	CHECK( ends_lines[0].largest == std::numeric_limits<double>::max() );
+	CHECK( ends_lines[0].spread == 0.0 );
+}
+
+TEST_CASE(
+	"measure_logsumexp_lines should refuse a type that is not real floating "
+	"point",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto input = make_floats(
+		{ 1 },
+		numerical_type::complex_float32,
+		{ 1.0F, 0.0F },
+		fixture.get_cpu_context()
+	);
+	const std::vector<std::size_t> all = { 0 };
+
+	CHECK_THROWS_AS(
+		cuda::measure_logsumexp_lines(const_array_ref(input), make_span(all)),
+		std::invalid_argument
+	);
+}

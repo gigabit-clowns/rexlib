@@ -13,6 +13,8 @@ target_sources(
 		any_program.cpp
 		count_nonzero_launch_table.cu
 		count_nonzero_program.cpp
+		logsumexp_launch_table.cu
+		logsumexp_program.cpp
 		mean_launch_table.cu
 		mean_program.cpp
 		product_launch_table.cu
