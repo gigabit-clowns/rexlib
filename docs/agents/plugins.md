@@ -155,7 +155,8 @@ there touches plugins:
 - the geometry a plan is made of, in `core/layout/`: `joint_layout_builder`,
   the counters of `make_counter_layout` and the placement of an operand
   along some of its axes, `add_operand_along` and
-  `add_displacement_along`;
+  `add_displacement_along`; and in `core/dispatch/`,
+  `reduction_layout_plan`, the layouts of a reduction;
 - `plugin`, `REXLIB_DEFINE_PLUGIN` and `plugin_compatibility`;
 - the service catalog: `service_catalog`, `device_service` and
   `program_service`;

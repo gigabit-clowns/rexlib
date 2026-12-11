@@ -361,7 +361,8 @@ mirrored path under `tests/unitary/src/backends/portable/` (see
 on the host from a parameter type do not depend on the backend either.
 They stay in the CPU backend until a second backend implements a program
 that needs them, and moving them changes the plugin surface (see
-[plugins](plugins.md)).
+[plugins](plugins.md)). `reduction_layout_plan`, the kept and the reduced
+layouts of a reduction, is in `core/dispatch/` for that reason.
 
 An index that a kernel is handed, such as the position of an element, is a
 counter: a layout from core's `make_counter_layout`, which counts some axes

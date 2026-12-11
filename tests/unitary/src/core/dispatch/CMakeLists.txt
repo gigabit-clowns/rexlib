@@ -12,6 +12,7 @@ target_sources(
 		test_program_builder_registry.cpp
 		test_program_cache.cpp
 		test_program_service.cpp
+		test_reduction_layout_plan.cpp
 		test_rule_program_builder.cpp
 		test_typed_program_cache_key.cpp
 )

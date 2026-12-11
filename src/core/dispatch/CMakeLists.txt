@@ -12,4 +12,5 @@ target_sources(
 		program_cache.cpp
 		program_cache_key.cpp
 		program_service.cpp
+		reduction_layout_plan.cpp
 )
