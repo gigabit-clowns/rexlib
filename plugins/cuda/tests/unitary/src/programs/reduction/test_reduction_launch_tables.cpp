@@ -4,10 +4,14 @@
 
 #include "../../skeletons/reduction/test_reducer_launch_table.hpp"
 
+#include <loops/element_index_tags.hpp>
+
 #include <rexlib/backends/portable/programs/reduction/all_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/amax_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/amin_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/any_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/argmax_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/argmin_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/count_nonzero_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/logsumexp_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/mean_reducer.hpp>
@@ -17,6 +21,8 @@
 #include <rexlib/ops/reduction/amax_operation.hpp>
 #include <rexlib/ops/reduction/amin_operation.hpp>
 #include <rexlib/ops/reduction/any_operation.hpp>
+#include <rexlib/ops/reduction/argmax_operation.hpp>
+#include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
@@ -69,6 +75,34 @@ TEST_CASE(
 	const auto count = cuda::check_reducer_launch_table<portable::amax_reducer>(
 		ops::amax_operation(ops::axis_list{}, false)
 	);
+
+	CHECK( count == 13 );
+}
+
+TEST_CASE(
+	"the launchers of argmin should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	// The types amin takes, every one but the complex ones.
+	const auto count = cuda::check_reducer_launch_table<
+		portable::argmin_reducer,
+		cuda::linear_index_tag
+	>(ops::argmin_operation(ops::axis_list{}, false));
+
+	CHECK( count == 13 );
+}
+
+TEST_CASE(
+	"the launchers of argmax should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	// The types amin takes, every one but the complex ones.
+	const auto count = cuda::check_reducer_launch_table<
+		portable::argmax_reducer,
+		cuda::linear_index_tag
+	>(ops::argmax_operation(ops::axis_list{}, false));
 
 	CHECK( count == 13 );
 }

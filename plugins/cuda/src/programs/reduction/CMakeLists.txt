@@ -11,6 +11,10 @@ target_sources(
 		amin_program.cpp
 		any_launch_table.cu
 		any_program.cpp
+		argmax_launch_table.cu
+		argmax_program.cpp
+		argmin_launch_table.cu
+		argmin_program.cpp
 		count_nonzero_launch_table.cu
 		count_nonzero_program.cpp
 		logsumexp_launch_table.cu
