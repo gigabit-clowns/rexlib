@@ -11,6 +11,7 @@
 #include <limits>
 
 using namespace rexlib;
+using rexlib::cuda::measure_mean_distance;
 using rexlib::cuda::measure_sum_distance;
 using rexlib::cuda::reduction_line;
 
@@ -84,6 +85,19 @@ TEST_CASE(
 			make_line(1, 0.1, 0.1)
 		) == 0.0
 	);
+	// One addition, correctly rounded on both sides, even to an overflow.
+	CHECK(
+		measure_sum_distance(
+			numerical_type::complex_float64,
+			make_line(2, 0.3, 0.1)
+		) == 0.0
+	);
+	CHECK(
+		measure_sum_distance(
+			numerical_type::float16,
+			make_line(2, 131008.0, 131008.0)
+		) == 0.0
+	);
 	CHECK(
 		measure_sum_distance(
 			numerical_type::float16,
@@ -117,7 +131,7 @@ TEST_CASE(
 	CHECK(
 		measure_sum_distance(
 			numerical_type::float32,
-			make_line(2, largest_float, 0.0)
+			make_line(3, largest_float, 0.0)
 		) == infinity
 	);
 	CHECK(
@@ -172,6 +186,86 @@ TEST_CASE(
 	);
 	CHECK(
 		cuda::make_sum_tolerance(numerical_type::complex_float16, { 0 })
+			.is_within_distances()
+	);
+}
+
+TEST_CASE(
+	"measure_mean_distance should allow the error of a sum divided by the "
+	"count and the rounding of each quotient",
+	"[sum_tolerance][cpu]"
+)
+{
+	const auto line = make_line(5, 10.0, 3.0);
+	const auto unit = std::ldexp(1.0, -24);
+	const auto fold = twice_gamma(4, unit, 10.0) / 2.0;
+	const auto expected = 2.0 * (fold / 5.0 + unit * (3.0 + fold) / 5.0);
+
+	const auto distance = measure_mean_distance(numerical_type::float32, line);
+
+	CHECK( distance >= expected );
+	CHECK( distance <= expected * 1.000001 );
+	CHECK(
+		measure_mean_distance(numerical_type::float16, line) >
+		distance + std::ldexp(0.6, -10)
+	);
+}
+
+TEST_CASE(
+	"measure_mean_distance should average integers in double",
+	"[sum_tolerance][cpu]"
+)
+{
+	// Exact while the sum of whole numbers stays within 2^53.
+	CHECK(
+		measure_mean_distance(
+			numerical_type::int64,
+			make_line(5, std::ldexp(1.0, 40), 7.0, true)
+		) == 0.0
+	);
+	const auto beyond = measure_mean_distance(
+		numerical_type::int64,
+		make_line(5, std::ldexp(1.0, 60), 7.0, true)
+	);
+	CHECK( beyond > 0.0 );
+	CHECK( beyond < std::ldexp(1.0, 60) * std::ldexp(1.0, -48) );
+}
+
+TEST_CASE(
+	"measure_mean_distance should compare exactly where both sides compute "
+	"the same",
+	"[sum_tolerance][cpu]"
+)
+{
+	CHECK(
+		measure_mean_distance(numerical_type::float32, make_line(0, 0.0, 0.0))
+			== 0.0
+	);
+	CHECK(
+		measure_mean_distance(
+			numerical_type::complex_float32,
+			make_line(2, 0.3, 0.1)
+		) == 0.0
+	);
+	CHECK(
+		measure_mean_distance(
+			numerical_type::float32,
+			make_line(9, 100.0, 7.0, true)
+		) == 0.0
+	);
+}
+
+TEST_CASE(
+	"make_mean_tolerance should give a distance per element on every type",
+	"[sum_tolerance][cpu]"
+)
+{
+	CHECK(
+		cuda::make_mean_tolerance(numerical_type::int32, { 0 })
+			.is_within_distances()
+	);
+	CHECK(
+		cuda::make_mean_tolerance(numerical_type::float16, { 0 })
 			.is_within_distances()
 	);
 }

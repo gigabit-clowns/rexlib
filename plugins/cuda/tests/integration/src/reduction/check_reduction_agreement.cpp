@@ -12,7 +12,6 @@
 #include "../differential/value_domain.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -170,7 +169,7 @@ void check_reduction_across_layouts(
 					extents,
 					set.axes,
 					set.keep_dimensions,
-					value_domain()
+					subject.make_domain(type)
 				);
 				const auto assignments =
 					make_layout_sweep(test, make_span(device_memories));
@@ -217,6 +216,10 @@ void check_reduction_over_empty_axes(
 	for (const auto &subject : subjects)
 	{
 		INFO( subject.get_name() );
+		if (!subject.admits_empty_axes())
+		{
+			continue;
+		}
 		for (const auto type : subject.list_admitted_types())
 		{
 			INFO( to_string(type) );
@@ -341,27 +344,36 @@ void check_reduction_on_large_arrays(
 	for (const auto &subject : subjects)
 	{
 		INFO( subject.get_name() );
+		const auto admitted = subject.list_admitted_types();
 		for (const auto type : types)
 		{
 			INFO( to_string(type) );
+			if (
+				std::find(admitted.begin(), admitted.end(), type) ==
+				admitted.end()
+			)
+			{
+				continue;
+			}
 			std::size_t compared = 0;
+			std::size_t expected = 0;
 			for (const auto &reduction : reductions)
 			{
-				// Every partial sum of a line stays a whole number no
-				// larger than 2^24, which every accumulator holds exactly.
-				const auto reduced = count_reduced(
-					reduction.extents,
-					reduction.axes
+				const auto domain = subject.make_large_domain(
+					type,
+					count_reduced(reduction.extents, reduction.axes)
 				);
-				const auto bound = std::floor(
-					std::ldexp(1.0, 24) / static_cast<double>(reduced)
-				);
+				if (!domain)
+				{
+					continue;
+				}
+				++expected;
 				const auto test = subject.make_case(
 					type,
 					reduction.extents,
 					reduction.axes,
 					false,
-					value_domain::make_whole_numbers(-bound, bound)
+					*domain
 				);
 				const std::vector<placement_assignment> assignments = {
 					place_uniformly(test, reduction.layout),
@@ -375,7 +387,7 @@ void check_reduction_on_large_arrays(
 				seed += assignments.size();
 			}
 
-			CHECK( compared == reductions.size() );
+			CHECK( compared == expected );
 		}
 	}
 }

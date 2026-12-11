@@ -263,7 +263,7 @@ back from both sides and compared.
 
 | Class | Is |
 |---|---|
-| `value_domain` | The interval an operand's values are drawn from, per component, or automatic, or its whole numbers only; or the notable values of its type, all or those in an interval |
+| `value_domain` | The interval an operand's values are drawn from, per component, or automatic, or its whole numbers only, or the signs -1 and 1 (`make_signs`), whose products stay exact however long; or the notable values of its type, all or those in an interval |
 | `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow; hands out the notable ones in a set order |
 | `operand_placement` | A layout and a memory: the base an operand lies in and its view over it |
 | `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
@@ -394,13 +394,13 @@ are written once, in `tests/integration/src/reduction/`, and
 
 | Name | Is |
 |---|---|
-| `reduction_subject` | How to make the operation along some axes, kept or not, the count of input types its rule admits, and the tolerance of its output for a type and the axes |
-| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite |
-| `make_sum_tolerance` | The tolerance of a sum, from those lines (see [Tolerance](#tolerance)) |
-| `check_reduction_across_layouts` | Every subject and admitted type on three axes, along each, along adjacent and non-adjacent pairs, along all and along none, and twice keeping the axes, over the layout sweep in both of the device's memories |
-| `check_reduction_over_empty_axes` | Axes without elements reduced, into some elements and into one, and arrays without elements to keep |
+| `reduction_subject` | How to make the operation along some axes, kept or not, the count of input types its rule admits, and the tolerance of its output for a type and the axes; and, where the defaults do not suit it, the domain of its arrays across layouts (`with_domain`), that of its large arrays per type, or none to leave a type out (`with_large_domain`), and that its shape rule rejects empty axes (`without_empty_axes`) |
+| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them |
+| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance` | The tolerance of a sum, a mean and a product, from those lines (see [Tolerance](#tolerance)) |
+| `check_reduction_across_layouts` | Every subject and admitted type on three axes, along each, along adjacent and non-adjacent pairs, along all and along none, and twice keeping the axes, over the layout sweep in both of the device's memories, drawn from the subject's domain |
+| `check_reduction_over_empty_axes` | Axes without elements reduced, into some elements and into one, and arrays without elements to keep, for the subjects that admit them |
 | `check_reduction_on_notable_values` | Pairs of notable values, each reduced on its own so that a NaN spoils one element only: each value with those some steps after it, all of them where they are few |
-| `check_reduction_on_large_arrays` | On a sample of types: many short lines, few long ones split across a merge, a line of 2^24 elements contiguous and strided, 2^17 along a reduced axis and kept, the tiles of each kind, and 17 alternating axes reduced, kept and every other one. The values are whole numbers, at most 2^24 over the line, so every partial sum is exact on both sides and the tolerance finds the comparison exact |
+| `check_reduction_on_large_arrays` | On a sample of types: many short lines, few long ones split across a merge, a line of 2^24 elements contiguous and strided, 2^17 along a reduced axis and kept, the tiles of each kind, and 17 alternating axes reduced, kept and every other one. By default the values are whole numbers, at most 2^24 over the line, so every partial sum is exact on both sides and the tolerance finds the comparison exact; a subject may give each type a domain of its own, as `product` gives signs to real floats and leaves complex types out |
 
 The first also `CHECK`s the count of types the rule admits against the
 subject's.
@@ -482,7 +482,16 @@ the unit roundoff of the accumulator, plus for half precision the rounding
 of each side's single precision sum; it is 0 where every term is whole and
 the accumulator holds their sum of moduli exactly, so that no partial sum
 rounds, and infinite where the order decides whether the sum overflows.
-`sum_tolerance.hpp` holds the analysis.
+A real line of at most two elements is exact, folded by one correctly
+rounded operation on either side. A mean adds to the sum's bound, divided
+by `n`, the rounding of the division. A product of real factors is within
+`2·γ(n−1)·|P|`, and a complex one, each of whose multiplications is within
+`√5·u` in modulus, within `2·((1 + √5·u)^(n−1) − 1)·Π|z|` per part, plus
+what a part that underflows adds; a product is infinite where a partial
+product in some order may leave the normal range, which the moduli above
+and below one bound. `sum_tolerance.hpp` and `product_tolerance.hpp` hold
+the analyses. Reducers whose merge is exact, as a minimum, and those of
+integers or booleans, compare exactly.
 
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a

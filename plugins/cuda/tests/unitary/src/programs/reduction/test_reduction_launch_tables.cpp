@@ -4,7 +4,21 @@
 
 #include "../../skeletons/reduction/test_reducer_launch_table.hpp"
 
+#include <rexlib/backends/portable/programs/reduction/all_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/amax_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/amin_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/any_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/count_nonzero_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/mean_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/product_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
+#include <rexlib/ops/reduction/all_operation.hpp>
+#include <rexlib/ops/reduction/amax_operation.hpp>
+#include <rexlib/ops/reduction/amin_operation.hpp>
+#include <rexlib/ops/reduction/any_operation.hpp>
+#include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/mean_operation.hpp>
+#include <rexlib/ops/reduction/product_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
 
 using namespace rexlib;
@@ -19,4 +33,88 @@ TEST_CASE(
 	);
 
 	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of product should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<portable::product_reducer>(
+		ops::product_operation(ops::axis_list{}, false)
+	);
+
+	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of amin should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<portable::amin_reducer>(
+		ops::amin_operation(ops::axis_list{}, false)
+	);
+
+	CHECK( count == 13 );
+}
+
+TEST_CASE(
+	"the launchers of amax should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<portable::amax_reducer>(
+		ops::amax_operation(ops::axis_list{}, false)
+	);
+
+	CHECK( count == 13 );
+}
+
+TEST_CASE(
+	"the launchers of any should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<portable::any_reducer>(
+		ops::any_operation(ops::axis_list{}, false)
+	);
+
+	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of all should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<portable::all_reducer>(
+		ops::all_operation(ops::axis_list{}, false)
+	);
+
+	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of count_nonzero should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<
+		portable::count_nonzero_reducer
+	>(ops::count_nonzero_operation(ops::axis_list{}, false));
+
+	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of mean should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count = cuda::check_reducer_launch_table<portable::mean_reducer>(
+		ops::mean_operation(ops::axis_list{}, false)
+	);
+
+	CHECK( count == 14 );
 }

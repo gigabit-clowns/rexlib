@@ -84,6 +84,17 @@ public:
 	static value_domain make_whole_numbers(double low, double high);
 
 	/**
+	 * @brief Get the two signs, -1 and 1.
+	 *
+	 * The whole numbers of [-1, 1] but zero: any product of them is exact
+	 * and is a sign again, however long, where a product of other values
+	 * soon overflows or underflows.
+	 *
+	 * @return value_domain The domain.
+	 */
+	static value_domain make_signs() noexcept;
+
+	/**
 	 * @brief Check whether the domain is automatic.
 	 *
 	 * @return true The draw picks the interval.
@@ -106,6 +117,15 @@ public:
 	 * @return false Otherwise.
 	 */
 	bool is_whole() const noexcept;
+
+	/**
+	 * @brief Check whether the domain leaves zero out.
+	 *
+	 * @return true The values are the whole numbers of the interval but
+	 * zero.
+	 * @return false Otherwise.
+	 */
+	bool is_nonzero() const noexcept;
 
 	/**
 	 * @brief Get the least value.
@@ -139,8 +159,9 @@ public:
 	value_domain intersect(const value_domain &other) const;
 
 	/**
-	 * @brief Describe the domain, as "[low, high]", "automatic", "notable"
-	 * or "notable in [low, high]".
+	 * @brief Describe the domain, as "[low, high]", "automatic", "notable",
+	 * "notable in [low, high]", "whole in [low, high]" or "nonzero whole in
+	 * [low, high]".
 	 *
 	 * @return std::string The description.
 	 */
@@ -150,10 +171,17 @@ private:
 	bool m_automatic;
 	bool m_notable;
 	bool m_whole;
+	bool m_nonzero;
 	double m_low;
 	double m_high;
 
-	value_domain(bool notable, bool whole, double low, double high) noexcept;
+	value_domain(
+		bool notable,
+		bool whole,
+		bool nonzero,
+		double low,
+		double high
+	) noexcept;
 };
 
 } // namespace cuda

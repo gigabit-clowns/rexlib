@@ -9,42 +9,17 @@ namespace rexlib
 namespace portable
 {
 
-template <typename A, typename T>
+template <typename T>
 REXLIB_PORTABLE_FUNCTION inline
-A sum_reducer::lift(T value) const noexcept
+T sum_arithmetic::combine(T x, T y) noexcept
 {
-	return static_cast<A>(value);
+	return sum_of(x, y);
 }
 
-template <typename A>
 REXLIB_PORTABLE_FUNCTION inline
-A sum_reducer::merge(A accumulator, A other) const noexcept
+int sum_arithmetic::neutral() noexcept
 {
-	return sum_of(accumulator, other);
-}
-
-template <typename A>
-REXLIB_PORTABLE_FUNCTION inline
-A sum_reducer::finalize(A accumulator, std::size_t /*count*/) const noexcept
-{
-	return accumulator;
-}
-
-template <typename A>
-REXLIB_PORTABLE_FUNCTION inline
-typename std::enable_if<!is_complex_value<A>::value, A>::type
-sum_reducer::identity() const noexcept
-{
-	return A(0);
-}
-
-template <typename A>
-REXLIB_PORTABLE_FUNCTION inline
-typename std::enable_if<is_complex_value<A>::value, A>::type
-sum_reducer::identity() const noexcept
-{
-	using part_type = typename A::value_type;
-	return A(part_type(0), part_type(0));
+	return 0;
 }
 
 } // namespace portable

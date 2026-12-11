@@ -10,45 +10,9 @@
 #include <complex>
 #include <cstdint>
 #include <limits>
-#include <type_traits>
 
 using namespace rexlib::portable;
 using rexlib::test::stand_in_complex;
-
-TEST_CASE(
-	"sum_reducer should accumulate in the type the output is computed in",
-	"[sum_reducer]"
-)
-{
-	STATIC_REQUIRE(
-		std::is_same<
-			sum_reducer::accumulator_type<double, double>,
-			double
-		>::value
-	);
-	STATIC_REQUIRE(
-		std::is_same<
-			sum_reducer::accumulator_type<float, float>,
-			float
-		>::value
-	);
-}
-
-TEST_CASE(
-	"sum_reducer should lift an element as it is",
-	"[sum_reducer]"
-)
-{
-	const sum_reducer reducer;
-
-	CHECK( reducer.lift<int>(7) == 7 );
-	CHECK( std::signbit(reducer.lift<double>(-0.0)) );
-	CHECK(
-		reducer.lift<stand_in_complex<float>>(
-			stand_in_complex<float>(1.0F, -2.0F)
-		) == stand_in_complex<float>(1.0F, -2.0F)
-	);
-}
 
 TEST_CASE(
 	"sum_reducer should merge two accumulators into their sum",
@@ -103,17 +67,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"sum_reducer should finalize to the accumulator",
-	"[sum_reducer]"
-)
-{
-	const sum_reducer reducer;
-
-	CHECK( reducer.finalize(12, 4) == 12 );
-	CHECK( std::signbit(reducer.finalize(-0.0, 1)) );
-}
-
-TEST_CASE(
 	"sum_reducer should have zero as its identity",
 	"[sum_reducer]"
 )
@@ -131,4 +84,15 @@ TEST_CASE(
 	CHECK(
 		reducer.identity<std::complex<double>>() == std::complex<double>()
 	);
+}
+
+TEST_CASE(
+	"sum_arithmetic should add two values, leaving any unchanged with "
+	"zero",
+	"[sum_reducer]"
+)
+{
+	CHECK( sum_arithmetic::combine(2, 5) == 7 );
+	CHECK( sum_arithmetic::combine(0.5, 0.25) == 0.75 );
+	CHECK( sum_arithmetic::neutral() == 0 );
 }

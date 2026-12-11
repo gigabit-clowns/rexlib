@@ -4,10 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
+#include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
-#include <backends/cpu/skeletons/reduction/boolean_lift.hpp>
-#include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
+
+#include <rexlib/backends/portable/programs/reduction/all_reducer.hpp>
 
 namespace rexlib
 {
@@ -17,22 +18,9 @@ namespace cpu
 namespace
 {
 
-struct conjunction_fold
+struct all_kernel : reducer_reduction_kernel<portable::all_reducer>
 {
-	bool operator()(bool accumulator, bool value) const noexcept
-	{
-		return accumulator && value;
-	}
-
-	// A conjunction of nothing holds of everything.
-	template <typename T>
-	static T identity() noexcept
-	{
-		return true;
-	}
 };
-
-using all_kernel = fold_reduction_kernel<conjunction_fold, boolean_lift>;
 
 } // anonymous namespace
 

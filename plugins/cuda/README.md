@@ -47,8 +47,9 @@ memories:
 | selection | `clip`, `maximum`, `minimum`, `where` |
 | trigonometric | `acos`, `acosh`, `asin`, `asinh`, `atan`, `atan2`, `atanh`, `cos`, `cosh`, `degrees`, `hypot`, `radians`, `sin`, `sincos`, `sinh`, `tan`, `tanh` |
 
-It also runs `sum`, along any set of axes, kept or not, on arrays in
-either of the device's memories.
+It also runs the reductions `all`, `amax`, `amin`, `any`, `count_nonzero`,
+`mean`, `product` and `sum`, along any set of axes, kept or not, on arrays
+in either of the device's memories.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
@@ -62,8 +63,11 @@ a few rounding errors for each unit of its exponent times the logarithm of
 its base. A floating point sum adds its terms in another order than the
 CPU's, so it agrees within the rounding errors of a sum in any order:
 exactly where its terms are whole numbers small enough that no partial sum
-rounds. It gives the same bits on every run on the same device. A result that the CPU gives as the largest finite value may be
-infinite on the device, as `hypot` of that value is in double precision.
+rounds. A floating point product or mean agrees likewise within the
+rounding errors of its own in any order. The other reductions agree bit for
+bit. Every reduction gives the same bits on every run on the same device.
+A result that the CPU gives as the largest finite value may be infinite on
+the device, as `hypot` of that value is in double precision.
 
 The complex functions of the device are those of the CCCL the plugin is
 built with, its own whatever the toolkit, so they compute the same under

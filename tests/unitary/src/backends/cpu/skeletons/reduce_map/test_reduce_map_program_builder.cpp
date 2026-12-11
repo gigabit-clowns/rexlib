@@ -9,12 +9,12 @@
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
-#include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
+#include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
@@ -65,7 +65,7 @@ using share_builder = reduce_map_program_builder<
 	ops::softmax_operation,
 	float,
 	default_kernel_factory<
-		reduction_element_adaptor<fold_reduction_kernel<sum_fold>>
+		reduction_element_adaptor<reducer_reduction_kernel<portable::sum_reducer>>
 	>,
 	default_kernel_factory<elementwise_element_adaptor<block_share>>,
 	float32_only

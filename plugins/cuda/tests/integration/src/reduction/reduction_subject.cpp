@@ -6,6 +6,8 @@
 #include <rexlib/core/operation/operation_signature.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -13,6 +15,31 @@ namespace rexlib
 {
 namespace cuda
 {
+
+namespace
+{
+
+/// The drawer's own domain for the type.
+value_domain make_automatic(numerical_type /*type*/)
+{
+	return value_domain();
+}
+
+/// Whole numbers whose partial sums along a line stay whole numbers no
+/// larger than 2^24, which every accumulator holds exactly.
+std::optional<value_domain> make_bounded_whole_numbers(
+	numerical_type /*type*/,
+	std::uint64_t reduced
+)
+{
+	const auto bound = std::floor(
+		std::ldexp(1.0, 24) /
+		static_cast<double>(std::max<std::uint64_t>(reduced, 1))
+	);
+	return value_domain::make_whole_numbers(-bound, bound);
+}
+
+} // anonymous namespace
 
 reduction_subject::reduction_subject(
 	operation_maker make_operation,
@@ -22,6 +49,9 @@ reduction_subject::reduction_subject(
 	: m_make_operation(std::move(make_operation))
 	, m_make_tolerance(std::move(make_tolerance))
 	, m_admitted_type_count(admitted_type_count)
+	, m_make_domain(make_automatic)
+	, m_make_large_domain(make_bounded_whole_numbers)
+	, m_admits_empty_axes(true)
 {
 	if (!m_make_operation || !m_make_tolerance)
 	{
@@ -72,6 +102,64 @@ std::vector<numerical_type> reduction_subject::list_admitted_types() const
 	}
 
 	return result;
+}
+
+reduction_subject reduction_subject::without_empty_axes() const
+{
+	auto result = *this;
+	result.m_admits_empty_axes = false;
+	return result;
+}
+
+bool reduction_subject::admits_empty_axes() const noexcept
+{
+	return m_admits_empty_axes;
+}
+
+reduction_subject reduction_subject::with_domain(
+	domain_maker make_domain
+) const
+{
+	if (!make_domain)
+	{
+		throw std::invalid_argument(
+			"reduction_subject::with_domain: Expected a maker of the domain."
+		);
+	}
+
+	auto result = *this;
+	result.m_make_domain = std::move(make_domain);
+	return result;
+}
+
+value_domain reduction_subject::make_domain(numerical_type type) const
+{
+	return m_make_domain(type);
+}
+
+reduction_subject reduction_subject::with_large_domain(
+	large_domain_maker make_large_domain
+) const
+{
+	if (!make_large_domain)
+	{
+		throw std::invalid_argument(
+			"reduction_subject::with_large_domain: Expected a maker of the "
+			"domain."
+		);
+	}
+
+	auto result = *this;
+	result.m_make_large_domain = std::move(make_large_domain);
+	return result;
+}
+
+std::optional<value_domain> reduction_subject::make_large_domain(
+	numerical_type type,
+	std::uint64_t reduced
+) const
+{
+	return m_make_large_domain(type, reduced);
 }
 
 differential_case reduction_subject::make_case(

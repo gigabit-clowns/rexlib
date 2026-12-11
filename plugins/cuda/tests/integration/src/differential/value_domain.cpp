@@ -43,6 +43,7 @@ value_domain::value_domain() noexcept
 	: m_automatic(true)
 	, m_notable(false)
 	, m_whole(false)
+	, m_nonzero(false)
 	, m_low(0)
 	, m_high(0)
 {
@@ -52,6 +53,7 @@ value_domain::value_domain(double low, double high)
 	: m_automatic(false)
 	, m_notable(false)
 	, m_whole(false)
+	, m_nonzero(false)
 	, m_low(low)
 	, m_high(high)
 {
@@ -116,6 +118,7 @@ value_domain value_domain::make_notable() noexcept
 	return value_domain(
 		true,
 		false,
+		false,
 		-std::numeric_limits<double>::infinity(),
 		std::numeric_limits<double>::infinity()
 	);
@@ -132,7 +135,12 @@ value_domain value_domain::make_whole_numbers(double low, double high)
 		);
 	}
 
-	return value_domain(false, true, interval.m_low, interval.m_high);
+	return value_domain(false, true, false, interval.m_low, interval.m_high);
+}
+
+value_domain value_domain::make_signs() noexcept
+{
+	return value_domain(false, true, true, -1.0, 1.0);
 }
 
 bool value_domain::is_automatic() const noexcept
@@ -148,6 +156,11 @@ bool value_domain::is_notable() const noexcept
 bool value_domain::is_whole() const noexcept
 {
 	return m_whole;
+}
+
+bool value_domain::is_nonzero() const noexcept
+{
+	return m_nonzero;
 }
 
 double value_domain::get_low() const noexcept
@@ -183,6 +196,7 @@ value_domain value_domain::intersect(const value_domain &other) const
 	return value_domain(
 		m_notable || other.m_notable,
 		m_whole || other.m_whole,
+		m_nonzero || other.m_nonzero,
 		low,
 		high
 	);
@@ -201,7 +215,12 @@ std::string value_domain::describe() const
 
 	std::ostringstream result;
 	result.precision(std::numeric_limits<double>::max_digits10);
-	result << (m_notable ? "notable in [" : m_whole ? "whole in [" : "[")
+	result << (
+		m_notable ? "notable in [" :
+		m_nonzero ? "nonzero whole in [" :
+		m_whole ? "whole in [" :
+		"["
+	)
 		<< m_low << ", " << m_high << "]";
 	return result.str();
 }
@@ -209,12 +228,14 @@ std::string value_domain::describe() const
 value_domain::value_domain(
 	bool notable,
 	bool whole,
+	bool nonzero,
 	double low,
 	double high
 ) noexcept
 	: m_automatic(false)
 	, m_notable(notable)
 	, m_whole(whole)
+	, m_nonzero(nonzero)
 	, m_low(low)
 	, m_high(high)
 {

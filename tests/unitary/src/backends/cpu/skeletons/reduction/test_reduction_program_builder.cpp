@@ -8,13 +8,13 @@
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
-#include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
+#include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -48,7 +48,7 @@ struct float32_only : std::is_same<std::tuple<Types...>, std::tuple<float>>
 using sum_builder = reduction_program_builder<
 	ops::sum_operation,
 	default_kernel_factory<
-		reduction_element_adaptor<fold_reduction_kernel<sum_fold>>
+		reduction_element_adaptor<reducer_reduction_kernel<portable::sum_reducer>>
 	>,
 	float32_only
 >;

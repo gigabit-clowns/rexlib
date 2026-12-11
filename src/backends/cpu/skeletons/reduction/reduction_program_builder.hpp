@@ -46,8 +46,8 @@ namespace cpu
  * kernel, which describes the fold through the members
  * @ref run_reduction_loop documents, takes part wrapped in a
  * @ref reduction_element_adaptor. Use default_kernel_factory for stateless
- * kernels, and fold_reduction_kernel for an operation that is no more than a
- * binary fold with a neutral element.
+ * kernels, and reducer_reduction_kernel for an operation a portable reducer
+ * states.
  * @tparam Support Predicate over the element types the type rule resolves
  * its pivots to. It says which combinations this backend can execute, and
  * accepts every one by default.
