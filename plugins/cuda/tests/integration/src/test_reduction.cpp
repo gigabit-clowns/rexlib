@@ -4,39 +4,122 @@
 
 #include "differential/differential_run.hpp"
 #include "reduction/check_reduction_agreement.hpp"
+#include "reduction/product_tolerance.hpp"
 #include "reduction/reduction_subject.hpp"
 #include "reduction/sum_tolerance.hpp"
 #include "test_fixture.hpp"
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/reduction/all_operation.hpp>
+#include <rexlib/ops/reduction/amax_operation.hpp>
+#include <rexlib/ops/reduction/amin_operation.hpp>
+#include <rexlib/ops/reduction/any_operation.hpp>
+#include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/mean_operation.hpp>
+#include <rexlib/ops/reduction/product_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 using namespace rexlib;
 using rexlib::cuda::differential_run;
 using rexlib::cuda::reduction_subject;
+using rexlib::cuda::tolerance;
+using rexlib::cuda::value_domain;
 
 namespace
 {
+
+/// Make the operation of a reduction along some axes.
+template <typename Op>
+std::shared_ptr<const operation> make_reduction(
+	ops::axis_list axes,
+	bool keep_dimensions
+)
+{
+	return std::make_shared<Op>(std::move(axes), keep_dimensions);
+}
+
+/// The tolerance of a reduction whose result does not depend on the
+/// order: integers, booleans, and the elements a comparison selects.
+tolerance make_exact(numerical_type /*type*/, ops::axis_list /*axes*/)
+{
+	return tolerance();
+}
+
+/// The domain of a product across layouts: values whose products along
+/// the longest lines swept, of 120 elements, mostly stay finite, even in
+/// half precision, so that their rounding is compared and not only their
+/// overflow. The logarithm of the modulus of a draw averages about 0.
+value_domain make_product_domain(numerical_type type)
+{
+	switch (get_category(type))
+	{
+	case numerical_type_category::floating_point:
+		return value_domain(-2.5, 2.5);
+	case numerical_type_category::complex:
+		return value_domain(-1.5, 1.5);
+	default:
+		return value_domain();
+	}
+}
+
+/// The domain of a large product: any integers, which wrap in any order,
+/// and signs for real floating point values, whose products of other
+/// values soon overflow or underflow. Complex values are left out: their
+/// parts drawn as signs have a modulus of √2.
+std::optional<value_domain> make_large_product_domain(
+	numerical_type type,
+	std::uint64_t /*reduced*/
+)
+{
+	switch (get_category(type))
+	{
+	case numerical_type_category::floating_point:
+		return value_domain::make_signs();
+	case numerical_type_category::complex:
+		return std::nullopt;
+	default:
+		return value_domain();
+	}
+}
 
 /// The reductions the device computes.
 std::vector<reduction_subject> make_subjects()
 {
 	return {
 		reduction_subject(
-			[] (ops::axis_list axes, bool keep_dimensions)
-			{
-				return std::make_shared<ops::sum_operation>(
-					std::move(axes),
-					keep_dimensions
-				);
-			},
+			make_reduction<ops::sum_operation>,
 			cuda::make_sum_tolerance,
 			16
+		),
+		reduction_subject(
+			make_reduction<ops::product_operation>,
+			cuda::make_product_tolerance,
+			16
+		)
+			.with_domain(make_product_domain)
+			.with_large_domain(make_large_product_domain),
+		reduction_subject(make_reduction<ops::amin_operation>, make_exact, 13)
+			.without_empty_axes(),
+		reduction_subject(make_reduction<ops::amax_operation>, make_exact, 13)
+			.without_empty_axes(),
+		reduction_subject(make_reduction<ops::any_operation>, make_exact, 16),
+		reduction_subject(make_reduction<ops::all_operation>, make_exact, 16),
+		reduction_subject(
+			make_reduction<ops::count_nonzero_operation>,
+			make_exact,
+			16
+		),
+		reduction_subject(
+			make_reduction<ops::mean_operation>,
+			cuda::make_mean_tolerance,
+			14
 		),
 	};
 }

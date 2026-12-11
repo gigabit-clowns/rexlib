@@ -533,3 +533,43 @@ TEST_CASE(
 	CHECK( *seen.rbegin() == 4.0 );
 	CHECK( seen.size() == 8 );
 }
+
+TEST_CASE(
+	"value_drawer should draw both signs and never zero from the signs",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto domain = value_domain::make_signs();
+
+	const auto reals = read_values<float>(
+		draw(
+			9,
+			numerical_type::float32,
+			{ 1000 },
+			domain,
+			fixture.get_cpu_context()
+		)
+	);
+	const auto integers = read_values<std::int8_t>(
+		draw(9, numerical_type::int8, { 1000 }, domain, fixture.get_cpu_context())
+	);
+	const auto unsigned_integers = read_values<std::uint8_t>(
+		draw(
+			9,
+			numerical_type::uint8,
+			{ 100 },
+			domain,
+			fixture.get_cpu_context()
+		)
+	);
+
+	const std::set<float> seen_reals(reals.begin(), reals.end());
+	const std::set<std::int8_t> seen_integers(integers.begin(), integers.end());
+	CHECK( seen_reals == std::set<float>{ -1.0F, 1.0F } );
+	CHECK( seen_integers == std::set<std::int8_t>{ -1, 1 } );
+	for (const auto value : unsigned_integers)
+	{
+		CHECK( value == 1 );
+	}
+}

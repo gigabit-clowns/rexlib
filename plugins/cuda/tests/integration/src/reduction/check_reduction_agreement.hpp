@@ -32,7 +32,8 @@ void check_reduction_across_layouts(
 
 /**
  * @brief Check reductions along axes without elements, and of arrays
- * without elements to keep, on every type they admit.
+ * without elements to keep, on every type they admit, for the subjects
+ * that admit empty axes.
  *
  * @param runner Runs the cases.
  * @param subjects The reductions.
@@ -63,13 +64,15 @@ void check_reduction_on_notable_values(
  * outputs, lines split across a merge, and more axes than a kernel takes,
  * none of them merging, reduced and kept.
  *
- * The values are whole numbers small enough that every fold of a line is
- * exact on both sides, so that the comparison is exact where the tolerance
- * finds it so.
+ * The values come from each subject's domain for large arrays: by
+ * default whole numbers small enough that every fold of a line is exact on
+ * both sides, so that the comparison is exact where the tolerance finds it
+ * so.
  *
  * @param runner Runs the cases.
  * @param subjects The reductions.
- * @param types The input types, which every subject admits.
+ * @param types The input types; a subject is checked on those it admits
+ * and has a domain for.
  */
 void check_reduction_on_large_arrays(
 	const differential_run &runner,

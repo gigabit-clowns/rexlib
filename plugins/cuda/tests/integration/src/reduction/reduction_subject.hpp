@@ -11,8 +11,10 @@
 #include <rexlib/ops/parameters/axis_list.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +37,17 @@ public:
 	/// an extent of one or not.
 	using operation_maker = std::function<
 		std::shared_ptr<const operation>(ops::axis_list, bool)
+	>;
+
+	/// Makes the domain of the input of the arrays swept across layouts,
+	/// for an input type.
+	using domain_maker = std::function<value_domain(numerical_type)>;
+
+	/// Makes the domain of the input of a large array, for an input type
+	/// and the number of elements folded into each output element; none
+	/// leaves that type out of the large arrays.
+	using large_domain_maker = std::function<
+		std::optional<value_domain>(numerical_type, std::uint64_t)
 	>;
 
 	/// Makes the tolerance of the output for an input type and the axes
@@ -88,6 +101,72 @@ public:
 	std::vector<numerical_type> list_admitted_types() const;
 
 	/**
+	 * @brief Get the subject with reductions over no elements left out,
+	 * for an operation whose shape rule rejects them.
+	 *
+	 * @return reduction_subject The subject, admitting no empty axes.
+	 */
+	reduction_subject without_empty_axes() const;
+
+	/**
+	 * @brief Check whether the operation reduces axes without elements.
+	 *
+	 * @return true Its shape rule admits them, as by default.
+	 * @return false Its shape rule rejects them.
+	 */
+	bool admits_empty_axes() const noexcept;
+
+	/**
+	 * @brief Get the subject with another domain for the arrays it sweeps
+	 * across layouts.
+	 *
+	 * @param make_domain The maker of the domain.
+	 * @return reduction_subject The subject.
+	 * @throws std::invalid_argument If @p make_domain is empty.
+	 */
+	reduction_subject with_domain(domain_maker make_domain) const;
+
+	/**
+	 * @brief Make the domain of the input of an array swept across
+	 * layouts.
+	 *
+	 * By default, automatic: the drawer's for the type.
+	 *
+	 * @param type The element type of the input.
+	 * @return value_domain The domain.
+	 */
+	value_domain make_domain(numerical_type type) const;
+
+	/**
+	 * @brief Get the subject with another domain for its large arrays.
+	 *
+	 * @param make_large_domain The maker of the domain.
+	 * @return reduction_subject The subject.
+	 * @throws std::invalid_argument If @p make_large_domain is empty.
+	 */
+	reduction_subject with_large_domain(
+		large_domain_maker make_large_domain
+	) const;
+
+	/**
+	 * @brief Make the domain of the input of a large array.
+	 *
+	 * By default, whole numbers small enough that every partial sum of a
+	 * line stays a whole number no larger than 2^24, which every
+	 * accumulator holds exactly.
+	 *
+	 * @param type The element type of the input.
+	 * @param reduced The number of elements folded into each output
+	 * element.
+	 * @return std::optional<value_domain> The domain, or none to leave the
+	 * type out.
+	 */
+	std::optional<value_domain> make_large_domain(
+		numerical_type type,
+		std::uint64_t reduced
+	) const;
+
+	/**
 	 * @brief Make the case of a reduction.
 	 *
 	 * @param type The type of the input.
@@ -109,6 +188,9 @@ private:
 	operation_maker m_make_operation;
 	tolerance_maker m_make_tolerance;
 	std::size_t m_admitted_type_count;
+	domain_maker m_make_domain;
+	large_domain_maker m_make_large_domain;
+	bool m_admits_empty_axes;
 };
 
 } // namespace cuda

@@ -201,3 +201,21 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"make_signs should give the whole numbers of [-1, 1] but zero",
+	"[value_domain][cpu]"
+)
+{
+	const auto domain = value_domain::make_signs();
+
+	CHECK( domain.is_nonzero() );
+	CHECK( domain.is_whole() );
+	CHECK( domain.get_low() == -1.0 );
+	CHECK( domain.get_high() == 1.0 );
+	CHECK( domain.describe() == "nonzero whole in [-1, 1]" );
+	CHECK_FALSE( value_domain::make_whole_numbers(-1.0, 1.0).is_nonzero() );
+	CHECK_FALSE( value_domain().is_nonzero() );
+	CHECK( domain.intersect(value_domain(0.0, 8.0)).is_nonzero() );
+	CHECK( value_domain(0.0, 8.0).intersect(domain).is_nonzero() );
+}

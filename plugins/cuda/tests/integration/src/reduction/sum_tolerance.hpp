@@ -29,8 +29,9 @@ namespace cuda
  * by at most an epsilon of half precision of twice its modulus, or half
  * its smallest subnormal.
  *
- * The distance is 0, an exact comparison, where no fold can round: a line
- * of at most one element, and a line of whole numbers whose magnitude the
+ * The distance is 0, an exact comparison, where both sides compute the
+ * same: a line of at most two elements, folded by one correctly rounded
+ * addition at most, and a line of whole numbers whose magnitude the
  * accumulator holds exactly, every partial sum then being a whole number
  * no larger than it. It is infinite where the order decides whether the
  * sum overflows: the magnitude reaches the largest finite accumulator, or
@@ -58,6 +59,44 @@ double measure_sum_distance(numerical_type type, const reduction_line &line);
  * the line of the input it folds.
  */
 tolerance make_sum_tolerance(
+	numerical_type type,
+	std::vector<std::size_t> axes
+);
+
+/**
+ * @brief Get the greatest distance two means of the same line may be
+ * apart.
+ *
+ * A mean accumulates in the compute type of its output, the inexact
+ * counterpart of the input's type: double for an integer input, each
+ * integer converting to the same double on both sides. Each side's sum is
+ * within the error `e` of a fold, as @ref measure_sum_distance describes
+ * it, of the exact sum `S`, and dividing it by `n` moves it by at most the
+ * unit roundoff `u` of the quotient, so two means are within
+ * `2·(e/n + u·(|S| + e)/n)`. A float16 mean then rounds to half precision
+ * on each side, within the range of the values it averages.
+ *
+ * The distance is 0 where both sides compute the same: a line of at most
+ * two elements, one addition and one division each correctly rounded, of
+ * no elements, a NaN on both, and a line whose sum is exact, as for
+ * @ref measure_sum_distance, divided the same way on both sides. It is
+ * infinite where the order decides whether the sum overflows.
+ *
+ * @param type The element type of the input.
+ * @param line The line.
+ * @return double The distance, which bounds each part.
+ */
+double measure_mean_distance(numerical_type type, const reduction_line &line);
+
+/**
+ * @brief Make the tolerance of a mean along some axes.
+ *
+ * @param type The element type of the input.
+ * @param axes The axes reduced.
+ * @return tolerance The distance of each element, as
+ * @ref measure_mean_distance gives it from the line of the input it folds.
+ */
+tolerance make_mean_tolerance(
 	numerical_type type,
 	std::vector<std::size_t> axes
 );

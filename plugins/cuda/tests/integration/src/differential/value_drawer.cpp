@@ -365,7 +365,10 @@ array value_drawer::draw_real(
 		is_whole ? std::ceil(interval.get_low()) : interval.get_low();
 	const auto high =
 		is_whole ? std::floor(interval.get_high()) : interval.get_high();
-	if (low > high)
+	// Without zero, the whole numbers are counted as if zero were not
+	// among them.
+	const bool skips_zero = interval.is_nonzero() && low <= 0.0 && high >= 0.0;
+	if (low > high || (skips_zero && low == high))
 	{
 		throw std::invalid_argument(
 			"value_drawer::draw: The domain holds no whole number."
@@ -379,6 +382,13 @@ array value_drawer::draw_real(
 		const auto t =
 			(static_cast<double>(i) + draw_unit(m_engine)) /
 			static_cast<double>(count);
+		if (skips_zero)
+		{
+			const auto choices = high - low;
+			const auto value = low + std::min(std::floor(t * choices), choices - 1.0);
+			values[i] = value >= 0.0 ? value + 1.0 : value;
+			continue;
+		}
 		const auto value = low * (1.0 - t) + high * t;
 		values[i] = std::clamp(is_whole ? std::round(value) : value, low, high);
 	}
@@ -420,12 +430,22 @@ array value_drawer::draw_integer(
 		);
 	}
 
+	// Without zero, the offsets skip the one zero would have.
+	const bool skips_zero = interval.is_nonzero() && low <= 0.0 && high >= 0.0;
+	if (skips_zero && low == high)
+	{
+		throw std::invalid_argument(
+			"value_drawer::draw: The domain holds no integer but zero."
+		);
+	}
 	const auto base = to_bits(low, is_unsigned);
-	const auto width = to_bits(high, is_unsigned) - base;
+	const auto zero = to_bits(0.0, is_unsigned) - base;
+	const auto width =
+		to_bits(high, is_unsigned) - base - (skips_zero ? 1 : 0);
 	auto values = draw_offsets(m_engine, width, count);
 	for (auto &value : values)
 	{
-		value += base;
+		value += base + (skips_zero && value >= zero ? 1 : 0);
 	}
 
 	return make_integers(values, type, extents, context);
