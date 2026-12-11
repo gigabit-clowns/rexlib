@@ -356,3 +356,74 @@ TEST_CASE(
 
 	CHECK( plan.get_kept_layout().get_launch_count() == 0 );
 }
+
+TEST_CASE(
+	"make_reduction_pass should give a tile whose lanes go first as many "
+	"lanes as the kept elements, rounded up to a power of two",
+	"[reduction_plan]"
+)
+{
+	const auto few = cuda::make_reduction_pass(
+		4,
+		1U << 20,
+		cuda::reduction_source::operands,
+		cuda::reduction_order::lanes_first
+	);
+	const auto some = cuda::make_reduction_pass(
+		100,
+		1U << 20,
+		cuda::reduction_source::operands,
+		cuda::reduction_order::lanes_first
+	);
+	const auto many = cuda::make_reduction_pass(
+		300,
+		1U << 20,
+		cuda::reduction_source::operands,
+		cuda::reduction_order::lanes_first
+	);
+	const auto short_runs = cuda::make_reduction_pass(
+		4,
+		8,
+		cuda::reduction_source::operands,
+		cuda::reduction_order::lanes_first
+	);
+
+	CHECK( few.order == cuda::reduction_order::lanes_first );
+	CHECK( few.rows == REXLIB_CUDA_BLOCK_SIZE / 4 );
+	CHECK( some.order == cuda::reduction_order::lanes_first );
+	CHECK( some.rows == REXLIB_CUDA_BLOCK_SIZE / 128 );
+	CHECK( many.order == cuda::reduction_order::rows_first );
+	CHECK( many.rows == 1 );
+	CHECK( short_runs.order == cuda::reduction_order::rows_first );
+	CHECK( short_runs.rows == 1 );
+}
+
+TEST_CASE(
+	"a reduction_plan should put the lanes first where the kept axis is "
+	"closer in memory than the reduced one",
+	"[reduction_plan]"
+)
+{
+	const auto along_outer = make_plan(
+		make_descriptor({ 4 }),
+		make_descriptor({ 1U << 20, 4 }),
+		{ 0 }
+	);
+	const auto along_inner = make_plan(
+		make_descriptor({ 4 }),
+		make_descriptor({ 4, 1U << 20 }),
+		{ 1 }
+	);
+
+	const auto outer = along_outer.get_passes();
+	const auto inner = along_inner.get_passes();
+	REQUIRE( outer.size() == 2 );
+	CHECK( outer[0].order == cuda::reduction_order::lanes_first );
+	CHECK( outer[0].rows == REXLIB_CUDA_BLOCK_SIZE / 4 );
+	// The merging pass reads the accumulators of each kept element
+	// together.
+	CHECK( outer[1].order == cuda::reduction_order::rows_first );
+	REQUIRE_FALSE( inner.empty() );
+	CHECK( inner[0].order == cuda::reduction_order::rows_first );
+	CHECK( inner[0].rows == REXLIB_CUDA_BLOCK_SIZE );
+}

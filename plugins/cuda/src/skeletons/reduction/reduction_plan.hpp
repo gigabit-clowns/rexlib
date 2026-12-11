@@ -106,21 +106,26 @@ private:
  * @brief Plan how the threads of a pass share a run of a reduction.
  *
  * A run long enough to share goes to a warp for each kept element, or to a
- * whole block when the kept elements are too few to fill a device. It is
- * cut into chunks of @ref REXLIB_CUDA_REDUCTION_CHUNK elements per thread,
- * longer ones when that would need more than
+ * whole block when the kept elements are too few to fill a device. When
+ * the lanes go first, a tile holds instead as many lanes as the kept
+ * elements, rounded up to a power of two, and the rows that fill the block.
+ * A run is cut into chunks of @ref REXLIB_CUDA_REDUCTION_CHUNK elements per
+ * thread, longer ones when that would need more than
  * @ref REXLIB_CUDA_REDUCTION_THREADS threads.
  *
  * @param kept_count Kept elements.
  * @param reduced_count Elements folded into each.
  * @param source What is folded.
+ * @param order How the threads go through a tile; rows first whenever a
+ * lane has a single row.
  * @return reduction_pass The pass, whose sink is the outputs, without
  * accumulating, with a fold count of @p reduced_count.
  */
 reduction_pass make_reduction_pass(
 	std::uint64_t kept_count,
 	std::uint64_t reduced_count,
-	reduction_source source
+	reduction_source source,
+	reduction_order order = reduction_order::rows_first
 ) noexcept;
 
 /**

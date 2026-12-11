@@ -239,16 +239,154 @@ struct row_merge<Reducer, Accumulator, REXLIB_CUDA_BLOCK_SIZE>
 };
 
 /**
+ * @brief A tile whose threads go through the rows of a lane first: the
+ * rows of a lane are adjacent threads, a warp or the block, and merge with
+ * CUB (@ref row_merge).
+ *
+ * It suits a reduced axis closer in memory than the kept one, which the
+ * adjacent threads then read adjacent elements of.
+ *
+ * @tparam Rows Threads of each lane: 1, 32 or the block.
+ */
+template <unsigned Rows>
+struct rows_first_tile
+{
+	static_assert(
+		REXLIB_CUDA_BLOCK_SIZE % Rows == 0,
+		"The rows must divide the block."
+	);
+
+	__device__ explicit rows_first_tile(const reduction_pass& /*pass*/)
+		noexcept
+	{
+	}
+
+	__device__ unsigned get_rows() const noexcept
+	{
+		return Rows;
+	}
+
+	__device__ unsigned get_lanes() const noexcept
+	{
+		return REXLIB_CUDA_BLOCK_SIZE / Rows;
+	}
+
+	__device__ unsigned get_lane() const noexcept
+	{
+		return threadIdx.x / Rows;
+	}
+
+	__device__ unsigned get_row() const noexcept
+	{
+		return threadIdx.x % Rows;
+	}
+
+	template <typename Reducer, typename Accumulator>
+	__device__ Accumulator merge(
+		const Reducer &reducer,
+		const Accumulator &accumulator,
+		int valid_rows
+	) const noexcept
+	{
+		return row_merge<Reducer, Accumulator, Rows>::merge(
+			reducer,
+			accumulator,
+			get_lane(),
+			valid_rows
+		);
+	}
+};
+
+/**
+ * @brief A tile whose threads go through the lanes first: adjacent threads
+ * hold adjacent kept elements of the same row, and the rows of each lane
+ * merge through shared memory, in a tree of fixed shape.
+ *
+ * It suits a kept axis closer in memory than the reduced one, which the
+ * adjacent threads then read adjacent elements of. The pass gives the rows,
+ * a power of two that divides the block.
+ */
+struct lanes_first_tile
+{
+	unsigned rows;
+	unsigned lanes;
+
+	__device__ explicit lanes_first_tile(const reduction_pass &pass)
+		noexcept
+		: rows(pass.rows)
+		, lanes(REXLIB_CUDA_BLOCK_SIZE / pass.rows)
+	{
+	}
+
+	__device__ unsigned get_rows() const noexcept
+	{
+		return rows;
+	}
+
+	__device__ unsigned get_lanes() const noexcept
+	{
+		return lanes;
+	}
+
+	__device__ unsigned get_lane() const noexcept
+	{
+		return threadIdx.x % lanes;
+	}
+
+	__device__ unsigned get_row() const noexcept
+	{
+		return threadIdx.x / lanes;
+	}
+
+	/// Each step merges the upper half of the rows still holding values
+	/// into the lower half, so the first row ends with every row's, merged
+	/// in the same order on every run. Every thread of the block takes part.
+	template <typename Reducer, typename Accumulator>
+	__device__ Accumulator merge(
+		const Reducer &reducer,
+		const Accumulator &accumulator,
+		int valid_rows
+	) const noexcept
+	{
+		__shared__ alignas(Accumulator) unsigned char
+			storage[REXLIB_CUDA_BLOCK_SIZE * sizeof(Accumulator)];
+		auto *const slots = reinterpret_cast<Accumulator*>(storage);
+
+		const auto row = get_row();
+		auto result = accumulator;
+		slots[threadIdx.x] = result;
+		__syncthreads();
+		for (unsigned half = rows / 2; half > 0; half /= 2)
+		{
+			if (static_cast<int>(row + half) < valid_rows && row < half)
+			{
+				result = reducer.merge(
+					result,
+					slots[threadIdx.x + half * lanes]
+				);
+				slots[threadIdx.x] = result;
+			}
+			__syncthreads();
+		}
+		return result;
+	}
+};
+
+/**
  * @brief Fold the work items of a pass of a reduction.
  *
  * Each block takes whole work items, a grid-stride loop over them. The
- * rows of a lane fold every `Rows`-th element of its chunk from their own,
+ * rows of a lane fold every `rows`-th element of its chunk from their own,
  * each starting from the first element it takes, and then merge what they
- * folded (@ref row_merge). The first row of the lane writes the result: an
+ * folded as the tile does. The first row of the lane writes the result: an
  * accumulator to scratch, or the finalized output element.
  *
+ * A row locates its first element once per work item, and then steps along
+ * the innermost reduced axis, locating anew only where it wraps.
+ *
  * @tparam Reducer The reducer.
- * @tparam Rows Threads that fold the chunk of one kept element.
+ * @tparam Tile How the threads of a block share a tile:
+ * @ref rows_first_tile or @ref lanes_first_tile.
  * @tparam Out The storage type of the output.
  * @tparam Ins The storage type of each input.
  * @param reducer The reducer.
@@ -257,7 +395,7 @@ struct row_merge<Reducer, Accumulator, REXLIB_CUDA_BLOCK_SIZE>
  * @param reduced The layout of the reduced axes: the inputs.
  * @param pointers The memory of the pass.
  */
-template <typename Reducer, unsigned Rows, typename Out, typename... Ins>
+template <typename Reducer, typename Tile, typename Out, typename... Ins>
 __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 	Reducer reducer,
 	reduction_pass pass,
@@ -273,14 +411,24 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 	using accumulator_type =
 		reduction_accumulator_t<Reducer, Out, first_input_type>;
 	constexpr std::size_t input_count = sizeof...(Ins);
-	constexpr unsigned lanes = REXLIB_CUDA_BLOCK_SIZE / Rows;
-	static_assert(
-		Rows * lanes == REXLIB_CUDA_BLOCK_SIZE,
-		"The rows must divide the block."
-	);
+	const Tile shape(pass);
+	const std::uint64_t rows = shape.get_rows();
+	const std::uint64_t lanes = shape.get_lanes();
+	const unsigned lane = shape.get_lane();
+	const unsigned row = shape.get_row();
 
-	const unsigned lane = threadIdx.x / Rows;
-	const unsigned row = threadIdx.x % Rows;
+	// A step of a row along the innermost reduced axis.
+	const bool has_reduced_axis = reduced.get_rank() != 0;
+	const std::uint64_t innermost_extent =
+		has_reduced_axis ? reduced.get_extent(0) : 1;
+	std::array<std::int64_t, input_count> row_steps = {};
+	for (std::size_t input = 0; input < input_count; ++input)
+	{
+		row_steps[input] = has_reduced_axis
+			? static_cast<std::int64_t>(rows) * reduced.get_stride(input, 0)
+			: 0;
+	}
+
 	const auto tile_count = (pass.kept_count + lanes - 1) / lanes;
 	const auto item_count = tile_count * pass.chunk_count;
 	auto *const scratch = static_cast<accumulator_type*>(pointers.scratch);
@@ -301,26 +449,49 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 		const auto kept_offsets = locate(kept, is_kept ? kept_index : 0);
 
 		accumulator_type accumulator = accumulator_type();
-		if (is_kept)
+		if (is_kept && pass.source == reduction_source::operands)
 		{
+			auto index = begin + row;
+			auto reduced_offsets = locate(reduced, index < end ? index : 0);
+			auto position = index % innermost_extent;
 			bool is_seeded = false;
-			for (auto index = begin + row; index < end; index += Rows)
+			for (; index < end; index += rows)
 			{
-				accumulator_type value;
-				if (pass.source == reduction_source::operands)
-				{
-					value = lift_inputs<accumulator_type, Reducer, Ins...>(
+				const auto value =
+					lift_inputs<accumulator_type, Reducer, Ins...>(
 						reducer,
 						pointers.inputs,
 						kept_offsets,
-						locate(reduced, index),
+						reduced_offsets,
 						std::index_sequence_for<Ins...>()
 					);
-				}
-				else
+				accumulator = is_seeded
+					? reducer.merge(accumulator, value)
+					: value;
+				is_seeded = true;
+
+				position += rows;
+				if (position < innermost_extent)
 				{
-					value = scratch[kept_index * pass.reduced_count + index];
+					for (std::size_t input = 0; input < input_count; ++input)
+					{
+						reduced_offsets[input] += row_steps[input];
+					}
 				}
+				else if (index + rows < end)
+				{
+					reduced_offsets = locate(reduced, index + rows);
+					position = (index + rows) % innermost_extent;
+				}
+			}
+		}
+		else if (is_kept)
+		{
+			bool is_seeded = false;
+			for (auto index = begin + row; index < end; index += rows)
+			{
+				const auto value =
+					scratch[kept_index * pass.reduced_count + index];
 				accumulator = is_seeded
 					? reducer.merge(accumulator, value)
 					: value;
@@ -345,13 +516,8 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 		{
 			// Every row holds an element when the chunk is that long.
 			const auto valid_rows =
-				static_cast<int>(length < Rows ? length : Rows);
-			accumulator = row_merge<Reducer, accumulator_type, Rows>::merge(
-				reducer,
-				accumulator,
-				lane,
-				valid_rows
-			);
+				static_cast<int>(length < rows ? length : rows);
+			accumulator = shape.merge(reducer, accumulator, valid_rows);
 		}
 
 		if (row != 0 || !is_kept)
@@ -414,26 +580,34 @@ void launch_reduction(
 	}
 
 	const Reducer reducer = Reducer();
-	switch (pass.rows)
+	if (pass.rows == 1)
 	{
-	case 1:
-		reduction_kernel<Reducer, 1, Out, Ins...>
+		reduction_kernel<Reducer, rows_first_tile<1>, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);
-		break;
-	case 32:
-		reduction_kernel<Reducer, 32, Out, Ins...>
+	}
+	else if (pass.order == reduction_order::lanes_first)
+	{
+		reduction_kernel<Reducer, lanes_first_tile, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);
-		break;
-	default:
-		reduction_kernel<Reducer, REXLIB_CUDA_BLOCK_SIZE, Out, Ins...>
+	}
+	else if (pass.rows == 32)
+	{
+		reduction_kernel<Reducer, rows_first_tile<32>, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);
-		break;
+	}
+	else
+	{
+		using block_tile = rows_first_tile<REXLIB_CUDA_BLOCK_SIZE>;
+		reduction_kernel<Reducer, block_tile, Out, Ins...>
+			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+				reducer, pass, kept, reduced, pointers
+			);
 	}
 	REXLIB_CUDA_CHECK( cudaGetLastError() );
 }

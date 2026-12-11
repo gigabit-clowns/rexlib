@@ -29,6 +29,18 @@ enum class reduction_sink
 	outputs
 };
 
+/// How the threads of a block go through its tile.
+enum class reduction_order
+{
+	/// The rows of a lane are adjacent threads: for a reduced axis closer
+	/// in memory than the kept one.
+	rows_first,
+
+	/// The lanes of a row are adjacent threads: for a kept axis closer in
+	/// memory than the reduced one.
+	lanes_first
+};
+
 /**
  * @brief One launch of a reduction: what it folds, how a block shares the
  * work and where the result goes.
@@ -43,15 +55,20 @@ enum class reduction_sink
  * A block is a tile of `REXLIB_CUDA_BLOCK_SIZE / rows` kept elements, its
  * lanes, by @ref rows threads each. The threads of a lane fold every
  * @ref rows-th element of the chunk from their own, and then merge what
- * they folded in a fixed order.
+ * they folded in a fixed order. The @ref order says whether adjacent
+ * threads are the rows of a lane or the lanes of a row.
  *
  * Plain, so that a `.cpp` plans it and a `.cu` launches it.
  */
 struct reduction_pass
 {
-	/// Threads that fold the chunk of one kept element: 1, 32 or
-	/// `REXLIB_CUDA_BLOCK_SIZE`.
+	/// Threads that fold the chunk of one kept element: a power of two
+	/// that divides `REXLIB_CUDA_BLOCK_SIZE`, and 1, 32 or the block when
+	/// the rows go first.
 	unsigned rows;
+
+	/// How the threads go through the tile.
+	reduction_order order;
 
 	/// Kept elements of the launch.
 	std::uint64_t kept_count;

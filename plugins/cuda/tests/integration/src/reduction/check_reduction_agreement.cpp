@@ -303,6 +303,11 @@ void check_reduction_on_large_arrays(
 		// 2^17 along a reduced axis, and 2^17 kept.
 		{ { 3, 1U << 17 }, { 1 }, placement_layout::reversed },
 		{ { 1U << 17, 3 }, { 1 }, placement_layout::transposed },
+		// Few outputs along an outer axis, whose lanes go first: in one
+		// pass, with fewer lanes than the tile holds, and with fewer
+		// elements than its rows.
+		{ { 1000, 5 }, { 0 }, placement_layout::contiguous },
+		{ { 40, 3 }, { 0 }, placement_layout::reversed },
 		// Lines shared out over warps, and over a block.
 		{ { 4096, 64 }, { 1 }, placement_layout::contiguous },
 		{ { 16, 8192 }, { 1 }, placement_layout::strided },

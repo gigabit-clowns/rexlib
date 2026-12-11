@@ -45,6 +45,15 @@ static_assert(
 		std::uint64_t(32) * REXLIB_CUDA_REDUCTION_CHUNK,
 	"The chunks of a warp's runs must fit one merging pass."
 );
+// A tile whose lanes go first has at least half a block's threads on the
+// kept elements of a launch, as many as them below the block, so it cuts a
+// run into at most THREADS / (BLOCK / 2) chunks; from 64 kept elements a
+// merging pass folds them by warps, and below it by blocks.
+static_assert(
+	REXLIB_CUDA_REDUCTION_THREADS / (REXLIB_CUDA_BLOCK_SIZE / 2) <=
+		std::uint64_t(32) * REXLIB_CUDA_REDUCTION_CHUNK,
+	"The chunks of a tile whose lanes go first must fit one merging pass."
+);
 static_assert(
 	shortest_shared_run <= REXLIB_CUDA_REDUCTION_CHUNK &&
 		REXLIB_CUDA_REDUCTION_THREADS / kept_count_for_threads <=
@@ -84,6 +93,36 @@ unsigned choose_rows(
 	return REXLIB_CUDA_BLOCK_SIZE;
 }
 
+/// The rows of a tile whose lanes go first: as many lanes as the kept
+/// elements, rounded up to a power of two, fill the block.
+unsigned choose_lanes_first_rows(std::uint64_t kept_count) noexcept
+{
+	std::uint64_t lanes = 1;
+	while (lanes < kept_count && lanes < REXLIB_CUDA_BLOCK_SIZE)
+	{
+		lanes *= 2;
+	}
+	return static_cast<unsigned>(REXLIB_CUDA_BLOCK_SIZE / lanes);
+}
+
+/// Whether the first input lies closer along the innermost kept axis than
+/// along the innermost reduced one, so that adjacent lanes read adjacent
+/// elements.
+bool is_kept_axis_closer(
+	const kernel_layout &kept,
+	const kernel_layout &reduced
+) noexcept
+{
+	if (kept.get_kernel_rank() == 0 || reduced.get_kernel_rank() == 0)
+	{
+		return false;
+	}
+	const auto kept_stride = kept.get_stride(0, 0);
+	const auto reduced_stride = reduced.get_stride(0, 0);
+	return (kept_stride < 0 ? -kept_stride : kept_stride) <
+		(reduced_stride < 0 ? -reduced_stride : reduced_stride);
+}
+
 std::uint64_t divide_rounding_up(
 	std::uint64_t dividend,
 	std::uint64_t divisor
@@ -97,11 +136,17 @@ std::uint64_t divide_rounding_up(
 reduction_pass make_reduction_pass(
 	std::uint64_t kept_count,
 	std::uint64_t reduced_count,
-	reduction_source source
+	reduction_source source,
+	reduction_order order
 ) noexcept
 {
 	reduction_pass pass{};
 	pass.rows = choose_rows(kept_count, reduced_count);
+	if (pass.rows != 1 && order == reduction_order::lanes_first)
+	{
+		pass.rows = choose_lanes_first_rows(kept_count);
+	}
+	pass.order = pass.rows == 1 ? reduction_order::rows_first : order;
 	pass.kept_count = kept_count;
 	pass.reduced_count = reduced_count;
 	pass.source = source;
@@ -179,7 +224,10 @@ reduction_plan::reduction_plan(
 	auto pass = make_reduction_pass(
 		kept_count,
 		reduced_count,
-		reduction_source::operands
+		reduction_source::operands,
+		is_kept_axis_closer(m_kept_layout, m_reduced_layout)
+			? reduction_order::lanes_first
+			: reduction_order::rows_first
 	);
 	pass.fold_count = layouts.get_reduction_count();
 	if (pass.chunk_count == 1 && reduced_launch_count <= 1)
