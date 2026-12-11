@@ -307,7 +307,14 @@ all of it:
      the index;
    - `finalize`, the value of the output from the accumulator of every
      element and their count;
-   - optionally `identity`, the accumulator of no elements.
+   - optionally `identity`, the accumulator of no elements;
+   - optionally `accumulate`, which folds one more element into an
+     accumulator otherwise than the `merge` of its `lift`, where that is
+     cheaper: `logsumexp_reducer` takes an element's exponential in the
+     type the input is computed in, where its `merge` rescales in double.
+     `portable::accumulate` calls it, or merges the lift where there is
+     none. A CPU kernel whose reducer has one keeps its runs serial
+     (`reassociable_fold = false`) where lanes would change its results.
 
    A fold starts from the `lift` of its first element, and the identity is
    used only by a reduction over no elements: `sum` of `-0` alone is `-0`,
@@ -381,12 +388,12 @@ index of the element last when the loop gives one, and stores what it
 returns, and on CUDA `functor_element` loads, calls it, with the indices
 its launchers ask for last, and stores. From a reducer, the CPU's
 `reducer_reduction_kernel` seeds its accumulator with `lift`, folds each
-further element in with `merge` and stores what `finalize` gives, and so
-does CUDA's `reduction_kernel`, each row of a tile from its own first
-element before the rows merge. A CUDA
-build has to compile portable code with `--expt-relaxed-constexpr`, without
-which a kernel may not unpack a pair nor index the `std::array` of a Philox
-block, and `random/` as C++17 or later: until then the indexing of a
+further element in with `portable::accumulate` and stores what `finalize`
+gives, and so does CUDA's `reduction_kernel`, each row of a tile from
+its own first element before the rows merge. A CUDA build has to
+compile portable code with `--expt-relaxed-constexpr`, without which a
+kernel may not unpack a pair nor index the `std::array` of a Philox block,
+and `random/` as C++17 or later: until then the indexing of a
 `std::array` that is written to is not `constexpr`, which is what the flag
 lets a kernel call. It also holds portable code to the rules of the device,
 so that an unmarked function called from it fails the build (see

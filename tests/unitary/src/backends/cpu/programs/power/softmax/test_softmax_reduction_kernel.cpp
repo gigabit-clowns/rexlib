@@ -22,23 +22,22 @@ template <typename T>
 softmax_statistics reduce(const std::vector<T> &elements)
 {
 	const softmax_reduction_kernel kernel;
-	T largest{};
-	double sum = 0.0;
+	rexlib::portable::logsumexp_accumulator<T> accumulator{};
 	if (elements.empty())
 	{
-		kernel.identity(largest, sum);
+		kernel.identity(accumulator);
 	}
 	else
 	{
-		kernel.seed(largest, sum, &elements[0]);
+		kernel.seed(accumulator, &elements[0]);
 		for (std::size_t i = 1; i < elements.size(); ++i)
 		{
-			kernel.combine(largest, sum, &elements[i]);
+			kernel.combine(accumulator, &elements[i]);
 		}
 	}
 
 	softmax_statistics statistics(0.0, 0.0);
-	kernel.finalize(&statistics, largest, sum, elements.size());
+	kernel.finalize(&statistics, accumulator, elements.size());
 	return statistics;
 }
 

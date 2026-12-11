@@ -2,6 +2,8 @@
 
 #include "reducer_reduction_kernel.hpp"
 
+#include <rexlib/backends/portable/programs/reduction/accumulate.hpp>
+
 namespace rexlib
 {
 namespace cpu
@@ -26,10 +28,7 @@ void reducer_reduction_kernel<Reducer>::combine(
 	const T *value
 ) const noexcept
 {
-	accumulator = m_reducer.merge(
-		accumulator,
-		m_reducer.template lift<Accumulator>(load(value))
-	);
+	accumulator = portable::accumulate(m_reducer, accumulator, load(value));
 }
 
 template <typename Reducer>

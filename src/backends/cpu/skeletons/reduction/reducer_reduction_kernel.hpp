@@ -20,13 +20,18 @@ namespace cpu
  * @brief Reduction kernel made from a portable reducer.
  *
  * Holds one accumulator, of the type the reducer names for the types the
- * output and the input are computed in. An element enters the accumulator
- * through the reducer's `lift` and then its `merge`, so the reducer alone
+ * output and the input are computed in. The first element of a run enters
+ * through the reducer's `lift`, and each one after it through
+ * `portable::accumulate`: the reducer's `accumulate` where it has one, the
+ * `merge` of the element's `lift` otherwise. So the reducer alone
  * decides what a reduction computes, and the loops of the CPU decide in
  * which grouping and order.
  *
  * A program derives its kernel from this in an anonymous namespace of its
  * own: over a type that several files share, gcc stops inlining the loops.
+ * A kernel whose reducer adds an element otherwise than its `merge` would,
+ * as `logsumexp`'s, declares `reassociable_fold` false, so that its runs
+ * are folded serially as before.
  *
  * @tparam Reducer The portable reducer, as `portable::sum_reducer`. Must be
  * default constructible.

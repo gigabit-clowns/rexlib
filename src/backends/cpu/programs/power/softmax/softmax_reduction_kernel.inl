@@ -14,14 +14,13 @@ template <typename Accumulator>
 inline
 void softmax_reduction_kernel::finalize(
 	softmax_statistics *statistics,
-	const Accumulator &largest,
-	const double &sum,
+	const Accumulator &accumulator,
 	std::size_t /*count*/
 ) const noexcept
 {
-	const auto value = static_cast<double>(largest);
+	const auto value = static_cast<double>(accumulator.largest);
 	const auto divisor = std::isfinite(value)
-		? 1.0 + sum
+		? 1.0 + accumulator.sum
 		: std::numeric_limits<double>::quiet_NaN();
 	*statistics = softmax_statistics(value, divisor);
 }
