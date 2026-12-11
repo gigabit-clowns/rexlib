@@ -50,7 +50,13 @@ In `plugins/cuda/`, for an operation `<op>`:
    worked out from the rule and not from a run.
 3. A subject in `make_subjects` of `tests/integration/src/test_reduction.cpp`:
    how to make the operation along some axes, its tolerance, and that same
-   count.
+   count. Where the defaults do not suit the operation, the subject also
+   says so: `without_empty_axes` for a reducer without `identity`,
+   `with_domain` for values that keep its folds finite across layouts, and
+   `with_large_domain` for large arrays whose folds are exact, or none to
+   leave a type out of them. A large array's values must make every fold
+   exact on both sides, or the comparison of 2^24 elements has no bound
+   worth checking.
 4. The operation's name in `plugins/cuda/README.md`.
 
 ## Tolerances
@@ -59,8 +65,9 @@ In `plugins/cuda/`, for an operation `<op>`:
   merge is exact, such as a minimum: start every tolerance exact.
 - A floating point fold whose merge rounds takes a distance per element
   (`tolerance::make_within_distances`), worked out from the lines of the
-  input that `measure_reduction_lines` measures, as `make_sum_tolerance`
-  does: the bound of a fold in any order on each side, plus what `finalize`
+  input that `measure_reduction_lines` or `measure_product_lines`
+  measures, as `make_sum_tolerance`, `make_mean_tolerance` and
+  `make_product_tolerance` do: the bound of a fold in any order on each side, plus what `finalize`
   adds, and what rounding to the storage type adds. Write the analysis
   beside it, in a file of `tests/integration/src/reduction/`, with tests of
   its own in `[cpu]`. It is exact where no step can round, and infinite
