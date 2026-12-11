@@ -125,11 +125,12 @@ std::vector<array> make_input_views(
 )
 {
 	const auto inputs = test.get_inputs();
+	const auto placements = assignment.get_inputs();
 	std::vector<array> result;
 	result.reserve(inputs.size());
 	for (std::size_t i = 0; i < inputs.size(); ++i)
 	{
-		const auto &placement = assignment.get_inputs()[i];
+		const auto &placement = placements[i];
 		result.push_back(
 			placement.get_layout() == operand_placement::layout::broadcast ?
 				placement.make_view(values[i], make_span(inputs[i].get_shape())) :
@@ -288,9 +289,10 @@ differential_outcome differential_run::run(
 	try
 	{
 		const auto input_views = make_input_views(test, assignment, values);
+		const auto tolerances = test.get_tolerances();
 		for (std::size_t i = 0; i < outputs.size(); ++i)
 		{
-			const auto &bound = test.get_tolerances()[i];
+			const auto &bound = tolerances[i];
 			const auto expected_bytes = expected[i].read_base(m_reference);
 			const auto actual_bytes = actual[i].read_base(m_subject);
 			const auto positions = expected[i].list_view_positions();

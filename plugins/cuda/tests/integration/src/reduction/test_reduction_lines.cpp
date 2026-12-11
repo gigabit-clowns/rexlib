@@ -40,11 +40,14 @@ array make_floats(
 		memory_resource_affinity::host,
 		context
 	);
-	std::memcpy(
-		get_host_data(array_ref(result)),
-		values.data(),
-		values.size() * sizeof(float)
-	);
+	if (!values.empty())
+	{
+		std::memcpy(
+			get_host_data(array_ref(result)),
+			values.data(),
+			values.size() * sizeof(float)
+		);
+	}
 	return result;
 }
 
