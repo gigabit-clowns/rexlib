@@ -52,7 +52,7 @@ them. It has exactly one of five homes:
    `standardize_background`.
 5. It belongs to one iteration (its plan, tuning, tiling, culling geometry,
    chunks, row views or phase conventions), or it is written in the kernel
-   vocabulary of one skeleton, as `sum_fold` is a fold of the reduction
+   vocabulary of one skeleton, as `boolean_lift` is a lift of the reduction
    skeleton: that skeleton's directory.
 
 A helper that fits none of them is a design question, not a new directory.
@@ -187,7 +187,9 @@ plugins/cuda/src/
   elementwise operation that is a function of the values of its inputs
   writes no kernel: its `<operation>_functor` is
   [portable code](#portable-code), and its kernel is a struct that derives
-  from `functor_elementwise_kernel` over that functor and adds nothing.
+  from `functor_elementwise_kernel` over that functor and adds nothing. A
+  reduction whose `<operation>_reducer` is portable code likewise derives
+  its kernel from `reducer_reduction_kernel` over that reducer.
   Written or derived, the kernel of a program is declared in the anonymous
   namespace of its file: the loops instantiated over a type local to a file
   are that file's own, and a compiler inlines each into its only caller
@@ -251,7 +253,8 @@ include/rexlib/backends/portable/
   numerical/              how a single value behaves
   random/                 the Philox generator, key derivation, draws
   programs/<category>/    <operation>_functor: what an operation computes
-                          for one element
+                          for one element; <operation>_reducer: how a
+                          reduction folds its elements into one
   em/parameters/<type>/   what a parameter type evaluates to at one point
 ```
 
@@ -286,7 +289,24 @@ all of it:
    together in the operation's order, as a `std::pair` or a `std::tuple`.
    Such an operation exists because its outputs are computed at once, so
    it is never one functor per output.
-5. The values are in the types the backend computes in, which are not its
+5. A reduction's `<operation>_reducer` is a `struct` that says how the
+   elements of one output element fold together, and leaves the order to
+   the backend. It names an `accumulator_type<Output, Input>` from the
+   types the output and the input are computed in, and has:
+   - `lift`, the accumulator of one element;
+   - `merge`, which folds two accumulators, each of some elements, into
+     that of all of them. It is associative, exactly for integers and up
+     to rounding for floating point values, so a backend may group the
+     elements as it likes, but it keeps their order;
+   - `finalize`, the value of the output from the accumulator of every
+     element and their count;
+   - optionally `identity`, the accumulator of no elements.
+
+   A fold starts from the `lift` of its first element, and the identity is
+   used only by a reduction over no elements: `sum` of `-0` alone is `-0`,
+   and a reducer without an identity, such as a minimum, rejects empty
+   reductions.
+6. The values are in the types the backend computes in, which are not its
    storage types: half precision is computed in `float`, and a complex is
    whatever complex type the backend's kernels have. Portable code
    therefore never names `std::complex`. An overload for complex values is
@@ -302,12 +322,12 @@ all of it:
    every pair, so the test made of them, `exceeds_branchless`, is the
    CPU's own. `std::arg` of a real value does not compile there, so
    `angle_functor` computes it itself.
-6. A functor computes with the helpers of `numerical/`, and a program may
+7. A functor computes with the helpers of `numerical/`, and a program may
    use the functor of another operation.
-7. An operation that moves storage instead of computing with values, as
+8. An operation that moves storage instead of computing with values, as
    `copy` and `fill` do, has no functor: its kernel stays the backend's
    own.
-8. Integer arithmetic wraps to the element type, on every backend alike.
+9. Integer arithmetic wraps to the element type, on every backend alike.
    The operators do not: the overflow of a signed integer is undefined,
    and so is that of an unsigned one that promotes to `int`, such as the
    product of two `uint16`. A sum, a difference or a product that may not
@@ -318,31 +338,33 @@ all of it:
    is undefined for a negative value and for one whose bits leave the
    promoted type, so it is computed in the type `to_wrapping` converts to
    as well.
-9. The evaluator of a catalog parameter type has three parts, and portable
-   code holds the second:
-   - What is derived from the catalog type, once and on the host: it may
-     compute in double precision, use a dependency and allocate, as
-     `make_ctf_phase_coefficients` uses Boost.Math's pi. It is host code.
-   - The point form, which gives the value at one point from a small
-     state: `contrast_transfer_function_2d` at a frequency. Its state is
-     trivially copyable and its constructor is portable too, since a
-     kernel builds it from operands, one per image.
-   - The run form, which evaluates many points the way one backend's
-     loops want them, as the CPU evaluates a row of the function through
-     `evaluate_sine_run`. It is the backend's, and it calls the point
-     form.
+10. The evaluator of a catalog parameter type has three parts, and portable
+    code holds the second:
+    - What is derived from the catalog type, once and on the host: it may
+      compute in double precision, use a dependency and allocate, as
+      `make_ctf_phase_coefficients` uses Boost.Math's pi. It is host code.
+    - The point form, which gives the value at one point from a small
+      state: `contrast_transfer_function_2d` at a frequency. Its state is
+      trivially copyable and its constructor is portable too, since a
+      kernel builds it from operands, one per image.
+    - The run form, which evaluates many points the way one backend's
+      loops want them, as the CPU evaluates a row of the function through
+      `evaluate_sine_run`. It is the backend's, and it calls the point
+      form.
 
-   Which point forms are here follows what kernels call, and it is not a
-   boundary. The windows of `gridding_window` have only run forms on the
-   CPU and stay there until a device program places samples one by one,
-   and a part moves between a backend and this tree whenever a program of
-   a second backend shows where it belongs.
+    Which point forms are here follows what kernels call, and it is not a
+    boundary. The windows of `gridding_window` have only run forms on the
+    CPU and stay there until a device program places samples one by one,
+    and a part moves between a backend and this tree whenever a program of
+    a second backend shows where it belongs.
 
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it, with the linear
 index of the element last when the loop gives one, and stores what it
 returns, and on CUDA `functor_element` loads, calls it, with the indices
-its launchers ask for last, and stores. A CUDA
+its launchers ask for last, and stores. From a reducer, the CPU's
+`reducer_reduction_kernel` seeds its accumulator with `lift`, folds each
+further element in with `merge` and stores what `finalize` gives. A CUDA
 build has to compile portable code with `--expt-relaxed-constexpr`, without
 which a kernel may not unpack a pair nor index the `std::array` of a Philox
 block, and `random/` as C++17 or later: until then the indexing of a
