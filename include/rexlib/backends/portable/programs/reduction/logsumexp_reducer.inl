@@ -77,9 +77,8 @@ typename A::value_type logsumexp_reducer::finalize(
 	using V = typename A::value_type;
 	using std::log1p;
 
-	return static_cast<V>(
-		static_cast<double>(accumulator.largest) + log1p(accumulator.sum)
-	);
+	return accumulator.largest +
+		static_cast<V>(log1p(static_cast<V>(accumulator.sum)));
 }
 
 template <typename A>

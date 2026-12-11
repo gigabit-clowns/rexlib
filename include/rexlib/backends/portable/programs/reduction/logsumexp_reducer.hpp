@@ -38,8 +38,10 @@ struct logsumexp_accumulator
  * The accumulator holds the largest element met, in the type the input is
  * computed in, and the sum of the exponentials of the other elements
  * relative to it, in double whatever that type is. The result is the
- * largest element plus the `log1p` of the sum. No exponent is positive, so
- * no exponential overflows.
+ * largest element plus the `log1p` of the sum, both in that type: a
+ * `log1p` in double would cost a device whose double precision is slow
+ * more than the whole fold of a short line. No exponent is positive, so no
+ * exponential overflows.
  *
  * - An element below the largest one adds its exponential, taken in the
  *   type the input is computed in (`accumulate`).
@@ -110,7 +112,7 @@ struct logsumexp_reducer
 	 * @param accumulator The accumulator of the elements.
 	 * @param count The number of elements. Not read.
 	 * @return typename A::value_type The largest element plus the `log1p`
-	 * of the sum, computed in double.
+	 * of the sum, computed in the type of the largest element.
 	 */
 	template <typename A>
 	REXLIB_PORTABLE_FUNCTION
