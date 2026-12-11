@@ -8,7 +8,7 @@ namespace cpu
 {
 
 /**
- * @brief The fold that adds elements, for @ref fold_reduction_kernel.
+ * @brief The fold that adds elements, for @ref scan_kernel.
  */
 struct sum_fold
 {

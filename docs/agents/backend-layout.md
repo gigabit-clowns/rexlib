@@ -52,7 +52,7 @@ them. It has exactly one of five homes:
    `standardize_background`.
 5. It belongs to one iteration (its plan, tuning, tiling, culling geometry,
    chunks, row views or phase conventions), or it is written in the kernel
-   vocabulary of one skeleton, as `boolean_lift` is a lift of the reduction
+   vocabulary of one skeleton, as `sum_fold` is a fold of the scan
    skeleton: that skeleton's directory.
 
 A helper that fits none of them is a design question, not a new directory.
@@ -297,11 +297,14 @@ all of it:
    - `lift`, the accumulator of one element;
    - `merge`, which folds two accumulators, each of some elements, into
      that of all of them. It is associative and commutative, exactly for
-     integers and up to rounding for floating point values, so a backend
-     may group and order the elements as it likes: the CPU deals
-     consecutive elements to interleaved lanes. An operation whose result
-     depends on the order, such as the first of equal minima, makes its
-     accumulator carry what decides it, such as the index;
+     integers and up to rounding for floating point values, and up to
+     which of several NaNs it gives, so a backend may group and order the
+     elements as it likes: the CPU deals consecutive elements to
+     interleaved lanes. Two values that compare equal but differ are
+     ordered by the reducer, as `amin_reducer` puts `-0` below `+0`. An
+     operation whose result depends on the order, such as the first of
+     equal minima, makes its accumulator carry what decides it, such as
+     the index;
    - `finalize`, the value of the output from the accumulator of every
      element and their count;
    - optionally `identity`, the accumulator of no elements.

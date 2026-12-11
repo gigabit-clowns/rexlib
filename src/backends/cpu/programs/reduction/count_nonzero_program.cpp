@@ -4,12 +4,11 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/skeletons/reduction/reduction_program_builder.hpp>
+#include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
-#include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 
-#include <rexlib/backends/portable/numerical/boolean_cast.hpp>
+#include <rexlib/backends/portable/programs/reduction/count_nonzero_reducer.hpp>
 
 namespace rexlib
 {
@@ -19,23 +18,10 @@ namespace cpu
 namespace
 {
 
-/**
- * @brief Each element enters the total as one or as nothing.
- *
- * The operation answers about its elements rather than with them, so what
- * is accumulated is not the element but the answer to whether it is set.
- * That is the whole of the difference between counting and summing.
- */
-struct nonzero_lift
+struct count_nonzero_kernel
+	: reducer_reduction_kernel<portable::count_nonzero_reducer>
 {
-	template <typename Accumulator, typename T>
-	static Accumulator apply(const T &value) noexcept
-	{
-		return portable::boolean_cast(value) ? Accumulator(1) : Accumulator(0);
-	}
 };
-
-using count_nonzero_kernel = fold_reduction_kernel<sum_fold, nonzero_lift>;
 
 } // anonymous namespace
 

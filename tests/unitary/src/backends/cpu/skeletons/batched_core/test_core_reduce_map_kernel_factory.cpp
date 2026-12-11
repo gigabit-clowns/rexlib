@@ -9,9 +9,9 @@
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
-#include <backends/cpu/skeletons/reduction/fold_reduction_kernel.hpp>
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
+#include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -64,12 +64,16 @@ public:
 
 	static REXLIB_CONST_CONSTEXPR std::size_t pass_count = 1;
 
-	reduction_element_adaptor<fold_reduction_kernel<sum_fold>> make_reduction(
+	using reduction_type = reduction_element_adaptor<
+		reducer_reduction_kernel<portable::sum_reducer>
+	>;
+
+	reduction_type make_reduction(
 		std::size_t,
 		const std::array<double, 1>&
 	) const
 	{
-		return reduction_element_adaptor<fold_reduction_kernel<sum_fold>>();
+		return reduction_type();
 	}
 
 	template <typename Inputs>

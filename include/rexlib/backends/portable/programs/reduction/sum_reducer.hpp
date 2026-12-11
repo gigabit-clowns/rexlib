@@ -25,8 +25,9 @@ namespace portable
  *   that element as it is, `-0` included.
  * - `merge` folds two accumulators, each of some of the elements, into the
  *   accumulator of all of them. It is associative and commutative,
- *   exactly for integers and up to rounding for floating point values, so
- *   a backend may fold the elements in any grouping and any order.
+ *   exactly for integers and up to rounding for floating point values,
+ *   and up to which of several NaNs it gives, so a backend may fold the
+ *   elements in any grouping and any order.
  * - `finalize` gives the value of the output from the accumulator of all
  *   the elements and their count.
  * - `identity` is the accumulator of no elements, which only a reduction

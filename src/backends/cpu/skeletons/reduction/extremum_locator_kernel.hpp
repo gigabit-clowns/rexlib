@@ -20,8 +20,7 @@ namespace cpu
  *
  * Covers the operations answering with the place of the largest or smallest
  * element rather than with the element itself. What separates one from
- * another is only which of two elements wins, so that is all @p Order says,
- * the way @ref fold_reduction_kernel takes only the binary fold.
+ * another is only which of two elements wins, so that is all @p Order says.
  *
  * Two accumulators rather than one pair: the running extremum and the place
  * it was found are kept in separate tiles, so the comparison across the
