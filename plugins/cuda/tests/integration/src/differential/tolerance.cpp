@@ -5,6 +5,7 @@
 #include <cmath>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace rexlib
 {
@@ -19,11 +20,13 @@ tolerance::tolerance() noexcept
 tolerance::tolerance(
 	kind bound_kind,
 	std::uint64_t bound,
-	double magnitude
+	double magnitude,
+	distance_function distances
 ) noexcept
 	: m_kind(bound_kind)
 	, m_bound(bound)
 	, m_magnitude(magnitude)
+	, m_distances(std::move(distances))
 {
 }
 
@@ -53,6 +56,18 @@ tolerance tolerance::make_within_magnitude(
 	return tolerance(kind::magnitude, epsilons, magnitude);
 }
 
+tolerance tolerance::make_within_distances(distance_function distances)
+{
+	if (!distances)
+	{
+		throw std::invalid_argument(
+			"tolerance::make_within_distances: Expected a function."
+		);
+	}
+
+	return tolerance(kind::distances, 0, 0.0, std::move(distances));
+}
+
 bool tolerance::is_exact() const noexcept
 {
 	return m_kind == kind::exact;
@@ -66,6 +81,11 @@ bool tolerance::is_relative_to_modulus() const noexcept
 bool tolerance::is_relative_to_magnitude() const noexcept
 {
 	return m_kind == kind::magnitude;
+}
+
+bool tolerance::is_within_distances() const noexcept
+{
+	return m_kind == kind::distances;
 }
 
 std::uint64_t tolerance::get_ulps() const noexcept
@@ -83,6 +103,13 @@ double tolerance::get_magnitude() const noexcept
 	return m_magnitude;
 }
 
+std::vector<double> tolerance::measure_distances(
+	span<const const_array_ref> inputs
+) const
+{
+	return m_distances(inputs);
+}
+
 std::string tolerance::describe() const
 {
 	switch (m_kind)
@@ -98,6 +125,8 @@ std::string tolerance::describe() const
 		result << "within " << m_bound << " epsilons of " << m_magnitude;
 		return result.str();
 	}
+	case kind::distances:
+		return "within a distance per element";
 	default:
 		return "exact";
 	}

@@ -13,6 +13,7 @@
 #include "tolerance.hpp"
 #include "value_domain.hpp"
 
+#include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
@@ -22,6 +23,7 @@
 #include <rexlib/ops/power/exp_operation.hpp>
 #include <rexlib/ops/reduction/sum_operation.hpp>
 
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -346,4 +348,86 @@ TEST_CASE(
 		),
 		std::invalid_argument
 	);
+}
+
+TEST_CASE(
+	"differential_run should work the distances of each element out from "
+	"the inputs as the operation took them",
+	"[differential_run][cpu]"
+)
+{
+	using extents_type = std::vector<std::size_t>;
+	std::vector<std::vector<extents_type>> seen;
+	const auto bound = tolerance::make_within_distances(
+		[&seen] (span<const const_array_ref> inputs)
+		{
+			std::vector<extents_type> shapes;
+			for (const auto &input : inputs)
+			{
+				extents_type extents;
+				input.get_descriptor().get_layout().get_extents(extents);
+				shapes.push_back(extents);
+			}
+			seen.push_back(shapes);
+			return std::vector<double>(15, 0.0);
+		}
+	);
+	const differential_case test(
+		std::make_shared<ops::add_operation>(),
+		{
+			operand_specification({ 3, 5 }, numerical_type::float32),
+			operand_specification({ 5 }, numerical_type::float32),
+		},
+		{ value_domain(), value_domain() },
+		{ bound }
+	);
+
+	check_on_cpu(test);
+
+	const std::vector<extents_type> shapes = { { 3, 5 }, { 5 } };
+	REQUIRE_FALSE( seen.empty() );
+	for (const auto &shape : seen)
+	{
+		CHECK( shape == shapes );
+	}
+}
+
+TEST_CASE(
+	"differential_run should fail a case whose distances are not one per "
+	"element of the output",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const differential_case test(
+		std::make_shared<ops::exp_operation>(),
+		{ operand_specification({ 4 }, numerical_type::float32) },
+		{ value_domain() },
+		{
+			tolerance::make_within_distances(
+				[] (span<const const_array_ref>)
+				{
+					return std::vector<double>(3, 0.0);
+				}
+			)
+		}
+	);
+
+	const auto outcome = runner.run(
+		test,
+		cuda::make_uniform_assignment(
+			test,
+			operand_placement(
+				operand_placement::layout::contiguous,
+				placement_memory::device
+			)
+		),
+		1
+	);
+
+	CHECK( outcome.get_kind() == differential_outcome::kind::failed );
 }

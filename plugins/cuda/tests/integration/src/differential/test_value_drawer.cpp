@@ -488,3 +488,48 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"value_drawer should draw whole floating point values from a whole "
+	"domain",
+	"[value_drawer][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto domain = value_domain::make_whole_numbers(-3.5, 4.0);
+
+	const auto reals = read_values<float>(
+		draw(
+			9,
+			numerical_type::float32,
+			{ 1000 },
+			domain,
+			fixture.get_cpu_context()
+		)
+	);
+	const auto parts = read_values<double>(
+		draw(
+			9,
+			numerical_type::complex_float64,
+			{ 1000 },
+			domain,
+			fixture.get_cpu_context()
+		)
+	);
+
+	std::set<double> seen;
+	for (const auto value : reals)
+	{
+		CHECK( value == std::round(value) );
+		seen.insert(value);
+	}
+	for (const auto value : parts)
+	{
+		CHECK( value == std::round(value) );
+		CHECK( value >= -3.0 );
+		CHECK( value <= 4.0 );
+	}
+	CHECK( *seen.begin() == -3.0 );
+	CHECK( *seen.rbegin() == 4.0 );
+	CHECK( seen.size() == 8 );
+}

@@ -35,15 +35,20 @@ public:
 	 * @param actual The bytes of the base to check.
 	 * @param view_positions The positions in the base, in elements, of the
 	 * elements of the view, in its order.
+	 * @param distances Under a bound on the distance of each element, the
+	 * distance of each element of the view, in its order; empty otherwise.
 	 * @throws std::invalid_argument If the bases differ in size, are not a
-	 * whole number of elements of @p type, or a position lies outside them.
+	 * whole number of elements of @p type, a position lies outside them, or
+	 * the distances are not one per element of the view under a bound on
+	 * the distance of each element.
 	 */
 	comparison_report(
 		numerical_type type,
 		const tolerance &bound,
 		span<const unsigned char> expected,
 		span<const unsigned char> actual,
-		span<const std::size_t> view_positions
+		span<const std::size_t> view_positions,
+		span<const double> distances = span<const double>()
 	);
 
 	comparison_report(const comparison_report &other) = default;
@@ -93,9 +98,11 @@ public:
 	 * bound the results use.
 	 *
 	 * @return double The distance in the unit of the tolerance: epsilons of
-	 * the modulus or of the magnitude under a bound relative to one, and
-	 * units in the last place of the component that is furthest otherwise.
-	 * 0 when the view holds no such elements.
+	 * the modulus or of the magnitude under a bound relative to one, the
+	 * fraction of its distance the furthest component uses under a bound on
+	 * the distance of each element, and units in the last place of the
+	 * component that is furthest otherwise. 0 when the view holds no such
+	 * elements.
 	 */
 	double get_greatest_distance() const noexcept;
 
@@ -112,9 +119,9 @@ private:
 	std::size_t m_element_count;
 	std::size_t m_difference_count;
 	std::uint64_t m_worst_ulps;
-	double m_worst_epsilons;
+	double m_worst_relative;
 	double m_greatest_distance;
-	std::string m_reference;
+	std::string m_unit;
 	std::vector<std::string> m_examples;
 };
 

@@ -18,9 +18,11 @@ target_sources(
 		test_power.cpp
 		test_queue.cpp
 		test_random.cpp
+		test_reduction.cpp
 		test_rounding.cpp
 		test_selection.cpp
 		test_trigonometric.cpp
 )
 add_subdirectory(differential)
 add_subdirectory(elementwise)
+add_subdirectory(reduction)

@@ -2,8 +2,13 @@
 
 #pragma once
 
+#include <rexlib/core/ndarray/const_array_ref.hpp>
+#include <rexlib/core/span.hpp>
+
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
 namespace rexlib
 {
@@ -21,7 +26,9 @@ namespace cuda
  * so that a result within its bound of the largest may overflow. A bound
  * relative to the modulus, or to a magnitude the case names, applies to the
  * floating point element as a whole (see @ref make_within_modulus and
- * @ref make_within_magnitude). Under any bound two complex elements with a
+ * @ref make_within_magnitude). A bound on the distance of each element,
+ * which the case works out from its inputs, applies to each component (see
+ * @ref make_within_distances). Under any bound two complex elements with a
  * NaN part beside an infinite one agree whatever the sign of the infinity:
  * C's Annex G counts such an element as an infinity whatever its other
  * part. Integers, booleans and characters always agree exactly.
@@ -29,6 +36,17 @@ namespace cuda
 class tolerance
 {
 public:
+	/**
+	 * @brief Works out the greatest distance allowed to each element of an
+	 * output from the inputs of a case.
+	 *
+	 * It is called with the inputs as the operation took them: host views
+	 * of the extents of the case, whatever layout the run gave them. It
+	 * returns one distance per element of the output, in row-major order.
+	 */
+	using distance_function =
+		std::function<std::vector<double>(span<const const_array_ref>)>;
+
 	/**
 	 * @brief Construct an exact tolerance.
 	 */
@@ -96,6 +114,28 @@ public:
 	);
 
 	/**
+	 * @brief Make a bound on the distance of each element, which a function
+	 * works out from the inputs.
+	 *
+	 * The bound applies to each component of a floating point element: two
+	 * finite components agree when their difference is at most the
+	 * distance, and a component that is not finite on either side agrees as
+	 * within 0 units in the last place. A distance of 0 compares bits, as an
+	 * exact tolerance does. An infinite distance lets the element be
+	 * anything: it is the bound of an element whose overflow depends on the
+	 * order the operation takes its terms in.
+	 *
+	 * This is the bound of an operation whose error analysis depends on the
+	 * values of the inputs that make up each element, such as a sum, whose
+	 * error is relative to the sum of the moduli of its terms.
+	 *
+	 * @param distances Works out the distances, which are not negative.
+	 * @return tolerance The tolerance.
+	 * @throws std::invalid_argument If @p distances is empty.
+	 */
+	static tolerance make_within_distances(distance_function distances);
+
+	/**
 	 * @brief Check whether agreement is exact.
 	 *
 	 * @return true Bits are compared.
@@ -122,6 +162,15 @@ public:
 	bool is_relative_to_magnitude() const noexcept;
 
 	/**
+	 * @brief Check whether the bound is a distance per element.
+	 *
+	 * @return true Components are compared to the distance of their
+	 * element.
+	 * @return false Otherwise.
+	 */
+	bool is_within_distances() const noexcept;
+
+	/**
 	 * @brief Get the bound in units in the last place.
 	 *
 	 * @return std::uint64_t The greatest distance allowed.
@@ -146,8 +195,21 @@ public:
 	double get_magnitude() const noexcept;
 
 	/**
+	 * @brief Work out the distance allowed to each element of the output.
+	 *
+	 * @param inputs The inputs of the case, as the operation took them.
+	 * @return std::vector<double> One distance per element of the output,
+	 * in row-major order.
+	 * @pre The bound is a distance per element.
+	 */
+	std::vector<double> measure_distances(
+		span<const const_array_ref> inputs
+	) const;
+
+	/**
 	 * @brief Describe the tolerance, as "exact", "within 3 ULP",
-	 * "within 3 epsilons of the modulus" or "within 3 epsilons of 2.5".
+	 * "within 3 epsilons of the modulus", "within 3 epsilons of 2.5" or
+	 * "within a distance per element".
 	 *
 	 * @return std::string The description.
 	 */
@@ -160,13 +222,20 @@ private:
 		ulps,
 		modulus,
 		magnitude,
+		distances,
 	};
 
 	kind m_kind;
 	std::uint64_t m_bound;
 	double m_magnitude;
+	distance_function m_distances;
 
-	tolerance(kind bound_kind, std::uint64_t bound, double magnitude) noexcept;
+	tolerance(
+		kind bound_kind,
+		std::uint64_t bound,
+		double magnitude,
+		distance_function distances = distance_function()
+	) noexcept;
 };
 
 } // namespace cuda

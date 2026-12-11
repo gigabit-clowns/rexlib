@@ -2,11 +2,14 @@
 
 #include "differential_run.hpp"
 
+#include "operand_placement.hpp"
 #include "placed_operand.hpp"
+#include "tolerance.hpp"
 #include "value_drawer.hpp"
 
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
+#include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 
 #include <exception>
@@ -111,6 +114,52 @@ std::vector<placed_operand> execute_on(
 	}
 
 	return result;
+}
+
+/// The inputs of a case as the operation took them, on the host: the drawn
+/// values, but for a broadcast input, the view that repeats them.
+std::vector<array> make_input_views(
+	const differential_case &test,
+	const placement_assignment &assignment,
+	std::vector<array> &values
+)
+{
+	const auto inputs = test.get_inputs();
+	std::vector<array> result;
+	result.reserve(inputs.size());
+	for (std::size_t i = 0; i < inputs.size(); ++i)
+	{
+		const auto &placement = assignment.get_inputs()[i];
+		result.push_back(
+			placement.get_layout() == operand_placement::layout::broadcast ?
+				placement.make_view(values[i], make_span(inputs[i].get_shape())) :
+				values[i].share()
+		);
+	}
+
+	return result;
+}
+
+/// The distance allowed to each element of an output, under a bound on the
+/// distance of each element; none otherwise.
+std::vector<double> measure_distances(
+	const tolerance &bound,
+	const std::vector<array> &input_views
+)
+{
+	if (!bound.is_within_distances())
+	{
+		return std::vector<double>();
+	}
+
+	std::vector<const_array_ref> inputs;
+	inputs.reserve(input_views.size());
+	for (const auto &view : input_views)
+	{
+		inputs.emplace_back(view);
+	}
+
+	return bound.measure_distances(make_span(inputs));
 }
 
 void check_assignment(
@@ -238,17 +287,21 @@ differential_outcome differential_run::run(
 	std::vector<comparison_report> reports;
 	try
 	{
+		const auto input_views = make_input_views(test, assignment, values);
 		for (std::size_t i = 0; i < outputs.size(); ++i)
 		{
+			const auto &bound = test.get_tolerances()[i];
 			const auto expected_bytes = expected[i].read_base(m_reference);
 			const auto actual_bytes = actual[i].read_base(m_subject);
 			const auto positions = expected[i].list_view_positions();
+			const auto distances = measure_distances(bound, input_views);
 			reports.emplace_back(
 				outputs[i].get_data_type(),
-				test.get_tolerances()[i],
+				bound,
 				make_span(expected_bytes),
 				make_span(actual_bytes),
-				make_span(positions)
+				make_span(positions),
+				make_span(distances)
 			);
 		}
 	}
