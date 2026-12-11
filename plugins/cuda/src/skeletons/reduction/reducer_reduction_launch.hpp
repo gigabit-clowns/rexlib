@@ -31,16 +31,22 @@ namespace cuda
  * A @ref reduction_launch_signature.
  *
  * @tparam Reducer The reducer.
+ * @tparam Counters Number of counters of the reduced layout.
  * @tparam Out The storage type of the output.
  * @tparam Ins The storage type of each input.
  */
-template <typename Reducer, typename Out, typename... Ins>
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
 void launch_reducer_reduction(
 	cudaStream_t stream,
 	unsigned grid_size,
 	const reduction_pass &pass,
 	const flat_layout<sizeof...(Ins) + 1> &kept,
-	const flat_layout<sizeof...(Ins)> &reduced,
+	const flat_layout<sizeof...(Ins) + Counters> &reduced,
 	void *output,
 	const std::array<const void*, sizeof...(Ins)> &inputs,
 	void *scratch
@@ -51,13 +57,19 @@ void launch_reducer_reduction(
  * element types.
  *
  * @tparam Reducer The reducer.
+ * @tparam Counters Number of counters of the reduced layout.
  * @tparam Out The element type of the output.
  * @tparam Ins The element type of each input.
  * @return reduction_launcher The launcher over their storage types, with
  * the size and the alignment of the accumulator.
  */
-template <typename Reducer, typename Out, typename... Ins>
-constexpr reduction_launcher<sizeof...(Ins)> get_reducer_launcher(
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
+constexpr reduction_launcher<sizeof...(Ins), Counters> get_reducer_launcher(
 	type_list<Out> output_element_types,
 	type_list<Ins...> input_element_types
 ) noexcept;
@@ -68,14 +80,19 @@ constexpr reduction_launcher<sizeof...(Ins)> get_reducer_launcher(
  *
  * @tparam Rule The type rule. It has one pivot and one output.
  * @tparam Reducer The reducer.
+ * @tparam Counters Number of counters of the reduced layout.
  * @tparam Pivot The element type of the pivot.
  * @return reduction_launcher The launcher over the operand types the rule
  * gives for @p Pivot.
  */
-template <typename Rule, typename Reducer, typename Pivot>
-constexpr reduction_launcher<Rule::input_count> make_reducer_launcher(
-	std::true_type admitted
-) noexcept;
+template <
+	typename Rule,
+	typename Reducer,
+	std::size_t Counters,
+	typename Pivot
+>
+constexpr reduction_launcher<Rule::input_count, Counters>
+make_reducer_launcher(std::true_type admitted) noexcept;
 
 /**
  * @brief Make no launcher, for an element type of the pivot that a type
@@ -83,23 +100,33 @@ constexpr reduction_launcher<Rule::input_count> make_reducer_launcher(
  *
  * @return reduction_launcher A launcher without a launch function.
  */
-template <typename Rule, typename Reducer, typename Pivot>
-constexpr reduction_launcher<Rule::input_count> make_reducer_launcher(
-	std::false_type admitted
-) noexcept;
+template <
+	typename Rule,
+	typename Reducer,
+	std::size_t Counters,
+	typename Pivot
+>
+constexpr reduction_launcher<Rule::input_count, Counters>
+make_reducer_launcher(std::false_type admitted) noexcept;
 
 /**
  * @brief Make the launchers of a portable reducer for a type rule.
  *
  * @tparam Rule The type rule. It has one pivot and one output.
  * @tparam Reducer The reducer.
+ * @tparam Counters Number of counters of the reduced layout.
  * @tparam Types The index of every element type, in the order of
  * numerical_type.
  * @return reduction_launch_table One launcher for each element type the
  * rule admits for its pivot, none for the others.
  */
-template <typename Rule, typename Reducer, std::size_t... Types>
-constexpr reduction_launch_table<Rule::input_count>
+template <
+	typename Rule,
+	typename Reducer,
+	std::size_t Counters,
+	std::size_t... Types
+>
+constexpr reduction_launch_table<Rule::input_count, Counters>
 make_reducer_launch_table(std::index_sequence<Types...> types) noexcept;
 
 } // namespace cuda

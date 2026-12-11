@@ -4,6 +4,7 @@
 
 #include "reduction_program.hpp"
 
+#include <rexlib/core/dispatch/reduction_counter.hpp>
 #include <rexlib/core/dispatch/reduction_layout_plan.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
@@ -36,13 +37,26 @@ reduction_plan reduction_program_builder<Op, Launchers>::make_plan(
 
 	using accessors_type =
 		shape_rule_accessors<typename Op::shape_rule_type>;
+	using indexing_type = typename Launchers::indexing_type;
+	static_assert(
+		indexing_type::count <= 1,
+		"A reduction is handed at most the linear index of an element."
+	);
 	const auto &parameters = operation.get_parameters();
+	const auto axes = accessors_type::get_named_axes(parameters);
+
+	std::vector<std::vector<std::size_t>> counters;
+	if (indexing_type::count != 0)
+	{
+		counters.push_back(make_reduction_counter(axes));
+	}
 
 	const reduction_layout_plan layouts(
 		output_descriptors,
 		input_descriptors,
-		accessors_type::get_named_axes(parameters),
-		accessors_type::get_keep_dimensions(parameters)
+		axes,
+		accessors_type::get_keep_dimensions(parameters),
+		make_span(counters)
 	);
 
 	std::vector<std::size_t> input_element_sizes;
@@ -54,7 +68,8 @@ reduction_plan reduction_program_builder<Op, Launchers>::make_plan(
 	return reduction_plan(
 		layouts,
 		make_span(input_element_sizes),
-		get_size(output_descriptors[0].get_data_type())
+		get_size(output_descriptors[0].get_data_type()),
+		indexing_type::count
 	);
 }
 
@@ -105,7 +120,12 @@ reduction_program_builder<Op, Launchers>::make_program(
 		);
 	}
 
-	return std::make_shared<reduction_program<sizeof...(Ins)>>(
+	return std::make_shared<
+		reduction_program<
+			sizeof...(Ins),
+			Launchers::indexing_type::count
+		>
+	>(
 		std::move(plan),
 		launcher
 	);

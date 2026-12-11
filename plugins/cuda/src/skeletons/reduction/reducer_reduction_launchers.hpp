@@ -4,6 +4,8 @@
 
 #include "reduction_launcher.hpp"
 
+#include "../../loops/element_index_tags.hpp"
+
 namespace rexlib
 {
 namespace cuda
@@ -22,11 +24,21 @@ namespace cuda
  * output.
  * @tparam Reducer The portable reducer of the operation, default
  * constructible.
+ * @tparam Indexing The index the reducer is handed after the elements:
+ * nothing for @ref no_index_tag, and the linear index of the element
+ * within the reduced space for @ref linear_index_tag.
  */
-template <typename Op, typename Reducer>
+template <typename Op, typename Reducer, typename Indexing = no_index_tag>
 struct reducer_reduction_launchers
 {
-	using table_type = reduction_launch_table<Op::input_operand_count>;
+	/// The index the reducer is handed, which the builder plans counters
+	/// for.
+	using indexing_type = Indexing;
+
+	using table_type = reduction_launch_table<
+		Op::input_operand_count,
+		Indexing::count
+	>;
 
 	/**
 	 * @brief Get the launchers.

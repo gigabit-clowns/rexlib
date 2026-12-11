@@ -22,11 +22,12 @@ namespace cuda
  * and check that its accumulator is described exactly when it does.
  *
  * @tparam Inputs The number of inputs of the reduction.
+ * @tparam Counters The number of counters of its reduced layout.
  * @param launcher The entry.
  * @return true If there is a launcher.
  */
-template <std::size_t Inputs>
-bool has_launcher(const reduction_launcher<Inputs> &launcher)
+template <std::size_t Inputs, std::size_t Counters>
+bool has_launcher(const reduction_launcher<Inputs, Counters> &launcher)
 {
 	const bool has_launch = launcher.launch != nullptr;
 	CHECK( (launcher.accumulator_size != 0) == has_launch );
@@ -40,17 +41,18 @@ bool has_launcher(const reduction_launcher<Inputs> &launcher)
  * input takes the type of the pivot of its type rule.
  *
  * @tparam Reducer The reducer.
+ * @tparam Indexing The index the reducer is handed.
  * @tparam Op The operation.
  * @param operation The operation, with parameters its signature accepts on
  * operands of rank zero.
  * @return std::size_t The number of launchers.
  */
-template <typename Reducer, typename Op>
+template <typename Reducer, typename Indexing = no_index_tag, typename Op>
 std::size_t check_reducer_launch_table(const Op &operation)
 {
 	return check_launch_table(
 		operation,
-		reducer_reduction_launchers<Op, Reducer>::get(),
+		reducer_reduction_launchers<Op, Reducer, Indexing>::get(),
 		[] (numerical_type pivot)
 		{
 			return std::vector<numerical_type>(Op::input_operand_count, pivot);

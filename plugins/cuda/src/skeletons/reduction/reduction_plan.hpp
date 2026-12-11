@@ -26,9 +26,11 @@ class device_profile;
  * and the passes that fold its elements.
  *
  * The kept layout holds the inputs and then the output, and the reduced
- * layout the inputs, as core's @ref reduction_layout_plan gives them, in
- * bytes. Each is split into the axes a kernel walks and the axes the host
- * walks, one launch per position (@ref kernel_layout).
+ * layout the inputs and then the counters, as core's
+ * @ref reduction_layout_plan gives them, in bytes. A counter's elements are
+ * one byte apart, so that its offset is the index of the element. Each is
+ * split into the axes a kernel walks and the axes the host walks, one
+ * launch per position (@ref kernel_layout).
  *
  * For each launch of the kept layout the passes run in order. The first
  * folds the elements of the inputs, once for each launch of the reduced
@@ -48,19 +50,23 @@ public:
 	/**
 	 * @brief Plan the launches of a reduction.
 	 *
-	 * @param layouts The kept and the reduced layouts, without counters.
+	 * @param layouts The kept and the reduced layouts.
 	 * @param input_element_sizes The size in bytes of the elements of each
 	 * input.
 	 * @param output_element_size The size in bytes of the elements of the
 	 * output.
+	 * @param counter_count The number of counters of the reduced layout,
+	 * after the inputs.
 	 *
 	 * @throws std::invalid_argument If the layouts do not have an operand
-	 * for each input and, in the kept one, the output.
+	 * for each input and, in the kept one, the output, and in the reduced
+	 * one, each counter.
 	 */
 	reduction_plan(
 		const reduction_layout_plan &layouts,
 		span<const std::size_t> input_element_sizes,
-		std::size_t output_element_size
+		std::size_t output_element_size,
+		std::size_t counter_count
 	);
 
 	/**
@@ -74,7 +80,7 @@ public:
 	 * @brief Get the layout of the reduced axes.
 	 *
 	 * @return const kernel_layout& The inputs, as displacements from where
-	 * the kept layout places them.
+	 * the kept layout places them, and then the counters.
 	 */
 	const kernel_layout& get_reduced_layout() const noexcept;
 

@@ -4,6 +4,8 @@
 
 #include "reduction_plan.hpp"
 
+#include "../../loops/element_index_tags.hpp"
+
 #include "../../dispatch/cuda_program_builder.hpp"
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -37,8 +39,11 @@ namespace cuda
  * supplies, and it has one output.
  * @tparam Launchers The kernels of the program. Its static `get()` returns
  * a @ref reduction_launch_table with a launcher for every element type the
- * type rule of @p Op admits for its pivot. @ref reducer_reduction_launchers
- * is the one of an operation that a portable reducer computes.
+ * type rule of @p Op admits for its pivot, and its `indexing_type` says
+ * which index its kernels are handed, which the builder plans the counters
+ * of: @ref no_index_tag or @ref linear_index_tag.
+ * @ref reducer_reduction_launchers is the one of an operation that a
+ * portable reducer computes.
  */
 template <typename Op, typename Launchers>
 class reduction_program_builder final
@@ -53,6 +58,9 @@ public:
 
 	/**
 	 * @brief Plan the passes of the reduction.
+	 *
+	 * For @ref linear_index_tag, the reduced layout holds after the inputs
+	 * the counter of every reduced axis (@ref make_reduction_counter).
 	 *
 	 * @param operation The operation.
 	 * @param output_descriptors The descriptor of the output.
