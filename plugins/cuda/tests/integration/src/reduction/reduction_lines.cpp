@@ -51,7 +51,6 @@ void add_component(reduction_line &line, std::size_t part, double value)
 {
 	if (!std::isfinite(value))
 	{
-		line.have_non_finite[part] = true;
 		return;
 	}
 

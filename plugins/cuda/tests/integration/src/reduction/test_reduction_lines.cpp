@@ -80,11 +80,9 @@ TEST_CASE(
 	CHECK( by_row[0].magnitudes[0] == 3.0 );
 	CHECK( by_row[0].sums[0] == -1.0 );
 	CHECK( by_row[0].are_whole[0] );
-	CHECK( by_row[0].have_non_finite[0] );
 	CHECK( by_row[1].magnitudes[0] == 7.5 );
 	CHECK( by_row[1].sums[0] == 7.5 );
 	CHECK_FALSE( by_row[1].are_whole[0] );
-	CHECK_FALSE( by_row[1].have_non_finite[0] );
 	CHECK( by_row[1].magnitudes[1] == 0.0 );
 
 	REQUIRE( by_column.size() == 3 );
@@ -92,7 +90,6 @@ TEST_CASE(
 	CHECK( by_column[0].sums[0] == 1.5 );
 	CHECK( by_column[1].sums[0] == 1.0 );
 	CHECK( by_column[1].magnitudes[0] == 5.0 );
-	CHECK( by_column[2].have_non_finite[0] );
 	CHECK( by_column[2].sums[0] == 4.0 );
 }
 
@@ -120,10 +117,8 @@ TEST_CASE(
 	CHECK( lines[0].magnitudes[0] == 4.0 );
 	CHECK( lines[0].sums[0] == -2.0 );
 	CHECK( lines[0].are_whole[0] );
-	CHECK_FALSE( lines[0].have_non_finite[0] );
 	CHECK( lines[0].magnitudes[1] == 0.5 );
 	CHECK_FALSE( lines[0].are_whole[1] );
-	CHECK( lines[0].have_non_finite[1] );
 }
 
 TEST_CASE(

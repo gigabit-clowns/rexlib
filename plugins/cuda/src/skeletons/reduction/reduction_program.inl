@@ -5,6 +5,7 @@
 #include "../../config.hpp"
 #include "../../hardware/caching_allocator/cuda_buffer.hpp"
 #include "../../hardware/launch_context.hpp"
+#include "../../loops/flat_layout.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 
@@ -71,8 +72,12 @@ void reduction_program<Inputs>::launch(
 
 	const auto &kept = m_plan.get_kept_layout();
 	const auto &reduced = m_plan.get_reduced_layout();
-	const auto reduced_launch_count =
-		std::max<std::size_t>(1, reduced.get_launch_count());
+	// A reduced layout without elements has no launch to place: the pass
+	// then folds nothing, over a layout of no axes.
+	const bool is_reduced_empty = reduced.get_launch_count() == 0;
+	const auto reduced_launch_count = is_reduced_empty
+		? std::size_t(1)
+		: reduced.get_launch_count();
 	const auto passes = m_plan.get_passes();
 	for (std::size_t kept_launch = 0; kept_launch < kept.get_launch_count();
 		++kept_launch)
@@ -95,7 +100,9 @@ void reduction_program<Inputs>::launch(
 					grid_size,
 					pass,
 					kept_layout,
-					reduced.template make_flat_layout<Inputs>(launch),
+					is_reduced_empty
+						? flat_layout<Inputs>()
+						: reduced.template make_flat_layout<Inputs>(launch),
 					output,
 					inputs,
 					scratch

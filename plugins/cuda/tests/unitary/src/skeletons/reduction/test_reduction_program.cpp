@@ -328,6 +328,8 @@ TEST_CASE(
 	CHECK( launches[0].pass.reduced_count == 0 );
 	CHECK( launches[0].pass.fold_count == 0 );
 	CHECK( launches[0].pass.sink == cuda::reduction_sink::outputs );
+	// No axis of extent 0 for the kernel to step along.
+	CHECK( launches[0].reduced.get_rank() == 0 );
 }
 
 TEST_CASE(

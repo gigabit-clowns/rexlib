@@ -193,9 +193,18 @@ void check_reduction_over_empty_axes(
 	span<const reduction_subject> subjects
 )
 {
+	// More reduced axes than a kernel takes, none merging, one of them
+	// empty: first, where the kernel walks it, and last, where the host
+	// does.
+	shape_type empty_first(18, 2);
+	empty_first.front() = 0;
+	shape_type empty_last(18, 2);
+	empty_last.back() = 0;
 	const std::vector<large_reduction> reductions = {
 		// Nothing along the axis reduced.
 		{ { 3, 0, 4 }, { 1 }, placement_layout::strided },
+		{ empty_first, list_axes(18, 1, 0), placement_layout::alternating },
+		{ empty_last, list_axes(18, 1, 0), placement_layout::alternating },
 		// Nothing along any axis reduced, into one element.
 		{ { 3, 0, 4 }, { 0, 1, 2 }, placement_layout::strided },
 		{ { 0 }, { 0 }, placement_layout::contiguous },
@@ -311,8 +320,10 @@ void check_reduction_on_large_arrays(
 		// Lines shared out over warps, and over a block.
 		{ { 4096, 64 }, { 1 }, placement_layout::contiguous },
 		{ { 16, 8192 }, { 1 }, placement_layout::strided },
-		// More axes than a kernel takes, none merging: all reduced, none
-		// reduced, and every other one.
+		// More axes than a kernel takes, none merging: all reduced and none
+		// reduced, so the host walks the reduced or the kept axes; then
+		// every other one, which a kernel takes on both sides. The host
+		// walking both at once needs 2^34 elements.
 		{
 			high_rank,
 			list_axes(long_rank, 1, 0),

@@ -36,9 +36,6 @@ struct reduction_line
 
 	/// Whether every finite component is a whole number.
 	std::array<bool, 2> are_whole = { true, true };
-
-	/// Whether some component is a NaN or an infinity.
-	std::array<bool, 2> have_non_finite = {};
 };
 
 /**
