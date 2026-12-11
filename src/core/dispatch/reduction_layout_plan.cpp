@@ -1,35 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/skeletons/reduction/reduction_layout_plan.hpp>
-
-#include <backends/cpu/loops/layouts/axis_operands.hpp>
-#include <backends/cpu/loops/layouts/index_operands.hpp>
+#include <rexlib/core/dispatch/reduction_layout_plan.hpp>
 
 #include <core/layout/axis_values.hpp>
 
-#include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/layout/axis_operands.hpp>
 #include <rexlib/core/layout/broadcast.hpp>
+#include <rexlib/core/layout/counter_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 
 #include <sstream>
 #include <stdexcept>
-#include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 namespace
 {
 
 /**
- * @brief The iteration space the inputs share.
+ * @brief The space the inputs share.
  *
  * Broadcasting the inputs together before reducing is what lets one reduction
- * take an operand alongside the one being folded, such as a mask or a second
- * vector.
+ * take an operand alongside the one being folded, such as a second vector.
  */
 std::vector<std::size_t> broadcast_input_extents(
 	span<const operand_descriptor> input_descriptors
@@ -49,11 +43,11 @@ std::vector<std::size_t> broadcast_input_extents(
 }
 
 /**
- * @brief Strides of an output along the axes that survive the reduction.
+ * @brief The strides of an output along the axes that survive.
  *
- * With the reduced axes kept, the output has the rank of the iteration space
- * and the surviving axes sit where they always were. With them dropped, the
- * output only has the surviving axes, in the same ascending order.
+ * With the reduced axes kept, the output has the rank of the space and the
+ * surviving axes sit where they always were. With them dropped, the output
+ * only has the surviving axes, in the same ascending order.
  */
 std::vector<std::ptrdiff_t> map_output_strides(
 	const strided_layout &layout,
@@ -66,9 +60,9 @@ std::vector<std::ptrdiff_t> map_output_strides(
 	if (layout.get_rank() != expected_rank)
 	{
 		std::ostringstream oss;
-		oss << "reduction_layout_plan: An output of rank "
-			<< expected_rank << " was expected, but one of rank "
-			<< layout.get_rank() << " was given.";
+		oss << "reduction_layout_plan: An output of rank " << expected_rank
+			<< " was expected, but one of rank " << layout.get_rank()
+			<< " was given.";
 		throw std::invalid_argument(oss.str());
 	}
 
@@ -85,6 +79,28 @@ std::vector<std::ptrdiff_t> map_output_strides(
 	return result;
 }
 
+/**
+ * @brief Check that a counter counts reduced axes only.
+ *
+ * Their order and repetitions are checked by @ref make_counter_layout.
+ */
+void check_counted_axes(
+	const std::vector<std::size_t> &counted_axes,
+	const std::vector<bool> &is_reduced
+)
+{
+	for (const auto axis : counted_axes)
+	{
+		if (axis >= is_reduced.size() || !is_reduced[axis])
+		{
+			std::ostringstream oss;
+			oss << "reduction_layout_plan: A counter counts axis " << axis
+				<< ", which is not reduced.";
+			throw std::invalid_argument(oss.str());
+		}
+	}
+}
+
 } // anonymous namespace
 
 reduction_layout_plan::reduction_layout_plan(
@@ -92,87 +108,14 @@ reduction_layout_plan::reduction_layout_plan(
 	span<const operand_descriptor> input_descriptors,
 	span<const std::size_t> axes,
 	bool keep_dimensions,
-	no_index_tag indexing
+	span<const std::vector<std::size_t>> counters
 )
 	: m_reduction_count(0)
-{
-	plan(
-		output_descriptors,
-		input_descriptors,
-		axes,
-		keep_dimensions,
-		indexing
-	);
-}
-
-reduction_layout_plan::reduction_layout_plan(
-	span<const operand_descriptor> output_descriptors,
-	span<const operand_descriptor> input_descriptors,
-	span<const std::size_t> axes,
-	bool keep_dimensions,
-	linear_index_tag indexing
-)
-	: m_reduction_count(0)
-{
-	plan(
-		output_descriptors,
-		input_descriptors,
-		axes,
-		keep_dimensions,
-		indexing
-	);
-}
-
-reduction_layout_plan::reduction_layout_plan(
-	span<const operand_descriptor> output_descriptors,
-	span<const operand_descriptor> input_descriptors,
-	span<const std::size_t> axes,
-	bool keep_dimensions,
-	multidimensional_index_tag indexing
-)
-	: m_reduction_count(0)
-{
-	plan(
-		output_descriptors,
-		input_descriptors,
-		axes,
-		keep_dimensions,
-		indexing
-	);
-}
-
-const joint_layout&
-reduction_layout_plan::get_kept_layout() const noexcept
-{
-	return m_kept_layout;
-}
-
-const joint_layout&
-reduction_layout_plan::get_reduced_layout() const noexcept
-{
-	return m_reduced_layout;
-}
-
-std::size_t
-reduction_layout_plan::get_reduction_count() const noexcept
-{
-	return m_reduction_count;
-}
-
-template <typename Indexing>
-void reduction_layout_plan::plan(
-	span<const operand_descriptor> output_descriptors,
-	span<const operand_descriptor> input_descriptors,
-	span<const std::size_t> axes,
-	bool keep_dimensions,
-	Indexing indexing
-)
 {
 	if (input_descriptors.empty())
 	{
 		throw std::invalid_argument(
-			"reduction_layout_plan: A reduction needs at least one input "
-			"operand to reduce."
+			"reduction_layout_plan: A reduction needs an input to fold."
 		);
 	}
 
@@ -233,7 +176,20 @@ void reduction_layout_plan::plan(
 			make_span(reduced_axes)
 		);
 	}
-	add_index_operands(reduced_builder, make_span(reduced_extents), indexing);
+
+	for (const auto &counted_axes : counters)
+	{
+		check_counted_axes(counted_axes, is_reduced);
+		const auto counter = make_counter_layout(
+			make_span(extents),
+			make_span(counted_axes)
+		);
+		add_displacement_along(
+			reduced_builder,
+			counter,
+			make_span(reduced_axes)
+		);
+	}
 
 	for (const auto &descriptor : output_descriptors)
 	{
@@ -257,5 +213,20 @@ void reduction_layout_plan::plan(
 	m_reduction_count = m_reduced_layout.compute_element_count();
 }
 
-} // namespace cpu
+const joint_layout& reduction_layout_plan::get_kept_layout() const noexcept
+{
+	return m_kept_layout;
+}
+
+const joint_layout&
+reduction_layout_plan::get_reduced_layout() const noexcept
+{
+	return m_reduced_layout;
+}
+
+std::size_t reduction_layout_plan::get_reduction_count() const noexcept
+{
+	return m_reduction_count;
+}
+
 } // namespace rexlib

@@ -152,6 +152,11 @@ there touches plugins:
 - `rule_program_builder`, the base for the builder of an operation declared
   by rules, with `rule_type_dispatch` and the core frame helpers of
   `core/layout/`, `core/dispatch/` and `core/operation/shape_rule/`;
+- the geometry a plan is made of, in `core/layout/`: `joint_layout_builder`,
+  the counters of `make_counter_layout` and the placement of an operand
+  along some of its axes, `add_operand_along` and
+  `add_displacement_along`; and in `core/dispatch/`,
+  `reduction_layout_plan`, the layouts of a reduction;
 - `plugin`, `REXLIB_DEFINE_PLUGIN` and `plugin_compatibility`;
 - the service catalog: `service_catalog`, `device_service` and
   `program_service`;
@@ -159,8 +164,8 @@ there touches plugins:
   `cpu_program_builder` of `include/rexlib/backends/cpu/`.
 - the portable code of `include/rexlib/backends/portable/`, which a
   backend's kernels may compile: the two marks, the helpers of `numerical/`
-  and of `random/`, the functors of `programs/` and the point forms of
-  `em/parameters/` (see
+  and of `random/`, the functors and reducers of `programs/` and the
+  point forms of `em/parameters/` (see
   [backend layout](backend-layout.md#portable-code)). A change to it
   rebuilds every backend that includes it, and changes what every backend
   computes.

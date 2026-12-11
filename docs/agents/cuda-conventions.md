@@ -61,10 +61,11 @@ overlap in any other way give undefined results, as on the CPU, and nothing
 checks for it.
 
 A kernel whose result depends on where an element lies is handed indices as
-operands of the layout, after the inputs: an operand whose elements are one
-byte apart from offset zero, so that the offset of an element is its index.
-A kernel then reads an index as it reads an offset, and the layout reorders,
-reverses and merges the axes of an index as those of any operand.
+operands of the layout, after the inputs: a counter of core's
+`make_counter_layout`, whose elements are one byte apart from offset zero,
+so that the offset of an element is its index. A kernel then reads an index
+as it reads an offset, and the layout reorders, reverses and merges the axes
+of an index as those of any operand.
 `indexing_type` is a tag of `loops/element_index_tags.hpp`: `no_index_tag`,
 or `core_index_tag`, the position of an element along the core axes of the
 outputs in row-major order, the same at every position of the axes before

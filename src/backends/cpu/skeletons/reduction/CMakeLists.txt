@@ -3,5 +3,5 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		reduction_layout_plan.cpp
+		reduction_counters.cpp
 )

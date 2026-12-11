@@ -6,8 +6,8 @@
 
 #include <backends/cpu/loops/layouts/batch_frame.hpp>
 #include <backends/cpu/loops/layouts/batch_prefix.hpp>
-#include <backends/cpu/loops/layouts/index_operands.hpp>
 
+#include <rexlib/core/layout/counter_layout.hpp>
 #include <rexlib/core/layout/joint_layout_build_flags.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/platform/assert.hpp>
@@ -43,10 +43,14 @@ batch_prefix make_index(const batch_frame &frame, const axis_list &counted)
 		extents[axis] = frame_extents[axis];
 	}
 
+	std::vector<std::ptrdiff_t> strides;
+	make_counter_layout(make_span(frame_extents), make_span(counted))
+		.get_strides(strides);
+
 	return batch_prefix(
 		operand_core(),
 		std::move(extents),
-		make_row_major_strides(make_span(frame_extents), make_span(counted)),
+		std::move(strides),
 		0
 	);
 }

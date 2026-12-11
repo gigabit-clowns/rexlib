@@ -3,9 +3,11 @@
 target_sources(
 	rexlib-core-obj
 	PRIVATE
+		axis_operands.cpp
 		broadcast.cpp
 		broadcast_error.cpp
 		core_frame.cpp
+		counter_layout.cpp
 		index.cpp
 		joint_cursor.cpp
 		joint_layout.cpp

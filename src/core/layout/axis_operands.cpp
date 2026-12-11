@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/loops/layouts/axis_operands.hpp>
+#include <rexlib/core/layout/axis_operands.hpp>
 
 #include <core/layout/axis_values.hpp>
 
@@ -13,8 +13,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 namespace
 {
@@ -23,17 +21,18 @@ void add_along(
 	joint_layout_builder &builder,
 	const strided_layout &layout,
 	span<const std::size_t> axes,
-	std::ptrdiff_t offset
+	std::ptrdiff_t offset,
+	const char *name
 )
 {
-	const auto rank = layout.get_rank();
 	for (const auto axis : axes)
 	{
-		if (axis >= rank)
+		if (axis >= layout.get_rank())
 		{
 			std::ostringstream oss;
-			oss << "Axis " << axis << " is out of range for an operand of "
-				<< "rank " << rank << ".";
+			oss << name << ": Axis " << axis
+				<< " is out of range for an operand of rank "
+				<< layout.get_rank() << ".";
 			throw std::out_of_range(oss.str());
 		}
 	}
@@ -60,7 +59,13 @@ void add_operand_along(
 	span<const std::size_t> axes
 )
 {
-	add_along(builder, layout, axes, layout.get_offset());
+	add_along(
+		builder,
+		layout,
+		axes,
+		layout.get_offset(),
+		"add_operand_along"
+	);
 }
 
 void add_displacement_along(
@@ -69,8 +74,7 @@ void add_displacement_along(
 	span<const std::size_t> axes
 )
 {
-	add_along(builder, layout, axes, 0);
+	add_along(builder, layout, axes, 0, "add_displacement_along");
 }
 
-} // namespace cpu
 } // namespace rexlib

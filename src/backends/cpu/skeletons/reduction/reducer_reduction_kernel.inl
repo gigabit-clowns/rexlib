@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "reducer_reduction_kernel.hpp"
+
+namespace rexlib
+{
+namespace cpu
+{
+
+template <typename Reducer>
+template <typename Accumulator, typename T>
+inline
+void reducer_reduction_kernel<Reducer>::seed(
+	Accumulator &accumulator,
+	const T *value
+) const noexcept
+{
+	accumulator = m_reducer.template lift<Accumulator>(load(value));
+}
+
+template <typename Reducer>
+template <typename Accumulator, typename T>
+inline
+void reducer_reduction_kernel<Reducer>::combine(
+	Accumulator &accumulator,
+	const T *value
+) const noexcept
+{
+	accumulator = m_reducer.merge(
+		accumulator,
+		m_reducer.template lift<Accumulator>(load(value))
+	);
+}
+
+template <typename Reducer>
+template <typename Accumulator>
+inline
+void reducer_reduction_kernel<Reducer>::merge(
+	Accumulator &accumulator,
+	const Accumulator &other
+) const noexcept
+{
+	accumulator = m_reducer.merge(accumulator, other);
+}
+
+template <typename Reducer>
+template <typename U, typename Accumulator>
+inline
+void reducer_reduction_kernel<Reducer>::finalize(
+	U *result,
+	const Accumulator &accumulator,
+	std::size_t count
+) const noexcept
+{
+	store(result, m_reducer.finalize(accumulator, count));
+}
+
+template <typename Reducer>
+template <typename Accumulator, typename R>
+inline
+auto reducer_reduction_kernel<Reducer>::identity(
+	Accumulator &accumulator
+) const noexcept
+	-> decltype(
+		static_cast<void>(
+			std::declval<const R&>().template identity<Accumulator>()
+		)
+	)
+{
+	accumulator = m_reducer.template identity<Accumulator>();
+}
+
+} // namespace cpu
+} // namespace rexlib

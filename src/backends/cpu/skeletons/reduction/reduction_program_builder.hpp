@@ -8,10 +8,11 @@
 #include <rexlib/core/platform/cpp_attributes.hpp>
 
 
+#include <rexlib/core/dispatch/reduction_layout_plan.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/reduction/reduction_layout_plan.hpp>
+#include <backends/cpu/skeletons/reduction/reduction_counters.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
 

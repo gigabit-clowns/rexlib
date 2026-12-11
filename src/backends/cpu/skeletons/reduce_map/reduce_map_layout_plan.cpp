@@ -2,11 +2,10 @@
 
 #include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
 
-#include <backends/cpu/loops/layouts/axis_operands.hpp>
-
 #include <core/layout/axis_values.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/layout/axis_operands.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 

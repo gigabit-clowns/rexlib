@@ -90,12 +90,15 @@ reduction_program_builder<Op, KernelFactory, Support, Indexing>
 		shape_rule_accessors<typename Op::shape_rule_type>;
 	const auto &parameters = operation.get_parameters();
 
+	const auto axes = accessors_type::get_named_axes(parameters);
+	const auto counters = make_reduction_counters(axes, Indexing());
+
 	return reduction_layout_plan(
 		output_descriptors,
 		input_descriptors,
-		accessors_type::get_named_axes(parameters),
+		axes,
 		accessors_type::get_keep_dimensions(parameters),
-		Indexing()
+		make_span(counters)
 	);
 }
 
