@@ -216,9 +216,12 @@ merging into the same slots. A reduction over no elements stores the
 reducer's identity; no kept element launches nothing.
 
 The kernel computes what the operation's portable reducer says (see
-[backend-layout](backend-layout.md#portable-code)): it lifts each element,
-merges, and finalizes with the count of elements folded, in the compute
-types of the operands. `Launchers` gives one entry per element type of the
+[backend-layout](backend-layout.md#portable-code)): it lifts the first
+element of each row, folds each one after it in through
+`portable::accumulate`, merges the rows, and finalizes with the count of
+elements folded, in the compute types of the operands. A reducer's
+accumulator may be a `struct`, as `logsumexp_reducer`'s is, which CUB and
+scratch take as they take any trivially copyable type. `Launchers` gives one entry per element type of the
 pivot, a `reduction_launcher`: the launch, and the size and alignment of the
 accumulator, which the program sizes its scratch with, since the builder
 plans before it knows the type. A reduction of a portable reducer writes no

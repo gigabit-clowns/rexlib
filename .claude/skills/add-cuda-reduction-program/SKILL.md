@@ -26,8 +26,9 @@ say which fails.
   [backend-layout](../../../docs/agents/backend-layout.md#portable-code):
   an accumulator type, `lift`, `merge`, which is associative and
   commutative, `finalize`, and `identity` where the operation defines a
-  reduction over no elements. Without `identity` the shape rule rejects
-  empty axes, or the kernel traps.
+  reduction over no elements, and `accumulate` where folding one element
+  in is cheaper than merging its lift. Without `identity` the shape rule
+  rejects empty axes, or the kernel traps.
 - It takes the values of its inputs only. A reducer that needs the index of
   an element, as `argmin`'s, needs a counter over the reduced space, which
   the skeleton does not pass yet: stop and say so.
