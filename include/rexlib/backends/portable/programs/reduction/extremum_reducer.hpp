@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "extremum.hpp"
+
 #include "../../annotations.hpp"
 
 #include <cstddef>
@@ -11,15 +13,6 @@ namespace rexlib
 {
 namespace portable
 {
-
-/**
- * @brief Which of its elements an extremum reduction gives.
- */
-enum class extremum
-{
-	smallest, ///< The smallest, with `-0` before `+0`.
-	largest ///< The largest, with `+0` before `-0`.
-};
 
 /**
  * @brief The reducer of the smallest or the largest element.

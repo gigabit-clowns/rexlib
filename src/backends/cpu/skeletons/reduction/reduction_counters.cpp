@@ -2,26 +2,12 @@
 
 #include <backends/cpu/skeletons/reduction/reduction_counters.hpp>
 
-#include <algorithm>
+#include <rexlib/core/dispatch/reduction_counter.hpp>
 
 namespace rexlib
 {
 namespace cpu
 {
-
-namespace
-{
-
-/// The reduced axes, ascending and each once.
-std::vector<std::size_t> sort_axes(span<const std::size_t> axes)
-{
-	std::vector<std::size_t> sorted(axes.begin(), axes.end());
-	std::sort(sorted.begin(), sorted.end());
-	sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
-	return sorted;
-}
-
-} // anonymous namespace
 
 std::vector<std::vector<std::size_t>> make_reduction_counters(
 	span<const std::size_t> /*axes*/,
@@ -36,7 +22,7 @@ std::vector<std::vector<std::size_t>> make_reduction_counters(
 	linear_index_tag
 )
 {
-	return { sort_axes(axes) };
+	return { make_reduction_counter(axes) };
 }
 
 std::vector<std::vector<std::size_t>> make_reduction_counters(
@@ -45,7 +31,7 @@ std::vector<std::vector<std::size_t>> make_reduction_counters(
 )
 {
 	std::vector<std::vector<std::size_t>> counters;
-	for (const auto axis : sort_axes(axes))
+	for (const auto axis : make_reduction_counter(axes))
 	{
 		counters.push_back({ axis });
 	}
