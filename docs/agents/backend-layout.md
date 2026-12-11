@@ -295,9 +295,12 @@ all of it:
    types the output and the input are computed in, and has:
    - `lift`, the accumulator of one element;
    - `merge`, which folds two accumulators, each of some elements, into
-     that of all of them. It is associative, exactly for integers and up
-     to rounding for floating point values, so a backend may group the
-     elements as it likes, but it keeps their order;
+     that of all of them. It is associative and commutative, exactly for
+     integers and up to rounding for floating point values, so a backend
+     may group and order the elements as it likes: the CPU deals
+     consecutive elements to interleaved lanes. An operation whose result
+     depends on the order, such as the first of equal minima, makes its
+     accumulator carry what decides it, such as the index;
    - `finalize`, the value of the output from the accumulator of every
      element and their count;
    - optionally `identity`, the accumulator of no elements.

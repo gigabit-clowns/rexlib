@@ -23,7 +23,7 @@ namespace cpu
  * output and the input are computed in. An element enters the accumulator
  * through the reducer's `lift` and then its `merge`, so the reducer alone
  * decides what a reduction computes, and the loops of the CPU decide in
- * which grouping.
+ * which grouping and order.
  *
  * A program derives its kernel from this in an anonymous namespace of its
  * own: over a type that several files share, gcc stops inlining the loops.
@@ -38,10 +38,11 @@ public:
 	/**
 	 * @brief The fold may be dealt out over lanes.
 	 *
-	 * A reducer's `merge` is associative, so a run may be folded in any
-	 * grouping. What it costs is exactness: a fold over inexact arithmetic
-	 * stops being bit for bit what a single accumulator arrives at, the
-	 * trade the threaded fold split already makes.
+	 * A reducer's `merge` is associative and commutative, so a run may be
+	 * folded in any grouping and order. What it costs is exactness: a fold
+	 * over inexact arithmetic stops being bit for bit what a single
+	 * accumulator arrives at, the trade the threaded fold split already
+	 * makes.
 	 */
 	static REXLIB_CONST_CONSTEXPR bool reassociable_fold = true;
 
