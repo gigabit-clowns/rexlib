@@ -124,7 +124,7 @@ endif()
 # the CPU's depends on its version, so the plugin takes its own CCCL whatever
 # the toolkit carries. The bounds the tests hold them to are those of 3.5.0.
 if(REXLIB_CUDA_USE_SYSTEM_CCCL)
-	find_package(CCCL 3.5.0 REQUIRED CONFIG COMPONENTS libcudacxx)
+	find_package(CCCL 3.5.0 REQUIRED CONFIG COMPONENTS libcudacxx CUB)
 else()
 	include(rexlib_cuda_add_cccl)
 	rexlib_cuda_add_cccl(SOURCE_DIR ${PROJECT_SOURCE_DIR}/third_party/cccl)

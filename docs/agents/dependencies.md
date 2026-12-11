@@ -126,12 +126,15 @@ lost the constant it was written for (NVIDIA/cccl#4955). The bounds of `exp`
 and of `power` in `test_power.cpp` carry that term until a release computes
 it well.
 
-Only the headers of libcu++ are used, so nothing of CCCL is built. They are
-an ordinary include directory, not a system one: nvcc searches the toolkit's
-headers before every system directory, where the toolkit's CCCL would be the
-one included. `numerical/element_types.hpp`, through which every kernel
+Only the headers of libcu++ and of CUB are used, so nothing of CCCL is
+built. CUB gives the reductions their cooperation within a block and a warp,
+and includes headers of Thrust, which its target carries, as CCCL's package
+does. They are ordinary include directories, not system ones: nvcc searches
+the toolkit's headers before every system directory, where the toolkit's
+CCCL would be the one included, and the toolkit's Thrust is older than the
+CUB that includes it. `numerical/element_types.hpp`, through which every kernel
 reaches libcu++, refuses an older CCCL. Found, it is
-`find_package(CCCL 3.5.0 CONFIG COMPONENTS libcudacxx)`, which a toolkit's
+`find_package(CCCL 3.5.0 CONFIG COMPONENTS libcudacxx CUB)`, which a toolkit's
 own CCCL satisfies once it is that new. CCCL's sources are laid out as an
 install prefix, so `CCCL_ROOT` may name a checkout of them.
 

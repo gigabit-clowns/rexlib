@@ -24,6 +24,22 @@ namespace cuda
 {
 
 /**
+ * @brief Tell whether an entry of a launch table holds a launcher.
+ *
+ * Tables whose entries are not plain pointers add an overload beside their
+ * entry type.
+ *
+ * @tparam Launch The type of the launch function.
+ * @param launch The entry.
+ * @return true If there is a launcher.
+ */
+template <typename Launch>
+bool has_launcher(Launch *launch) noexcept
+{
+	return launch != nullptr;
+}
+
+/**
  * @brief Check that the entries of a launch table are those of the element
  * types its operation takes.
  *
@@ -33,8 +49,8 @@ namespace cuda
  * that type, and the type dispatch of the rule takes them.
  *
  * @tparam Op The operation. Its type rule has one pivot.
- * @tparam Table The table: an array with one entry per element type, null
- * where there is none.
+ * @tparam Table The table: an array with one entry per element type, for
+ * which @ref has_launcher tells whether it holds a launcher.
  * @tparam InputTypes Called with the type of the pivot, returns the type of
  * each input as a `std::vector<numerical_type>`.
  * @param operation The operation.
@@ -105,8 +121,8 @@ std::size_t check_launch_table(
 				);
 		}
 
-		CHECK( (table[type] != nullptr) == is_taken );
-		count += table[type] != nullptr ? 1 : 0;
+		CHECK( has_launcher(table[type]) == is_taken );
+		count += has_launcher(table[type]) ? 1 : 0;
 	}
 
 	return count;

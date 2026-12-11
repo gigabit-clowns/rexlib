@@ -69,3 +69,19 @@
 #ifndef REXLIB_CUDA_BLOCKS_PER_MULTIPROCESSOR
 	#define REXLIB_CUDA_BLOCKS_PER_MULTIPROCESSOR 8U
 #endif
+
+/// Elements each thread of a reduction folds in one work item, unless the
+/// reduction needs larger chunks to stay within
+/// @ref REXLIB_CUDA_REDUCTION_THREADS. A guess: enough to pay for the
+/// accumulator each chunk leaves in scratch.
+#ifndef REXLIB_CUDA_REDUCTION_CHUNK
+	#define REXLIB_CUDA_REDUCTION_CHUNK 256U
+#endif
+
+/// Threads past which a reduction stops cutting its runs into more chunks.
+/// A guess: more than any current device runs at once, so that a reduction
+/// with few outputs still fills one, while the scratch a split takes stays
+/// bounded whatever the device.
+#ifndef REXLIB_CUDA_REDUCTION_THREADS
+	#define REXLIB_CUDA_REDUCTION_THREADS (1U << 17)
+#endif

@@ -8,6 +8,7 @@ target_link_libraries(
 	INTERFACE
 		rexlib::rexlib
 		CCCL::libcudacxx
+		CCCL::CUB
 		CUDA::cudart
 		Boost::headers # Container, Intrusive and Unordered
 		spdlog::spdlog
@@ -61,6 +62,7 @@ add_subdirectory(dispatch)
 add_subdirectory(hardware)
 add_subdirectory(loops)
 add_subdirectory(programs)
+add_subdirectory(skeletons)
 if(REXLIB_CUDA_SPIKE)
 	add_subdirectory(spike)
 endif()
