@@ -1,6 +1,6 @@
 # Backlog
 
-Operations the library lacks, work on its CPU backend and work on the
+Operations the library lacks, work on its backends and work on the
 examples, decided on and waiting to be scheduled. Each operation is a pull
 request of its own, as [plugins](docs/agents/plugins.md) says, sized as
 [operations](docs/agents/operations.md) says. The names of new operations
@@ -298,6 +298,32 @@ No second cost model is decided here. The ones in use elsewhere are the
 cross-correlation and its normalized coefficient, in projection matching,
 in template matching and in the first iteration of RELION
 (`--firstiter_cc`).
+
+## 12. Vector loads in the CUDA reductions
+
+A thread of the CUDA reduction kernel loads one element at a time, so a
+reduction of elements of one or two bytes is bound by the instructions it
+spends per element, not by the memory: on an RTX A500 a sum of 2^24
+contiguous elements takes about 0.56 ms whatever their width, about 30 G
+elements a second, which is 89 GB/s in float32 and int32 but 56 GB/s in
+float16 and 30 GB/s in int8, against a copy's 77 GB/s.
+
+Where the innermost reduced axis of an input is contiguous and the chunk
+of a row is aligned, a row can load 16 bytes at a time and lift each
+element of the vector, folding them in their order. What it changes:
+
+- `loops/reduction_launch.hpp`: a load of a vector of elements, and a row
+  that steps by a vector, with the elements before the first aligned one
+  and after the last folded one by one;
+- `skeletons/reduction/reduction_plan.cpp`: whether the pass may load
+  vectors, from the strides and the offsets of the inputs and the size of
+  their elements, and a chunk size that is a whole number of vectors;
+- the order of the fold within a row, which the tolerance of a sum
+  already covers, being that of any order.
+
+The measure is GB/s on the four shapes of the A5 benchmark, `[2^22, 4]`
+along either axis and 2^24 contiguous and strided, in float16, int8 and
+int16, against the copy; float32 and float64 must not lose.
 
 ## Not shaped yet
 

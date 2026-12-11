@@ -105,10 +105,11 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      elementwise/
+  skeletons/      elementwise/  reduction/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
                   compare/  complex/  creation/  floating_point/  logical/
-                  power/  random/  rounding/  selection/  trigonometric/
+                  power/  random/  reduction/  rounding/  selection/
+                  trigonometric/
 ```
 
 ## Rules
@@ -367,7 +368,9 @@ index of the element last when the loop gives one, and stores what it
 returns, and on CUDA `functor_element` loads, calls it, with the indices
 its launchers ask for last, and stores. From a reducer, the CPU's
 `reducer_reduction_kernel` seeds its accumulator with `lift`, folds each
-further element in with `merge` and stores what `finalize` gives. A CUDA
+further element in with `merge` and stores what `finalize` gives, and so
+does CUDA's `reduction_kernel`, each row of a tile from its own first
+element before the rows merge. A CUDA
 build has to compile portable code with `--expt-relaxed-constexpr`, without
 which a kernel may not unpack a pair nor index the `std::array` of a Philox
 block, and `random/` as C++17 or later: until then the indexing of a

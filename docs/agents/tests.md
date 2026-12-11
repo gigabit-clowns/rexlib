@@ -263,11 +263,11 @@ back from both sides and compared.
 
 | Class | Is |
 |---|---|
-| `value_domain` | The interval an operand's values are drawn from, per component, or automatic; or the notable values of its type, all or those in an interval |
+| `value_domain` | The interval an operand's values are drawn from, per component, or automatic, or its whole numbers only; or the notable values of its type, all or those in an interval |
 | `value_drawer` | Draws values of a type in a domain from a seed, distinct where the type and the domain allow; hands out the notable ones in a set order |
 | `operand_placement` | A layout and a memory: the base an operand lies in and its view over it |
 | `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
-| `tolerance` | How two outputs must agree: exactly, within a number of ULPs, or within a number of epsilons of the modulus or of a magnitude the case gives |
+| `tolerance` | How two outputs must agree: exactly, within a number of ULPs, within a number of epsilons of the modulus or of a magnitude the case gives, or within a distance per element that the case works out from the inputs |
 | `comparison_report` | The elements of two bases that disagree under a tolerance, as a message |
 | `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output |
 | `output_placement` | Where an output lies: left to the library, in a base of its own, or on an input |
@@ -386,6 +386,25 @@ as failed as expected, with the elements that differ, and it fails once
 they agree, which is when the exception goes. Every other case still
 compares those types.
 
+#### Reductions
+
+The reductions are compared the same way as each other too, so their cases
+are written once, in `tests/integration/src/reduction/`, and
+`test_reduction.cpp` lists the subjects and calls them.
+
+| Name | Is |
+|---|---|
+| `reduction_subject` | How to make the operation along some axes, kept or not, the count of input types its rule admits, and the tolerance of its output for a type and the axes |
+| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite |
+| `make_sum_tolerance` | The tolerance of a sum, from those lines (see [Tolerance](#tolerance)) |
+| `check_reduction_across_layouts` | Every subject and admitted type on three axes, along each, along adjacent and non-adjacent pairs, along all and along none, and twice keeping the axes, over the layout sweep in both of the device's memories |
+| `check_reduction_over_empty_axes` | Axes without elements reduced, into some elements and into one, and arrays without elements to keep |
+| `check_reduction_on_notable_values` | Pairs of notable values, each reduced on its own so that a NaN spoils one element only: each value with those some steps after it, all of them where they are few |
+| `check_reduction_on_large_arrays` | On a sample of types: many short lines, few long ones split across a merge, a line of 2^24 elements contiguous and strided, 2^17 along a reduced axis and kept, the tiles of each kind, and 17 alternating axes reduced, kept and every other one. The values are whole numbers, at most 2^24 over the line, so every partial sum is exact on both sides and the tolerance finds the comparison exact |
+
+The first also `CHECK`s the count of types the rule admits against the
+subject's.
+
 #### Tolerance
 
 An output is compared exactly unless its case says otherwise: integers,
@@ -450,6 +469,20 @@ is in its table of known errors. An ULP of a part is at most an epsilon of
 it in proportion, so the sum of both for the worse part bounds the
 difference in epsilons of the modulus. The bounds are those of the pinned
 CCCL, so an update of it is merged only after the cases ran on a GPU.
+
+A reduction's error depends on the values it folds, so its bound is given
+per element: `tolerance::make_within_distances(f)`, where `f` takes the
+inputs as the operation took them and returns the greatest difference
+allowed to each output element. It bounds each component of a floating
+point element; a component that is not finite on either side agrees as
+within 0 ULP, a distance of 0 compares bits, and an infinite one lets the
+element be anything. The bound of a sum is twice that of a fold of its
+terms in any order, `2·γ(n−1)·Σ|x|` with `γ(k) = k·u / (1 − k·u)` and `u`
+the unit roundoff of the accumulator, plus for half precision the rounding
+of each side's single precision sum; it is 0 where every term is whole and
+the accumulator holds their sum of moduli exactly, so that no partial sum
+rounds, and infinite where the order decides whether the sum overflows.
+`sum_tolerance.hpp` holds the analysis.
 
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a

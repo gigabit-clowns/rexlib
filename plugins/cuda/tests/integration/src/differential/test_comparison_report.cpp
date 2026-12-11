@@ -5,6 +5,7 @@
 #include "comparison_report.hpp"
 #include "tolerance.hpp"
 
+#include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
 
@@ -888,4 +889,167 @@ TEST_CASE(
 	);
 
 	CHECK( report.get_difference_count() == 1 );
+}
+
+namespace
+{
+
+/// A bound on the distance of each element whose function is never called:
+/// a report takes the distances already worked out.
+tolerance make_within_distances()
+{
+	return tolerance::make_within_distances(
+		[] (span<const const_array_ref>)
+		{
+			return std::vector<double>();
+		}
+	);
+}
+
+template <typename T>
+comparison_report compare_within(
+	numerical_type type,
+	const std::vector<T> &expected,
+	const std::vector<T> &actual,
+	const std::vector<double> &distances
+)
+{
+	const auto expected_bytes = to_bytes(expected);
+	const auto actual_bytes = to_bytes(actual);
+	const auto positions = list_all(distances.size());
+	return comparison_report(
+		type,
+		make_within_distances(),
+		make_span(expected_bytes),
+		make_span(actual_bytes),
+		make_span(positions),
+		make_span(distances)
+	);
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+	"comparison_report should compare each element to its own distance "
+	"under a bound on the distance of each element",
+	"[comparison_report][cpu]"
+)
+{
+	const std::vector<double> expected = { 1.0, 1.0, 1.0 };
+	const std::vector<double> actual = { 1.25, 1.5, 1.5 };
+
+	const auto report = compare_within(
+		numerical_type::float64,
+		expected,
+		actual,
+		{ 0.5, 1.0, 0.25 }
+	);
+
+	CHECK( report.get_difference_count() == 1 );
+	CHECK( report.get_greatest_distance() == 2.0 );
+	CHECK( contains(report.describe(), "view element 2: expected") );
+	CHECK( contains(report.describe(), ", 2 of the distance allowed apart") );
+	CHECK( contains(report.describe(), "the worst by 2 of the distance") );
+}
+
+TEST_CASE(
+	"comparison_report should compare bits at a distance of 0 and let "
+	"anything agree at an infinite one",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const std::vector<float> expected = { 0.0F, 1.0F, 3.0F };
+	const std::vector<float> actual = { -0.0F, 1.0F, infinity };
+
+	const auto report = compare_within(
+		numerical_type::float32,
+		expected,
+		actual,
+		{ 0.0, 0.0, infinity }
+	);
+
+	CHECK( report.get_difference_count() == 1 );
+	CHECK( contains(report.describe(), "view element 0: expected") );
+}
+
+TEST_CASE(
+	"comparison_report should bound each part of a complex element on its "
+	"own, and compare parts that are not finite as within 0 ULP",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	// Parts 0.75 apart agree within 1 even though the modulus of the
+	// difference is above it; a NaN agrees with a NaN beside a finite part
+	// that moved, and an infinity only with itself.
+	const std::vector<float> expected = {
+		1.0F, 1.0F, nan, 2.0F, infinity, 0.0F,
+	};
+	const std::vector<float> actual = {
+		1.75F, 0.25F, nan, 2.5F, -infinity, 0.0F,
+	};
+
+	const auto report = compare_within(
+		numerical_type::complex_float32,
+		expected,
+		actual,
+		{ 1.0, 1.0, 1.0 }
+	);
+
+	CHECK( report.get_difference_count() == 1 );
+	CHECK( contains(report.describe(), "view element 2: expected") );
+	CHECK( report.get_greatest_distance() == 0.75 );
+}
+
+TEST_CASE(
+	"comparison_report should compare integers exactly under a bound on "
+	"the distance of each element",
+	"[comparison_report][cpu]"
+)
+{
+	const auto report = compare_within<std::int32_t>(
+		numerical_type::int32,
+		{ 1, 2 },
+		{ 1, 3 },
+		{ 10.0, 10.0 }
+	);
+
+	CHECK( report.get_difference_count() == 1 );
+}
+
+TEST_CASE(
+	"comparison_report should refuse distances that are not one per "
+	"element of the view under a bound on the distance of each element",
+	"[comparison_report][cpu]"
+)
+{
+	const std::vector<double> values = { 1.0, 2.0 };
+	const std::vector<double> one = { 1.0 };
+
+	const auto bytes = to_bytes(values);
+	const auto positions = list_all(2);
+	CHECK_THROWS_AS(
+		comparison_report(
+			numerical_type::float64,
+			make_within_distances(),
+			make_span(bytes),
+			make_span(bytes),
+			make_span(positions),
+			make_span(one)
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		comparison_report(
+			numerical_type::float64,
+			tolerance(),
+			make_span(bytes),
+			make_span(bytes),
+			make_span(positions),
+			make_span(one)
+		),
+		std::invalid_argument
+	);
 }

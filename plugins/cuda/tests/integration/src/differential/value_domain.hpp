@@ -69,6 +69,21 @@ public:
 	static value_domain make_notable() noexcept;
 
 	/**
+	 * @brief Get the whole numbers between two bounds.
+	 *
+	 * A floating point or complex operand drawn from it takes only whole
+	 * values, whose sums and differences are exact while they stay small
+	 * enough. An integer operand takes whole values anyway.
+	 *
+	 * @param low The least value, included.
+	 * @param high The greatest value, included.
+	 * @return value_domain The domain.
+	 * @throws std::invalid_argument If a bound is not finite, @p low is
+	 * greater than @p high, or no whole number lies between them.
+	 */
+	static value_domain make_whole_numbers(double low, double high);
+
+	/**
 	 * @brief Check whether the domain is automatic.
 	 *
 	 * @return true The draw picks the interval.
@@ -83,6 +98,14 @@ public:
 	 * @return false The values are those of an interval.
 	 */
 	bool is_notable() const noexcept;
+
+	/**
+	 * @brief Check whether the domain holds whole numbers only.
+	 *
+	 * @return true The values are the whole numbers of the interval.
+	 * @return false Otherwise.
+	 */
+	bool is_whole() const noexcept;
 
 	/**
 	 * @brief Get the least value.
@@ -126,10 +149,11 @@ public:
 private:
 	bool m_automatic;
 	bool m_notable;
+	bool m_whole;
 	double m_low;
 	double m_high;
 
-	value_domain(bool notable, double low, double high) noexcept;
+	value_domain(bool notable, bool whole, double low, double high) noexcept;
 };
 
 } // namespace cuda

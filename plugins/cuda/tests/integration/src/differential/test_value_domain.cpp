@@ -170,3 +170,34 @@ TEST_CASE(
 	CHECK( notable.intersect(value_domain()).is_notable() );
 	CHECK( value_domain().intersect(notable).is_notable() );
 }
+
+TEST_CASE(
+	"make_whole_numbers should give the whole numbers of an interval",
+	"[value_domain][cpu]"
+)
+{
+	const auto domain = value_domain::make_whole_numbers(-2.5, 3.0);
+
+	CHECK( domain.is_whole() );
+	CHECK_FALSE( domain.is_notable() );
+	CHECK_FALSE( domain.is_automatic() );
+	CHECK( domain.get_low() == -2.5 );
+	CHECK( domain.get_high() == 3.0 );
+	CHECK( domain.describe() == "whole in [-2.5, 3]" );
+	CHECK_FALSE( value_domain(-1.0, 1.0).is_whole() );
+	CHECK_FALSE( value_domain().is_whole() );
+	CHECK( domain.intersect(value_domain(0.0, 8.0)).is_whole() );
+	CHECK( value_domain(0.0, 8.0).intersect(domain).is_whole() );
+	CHECK( domain.intersect(value_domain(0.0, 8.0)).get_low() == 0.0 );
+	CHECK_THROWS_AS(
+		value_domain::make_whole_numbers(0.25, 0.75),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		value_domain::make_whole_numbers(
+			0.0,
+			std::numeric_limits<double>::infinity()
+		),
+		std::invalid_argument
+	);
+}

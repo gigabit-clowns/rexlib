@@ -42,6 +42,7 @@ value_domain make_floating_range()
 value_domain::value_domain() noexcept
 	: m_automatic(true)
 	, m_notable(false)
+	, m_whole(false)
 	, m_low(0)
 	, m_high(0)
 {
@@ -50,6 +51,7 @@ value_domain::value_domain() noexcept
 value_domain::value_domain(double low, double high)
 	: m_automatic(false)
 	, m_notable(false)
+	, m_whole(false)
 	, m_low(low)
 	, m_high(high)
 {
@@ -113,9 +115,24 @@ value_domain value_domain::make_notable() noexcept
 {
 	return value_domain(
 		true,
+		false,
 		-std::numeric_limits<double>::infinity(),
 		std::numeric_limits<double>::infinity()
 	);
+}
+
+value_domain value_domain::make_whole_numbers(double low, double high)
+{
+	const value_domain interval(low, high);
+	if (std::ceil(low) > std::floor(high))
+	{
+		throw std::invalid_argument(
+			"value_domain::make_whole_numbers: The bounds hold no whole "
+			"number."
+		);
+	}
+
+	return value_domain(false, true, interval.m_low, interval.m_high);
 }
 
 bool value_domain::is_automatic() const noexcept
@@ -126,6 +143,11 @@ bool value_domain::is_automatic() const noexcept
 bool value_domain::is_notable() const noexcept
 {
 	return m_notable;
+}
+
+bool value_domain::is_whole() const noexcept
+{
+	return m_whole;
 }
 
 double value_domain::get_low() const noexcept
@@ -158,7 +180,12 @@ value_domain value_domain::intersect(const value_domain &other) const
 		);
 	}
 
-	return value_domain(m_notable || other.m_notable, low, high);
+	return value_domain(
+		m_notable || other.m_notable,
+		m_whole || other.m_whole,
+		low,
+		high
+	);
 }
 
 std::string value_domain::describe() const
@@ -174,14 +201,20 @@ std::string value_domain::describe() const
 
 	std::ostringstream result;
 	result.precision(std::numeric_limits<double>::max_digits10);
-	result << (m_notable ? "notable in [" : "[")
+	result << (m_notable ? "notable in [" : m_whole ? "whole in [" : "[")
 		<< m_low << ", " << m_high << "]";
 	return result.str();
 }
 
-value_domain::value_domain(bool notable, double low, double high) noexcept
+value_domain::value_domain(
+	bool notable,
+	bool whole,
+	double low,
+	double high
+) noexcept
 	: m_automatic(false)
 	, m_notable(notable)
+	, m_whole(whole)
 	, m_low(low)
 	, m_high(high)
 {

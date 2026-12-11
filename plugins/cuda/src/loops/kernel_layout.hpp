@@ -140,6 +140,19 @@ public:
 	template <std::size_t Operands>
 	flat_layout<Operands> make_flat_layout(std::size_t launch) const noexcept;
 
+	/**
+	 * @brief Get the stride of an operand along an axis.
+	 *
+	 * @param operand The operand.
+	 * @param axis The axis, below @ref get_rank: the kernel's axes first,
+	 * innermost first, then those the host walks.
+	 * @return std::int64_t The stride, in bytes.
+	 */
+	std::int64_t get_stride(
+		std::size_t operand,
+		std::size_t axis
+	) const noexcept;
+
 private:
 	std::size_t m_number_of_operands;
 	std::size_t m_kernel_rank;
@@ -149,11 +162,6 @@ private:
 
 	/// One run of the strides of every axis per operand.
 	std::vector<std::int64_t> m_strides;
-
-	std::int64_t get_stride(
-		std::size_t operand,
-		std::size_t axis
-	) const noexcept;
 };
 
 template <std::size_t Operands>

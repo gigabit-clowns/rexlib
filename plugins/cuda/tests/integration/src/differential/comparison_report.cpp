@@ -354,27 +354,93 @@ double measure_relative_distance(
 }
 
 /// How two elements compare: whether they agree and how far apart they
-/// are, in epsilons of what the bound is relative to or in units in the
-/// last place.
+/// are, in the unit of the bound (epsilons of what it is relative to, or
+/// the fraction of the distance of the element) or in units in the last
+/// place.
 struct element_comparison
 {
 	bool agree;
-	bool by_epsilons;
-	double epsilons;
+	bool is_relative;
+	double relative;
 	std::uint64_t ulps;
 };
+
+/// Compare two floating point elements under a bound on the distance of
+/// each element: each component on its own, a component that is not finite
+/// on either side as within 0 units in the last place.
+element_comparison compare_within_distance(
+	numerical_type type,
+	const unsigned char *expected,
+	const unsigned char *actual,
+	double distance
+)
+{
+	if (std::isinf(distance))
+	{
+		return { true, true, 0.0, incomparable };
+	}
+	if (distance == 0.0)
+	{
+		const auto result = compare_element(type, expected, actual, tolerance());
+		return { result.first, false, 0.0, result.second };
+	}
+
+	const auto component_type = make_real(type);
+	const auto component_size = get_size(component_type);
+	const auto within_zero = tolerance::make_within_ulps(0);
+	element_comparison result = { true, true, 0.0, incomparable };
+	for (std::size_t offset = 0; offset < get_size(type);
+		offset += component_size)
+	{
+		const auto expected_bits =
+			read_bits(expected + offset, component_size);
+		const auto actual_bits = read_bits(actual + offset, component_size);
+		const bool is_finite_pair =
+			!is_nan(expected_bits, component_size) &&
+			!is_infinite(expected_bits, component_size) &&
+			!is_nan(actual_bits, component_size) &&
+			!is_infinite(actual_bits, component_size);
+		if (!is_finite_pair)
+		{
+			const auto component = compare_component(
+				expected + offset,
+				actual + offset,
+				component_size,
+				within_zero
+			);
+			result.agree = result.agree && component.first;
+			continue;
+		}
+
+		const auto difference = std::abs(
+			read_component(component_type, actual + offset) -
+			read_component(component_type, expected + offset)
+		);
+		result.agree = result.agree && difference <= distance;
+		result.relative = std::max(result.relative, difference / distance);
+	}
+
+	return result;
+}
 
 /// Compare two elements of the view under a bound. A bound relative to the
 /// modulus or to a magnitude takes finite floating point elements whole;
 /// with a part that is not finite, the element agrees as within 0 units in
-/// the last place.
+/// the last place. A bound on the distance of each element takes the
+/// distance of this one.
 element_comparison compare_in_view(
 	numerical_type type,
 	const unsigned char *expected,
 	const unsigned char *actual,
-	const tolerance &bound
+	const tolerance &bound,
+	double distance
 )
 {
+	if (bound.is_within_distances() && is_floating(type))
+	{
+		return compare_within_distance(type, expected, actual, distance);
+	}
+
 	const bool is_relative =
 		bound.is_relative_to_modulus() || bound.is_relative_to_magnitude();
 	const bool by_epsilons =
@@ -395,7 +461,9 @@ element_comparison compare_in_view(
 		type,
 		expected,
 		actual,
-		is_relative ? tolerance::make_within_ulps(0) : bound
+		is_relative || bound.is_within_distances() ?
+			tolerance::make_within_ulps(0) :
+			bound
 	);
 	return {
 		result.first,
@@ -405,16 +473,20 @@ element_comparison compare_in_view(
 	};
 }
 
-/// What the epsilons of a bound are of, as a report words it.
-std::string describe_reference(const tolerance &bound)
+/// The unit a report words a relative distance in.
+std::string describe_unit(const tolerance &bound)
 {
+	if (bound.is_within_distances())
+	{
+		return "of the distance allowed";
+	}
 	if (!bound.is_relative_to_magnitude())
 	{
-		return "the modulus";
+		return "epsilons of the modulus";
 	}
 
 	std::ostringstream result;
-	result << bound.get_magnitude();
+	result << "epsilons of " << bound.get_magnitude();
 	return result.str();
 }
 
@@ -506,14 +578,15 @@ comparison_report::comparison_report(
 	const tolerance &bound,
 	span<const unsigned char> expected,
 	span<const unsigned char> actual,
-	span<const std::size_t> view_positions
+	span<const std::size_t> view_positions,
+	span<const double> distances
 )
 	: m_element_count(0)
 	, m_difference_count(0)
 	, m_worst_ulps(0)
-	, m_worst_epsilons(0)
+	, m_worst_relative(0)
 	, m_greatest_distance(0)
-	, m_reference(describe_reference(bound))
+	, m_unit(describe_unit(bound))
 {
 	const auto size = get_size(type);
 	if (expected.size() != actual.size() || expected.size() % size != 0)
@@ -524,6 +597,15 @@ comparison_report::comparison_report(
 		);
 	}
 	m_element_count = expected.size() / size;
+	const bool has_distances = bound.is_within_distances();
+	if (distances.size() != (has_distances ? view_positions.size() : 0))
+	{
+		throw std::invalid_argument(
+			"comparison_report: Expected a distance per element of the view "
+			"under a bound on the distance of each element, and none "
+			"otherwise."
+		);
+	}
 
 	// The index in the view of each element of the base, or -1.
 	std::vector<std::ptrdiff_t> view_indices(m_element_count, -1);
@@ -552,14 +634,17 @@ comparison_report::comparison_report(
 			type,
 			expected_element,
 			actual_element,
-			in_view ? bound : exact
+			in_view ? bound : exact,
+			in_view && has_distances ?
+				distances[static_cast<std::size_t>(view_indices[element])] :
+				0.0
 		);
 		const bool has_ulps = result.ulps != incomparable;
 		if (in_view)
 		{
 			m_greatest_distance = std::max(
 				m_greatest_distance,
-				has_ulps ? static_cast<double>(result.ulps) : result.epsilons
+				has_ulps ? static_cast<double>(result.ulps) : result.relative
 			);
 		}
 		if (result.agree)
@@ -568,7 +653,7 @@ comparison_report::comparison_report(
 		}
 
 		++m_difference_count;
-		m_worst_epsilons = std::max(m_worst_epsilons, result.epsilons);
+		m_worst_relative = std::max(m_worst_relative, result.relative);
 		if (in_view && has_ulps)
 		{
 			m_worst_ulps = std::max(m_worst_ulps, result.ulps);
@@ -588,10 +673,10 @@ comparison_report::comparison_report(
 			write_element(example, type, expected_element);
 			example << ", got ";
 			write_element(example, type, actual_element);
-			if (result.by_epsilons)
+			if (result.is_relative)
 			{
-				example << ", " << result.epsilons << " epsilons of "
-					<< m_reference << " apart";
+				example << ", " << result.relative << " " << m_unit
+					<< " apart";
 			}
 			else if (has_ulps)
 			{
@@ -642,10 +727,9 @@ std::string comparison_report::describe() const
 	{
 		result << ", the worst by " << m_worst_ulps << " ULP";
 	}
-	if (m_worst_epsilons != 0)
+	if (m_worst_relative != 0)
 	{
-		result << ", the worst by " << m_worst_epsilons << " epsilons of "
-			<< m_reference;
+		result << ", the worst by " << m_worst_relative << " " << m_unit;
 	}
 	for (const auto &example : m_examples)
 	{

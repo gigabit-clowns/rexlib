@@ -360,8 +360,17 @@ array value_drawer::draw_real(
 	const auto interval = domain.is_automatic() ?
 		value_domain(-real_bound, real_bound).intersect(range) :
 		domain.intersect(range);
-	const auto low = interval.get_low();
-	const auto high = interval.get_high();
+	const bool is_whole = interval.is_whole();
+	const auto low =
+		is_whole ? std::ceil(interval.get_low()) : interval.get_low();
+	const auto high =
+		is_whole ? std::floor(interval.get_high()) : interval.get_high();
+	if (low > high)
+	{
+		throw std::invalid_argument(
+			"value_drawer::draw: The domain holds no whole number."
+		);
+	}
 
 	const auto count = count_elements(extents);
 	std::vector<double> values(count);
@@ -370,7 +379,8 @@ array value_drawer::draw_real(
 		const auto t =
 			(static_cast<double>(i) + draw_unit(m_engine)) /
 			static_cast<double>(count);
-		values[i] = std::clamp(low * (1.0 - t) + high * t, low, high);
+		const auto value = low * (1.0 - t) + high * t;
+		values[i] = std::clamp(is_whole ? std::round(value) : value, low, high);
 	}
 	permute(values, m_engine);
 

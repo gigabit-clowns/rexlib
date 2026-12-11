@@ -192,6 +192,62 @@ converts, with a side out of the device's reach staged whole in page
 locked scratch by a host step. Copies between two devices are not
 supported, nor are operands that overlap other than exactly.
 
+A reduction program is the builder of `skeletons/reduction/`,
+`reduction_program_builder<Op, Launchers>`. It plans with core's
+`reduction_layout_plan`, the CPU's too: a kept layout over the inputs and
+the output and a reduced layout over the inputs, each a `kernel_layout`.
+`reduction_plan` then plans the passes. A pass is a grid-stride loop over
+whole work items, each a chunk of the reduced elements of one tile of kept
+elements, so what each thread folds is fixed by the plan, never by the grid
+the device allows, and a result is the same on every run. A tile is lanes,
+one per kept element, by rows: the rows of a lane fold every `rows`-th
+element of the chunk from their own, each seeded with its first, and then
+merge. The rows go first, as adjacent threads merged by CUB's warp or block
+reduction, where the reduced axis lies closer in memory than the kept one;
+otherwise the lanes go first, as many as the kept elements rounded up to a
+power of two, and the rows of a lane merge through shared memory in a tree
+of fixed shape. Either way adjacent threads read adjacent elements. A run
+longer than one chunk per thread allows splits into chunks whose
+accumulators go to device scratch, one slot per kept element and chunk,
+and a second pass merges them: the constants of `config.hpp` are such that
+one merging pass is always enough, which static assertions in the plan
+hold. Reduced axes past a kernel's are walked by the host, each launch
+merging into the same slots. A reduction over no elements stores the
+reducer's identity; no kept element launches nothing.
+
+The kernel computes what the operation's portable reducer says (see
+[backend-layout](backend-layout.md#portable-code)): it lifts each element,
+merges, and finalizes with the count of elements folded, in the compute
+types of the operands. `Launchers` gives one entry per element type of the
+pivot, a `reduction_launcher`: the launch, and the size and alignment of the
+accumulator, which the program sizes its scratch with, since the builder
+plans before it knows the type. A reduction of a portable reducer writes no
+kernel, as an elementwise operation of a portable functor does not:
+
+```cpp
+// sum_launch_table.cu
+#include "../../skeletons/reduction/reducer_reduction_launch.hpp"
+
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
+#include <rexlib/ops/reduction/sum_operation.hpp>
+
+template struct rexlib::cuda::reducer_reduction_launchers<
+	rexlib::ops::sum_operation,
+	rexlib::portable::sum_reducer
+>;
+```
+
+```cpp
+// sum_program.cpp, in namespace rexlib::cuda
+REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
+	sum,
+	reduction_program_builder<
+		ops::sum_operation,
+		reducer_reduction_launchers<ops::sum_operation, portable::sum_reducer>
+	>
+);
+```
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
@@ -210,10 +266,13 @@ divisor below minus one. A tolerance that is not exact has its error
 analysis written beside it, and is the bound the analysis gives, not what a
 run measured. A new program adds its subject there, and its launch table to
 the unit test of the category, which holds it to the types the type rule
-takes.
+takes. The reductions are listed the same way in `test_reduction.cpp`,
+whose cases are written once in `tests/integration/src/reduction/` (see
+[tests](tests.md#reductions)).
 
 The steps to add such a program, the gates it passes and what makes it done
-are the skill `add-cuda-elementwise-program`, in `.claude/skills/`.
+are the skills `add-cuda-elementwise-program` and
+`add-cuda-reduction-program`, in `.claude/skills/`.
 
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
 `@return` and `@throws`.
