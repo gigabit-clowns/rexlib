@@ -47,9 +47,9 @@ memories:
 | selection | `clip`, `maximum`, `minimum`, `where` |
 | trigonometric | `acos`, `acosh`, `asin`, `asinh`, `atan`, `atan2`, `atanh`, `cos`, `cosh`, `degrees`, `hypot`, `radians`, `sin`, `sincos`, `sinh`, `tan`, `tanh` |
 
-It also runs the reductions `all`, `amax`, `amin`, `any`, `count_nonzero`,
-`logsumexp`, `mean`, `product` and `sum`, along any set of axes, kept or
-not, on arrays in either of the device's memories.
+It also runs the reductions `all`, `amax`, `amin`, `any`, `argmax`,
+`argmin`, `count_nonzero`, `logsumexp`, `mean`, `product` and `sum`, along
+any set of axes, kept or not, on arrays in either of the device's memories.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
