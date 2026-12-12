@@ -12,6 +12,7 @@ target_sources(
 		test_fill.cpp
 		test_fixture.cpp
 		test_floating_point.cpp
+		test_fourier.cpp
 		test_indexing.cpp
 		test_linalg.cpp
 		test_load.cpp
