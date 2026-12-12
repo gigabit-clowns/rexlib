@@ -267,6 +267,36 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 A reducer that is handed the index names `linear_index_tag` as the third
 argument of `reducer_reduction_launchers` in both files, as `argmin`'s do.
 
+A reduce-map program, an operation that reduces along its axes and then
+maps every element with the result, is the builder of
+`skeletons/reduce_map/`, `reduce_map_program_builder<Op, Launchers>`. It
+plans with core's `reduce_map_layout_plan`, the CPU's too, and runs two
+launches in stream order: the passes of a reduction, planned and run as
+any other (`reduction_plan`, `run_reduction_passes`), whose output is the
+statistics of every block in device scratch, and then the elementwise
+kernel over the map's layout of the outputs, the inputs and the
+statistics, which does not advance along the reduced axes. Stream order
+lets an output be an input, as on the CPU. A `reduce_map_launcher` holds
+the launcher of each launch and the size and alignment of the statistics,
+the type the reducer's `finalize` gives, which the builder plans the map
+and the scratch with once it knows the element types. The scratch is the
+statistics, then the accumulators of a reduction split into chunks; without
+blocks nothing is launched. `reducer_map_launchers<Op, Reducer, MapFunctor>`
+makes both from the operation's portable statistics reducer and map functor
+(see [backend-layout](backend-layout.md#portable-code)), so `softmax`, like
+a reduction, is a launch table and a program:
+
+```cpp
+// softmax_launch_table.cu
+#include "../../skeletons/reduce_map/reducer_map_launch.hpp"
+
+template struct rexlib::cuda::reducer_map_launchers<
+	rexlib::ops::softmax_operation,
+	rexlib::portable::softmax_statistics_reducer,
+	rexlib::portable::softmax_map_functor
+>;
+```
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the

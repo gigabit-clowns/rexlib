@@ -2,17 +2,13 @@
 
 #pragma once
 
-#include "softmax_statistics.hpp"
-
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 
-#include <rexlib/backends/portable/programs/reduction/logsumexp_reducer.hpp>
-
-#include <cstddef>
+#include <rexlib/backends/portable/programs/power/softmax_statistics_reducer.hpp> // editorconfig-checker-disable-line
 
 namespace rexlib
 {
@@ -22,15 +18,11 @@ namespace cpu
 /**
  * @brief Reduction kernel computing the statistics of a softmax.
  *
- * It accumulates as `logsumexp` does, through
- * @ref portable::logsumexp_reducer and folded serially, and finalizes to
- * the largest element and the sum of the exponentials of all the elements
- * relative to it.
- *
- * When the largest element is not finite the sum is not a number.
+ * It computes what @ref portable::softmax_statistics_reducer says, folded
+ * serially as `logsumexp` is.
  */
 class softmax_reduction_kernel
-	: public reducer_reduction_kernel<portable::logsumexp_reducer>
+	: public reducer_reduction_kernel<portable::softmax_statistics_reducer>
 {
 public:
 	/// Folded serially, as `logsumexp` is.
@@ -54,24 +46,7 @@ public:
 			>
 		>;
 	};
-
-	/**
-	 * @brief Write the statistics of a block.
-	 *
-	 * @param statistics The statistics.
-	 * @param accumulator The largest element accumulated and the sum of
-	 * the others relative to it.
-	 * @param count The number of elements.
-	 */
-	template <typename Accumulator>
-	void finalize(
-		softmax_statistics *statistics,
-		const Accumulator &accumulator,
-		std::size_t count
-	) const noexcept;
 };
 
 } // namespace cpu
 } // namespace rexlib
-
-#include "softmax_reduction_kernel.inl"

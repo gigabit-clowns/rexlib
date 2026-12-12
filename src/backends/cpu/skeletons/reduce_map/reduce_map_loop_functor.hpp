@@ -2,9 +2,8 @@
 
 #pragma once
 
-#include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
-
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/reduce_map_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
 

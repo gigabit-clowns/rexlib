@@ -394,9 +394,9 @@ are written once, in `tests/integration/src/reduction/`, and
 
 | Name | Is |
 |---|---|
-| `reduction_subject` | How to make the operation along some axes, kept or not, the count of input types its rule admits, and the tolerance of its output for a type and the axes; and, where the defaults do not suit it, the domain of its arrays across layouts (`with_domain`), that of its large arrays per type, or none to leave a type out (`with_large_domain`), and that its shape rule rejects empty axes (`without_empty_axes`) |
-| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them; `measure_logsumexp_lines`, the largest finite element, the sum of the exponentials relative to it and their spread below it |
-| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance`, `make_logsumexp_tolerance` | The tolerance of a sum, a mean, a product and a logarithm of a sum of exponentials, from those lines (see [Tolerance](#tolerance)) |
+| `reduction_subject` | How to make the operation along some axes, kept or not, or never kept for an operation that has no such choice (`without_kept_axes`), the count of input types its rule admits, and the tolerance of its output for a type and the axes; and, where the defaults do not suit it, the domain of its arrays across layouts (`with_domain`), that of its large arrays per type, or none to leave a type out (`with_large_domain`), and that its shape rule rejects empty axes (`without_empty_axes`) |
+| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them; `measure_logsumexp_lines`, the largest finite element, the sum of the exponentials relative to it and their spread below it; `list_line_elements`, each element with the line it folds into |
+| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance`, `make_logsumexp_tolerance`, `make_softmax_tolerance` | The tolerance of a sum, a mean, a product, a logarithm of a sum of exponentials and a softmax, from those lines (see [Tolerance](#tolerance)) |
 | `check_reduction_across_layouts` | Every subject and admitted type on three axes, along each, along adjacent and non-adjacent pairs, along all and along none, and twice keeping the axes, over the layout sweep in both of the device's memories, drawn from the subject's domain |
 | `check_reduction_over_empty_axes` | Axes without elements reduced, into some elements and into one, and arrays without elements to keep, for the subjects that admit them |
 | `check_reduction_on_notable_values` | Pairs of notable values, each reduced on its own so that a NaN spoils one element only: each value with those some steps after it, all of them where they are few |
@@ -404,6 +404,11 @@ are written once, in `tests/integration/src/reduction/`, and
 
 The first also `CHECK`s the count of types the rule admits against the
 subject's.
+
+`softmax` is one of the subjects, though it maps every element after
+reducing: its output has the extents of its input, it takes the drivers'
+axis sets without keeping them, and its tolerance gives one distance per
+element of the input.
 
 `vecdot`, a reduction of two operands along one axis whose other axes
 broadcast, does not fit `reduction_subject`, which makes one input; its
@@ -507,10 +512,15 @@ carries the error of its exponential and of the difference it is taken
 of, which grows with its distance below the largest element `M`, and of
 its rescalings and additions in double; the result then adds `log1p`'s
 error and the roundings in the compute type, which leave a result near
-zero, where `M` and the logarithm cancel, with an absolute bound.
-`sum_tolerance.hpp`, `product_tolerance.hpp` and `logsumexp_tolerance.hpp`
-hold the analyses. Reducers whose merge is exact, as a minimum, and those of
-integers or booleans, compare exactly.
+zero, where `M` and the logarithm cancel, with an absolute bound. A
+softmax `exp(x − M) / L` adds to the error of `L`, and its conversion to
+the compute type, those of the difference `x − M`, which grows with the
+distance below `M`, of the exponential and of the division, relative to
+the result, and among subnormal results an absolute one; an element that
+is a NaN, 0 or 1 on both sides is exact. `sum_tolerance.hpp`,
+`product_tolerance.hpp`, `logsumexp_tolerance.hpp` and
+`softmax_tolerance.hpp` hold the analyses. Reducers whose merge is
+exact, as a minimum, and those of integers or booleans, compare exactly.
 
 `n` comes from the error analysis of the formula on both sides, written
 beside the bound with its sources, and is then checked against a

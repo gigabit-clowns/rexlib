@@ -5,5 +5,4 @@ target_sources(
 	PRIVATE
 		test_softmax_map_kernel.cpp
 		test_softmax_reduction_kernel.cpp
-		test_softmax_statistics.cpp
 )

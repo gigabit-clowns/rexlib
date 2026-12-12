@@ -2,7 +2,10 @@
 
 #pragma once
 
+#include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/reduction_layout_plan.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -10,13 +13,8 @@
 namespace rexlib
 {
 
-class operand_descriptor;
-
-namespace cpu
-{
-
 /**
- * @brief The iteration of a reduction along a set of axes followed by a map
+ * @brief The traversal of a reduction along a set of axes followed by a map
  * of every element.
  *
  * The axes split the iteration space into blocks: the elements that differ
@@ -25,13 +23,12 @@ namespace cpu
  * statistics of its block.
  *
  * The statistics are an array with the extents of the other axes, contiguous
- * and in row major order. A block that has no other axis has one element.
+ * and in row major order, of an element type the backend chooses. A block
+ * that has no other axis has one element.
  *
- * The plan holds the two layouts of the reduction, as
- * @ref reduction_layout_plan does, and the layout of the map.
- *
- * @see run_reduction_vector_loop
- * @see run_elementwise_vector_loop
+ * The plan holds the layouts of the reduction, as a
+ * @ref reduction_layout_plan whose output is the statistics, and the layout
+ * of the map.
  */
 class reduce_map_layout_plan
 {
@@ -49,11 +46,12 @@ public:
 	 * @param axes The axes being reduced, in any order and without
 	 * repetitions.
 	 *
-	 * @throws std::invalid_argument When there is no output or no input, or
-	 * when an operand cannot be broadcast to the first output.
+	 * @throws std::invalid_argument When there is no output or no input,
+	 * or when an input cannot be broadcast to the first output.
 	 * @throws std::out_of_range When an axis is not within the rank of the
 	 * first output.
 	 */
+	REXLIB_API
 	reduce_map_layout_plan(
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
@@ -70,23 +68,18 @@ public:
 	operator=(reduce_map_layout_plan &&other) noexcept = default;
 
 	/**
-	 * @brief Get the layout over the axes that are not reduced.
+	 * @brief Get the layouts of the reduction.
 	 *
-	 * Its operands are the inputs, in order, followed by the statistics.
+	 * Its kept layout holds the inputs, in order, and then the statistics.
+	 * Its reduced layout holds the inputs, in order, each starting at zero:
+	 * it displaces the pointer the kept layout has placed. It folds as many
+	 * elements into each block as the product of the reduced extents: one
+	 * when no axis is reduced and zero when one of them is empty.
 	 *
-	 * @return const joint_layout& The kept layout.
+	 * @return const reduction_layout_plan& The layouts.
 	 */
-	const joint_layout& get_kept_layout() const noexcept;
-
-	/**
-	 * @brief Get the layout over the reduced axes.
-	 *
-	 * Its operands are the inputs, in order. Each starts at zero: it
-	 * displaces the pointer the kept layout has placed.
-	 *
-	 * @return const joint_layout& The reduced layout.
-	 */
-	const joint_layout& get_reduced_layout() const noexcept;
+	REXLIB_API
+	const reduction_layout_plan& get_reduction_layouts() const noexcept;
 
 	/**
 	 * @brief Get the layout of the map, over every axis.
@@ -96,17 +89,8 @@ public:
 	 *
 	 * @return const joint_layout& The map layout.
 	 */
+	REXLIB_API
 	const joint_layout& get_map_layout() const noexcept;
-
-	/**
-	 * @brief Get the number of elements of a block.
-	 *
-	 * The product of the reduced extents: one when no axis is reduced and
-	 * zero when one of them is empty.
-	 *
-	 * @return std::size_t The number of elements.
-	 */
-	std::size_t get_reduction_count() const noexcept;
 
 	/**
 	 * @brief Get the number of blocks.
@@ -116,15 +100,13 @@ public:
 	 *
 	 * @return std::size_t The number of blocks.
 	 */
+	REXLIB_API
 	std::size_t get_block_count() const noexcept;
 
 private:
-	joint_layout m_kept_layout;
-	joint_layout m_reduced_layout;
+	reduction_layout_plan m_reduction_layouts;
 	joint_layout m_map_layout;
-	std::size_t m_reduction_count;
 	std::size_t m_block_count;
 };
 
-} // namespace cpu
 } // namespace rexlib

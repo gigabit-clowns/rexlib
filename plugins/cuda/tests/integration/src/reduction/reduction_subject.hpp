@@ -24,11 +24,14 @@ namespace cuda
 {
 
 /**
- * @brief A reduction that the device is checked against the CPU on: how
- * to make it along some axes, and how closely the two must agree.
+ * @brief An operation along some axes that the device is checked against
+ * the CPU on: how to make it along some axes, and how closely the two must
+ * agree.
  *
- * The reduction takes one input and gives one output, whose type its type
- * rule deduces from the input's.
+ * The operation takes one input and gives one output, whose type its type
+ * rule deduces from the input's: a reduction, or a reduction followed by a
+ * map of every element, as `softmax`, whose output has the extents of its
+ * input.
  */
 class reduction_subject
 {
@@ -117,6 +120,24 @@ public:
 	bool admits_empty_axes() const noexcept;
 
 	/**
+	 * @brief Get the subject with the cases that keep the reduced axes left
+	 * out, for an operation that has no such choice.
+	 *
+	 * @return reduction_subject The subject, whose operation is made only
+	 * without keeping the axes.
+	 */
+	reduction_subject without_kept_axes() const;
+
+	/**
+	 * @brief Check whether the operation can keep the axes it reduces.
+	 *
+	 * @return true Its output can keep them with an extent of one, as by
+	 * default.
+	 * @return false It has no such choice.
+	 */
+	bool keeps_axes() const noexcept;
+
+	/**
 	 * @brief Get the subject with another domain for the arrays it sweeps
 	 * across layouts.
 	 *
@@ -191,6 +212,7 @@ private:
 	domain_maker m_make_domain;
 	large_domain_maker m_make_large_domain;
 	bool m_admits_empty_axes;
+	bool m_keeps_axes;
 };
 
 } // namespace cuda

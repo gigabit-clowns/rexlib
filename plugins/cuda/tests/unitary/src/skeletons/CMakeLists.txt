@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 add_subdirectory(elementwise)
+add_subdirectory(reduce_map)
 add_subdirectory(reduction)

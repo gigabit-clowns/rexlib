@@ -8,6 +8,8 @@
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
+#include <rexlib/backends/portable/programs/power/softmax_statistics.hpp>
+
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
 #include <cmath>
@@ -18,15 +20,16 @@
 
 using namespace rexlib;
 using namespace rexlib::cpu;
+using rexlib::portable::softmax_statistics;
 using Catch::Matchers::WithinULP;
 
 namespace
 {
 
 // Map a contiguous run whose elements all belong to one block.
-template <typename T>
+template <typename T, typename S>
 std::vector<T> map_block(
-	const softmax_statistics &statistics,
+	const softmax_statistics<S> &statistics,
 	const std::vector<T> &values
 )
 {
@@ -51,7 +54,8 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_statistics statistics(3.0, 2.0);
+	const softmax_statistics<double> statistics{ 3.0, 2.0 };
+	const softmax_statistics<float> single_statistics{ 3.0F, 2.0F };
 	const auto lowest = -std::numeric_limits<double>::infinity();
 
 	const auto doubles =
@@ -61,8 +65,10 @@ TEST_CASE(
 	CHECK_THAT( doubles[2], WithinULP(std::exp(-2.5) / 2.0, 1) );
 	CHECK( doubles[3] == 0.0 );
 
-	const auto singles =
-		map_block(statistics, std::vector<float>{ 3.0F, 2.0F, 0.5F });
+	const auto singles = map_block(
+		single_statistics,
+		std::vector<float>{ 3.0F, 2.0F, 0.5F }
+	);
 	CHECK( singles[0] == 0.5F );
 	CHECK_THAT( singles[1], WithinULP(std::exp(-1.0F) / 2.0F, 1) );
 	CHECK_THAT( singles[2], WithinULP(std::exp(-2.5F) / 2.0F, 1) );
@@ -73,7 +79,7 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_statistics statistics(3.0, 2.0);
+	const softmax_statistics<float> statistics{ 3.0F, 2.0F };
 
 	const auto halves =
 		map_block(statistics, std::vector<float16_t>{ 3.0F, 2.0F });
@@ -90,10 +96,10 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const std::vector<softmax_statistics> statistics = {
-		softmax_statistics(1.0, 1.0),
-		softmax_statistics(2.0, 4.0),
-		softmax_statistics(0.0, 2.0)
+	const std::vector<softmax_statistics<double>> statistics = {
+		{ 1.0, 1.0 },
+		{ 2.0, 4.0 },
+		{ 0.0, 2.0 }
 	};
 	const std::vector<double> values = { 0.0, 2.0, 0.0 };
 	std::vector<double> result(values.size(), -1.0);
@@ -118,12 +124,12 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const std::vector<softmax_statistics> statistics = {
-		softmax_statistics(0.0, 1.0),
-		softmax_statistics(9.0, 9.0),
-		softmax_statistics(0.0, 2.0),
-		softmax_statistics(9.0, 9.0),
-		softmax_statistics(0.0, 4.0)
+	const std::vector<softmax_statistics<double>> statistics = {
+		{ 0.0, 1.0 },
+		{ 9.0, 9.0 },
+		{ 0.0, 2.0 },
+		{ 9.0, 9.0 },
+		{ 0.0, 4.0 }
 	};
 	const std::vector<double> values = { 0.0, 9.0, -1.0, 9.0, -2.0 };
 	std::vector<double> result(3, -1.0);
@@ -148,7 +154,7 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_statistics statistics(1.0, 4.0);
+	const softmax_statistics<double> statistics{ 1.0, 4.0 };
 	std::vector<double> values = { 1.0, 0.0, 1.0 };
 
 	softmax_map_kernel()(
@@ -176,10 +182,10 @@ TEST_CASE(
 	"[softmax_map_kernel]"
 )
 {
-	const softmax_statistics statistics(
-		std::numeric_limits<double>::infinity(),
-		std::numeric_limits<double>::quiet_NaN()
-	);
+	const softmax_statistics<float> statistics{
+		std::numeric_limits<float>::infinity(),
+		std::numeric_limits<float>::quiet_NaN()
+	};
 
 	const auto result = map_block(
 		statistics,

@@ -45,6 +45,13 @@ struct float32_only : std::is_same<std::tuple<Types...>, std::tuple<float>>
 {
 };
 
+// The statistics of a block: its total, in single precision.
+template <typename... Ins>
+struct float_statistics
+{
+	using type = float;
+};
+
 // Divides an element by the total of its block.
 class block_share
 {
@@ -63,7 +70,7 @@ public:
 // by the total along the axes the operation names.
 using share_builder = reduce_map_program_builder<
 	ops::softmax_operation,
-	float,
+	float_statistics,
 	default_kernel_factory<
 		reduction_element_adaptor<reducer_reduction_kernel<portable::sum_reducer>>
 	>,

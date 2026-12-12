@@ -49,8 +49,9 @@ memories:
 
 It also runs the reductions `all`, `amax`, `amin`, `any`, `argmax`,
 `argmin`, `count_nonzero`, `logsumexp`, `mean`, `product` and `sum`, along
-any set of axes, kept or not, and `vecdot`, along one axis of two operands
-whose other axes broadcast, on arrays in either of the device's memories.
+any set of axes, kept or not, `vecdot`, along one axis of two operands
+whose other axes broadcast, and `softmax`, along any set of axes, on
+arrays in either of the device's memories.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
@@ -66,7 +67,8 @@ CPU's, so it agrees within the rounding errors of a sum in any order:
 exactly where its terms are whole numbers small enough that no partial sum
 rounds. A floating point product or mean agrees likewise within the
 rounding errors of its own in any order, `logsumexp` within those of
-its exponentials, its sum and its logarithm, and `vecdot` within those of
+its exponentials, its sum and its logarithm, `softmax` within those of
+its exponentials, its divisor and its quotient, and `vecdot` within those of
 its products and their sum, whichever products the device fuses into an
 addition where the CPU rounds both, as it does a complex product's. The
 other reductions agree

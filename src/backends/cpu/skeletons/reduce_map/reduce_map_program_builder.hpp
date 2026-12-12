@@ -5,12 +5,11 @@
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 
 #include <rexlib/core/dispatch/program_builder_registry.hpp>
+#include <rexlib/core/dispatch/reduce_map_layout_plan.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
-
-#include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
 
 #include <memory>
 
@@ -34,15 +33,16 @@ namespace cpu
  *
  * @tparam Op The operation type this builder targets. Its shape rule names
  * the axes, and its outputs have the extents its inputs broadcast to.
- * @tparam Statistics The type of the statistics of a block. It is trivially
+ * @tparam Statistics Template over the element types of the inputs whose
+ * `type` is that of the statistics of a block, which is trivially
  * copyable.
  * @tparam ReductionKernelFactory Factory producing the reduction kernel.
- * Invoked as factory(operation, output_types, input_types), with
- * @p Statistics as the only output type. The returned kernel is a vector
+ * Invoked as factory(operation, output_types, input_types), with the
+ * statistics as the only output type. The returned kernel is a vector
  * reduction kernel, as @ref run_reduction_vector_loop describes. An element
  * reduction kernel takes part wrapped in a @ref reduction_element_adaptor.
  * @tparam MapKernelFactory Factory producing the map kernel. Invoked as
- * factory(operation, output_types, input_types), with @p Statistics added
+ * factory(operation, output_types, input_types), with the statistics added
  * after the input types. The returned kernel is a run kernel, as
  * @ref run_elementwise_vector_loop describes.
  * @tparam Support Predicate over the element types the type rule resolves
@@ -51,7 +51,7 @@ namespace cpu
  */
 template <
 	typename Op,
-	typename Statistics,
+	template <typename...> class Statistics,
 	typename ReductionKernelFactory,
 	typename MapKernelFactory,
 	template <typename...> class Support = rule_always_supported

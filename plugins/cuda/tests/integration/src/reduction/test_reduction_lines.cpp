@@ -529,3 +529,57 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"list_line_elements should list every element in row-major order with "
+	"the line it folds into",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto input = make_floats(
+		{ 2, 3 },
+		numerical_type::float32,
+		{ 1.0F, -2.0F, 0.5F, 4.0F, 3.0F, -1.5F },
+		fixture.get_cpu_context()
+	);
+	const std::vector<std::size_t> rows = { 1 };
+	const std::vector<std::size_t> columns = { 0 };
+
+	const auto by_row =
+		cuda::list_line_elements(const_array_ref(input), make_span(rows));
+	const auto by_column =
+		cuda::list_line_elements(const_array_ref(input), make_span(columns));
+
+	const std::vector<double> values = { 1.0, -2.0, 0.5, 4.0, 3.0, -1.5 };
+	REQUIRE( by_row.size() == 6 );
+	REQUIRE( by_column.size() == 6 );
+	for (std::size_t i = 0; i < 6; ++i)
+	{
+		CHECK( by_row[i].value == values[i] );
+		CHECK( by_row[i].line == i / 3 );
+		CHECK( by_column[i].value == values[i] );
+		CHECK( by_column[i].line == i % 3 );
+	}
+}
+
+TEST_CASE(
+	"list_line_elements should reject an array that is not of a real "
+	"floating point type",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto input = make_floats(
+		{ 2 },
+		numerical_type::complex_float32,
+		{},
+		fixture.get_cpu_context()
+	);
+	const std::vector<std::size_t> axes = { 0 };
+
+	CHECK_THROWS_AS(
+		cuda::list_line_elements(const_array_ref(input), make_span(axes)),
+		std::invalid_argument
+	);
+}

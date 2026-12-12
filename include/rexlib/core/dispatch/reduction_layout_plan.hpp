@@ -4,6 +4,7 @@
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/core/span.hpp>
 
@@ -60,6 +61,35 @@ public:
 	reduction_layout_plan(
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
+		span<const std::size_t> axes,
+		bool keep_dimensions,
+		span<const std::vector<std::size_t>> counters =
+			span<const std::vector<std::size_t>>()
+	);
+
+	/**
+	 * @brief Plan the traversal of a reduction over the layouts of its
+	 * operands.
+	 *
+	 * What the overload over descriptors plans, for operands that need not
+	 * be arrays of a numerical type, such as statistics a backend keeps of
+	 * its own.
+	 *
+	 * @param output_layouts The layouts of the outputs, as the overload
+	 * over descriptors takes them.
+	 * @param input_layouts The layouts of the inputs, at least one.
+	 * @param axes The reduced axes of the space of the inputs.
+	 * @param keep_dimensions Whether the outputs keep the reduced axes.
+	 * @param counters The axes each counter counts.
+	 * @throws std::invalid_argument As the overload over descriptors.
+	 * @throws broadcast_error When the inputs do not broadcast together.
+	 * @throws std::out_of_range When a reduced axis is not within the rank
+	 * of the space.
+	 */
+	REXLIB_API
+	reduction_layout_plan(
+		span<const strided_layout> output_layouts,
+		span<const strided_layout> input_layouts,
 		span<const std::size_t> axes,
 		bool keep_dimensions,
 		span<const std::vector<std::size_t>> counters =

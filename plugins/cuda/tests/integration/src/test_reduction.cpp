@@ -7,11 +7,13 @@
 #include "reduction/logsumexp_tolerance.hpp"
 #include "reduction/product_tolerance.hpp"
 #include "reduction/reduction_subject.hpp"
+#include "reduction/softmax_tolerance.hpp"
 #include "reduction/sum_tolerance.hpp"
 #include "test_fixture.hpp"
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/power/softmax_operation.hpp>
 #include <rexlib/ops/reduction/all_operation.hpp>
 #include <rexlib/ops/reduction/amax_operation.hpp>
 #include <rexlib/ops/reduction/amin_operation.hpp>
@@ -47,6 +49,16 @@ std::shared_ptr<const operation> make_reduction(
 )
 {
 	return std::make_shared<Op>(std::move(axes), keep_dimensions);
+}
+
+/// Make the operation of a softmax along some axes, which it has no choice
+/// to keep.
+std::shared_ptr<const operation> make_softmax(
+	ops::axis_list axes,
+	bool /*keep_dimensions*/
+)
+{
+	return std::make_shared<ops::softmax_operation>(std::move(axes));
 }
 
 /// The tolerance of a reduction whose result does not depend on the
@@ -104,7 +116,8 @@ std::optional<value_domain> make_large_product_domain(
 	}
 }
 
-/// The reductions the device computes.
+/// The reductions the device computes, and softmax, which reduces and
+/// then maps.
 std::vector<reduction_subject> make_subjects()
 {
 	return {
@@ -147,6 +160,8 @@ std::vector<reduction_subject> make_subjects()
 			cuda::make_logsumexp_tolerance,
 			3
 		),
+		reduction_subject(make_softmax, cuda::make_softmax_tolerance, 3)
+			.without_kept_axes(),
 	};
 }
 

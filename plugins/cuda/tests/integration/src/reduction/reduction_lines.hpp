@@ -101,6 +101,15 @@ struct logsumexp_line
 	double spread = 0.0;
 };
 
+/// An element of an array, and the line a reduction folds it into.
+struct line_element
+{
+	/// The line, in row-major order over the axes kept.
+	std::size_t line = 0;
+	/// The element.
+	double value = 0.0;
+};
+
 /**
  * @brief Measure the lines of an array that a reduction along some axes
  * folds, for the bound of a sum.
@@ -181,6 +190,23 @@ std::vector<product_line> measure_product_lines(
  * point type, or an axis is out of range.
  */
 std::vector<logsumexp_line> measure_logsumexp_lines(
+	const_array_ref input,
+	span<const std::size_t> axes
+);
+
+/**
+ * @brief List the elements of an array, each with the line a reduction
+ * along some axes folds it into.
+ *
+ * @param input The array, on the host, of a real floating point type.
+ * @param axes The axes reduced, each below the rank of @p input, in any
+ * order.
+ * @return std::vector<line_element> One per element of the array, in
+ * row-major order.
+ * @throws std::invalid_argument If @p input is not of a real floating
+ * point type, or an axis is out of range.
+ */
+std::vector<line_element> list_line_elements(
 	const_array_ref input,
 	span<const std::size_t> axes
 );

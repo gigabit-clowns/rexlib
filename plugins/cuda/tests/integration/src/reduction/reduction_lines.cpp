@@ -389,6 +389,38 @@ std::vector<logsumexp_line> measure_logsumexp_lines(
 	return lines;
 }
 
+std::vector<line_element> list_line_elements(
+	const_array_ref input,
+	span<const std::size_t> axes
+)
+{
+	const auto type = input.get_descriptor().get_data_type();
+	if (get_category(type) != numerical_type_category::floating_point)
+	{
+		throw std::invalid_argument(
+			"list_line_elements: Expected a real floating point array."
+		);
+	}
+
+	std::vector<line_element> elements;
+	elements.reserve(
+		input.get_descriptor().get_layout().compute_element_count()
+	);
+	walk_lines(
+		input,
+		axes,
+		[&] (std::size_t line, const unsigned char *data)
+		{
+			line_element element;
+			element.line = line;
+			element.value = read_component(type, data);
+			elements.push_back(element);
+		},
+		[] (std::size_t /*count*/) {}
+	);
+	return elements;
+}
+
 std::vector<reduction_line> measure_vecdot_lines(
 	const_array_ref left,
 	const_array_ref right,

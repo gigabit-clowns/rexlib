@@ -24,27 +24,9 @@ const double double_roundoff = std::ldexp(1.0, -53);
 constexpr double double_exponential_ulps = 1.0;
 constexpr double log1p_ulps = 1.0;
 
-/// What the compute type and the storage type of an element type round by.
-struct rounding_limits
-{
-	/// The unit roundoff of the compute type.
-	double compute_roundoff;
-	/// The ULPs of the exponential in the compute type, on either side.
-	double exponential_ulps;
-	/// The least distance between two subnormal values of the compute
-	/// type, half of which a rounding among them moves a value by at most.
-	double compute_absolute;
-	/// What rounding the compute type to the storage type moves a value by,
-	/// relative to it.
-	double storage_roundoff;
-	/// What the same rounding moves a value by at most among subnormal
-	/// values, where it is absolute.
-	double storage_absolute;
-	/// The least value that rounds to infinity in the storage type.
-	double overflow;
-};
+} // anonymous namespace
 
-rounding_limits get_limits(numerical_type type) noexcept
+logsumexp_rounding get_logsumexp_rounding(numerical_type type) noexcept
 {
 	const auto single = std::ldexp(1.0, -24);
 	switch (type)
@@ -79,19 +61,12 @@ rounding_limits get_limits(numerical_type type) noexcept
 	}
 }
 
-} // anonymous namespace
-
-double measure_logsumexp_distance(
+double measure_logsumexp_sum_error(
 	numerical_type type,
 	const logsumexp_line &line
 )
 {
-	if (line.has_nan || line.has_positive_infinity || line.finite_count <= 1)
-	{
-		return 0.0;
-	}
-
-	const auto limits = get_limits(type);
+	const auto limits = get_logsumexp_rounding(type);
 	const auto steps = static_cast<double>(line.count - 1);
 	// The rescalings and additions of a term: (1 + (2·k_d + 1)·u_d)^(n−1),
 	// with a margin for the second order of their product.
@@ -104,12 +79,26 @@ double measure_logsumexp_distance(
 	const auto difference_error =
 		2.0 * (limits.compute_roundoff + double_roundoff) * line.spread *
 		(1.0 + growth);
-	const auto relative = growth + difference_error / line.total;
+	return growth + difference_error / line.total;
+}
+
+double measure_logsumexp_distance(
+	numerical_type type,
+	const logsumexp_line &line
+)
+{
+	if (line.has_nan || line.has_positive_infinity || line.finite_count <= 1)
+	{
+		return 0.0;
+	}
+
+	const auto relative = measure_logsumexp_sum_error(type, line);
 	if (relative >= 0.5)
 	{
 		return infinity;
 	}
 
+	const auto limits = get_logsumexp_rounding(type);
 	const auto logarithm = std::log(line.total);
 	const auto shift = relative / (1.0 - relative);
 	const auto result = line.largest + logarithm;

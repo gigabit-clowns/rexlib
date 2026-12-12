@@ -4,6 +4,7 @@
 
 #include "elementwise_program.hpp"
 
+#include "../../dispatch/pivot_type_index.hpp"
 #include "../../loops/index_operands.hpp"
 
 #include <rexlib/core/layout/core_frame.hpp>
@@ -13,12 +14,10 @@
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/core/operation/shape_rule/core_placement.hpp>
 #include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
-#include <rexlib/core/operation/type_rule/type_pivot_source.hpp>
 #include <rexlib/core/platform/assert.hpp>
 
 #include <cstddef>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -94,31 +93,12 @@ elementwise_program_builder<Op, Launchers, FunctorArguments>::make_program(
 	program_cache* /*cache*/
 ) const
 {
-	using rule_type = typename Op::type_rule_type;
-	static_assert(
-		rule_type::pivot_count == 1,
-		"The type rule of the operation must have one pivot."
-	);
-	using pivot = typename type_list_element<
-		0,
-		typename rule_type::pivot_list_type
-	>::type;
-	static_assert(
-		pivot::source != type_pivot_source::operation,
-		"An operand must supply the pivot of the type rule."
-	);
-	// The pivot takes the element type of the operand that supplies it.
-	using pivot_type = typename type_list_element<
-		pivot::index,
-		typename std::conditional<
-			pivot::source == type_pivot_source::input,
-			type_list<Ins...>,
-			type_list<Outs...>
-		>::type
-	>::type;
-
 	const auto launcher = Launchers::get()[
-		static_cast<std::size_t>(numerical_type_of<pivot_type>::value)
+		pivot_type_index<
+			typename Op::type_rule_type,
+			type_list<Outs...>,
+			type_list<Ins...>
+		>::value
 	];
 	if (launcher == nullptr)
 	{

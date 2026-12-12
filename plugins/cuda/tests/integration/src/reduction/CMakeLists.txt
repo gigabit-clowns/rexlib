@@ -9,10 +9,12 @@ target_sources(
 		product_tolerance.cpp
 		reduction_lines.cpp
 		reduction_subject.cpp
+		softmax_tolerance.cpp
 		sum_tolerance.cpp
 		test_logsumexp_tolerance.cpp
 		test_product_tolerance.cpp
 		test_reduction_lines.cpp
+		test_softmax_tolerance.cpp
 		test_sum_tolerance.cpp
 		test_vecdot_tolerance.cpp
 		vecdot_tolerance.cpp
