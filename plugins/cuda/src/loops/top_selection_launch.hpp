@@ -16,7 +16,6 @@
 #include <rexlib/backends/portable/programs/sorting/ranks_before.hpp>
 
 #include <cub/block/block_merge_sort.cuh>
-#include <cub/block/block_scan.cuh>
 #include <cub/device/device_merge_sort.cuh>
 
 #include <array>
@@ -445,13 +444,53 @@ struct top_selection_block_storage
 	using entry_type = top_selection_entry<T>;
 	using sort_type =
 		cub::BlockMergeSort<entry_type, REXLIB_CUDA_BLOCK_SIZE, items>;
-	using scan_type = cub::BlockScan<unsigned, REXLIB_CUDA_BLOCK_SIZE>;
+
+	/// The candidates each thread reads of a tile before it takes them.
+	static constexpr unsigned tile_items = 4;
+
+	static_assert(
+		capacity - REXLIB_CUDA_TOP_SELECTION_MAX_KEPT >=
+			tile_items * REXLIB_CUDA_BLOCK_SIZE,
+		"A whole tile must fit after the elements kept, so that a tile "
+		"needs at most one merge."
+	);
+
+	/**
+	 * @brief The place in its array of the element of a slot, of a given
+	 * size.
+	 *
+	 * A merge reads and writes the slots of each thread together, `items`
+	 * apart, which would fall in few banks of shared memory; one element, or
+	 * one word for narrower ones, is skipped every 128 bytes of that stride,
+	 * so that the threads of a warp reach distinct banks, while consecutive
+	 * slots stay consecutive.
+	 */
+	template <std::size_t Size>
+	static constexpr __host__ __device__ unsigned pad(unsigned slot) noexcept
+	{
+		constexpr unsigned period = 128U / Size;
+		constexpr unsigned skip = Size < 4 ? 4U / Size : 1U;
+		return slot + slot / period * skip;
+	}
 
 	struct entries_type
 	{
-		T values[capacity];
-		std::int64_t positions[capacity];
+		T values[pad<sizeof(T)>(capacity)];
+		std::int64_t positions[pad<sizeof(std::int64_t)>(capacity)];
 	};
+
+	static __device__ T& value(entries_type &entries, unsigned slot) noexcept
+	{
+		return entries.values[pad<sizeof(T)>(slot)];
+	}
+
+	static __device__ std::int64_t& position(
+		entries_type &entries,
+		unsigned slot
+	) noexcept
+	{
+		return entries.positions[pad<sizeof(std::int64_t)>(slot)];
+	}
 
 	union
 	{
@@ -459,7 +498,9 @@ struct top_selection_block_storage
 		typename sort_type::TempStorage sort;
 	};
 
-	typename scan_type::TempStorage scan;
+	/// The count of entries held, which the warps of a block raise as they
+	/// append candidates.
+	unsigned count;
 };
 
 /**
@@ -493,34 +534,51 @@ public:
 		, m_is_full(false)
 		, m_worst()
 	{
+		if (threadIdx.x == 0)
+		{
+			m_storage.count = 0;
+		}
+		__syncthreads();
 	}
 
-	/// Take in the candidate of each thread that is to be kept.
-	__device__ void take(bool is_valid, const entry_type &candidate) noexcept
+	/// Take in the candidates of each thread, of a tile, that are to be
+	/// kept.
+	///
+	/// Each warp appends its candidates where a count shared by the block
+	/// tells, so the order of the entries waiting depends on the timing of
+	/// the warps; the merge sorts them by a total order, so the run does
+	/// not. A candidate that finds no room waits for the merge the block
+	/// then makes, and is offered again; after a merge a whole tile fits.
+	template <unsigned Items>
+	__device__ void take(
+		const bool (&is_valid)[Items],
+		const entry_type (&candidates)[Items]
+	) noexcept
 	{
-		auto is_taken = is_valid && admits(candidate);
-		unsigned offset = 0;
-		unsigned taken_count = 0;
-		scan(is_taken, offset, taken_count);
-		if (taken_count == 0)
+		bool is_pending[Items];
+		for (unsigned item = 0; item < Items; ++item)
 		{
-			return;
+			is_pending[item] = is_valid[item] && admits(candidates[item]);
 		}
 
-		if (m_count + taken_count > storage_type::capacity)
+		for (;;)
 		{
+			append(is_pending, candidates);
+			__syncthreads();
+			m_count = m_storage.count;
+			__syncthreads();
+			if (m_count <= storage_type::capacity)
+			{
+				return;
+			}
+
+			m_count = storage_type::capacity;
 			merge();
-			is_taken = is_valid && admits(candidate);
-			scan(is_taken, offset, taken_count);
+			for (unsigned item = 0; item < Items; ++item)
+			{
+				is_pending[item] = is_pending[item] && admits(candidates[item]);
+			}
 		}
-
-		if (is_taken)
-		{
-			m_storage.entries.values[m_count + offset] = candidate.value;
-			m_storage.entries.positions[m_count + offset] = candidate.position;
-		}
-		m_count += taken_count;
-		__syncthreads();
 	}
 
 	/// Merge the candidates waiting into the run, which then holds the
@@ -533,13 +591,19 @@ public:
 	/// The value of an element of the run.
 	__device__ const T& get_value(std::uint64_t slot) const noexcept
 	{
-		return m_storage.entries.values[slot];
+		return storage_type::value(
+			m_storage.entries,
+			static_cast<unsigned>(slot)
+		);
 	}
 
 	/// The position of an element of the run.
 	__device__ std::int64_t get_position(std::uint64_t slot) const noexcept
 	{
-		return m_storage.entries.positions[slot];
+		return storage_type::position(
+			m_storage.entries,
+			static_cast<unsigned>(slot)
+		);
 	}
 
 private:
@@ -559,18 +623,48 @@ private:
 			);
 	}
 
-	__device__ void scan(
-		bool is_taken,
-		unsigned &offset,
-		unsigned &taken_count
+	/// Append the pending candidates of each warp where there is room,
+	/// leaving pending those past the end of the entries.
+	template <unsigned Items>
+	__device__ void append(
+		bool (&is_pending)[Items],
+		const entry_type (&candidates)[Items]
 	) noexcept
 	{
-		typename storage_type::scan_type(m_storage.scan).ExclusiveSum(
-			is_taken ? 1U : 0U,
-			offset,
-			taken_count
-		);
-		__syncthreads();
+		constexpr unsigned all_lanes = 0xffffffffU;
+		const unsigned lane = threadIdx.x % 32U;
+		for (unsigned item = 0; item < Items; ++item)
+		{
+			const unsigned taken = __ballot_sync(all_lanes, is_pending[item]);
+			if (taken == 0)
+			{
+				continue;
+			}
+
+			unsigned first = 0;
+			if (lane == 0)
+			{
+				first = atomicAdd(
+					&m_storage.count,
+					static_cast<unsigned>(__popc(taken))
+				);
+			}
+			first = __shfl_sync(all_lanes, first, 0);
+			if (is_pending[item])
+			{
+				const auto slot = first + static_cast<unsigned>(
+					__popc(taken & ((1U << lane) - 1U))
+				);
+				if (slot < storage_type::capacity)
+				{
+					storage_type::value(m_storage.entries, slot) =
+						candidates[item].value;
+					storage_type::position(m_storage.entries, slot) =
+						candidates[item].position;
+					is_pending[item] = false;
+				}
+			}
+		}
 	}
 
 	__device__ void merge() noexcept
@@ -581,8 +675,9 @@ private:
 			const auto slot = threadIdx.x * storage_type::items + item;
 			if (slot < m_count)
 			{
-				keys[item].value = m_storage.entries.values[slot];
-				keys[item].position = m_storage.entries.positions[slot];
+				keys[item].value = storage_type::value(m_storage.entries, slot);
+				keys[item].position =
+					storage_type::position(m_storage.entries, slot);
 			}
 			else
 			{
@@ -601,8 +696,9 @@ private:
 		for (unsigned item = 0; item < storage_type::items; ++item)
 		{
 			const auto slot = threadIdx.x * storage_type::items + item;
-			m_storage.entries.values[slot] = keys[item].value;
-			m_storage.entries.positions[slot] = keys[item].position;
+			storage_type::value(m_storage.entries, slot) = keys[item].value;
+			storage_type::position(m_storage.entries, slot) =
+				keys[item].position;
 		}
 		__syncthreads();
 
@@ -610,9 +706,15 @@ private:
 		{
 			m_count = static_cast<unsigned>(m_kept);
 			m_is_full = true;
-			m_worst.value = m_storage.entries.values[m_kept - 1];
-			m_worst.position = m_storage.entries.positions[m_kept - 1];
+			const auto worst = static_cast<unsigned>(m_kept - 1);
+			m_worst.value = storage_type::value(m_storage.entries, worst);
+			m_worst.position = storage_type::position(m_storage.entries, worst);
 		}
+		if (threadIdx.x == 0)
+		{
+			m_storage.count = m_count;
+		}
+		__syncthreads();
 	}
 };
 
@@ -658,11 +760,23 @@ top_selection_block_kernel(
 		const Candidates candidates(memory, offsets, axis_strides, pass, line);
 
 		run_type run(order, storage, pass.kept);
-		for (auto first = begin; first < end; first += REXLIB_CUDA_BLOCK_SIZE)
+		// Each thread reads its candidates of a tile, a block apart so that
+		// the block's reads are coalesced, before it takes any.
+		constexpr unsigned items = run_type::storage_type::tile_items;
+		constexpr std::uint64_t tile_size =
+			std::uint64_t(REXLIB_CUDA_BLOCK_SIZE) * items;
+		for (auto first = begin; first < end; first += tile_size)
 		{
-			const auto index = first + threadIdx.x;
-			const bool is_valid = index < end;
-			run.take(is_valid, candidates.get(is_valid ? index : first));
+			bool is_valid[items];
+			typename run_type::entry_type tile[items];
+			for (unsigned item = 0; item < items; ++item)
+			{
+				const auto index = first + item * REXLIB_CUDA_BLOCK_SIZE +
+					threadIdx.x;
+				is_valid[item] = index < end;
+				tile[item] = candidates.get(is_valid[item] ? index : first);
+			}
+			run.take(is_valid, tile);
 		}
 		run.finish();
 

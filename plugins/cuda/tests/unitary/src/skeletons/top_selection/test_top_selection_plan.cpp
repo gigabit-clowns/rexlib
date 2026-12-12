@@ -297,7 +297,9 @@ TEST_CASE(
 {
 	const std::uint64_t budget =
 		REXLIB_CUDA_REDUCTION_THREADS / REXLIB_CUDA_BLOCK_SIZE;
-	const std::size_t length = std::size_t(1) << 20;
+	// Long enough that each of 4 lines would take twice its share.
+	const std::size_t length =
+		2 * (budget / 4) * REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION;
 
 	const auto few = make_plan({ 4, length }, 1, 64);
 	CHECK( few.get_passes()[0].partition_count == budget / 4 );

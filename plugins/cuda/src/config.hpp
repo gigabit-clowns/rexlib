@@ -110,10 +110,12 @@
 #endif
 
 /// Candidates a partition of a line holds at least, whatever the elements
-/// kept. A guess: several merges' worth of a block's entries, so that the
-/// elements a block keeps are few beside those it reads.
+/// kept. Measured on an RTX A500: every partition merges at least twice,
+/// when its entries first fill and at its end, so a partition reads many
+/// times a block's entries; 65536 took one line of 2^24 float32 from 15 to
+/// 19 GB/s and 64 lines along an outer axis from 7 to 20 over 8192.
 #ifndef REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION
-	#define REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION 8192U
+	#define REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION 65536U
 #endif
 
 /// Candidates a partition holds at least for each element kept. At least 2,
