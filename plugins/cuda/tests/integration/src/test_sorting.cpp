@@ -430,6 +430,8 @@ TEST_CASE(
 	const std::vector<small_selection> selections = {
 		{ { long_line }, 0, 1 },
 		{ { long_line }, 0, 64 },
+		{ { long_line }, 0, 256 },
+		{ { long_line }, 0, 257 },
 		{ { long_line }, 0, 1024 },
 		{ { long_line }, 0, 1025 },
 		{ { 4, 300000 }, 1, 64 },
@@ -495,7 +497,7 @@ TEST_CASE(
 		{ make_float64_nans(long_line), { 64, 1500 } },
 		{ make_float16_nans(200), { 50 } },
 		{ make_float16_nans(long_line), { 64, 1500 } },
-		{ make_ascending(3, 50000), { 1, 1000, 1025 } },
+		{ make_ascending(3, 50000), { 1, 256, 257, 1000, 1025 } },
 		{ make_descending(3, 50000), { 1000, 1025 } },
 		{ make_equal(2, 100000), { 64, 1024, 2000 } },
 		{ make_equal(16, 100), { 7 } },

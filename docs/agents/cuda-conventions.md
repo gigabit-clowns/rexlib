@@ -369,7 +369,10 @@ A partition of the block regime holds at least
 `max(REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION,
 REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO · k)` candidates, so each merge pass
 cuts the candidates of a line by `REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO` or
-more. A pass cuts its lines into no more partitions, all lines together,
+more. A block holds `REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY`
+entries where a tile still fits after the k it keeps, and
+`REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY` otherwise, since a merge costs
+what it holds. A pass cuts its lines into no more partitions, all lines together,
 than one wave of the block kernel on the device: its multiprocessors
 times `REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR`, which the
 kernel's launch bounds guarantee, since every partition merges at least

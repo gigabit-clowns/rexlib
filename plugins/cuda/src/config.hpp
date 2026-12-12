@@ -102,8 +102,19 @@
 	#define REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY 2048U
 #endif
 
+/// Entries a block holds while it selects when it keeps few enough that a
+/// tile of 4 candidates a thread fits after them: k ≤ 256 for 1280. A
+/// multiple of REXLIB_CUDA_BLOCK_SIZE, below
+/// REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY. Measured on an RTX A500: a merge
+/// costs what it holds, and 1280 lifts one line of 2^24 float32 from 68 to
+/// 80 GB/s at k = 1 and 1000 lines of 10^5 from 27 to 42 GB/s at k = 64.
+#ifndef REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY
+	#define REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY 1280U
+#endif
+
 /// Elements kept at most by a block; a selection keeping more sorts. At
-/// most REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY less REXLIB_CUDA_BLOCK_SIZE.
+/// most REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY less a tile of 4 candidates
+/// a thread.
 /// A guess: half the entries of a block, so that each merge takes in at
 /// least as many waiting elements as it keeps.
 #ifndef REXLIB_CUDA_TOP_SELECTION_MAX_KEPT

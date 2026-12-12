@@ -313,12 +313,18 @@ top_selection_warp_kernel(
  * that merges them.
  *
  * @tparam T The storage type of the values.
+ * @tparam Capacity The entries it holds, a multiple of
+ * REXLIB_CUDA_BLOCK_SIZE.
  */
-template <typename T>
+template <typename T, unsigned Capacity>
 struct top_selection_block_storage
 {
-	static constexpr unsigned capacity = REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY;
+	static constexpr unsigned capacity = Capacity;
 	static constexpr unsigned items = capacity / REXLIB_CUDA_BLOCK_SIZE;
+	static_assert(
+		capacity % REXLIB_CUDA_BLOCK_SIZE == 0,
+		"Each thread of a merge holds as many entries."
+	);
 
 	using entry_type = top_selection_entry<T>;
 	using sort_type =
@@ -327,11 +333,13 @@ struct top_selection_block_storage
 	/// The candidates each thread reads of a tile before it takes them.
 	static constexpr unsigned tile_items = 4;
 
+	/// The elements kept at most: a whole tile fits after them, so that a
+	/// tile needs at most one merge.
+	static constexpr unsigned max_kept =
+		capacity - tile_items * REXLIB_CUDA_BLOCK_SIZE;
 	static_assert(
-		capacity - REXLIB_CUDA_TOP_SELECTION_MAX_KEPT >=
-			tile_items * REXLIB_CUDA_BLOCK_SIZE,
-		"A whole tile must fit after the elements kept, so that a tile "
-		"needs at most one merge."
+		capacity > tile_items * REXLIB_CUDA_BLOCK_SIZE,
+		"A whole tile must fit after the elements kept."
 	);
 
 	/**
@@ -393,12 +401,13 @@ struct top_selection_block_storage
  *
  * @tparam Order The order of the selection.
  * @tparam T The storage type of the values.
+ * @tparam Capacity The entries the block holds.
  */
-template <typename Order, typename T>
+template <typename Order, typename T, unsigned Capacity>
 class top_selection_block_run
 {
 public:
-	using storage_type = top_selection_block_storage<T>;
+	using storage_type = top_selection_block_storage<T, Capacity>;
 	using entry_type = top_selection_entry<T>;
 
 	__device__ top_selection_block_run(
@@ -610,8 +619,10 @@ private:
  * @tparam Candidates The candidates of a line:
  * @ref top_selection_source_candidates or
  * @ref top_selection_run_candidates.
+ * @tparam Capacity The entries the block holds, of which at most
+ * `top_selection_block_storage<T, Capacity>::max_kept` are kept.
  */
-template <typename Order, typename T, typename Candidates>
+template <typename Order, typename T, typename Candidates, unsigned Capacity>
 __global__ void __launch_bounds__(
 	REXLIB_CUDA_BLOCK_SIZE,
 	REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR
@@ -624,7 +635,7 @@ top_selection_block_kernel(
 	top_selection_memory memory
 )
 {
-	using run_type = top_selection_block_run<Order, T>;
+	using run_type = top_selection_block_run<Order, T, Capacity>;
 	__shared__ typename run_type::storage_type storage;
 
 	const auto item_count = pass.line_count * pass.partition_count;
@@ -693,6 +704,46 @@ top_selection_block_kernel(
 			}
 		}
 		__syncthreads();
+	}
+}
+
+/**
+ * @brief Launch a pass of the block regime with the fewest entries a block
+ * holds that its elements kept allow: a merge costs what it holds.
+ */
+template <typename Order, typename T, typename Candidates>
+void launch_top_selection_block(
+	cudaStream_t stream,
+	unsigned grid_size,
+	const Order &order,
+	const top_selection_pass &pass,
+	const flat_layout<3> &lines,
+	const std::array<std::int64_t, 3> &axis_strides,
+	const top_selection_memory &memory
+)
+{
+	constexpr unsigned small = REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY;
+	constexpr unsigned large = REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY;
+	static_assert(
+		top_selection_block_storage<T, large>::max_kept >=
+			REXLIB_CUDA_TOP_SELECTION_MAX_KEPT,
+		"A block must hold the elements it keeps and a whole tile."
+	);
+	static_assert(small < large, "The small run must be the smaller.");
+
+	if (pass.kept <= top_selection_block_storage<T, small>::max_kept)
+	{
+		top_selection_block_kernel<Order, T, Candidates, small>
+			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+				order, pass, lines, axis_strides, memory
+			);
+	}
+	else
+	{
+		top_selection_block_kernel<Order, T, Candidates, large>
+			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+				order, pass, lines, axis_strides, memory
+			);
 	}
 }
 
@@ -846,17 +897,17 @@ void launch_top_selection(
 	}
 	else if (pass.source == reduction_source::scratch)
 	{
-		top_selection_block_kernel<Order, T, top_selection_run_candidates<T>>
-			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
-				order, pass, lines, axis_strides, memory
-			);
+		launch_top_selection_block<Order, T, top_selection_run_candidates<T>>(
+			stream, grid_size, order, pass, lines, axis_strides, memory
+		);
 	}
 	else
 	{
-		top_selection_block_kernel<Order, T, top_selection_source_candidates<T>>
-			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
-				order, pass, lines, axis_strides, memory
-			);
+		launch_top_selection_block<
+			Order,
+			T,
+			top_selection_source_candidates<T>
+		>(stream, grid_size, order, pass, lines, axis_strides, memory);
 	}
 	REXLIB_CUDA_CHECK( cudaGetLastError() );
 }

@@ -19,15 +19,6 @@ namespace
 {
 
 static_assert(
-	REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY % REXLIB_CUDA_BLOCK_SIZE == 0,
-	"The entries of a block must be a multiple of its threads."
-);
-static_assert(
-	REXLIB_CUDA_TOP_SELECTION_MAX_KEPT + REXLIB_CUDA_BLOCK_SIZE <=
-		REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY,
-	"A block must hold the elements it keeps and one element per thread."
-);
-static_assert(
 	REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO >= 2,
 	"Each pass over the runs of a line must cut them."
 );
