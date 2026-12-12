@@ -49,33 +49,38 @@ template <
 	typename Out,
 	typename... Ins
 >
+constexpr reduction_launcher<sizeof...(Ins), Counters>
+get_storage_reducer_launcher() noexcept
+{
+	using first_input_type =
+		typename type_list_element<0, type_list<Ins...>>::type;
+	using accumulator_type =
+		reduction_accumulator_t<Reducer, Out, first_input_type>;
+
+	return {
+		&launch_reducer_reduction<Reducer, Counters, Out, Ins...>,
+		sizeof(accumulator_type),
+		alignof(accumulator_type)
+	};
+}
+
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
 constexpr reduction_launcher<sizeof...(Ins), Counters> get_reducer_launcher(
 	type_list<Out> /*output_element_types*/,
 	type_list<Ins...> /*input_element_types*/
 ) noexcept
 {
-	using output_storage_type = storage_type_t<numerical_type_of<Out>::value>;
-	using first_input_storage_type = storage_type_t<
-		numerical_type_of<
-			typename type_list_element<0, type_list<Ins...>>::type
-		>::value
-	>;
-	using accumulator_type = reduction_accumulator_t<
+	return get_storage_reducer_launcher<
 		Reducer,
-		output_storage_type,
-		first_input_storage_type
-	>;
-
-	return {
-		&launch_reducer_reduction<
-			Reducer,
-			Counters,
-			output_storage_type,
-			storage_type_t<numerical_type_of<Ins>::value>...
-		>,
-		sizeof(accumulator_type),
-		alignof(accumulator_type)
-	};
+		Counters,
+		storage_type_t<numerical_type_of<Out>::value>,
+		storage_type_t<numerical_type_of<Ins>::value>...
+	>();
 }
 
 template <

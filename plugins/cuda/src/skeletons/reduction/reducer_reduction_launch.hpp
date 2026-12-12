@@ -54,6 +54,28 @@ void launch_reducer_reduction(
 
 /**
  * @brief Get the launcher of a portable reducer over operands of given
+ * storage types.
+ *
+ * @tparam Reducer The reducer.
+ * @tparam Counters Number of counters of the reduced layout.
+ * @tparam Out The storage type of the output, which need not be that of an
+ * element type: the statistics of a reduce-map are an output of their own
+ * type.
+ * @tparam Ins The storage type of each input.
+ * @return reduction_launcher The launcher, with the size and the alignment
+ * of the accumulator.
+ */
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
+constexpr reduction_launcher<sizeof...(Ins), Counters>
+get_storage_reducer_launcher() noexcept;
+
+/**
+ * @brief Get the launcher of a portable reducer over operands of given
  * element types.
  *
  * @tparam Reducer The reducer.

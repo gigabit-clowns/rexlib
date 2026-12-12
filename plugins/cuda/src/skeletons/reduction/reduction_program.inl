@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "reduction_program.hpp"
+#include "reduction_passes.hpp"
 
 #include "../../config.hpp"
 #include "../../hardware/caching_allocator/cuda_buffer.hpp"
-#include "../../hardware/launch_context.hpp"
-#include "../../loops/flat_layout.hpp"
 
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 
@@ -70,48 +69,14 @@ void reduction_program<Inputs, Counters>::launch(
 		? nullptr
 		: cuda_buffer::cast(*scratch_operands[0]).get_device_ptr();
 
-	const auto &kept = m_plan.get_kept_layout();
-	const auto &reduced = m_plan.get_reduced_layout();
-	// A reduced layout without elements has no launch to place: the pass
-	// then folds nothing, over a layout of no axes.
-	const bool is_reduced_empty = reduced.get_launch_count() == 0;
-	const auto reduced_launch_count = is_reduced_empty
-		? std::size_t(1)
-		: reduced.get_launch_count();
-	const auto passes = m_plan.get_passes();
-	for (std::size_t kept_launch = 0; kept_launch < kept.get_launch_count();
-		++kept_launch)
-	{
-		const auto kept_layout =
-			kept.template make_flat_layout<Inputs + 1>(kept_launch);
-		for (const auto &planned : passes)
-		{
-			const auto grid_size =
-				make_reduction_grid_size(planned, context.get_profile());
-			const auto launches = planned.source == reduction_source::operands
-				? reduced_launch_count
-				: 1;
-			for (std::size_t launch = 0; launch < launches; ++launch)
-			{
-				auto pass = planned;
-				pass.accumulate = launch != 0;
-				m_launcher.launch(
-					context.get_stream(),
-					grid_size,
-					pass,
-					kept_layout,
-					is_reduced_empty
-						? flat_layout<Inputs + Counters>()
-						: reduced.template make_flat_layout<Inputs + Counters>(
-							launch
-						),
-					output,
-					inputs,
-					scratch
-				);
-			}
-		}
-	}
+	run_reduction_passes(
+		m_plan,
+		m_launcher,
+		output,
+		inputs,
+		scratch,
+		context
+	);
 }
 
 } // namespace cuda

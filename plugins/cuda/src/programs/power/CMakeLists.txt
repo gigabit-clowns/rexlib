@@ -23,6 +23,8 @@ target_sources(
 		power_program.cpp
 		reciprocal_launch_table.cu
 		reciprocal_program.cpp
+		softmax_launch_table.cu
+		softmax_program.cpp
 		sqrt_launch_table.cu
 		sqrt_program.cpp
 		square_launch_table.cu
