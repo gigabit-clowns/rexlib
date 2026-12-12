@@ -17,4 +17,6 @@ target_sources(
 		scan_layout_plan.cpp
 		reduction_counter.cpp
 		reduction_layout_plan.cpp
+		roll_axis_shift.cpp
+		roll_layout_plan.cpp
 )

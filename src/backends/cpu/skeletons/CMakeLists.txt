@@ -3,4 +3,3 @@
 add_subdirectory(batched_core)
 add_subdirectory(fourier)
 add_subdirectory(reduction)
-add_subdirectory(roll)

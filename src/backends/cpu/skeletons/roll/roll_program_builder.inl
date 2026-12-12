@@ -6,6 +6,8 @@
 #include <backends/cpu/hardware/functor_program.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/roll_axis_shift.hpp>
+#include <rexlib/core/dispatch/roll_layout_plan.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
@@ -13,7 +15,6 @@
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/parallel_grain.hpp>
-#include <backends/cpu/skeletons/roll/roll_blocks.hpp>
 
 #include <cstddef>
 #include <tuple>
@@ -44,9 +45,9 @@ struct roll_assign
 /**
  * @brief Per-element kernel for a cyclic axis shift.
  *
- * Drives run_elementwise_loop once per block precomputed by
- * build_roll_blocks, each a plain affine copy; the wraparound lives
- * entirely in how those blocks were carved out, not in this loop.
+ * Drives run_elementwise_loop once per block of a roll_layout_plan, each
+ * a plain affine copy; the wraparound lives entirely in how those blocks
+ * were carved out, not in this loop.
  */
 template <typename T>
 class roll_kernel
@@ -107,35 +108,21 @@ roll_program_builder<Op, ShiftPolicy, Support>::make_plan(
 	const auto axes =
 		accessors_type::get_named_axes(operation.get_parameters());
 
-	const auto &output_layout = output_descriptors[0].get_layout();
-	const auto &input_layout = input_descriptors[0].get_layout();
-
 	std::vector<std::size_t> extents;
-	output_layout.get_extents(extents);
-	std::vector<std::ptrdiff_t> output_strides;
-	output_layout.get_strides(output_strides);
-	std::vector<std::ptrdiff_t> input_strides;
-	input_layout.get_strides(input_strides);
+	output_descriptors[0].get_layout().get_extents(extents);
 
 	std::vector<roll_axis_shift> shifts;
 	shifts.reserve(axes.size());
 	for (const auto axis : axes)
 	{
-		const auto shift = ShiftPolicy::shift_amount(extents[axis]);
-		if (shift > 0)
-		{
-			shifts.emplace_back(axis, shift);
-		}
+		shifts.emplace_back(axis, ShiftPolicy::shift_amount(extents[axis]));
 	}
 
-	return build_roll_blocks(
-		make_span(extents),
-		make_span(output_strides),
-		output_layout.get_offset(),
-		make_span(input_strides),
-		input_layout.get_offset(),
+	return roll_layout_plan(
+		output_descriptors[0],
+		input_descriptors[0],
 		make_span(shifts)
-	);
+	).release_blocks();
 }
 
 template <
