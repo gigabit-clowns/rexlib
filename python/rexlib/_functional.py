@@ -1493,8 +1493,9 @@ def cumulative_sum(
 	"""Add the elements along an axis, keeping every partial sum.
 
 	Element i of the result along the axis is the sum of the elements 0
-	to i of x along it. They are added in that order, in the element type
-	of x, so integers wrap.
+	to i of x along it. A backend adds them in an order of its own, at
+	least in the precision of the element type of x, so integers wrap,
+	and gives the same result each time it is given the same operands.
 
 	Args:
 		x: The array.

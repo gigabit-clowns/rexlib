@@ -464,8 +464,9 @@ array logsumexp(
  * the type of @p x.
  *
  * @note Element i along the axis is the sum of the elements 0 to i of
- * @p x along it. They are added in that order, in the element type of
- * @p x.
+ * @p x along it. A backend adds them in an order of its own, at least in
+ * the precision of the element type of @p x, and gives the same result
+ * each time it is given the same operands.
  */
 REXLIB_API
 array cumulative_sum(

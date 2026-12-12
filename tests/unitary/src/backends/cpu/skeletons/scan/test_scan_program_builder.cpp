@@ -6,11 +6,11 @@
 #include <backends/cpu/skeletons/scan/scan_program_builder.hpp>
 
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -42,7 +42,7 @@ struct float32_only : std::is_same<std::tuple<Types...>, std::tuple<float>>
 
 using sum_scan_builder = scan_program_builder<
 	ops::cumulative_sum_operation,
-	sum_fold,
+	portable::sum_reducer,
 	float32_only
 >;
 

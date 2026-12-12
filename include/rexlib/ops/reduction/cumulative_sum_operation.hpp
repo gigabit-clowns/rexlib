@@ -18,8 +18,9 @@ namespace ops
  * every partial sum.
  *
  * Element i of the result along the axis is the sum of the elements 0 to i
- * of the input along it. The elements are added in that order, in the
- * element type.
+ * of the input along it. A backend adds them in an order of its own, at
+ * least in the precision of the element type, and gives the same result
+ * each time it is given the same operands.
  *
  * Every type sum accepts is admitted, and the result keeps the type of the
  * input.

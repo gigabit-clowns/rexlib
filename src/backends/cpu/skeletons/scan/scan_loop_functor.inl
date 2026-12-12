@@ -19,10 +19,10 @@ namespace rexlib
 namespace cpu
 {
 
-template <typename Fold, typename Out, typename In>
+template <typename Reducer, typename Out, typename In>
 inline
-scan_loop_functor<Fold, Out, In>::scan_loop_functor(
-	scan_kernel<Fold> kernel,
+scan_loop_functor<Reducer, Out, In>::scan_loop_functor(
+	scan_kernel<Reducer> kernel,
 	scan_layout_plan plan,
 	std::size_t minimum_block_count
 )
@@ -32,9 +32,9 @@ scan_loop_functor<Fold, Out, In>::scan_loop_functor(
 {
 }
 
-template <typename Fold, typename Out, typename In>
+template <typename Reducer, typename Out, typename In>
 inline
-void scan_loop_functor<Fold, Out, In>::operator()(
+void scan_loop_functor<Reducer, Out, In>::operator()(
 	const std::tuple<Out*> &outputs,
 	const std::tuple<const In*> &inputs,
 	const std::tuple<>& /*scratch*/,
@@ -65,9 +65,9 @@ void scan_loop_functor<Fold, Out, In>::operator()(
 	);
 }
 
-template <typename Fold, typename Out, typename In>
+template <typename Reducer, typename Out, typename In>
 inline
-void scan_loop_functor<Fold, Out, In>::scan_batch_element(
+void scan_loop_functor<Reducer, Out, In>::scan_batch_element(
 	const loop_schedule &inner,
 	Out *result,
 	const In *value
@@ -98,9 +98,9 @@ void scan_loop_functor<Fold, Out, In>::scan_batch_element(
 	);
 }
 
-template <typename Fold, typename Out, typename In>
+template <typename Reducer, typename Out, typename In>
 inline
-void scan_loop_functor<Fold, Out, In>::scan_block(
+void scan_loop_functor<Reducer, Out, In>::scan_block(
 	std::size_t begin,
 	std::size_t end,
 	Out *result,
@@ -126,10 +126,10 @@ void scan_loop_functor<Fold, Out, In>::scan_block(
 	);
 }
 
-template <typename Fold, typename Out, typename In>
+template <typename Reducer, typename Out, typename In>
 template <typename Strides>
 inline
-void scan_loop_functor<Fold, Out, In>::scan_runs(
+void scan_loop_functor<Reducer, Out, In>::scan_runs(
 	span<const scan_run<2>> runs,
 	const Strides &strides,
 	Out *result,
