@@ -1,0 +1,922 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#pragma once
+
+// Device code: included by `.cu` files only.
+
+#include "elementwise_launch.hpp"
+#include "flat_layout.hpp"
+#include "reduction_launch.hpp"
+#include "top_selection_pass.hpp"
+
+#include "../config.hpp"
+#include "../hardware/error.hpp"
+#include "../numerical/load_store.hpp"
+
+#include <rexlib/backends/portable/programs/sorting/ranks_before.hpp>
+
+#include <cub/block/block_merge_sort.cuh>
+#include <cub/block/block_scan.cuh>
+#include <cub/device/device_merge_sort.cuh>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include <cuda_runtime.h>
+
+namespace rexlib
+{
+namespace cuda
+{
+
+/**
+ * @brief An element a block holds while it selects: its value, in storage
+ * type, and its position along the line.
+ *
+ * An empty slot has a negative position and ranks after every element.
+ *
+ * @tparam T The storage type of the values.
+ */
+template <typename T>
+struct top_selection_entry
+{
+	/// The value, as the source holds it.
+	T value;
+
+	/// The position along the line, negative for an empty slot.
+	std::int64_t position;
+};
+
+/**
+ * @brief An element of a selection by sorting: its line within the launch,
+ * its position along the line and its value, in storage type.
+ *
+ * @tparam T The storage type of the values.
+ */
+template <typename T>
+struct top_selection_sort_entry
+{
+	/// The line within the launch.
+	std::uint64_t line;
+
+	/// The position along the line.
+	std::int64_t position;
+
+	union
+	{
+		/// The value, as the source holds it.
+		T value;
+
+		/// The bytes of the value and of the padding after it, zeroed
+		/// before the value is written: the sort copies an entry whole.
+		std::uint64_t slot;
+	};
+};
+
+/**
+ * @brief Ranks the entries of a block, empty slots last, for CUB.
+ *
+ * @tparam Order The order of the selection.
+ */
+template <typename Order>
+struct top_selection_entry_ranks_before
+{
+	Order order;
+
+	template <typename T>
+	__device__ bool operator()(
+		const top_selection_entry<T> &x,
+		const top_selection_entry<T> &y
+	) const noexcept
+	{
+		if (x.position < 0)
+		{
+			return false;
+		}
+		if (y.position < 0)
+		{
+			return true;
+		}
+		return portable::ranks_before(
+			order,
+			load(&x.value),
+			x.position,
+			load(&y.value),
+			y.position
+		);
+	}
+};
+
+/**
+ * @brief Ranks the entries of a selection by sorting by line, then as the
+ * selection ranks them, for CUB.
+ *
+ * @tparam Order The order of the selection.
+ */
+template <typename Order>
+struct top_selection_sort_entry_ranks_before
+{
+	Order order;
+
+	template <typename T>
+	__device__ bool operator()(
+		const top_selection_sort_entry<T> &x,
+		const top_selection_sort_entry<T> &y
+	) const noexcept
+	{
+		if (x.line != y.line)
+		{
+			return x.line < y.line;
+		}
+		return portable::ranks_before(
+			order,
+			load(&x.value),
+			x.position,
+			load(&y.value),
+			y.position
+		);
+	}
+};
+
+/**
+ * @brief The elements one thread keeps of a line, held as a heap in two
+ * strided arrays: their values and their positions along the line.
+ *
+ * The CPU's top_selection_heap, on a device: an element goes before
+ * another as portable::ranks_before tells, and the first element of the
+ * heap is the one every other goes before, the worst of those kept.
+ *
+ * @tparam Order The order of the selection.
+ * @tparam T The storage type of the values.
+ */
+template <typename Order, typename T>
+class top_selection_thread_heap
+{
+public:
+	__device__ top_selection_thread_heap(
+		const Order &order,
+		char *values,
+		std::int64_t value_stride,
+		char *positions,
+		std::int64_t position_stride,
+		std::uint64_t count
+	) noexcept
+		: m_order(order)
+		, m_values(values)
+		, m_value_stride(value_stride)
+		, m_positions(positions)
+		, m_position_stride(position_stride)
+		, m_count(count)
+	{
+	}
+
+	/// Put an element at a slot, without keeping the heap.
+	__device__ void put(
+		std::uint64_t slot,
+		const T &value,
+		std::int64_t position
+	) const noexcept
+	{
+		*get_value(slot) = value;
+		*get_position(slot) = position;
+	}
+
+	/// Arrange the elements, in any order, as a heap.
+	__device__ void build() const noexcept
+	{
+		for (auto start = m_count / 2; start > 0; --start)
+		{
+			const auto slot = start - 1;
+			sift_down(slot, *get_value(slot), *get_position(slot), m_count);
+		}
+	}
+
+	/// Replace the worst element kept by another when it goes before it.
+	__device__ void offer(const T &value, std::int64_t position) const noexcept
+	{
+		if (goes_before(load(&value), position, 0))
+		{
+			sift_down(0, value, position, m_count);
+		}
+	}
+
+	/// Sort the elements of the heap, each before the next.
+	__device__ void sort() const noexcept
+	{
+		for (auto size = m_count; size > 1; --size)
+		{
+			const auto last = size - 1;
+			const T value = *get_value(last);
+			const auto position = *get_position(last);
+			put(last, *get_value(0), *get_position(0));
+			sift_down(0, value, position, last);
+		}
+	}
+
+private:
+	const Order &m_order;
+	char *m_values;
+	std::int64_t m_value_stride;
+	char *m_positions;
+	std::int64_t m_position_stride;
+	std::uint64_t m_count;
+
+	__device__ T* get_value(std::uint64_t slot) const noexcept
+	{
+		return reinterpret_cast<T*>(
+			m_values + static_cast<std::int64_t>(slot) * m_value_stride
+		);
+	}
+
+	__device__ std::int64_t* get_position(std::uint64_t slot) const noexcept
+	{
+		return reinterpret_cast<std::int64_t*>(
+			m_positions + static_cast<std::int64_t>(slot) * m_position_stride
+		);
+	}
+
+	template <typename Value>
+	__device__ bool goes_before(
+		const Value &value,
+		std::int64_t position,
+		std::uint64_t slot
+	) const noexcept
+	{
+		return portable::ranks_before(
+			m_order,
+			value,
+			position,
+			load(get_value(slot)),
+			*get_position(slot)
+		);
+	}
+
+	// The value is taken by copy: build passes an element of the heap,
+	// which the sift overwrites before it puts the value down.
+	__device__ void sift_down(
+		std::uint64_t start,
+		T value,
+		std::int64_t position,
+		std::uint64_t size
+	) const noexcept
+	{
+		const auto moved = load(&value);
+		auto hole = start;
+		for (;;)
+		{
+			auto child = 2 * hole + 1;
+			if (child >= size)
+			{
+				break;
+			}
+
+			const auto sibling = child + 1;
+			if (
+				sibling < size &&
+				goes_before(load(get_value(child)), *get_position(child), sibling)
+			)
+			{
+				child = sibling;
+			}
+
+			if (!goes_before(moved, position, child))
+			{
+				break;
+			}
+
+			put(hole, *get_value(child), *get_position(child));
+			hole = child;
+		}
+
+		put(hole, value, position);
+	}
+};
+
+/**
+ * @brief The candidates of a line that are elements of the source: the
+ * candidate at i is the element at position i along the axis.
+ *
+ * @tparam T The storage type of the source.
+ */
+template <typename T>
+class top_selection_source_candidates
+{
+public:
+	__device__ top_selection_source_candidates(
+		const top_selection_memory &memory,
+		const std::array<std::int64_t, 3> &offsets,
+		const std::array<std::int64_t, 3> &axis_strides,
+		const top_selection_pass& /*pass*/,
+		std::uint64_t /*line*/
+	) noexcept
+		: m_source(static_cast<const char*>(memory.source) + offsets[2])
+		, m_stride(axis_strides[2])
+	{
+	}
+
+	__device__ top_selection_entry<T> get(std::uint64_t index) const noexcept
+	{
+		top_selection_entry<T> result;
+		result.value = *reinterpret_cast<const T*>(
+			m_source + static_cast<std::int64_t>(index) * m_stride
+		);
+		result.position = static_cast<std::int64_t>(index);
+		return result;
+	}
+
+private:
+	const char *m_source;
+	std::int64_t m_stride;
+};
+
+/**
+ * @brief The candidates of a line that the previous pass kept, in the runs
+ * of a pair of scratch arrays, line after line.
+ *
+ * @tparam T The storage type of the source.
+ */
+template <typename T>
+class top_selection_run_candidates
+{
+public:
+	__device__ top_selection_run_candidates(
+		const top_selection_memory &memory,
+		const std::array<std::int64_t, 3>& /*offsets*/,
+		const std::array<std::int64_t, 3>& /*axis_strides*/,
+		const top_selection_pass &pass,
+		std::uint64_t line
+	) noexcept
+		: m_values(
+			static_cast<const T*>(memory.run_values[pass.read_buffer]) +
+				line * pass.length
+		)
+		, m_positions(
+			memory.run_positions[pass.read_buffer] + line * pass.length
+		)
+	{
+	}
+
+	__device__ top_selection_entry<T> get(std::uint64_t index) const noexcept
+	{
+		top_selection_entry<T> result;
+		result.value = m_values[index];
+		result.position = m_positions[index];
+		return result;
+	}
+
+private:
+	const T *m_values;
+	const std::int64_t *m_positions;
+};
+
+/**
+ * @brief Select each line whole, one thread a line, in a heap in the
+ * outputs.
+ *
+ * The first k elements of the line are the heap, and every element after
+ * them is offered to it; the heap is then sorted, as the CPU selects a
+ * line.
+ *
+ * @tparam Order The order of the selection.
+ * @tparam T The storage type of the source and of the values.
+ */
+template <typename Order, typename T>
+__global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
+top_selection_thread_kernel(
+	Order order,
+	top_selection_pass pass,
+	flat_layout<3> lines,
+	std::array<std::int64_t, 3> axis_strides,
+	top_selection_memory memory
+)
+{
+	const std::uint64_t step = std::uint64_t(gridDim.x) * blockDim.x;
+	for (auto line = std::uint64_t(blockIdx.x) * blockDim.x + threadIdx.x;
+		line < pass.line_count; line += step)
+	{
+		const auto offsets = locate(lines, line);
+		const top_selection_source_candidates<T> candidates(
+			memory,
+			offsets,
+			axis_strides,
+			pass,
+			line
+		);
+		const top_selection_thread_heap<Order, T> heap(
+			order,
+			static_cast<char*>(memory.values) + offsets[0],
+			axis_strides[0],
+			static_cast<char*>(memory.indices) + offsets[1],
+			axis_strides[1],
+			pass.kept
+		);
+
+		for (std::uint64_t i = 0; i < pass.kept; ++i)
+		{
+			const auto candidate = candidates.get(i);
+			heap.put(i, candidate.value, candidate.position);
+		}
+		heap.build();
+		for (auto i = pass.kept; i < pass.length; ++i)
+		{
+			const auto candidate = candidates.get(i);
+			heap.offer(candidate.value, candidate.position);
+		}
+		heap.sort();
+	}
+}
+
+/**
+ * @brief The shared memory of a block that selects.
+ *
+ * The entries it holds, the elements it keeps first and then those waiting
+ * to be merged, share their memory with the temporary storage of the sort
+ * that merges them.
+ *
+ * @tparam T The storage type of the values.
+ */
+template <typename T>
+struct top_selection_block_storage
+{
+	static constexpr unsigned capacity = REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY;
+	static constexpr unsigned items = capacity / REXLIB_CUDA_BLOCK_SIZE;
+
+	using entry_type = top_selection_entry<T>;
+	using sort_type =
+		cub::BlockMergeSort<entry_type, REXLIB_CUDA_BLOCK_SIZE, items>;
+	using scan_type = cub::BlockScan<unsigned, REXLIB_CUDA_BLOCK_SIZE>;
+
+	struct entries_type
+	{
+		T values[capacity];
+		std::int64_t positions[capacity];
+	};
+
+	union
+	{
+		entries_type entries;
+		typename sort_type::TempStorage sort;
+	};
+
+	typename scan_type::TempStorage scan;
+};
+
+/**
+ * @brief The elements a block keeps of a partition while it reads it.
+ *
+ * The elements kept are a run, sorted, at the start of the entries, and the
+ * candidates that rank before the worst of them wait after it. When no
+ * more fit, the run and the waiting candidates are sorted together, and the
+ * first k are the new run. Every thread of the block calls each member, and
+ * each holds the same counts.
+ *
+ * @tparam Order The order of the selection.
+ * @tparam T The storage type of the values.
+ */
+template <typename Order, typename T>
+class top_selection_block_run
+{
+public:
+	using storage_type = top_selection_block_storage<T>;
+	using entry_type = top_selection_entry<T>;
+
+	__device__ top_selection_block_run(
+		const Order &order,
+		storage_type &storage,
+		std::uint64_t kept
+	) noexcept
+		: m_order(order)
+		, m_storage(storage)
+		, m_kept(kept)
+		, m_count(0)
+		, m_is_full(false)
+		, m_worst()
+	{
+	}
+
+	/// Take in the candidate of each thread that is to be kept.
+	__device__ void take(bool is_valid, const entry_type &candidate) noexcept
+	{
+		auto is_taken = is_valid && admits(candidate);
+		unsigned offset = 0;
+		unsigned taken_count = 0;
+		scan(is_taken, offset, taken_count);
+		if (taken_count == 0)
+		{
+			return;
+		}
+
+		if (m_count + taken_count > storage_type::capacity)
+		{
+			merge();
+			is_taken = is_valid && admits(candidate);
+			scan(is_taken, offset, taken_count);
+		}
+
+		if (is_taken)
+		{
+			m_storage.entries.values[m_count + offset] = candidate.value;
+			m_storage.entries.positions[m_count + offset] = candidate.position;
+		}
+		m_count += taken_count;
+		__syncthreads();
+	}
+
+	/// Merge the candidates waiting into the run, which then holds the
+	/// elements kept, each before the next.
+	__device__ void finish() noexcept
+	{
+		merge();
+	}
+
+	/// The value of an element of the run.
+	__device__ const T& get_value(std::uint64_t slot) const noexcept
+	{
+		return m_storage.entries.values[slot];
+	}
+
+	/// The position of an element of the run.
+	__device__ std::int64_t get_position(std::uint64_t slot) const noexcept
+	{
+		return m_storage.entries.positions[slot];
+	}
+
+private:
+	const Order &m_order;
+	storage_type &m_storage;
+	std::uint64_t m_kept;
+	unsigned m_count;
+	bool m_is_full;
+	entry_type m_worst;
+
+	__device__ bool admits(const entry_type &candidate) const noexcept
+	{
+		return !m_is_full ||
+			top_selection_entry_ranks_before<Order>{ m_order }(
+				candidate,
+				m_worst
+			);
+	}
+
+	__device__ void scan(
+		bool is_taken,
+		unsigned &offset,
+		unsigned &taken_count
+	) noexcept
+	{
+		typename storage_type::scan_type(m_storage.scan).ExclusiveSum(
+			is_taken ? 1U : 0U,
+			offset,
+			taken_count
+		);
+		__syncthreads();
+	}
+
+	__device__ void merge() noexcept
+	{
+		entry_type keys[storage_type::items];
+		for (unsigned item = 0; item < storage_type::items; ++item)
+		{
+			const auto slot = threadIdx.x * storage_type::items + item;
+			if (slot < m_count)
+			{
+				keys[item].value = m_storage.entries.values[slot];
+				keys[item].position = m_storage.entries.positions[slot];
+			}
+			else
+			{
+				keys[item].value = T();
+				keys[item].position = -1;
+			}
+		}
+		__syncthreads();
+
+		typename storage_type::sort_type(m_storage.sort).Sort(
+			keys,
+			top_selection_entry_ranks_before<Order>{ m_order }
+		);
+		__syncthreads();
+
+		for (unsigned item = 0; item < storage_type::items; ++item)
+		{
+			const auto slot = threadIdx.x * storage_type::items + item;
+			m_storage.entries.values[slot] = keys[item].value;
+			m_storage.entries.positions[slot] = keys[item].position;
+		}
+		__syncthreads();
+
+		if (m_count >= m_kept)
+		{
+			m_count = static_cast<unsigned>(m_kept);
+			m_is_full = true;
+			m_worst.value = m_storage.entries.values[m_kept - 1];
+			m_worst.position = m_storage.entries.positions[m_kept - 1];
+		}
+	}
+};
+
+/**
+ * @brief Select the partitions of the lines of a pass, a block a partition.
+ *
+ * Each block takes whole work items, a grid-stride loop over them: one
+ * partition of one line. It reads the candidates of the partition a tile
+ * of one per thread at a time into its run, and then writes the elements
+ * kept to the runs of the sink in scratch, or to the outputs.
+ *
+ * @tparam Order The order of the selection.
+ * @tparam T The storage type of the source and of the values.
+ * @tparam Candidates The candidates of a line:
+ * @ref top_selection_source_candidates or
+ * @ref top_selection_run_candidates.
+ */
+template <typename Order, typename T, typename Candidates>
+__global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
+top_selection_block_kernel(
+	Order order,
+	top_selection_pass pass,
+	flat_layout<3> lines,
+	std::array<std::int64_t, 3> axis_strides,
+	top_selection_memory memory
+)
+{
+	using run_type = top_selection_block_run<Order, T>;
+	__shared__ typename run_type::storage_type storage;
+
+	const auto item_count = pass.line_count * pass.partition_count;
+	const auto quotient = pass.length / pass.partition_count;
+	const auto remainder = pass.length % pass.partition_count;
+	for (auto item = std::uint64_t(blockIdx.x); item < item_count;
+		item += gridDim.x)
+	{
+		const auto line = item / pass.partition_count;
+		const auto partition = item % pass.partition_count;
+		const auto begin = partition * quotient +
+			(partition < remainder ? partition : remainder);
+		const auto end = begin + quotient + (partition < remainder ? 1 : 0);
+		const auto offsets = locate(lines, line);
+		const Candidates candidates(memory, offsets, axis_strides, pass, line);
+
+		run_type run(order, storage, pass.kept);
+		for (auto first = begin; first < end; first += REXLIB_CUDA_BLOCK_SIZE)
+		{
+			const auto index = first + threadIdx.x;
+			const bool is_valid = index < end;
+			run.take(is_valid, candidates.get(is_valid ? index : first));
+		}
+		run.finish();
+
+		if (pass.sink == reduction_sink::outputs)
+		{
+			auto *const values = static_cast<char*>(memory.values) + offsets[0];
+			auto *const indices =
+				static_cast<char*>(memory.indices) + offsets[1];
+			for (auto slot = std::uint64_t(threadIdx.x); slot < pass.kept;
+				slot += REXLIB_CUDA_BLOCK_SIZE)
+			{
+				const auto step = static_cast<std::int64_t>(slot);
+				*reinterpret_cast<T*>(values + step * axis_strides[0]) =
+					run.get_value(slot);
+				*reinterpret_cast<std::int64_t*>(
+					indices + step * axis_strides[1]
+				) = run.get_position(slot);
+			}
+		}
+		else
+		{
+			const auto base = item * pass.kept;
+			auto *const values =
+				static_cast<T*>(memory.run_values[pass.write_buffer]) + base;
+			auto *const positions =
+				memory.run_positions[pass.write_buffer] + base;
+			for (auto slot = std::uint64_t(threadIdx.x); slot < pass.kept;
+				slot += REXLIB_CUDA_BLOCK_SIZE)
+			{
+				values[slot] = run.get_value(slot);
+				positions[slot] = run.get_position(slot);
+			}
+		}
+		__syncthreads();
+	}
+}
+
+/**
+ * @brief Stage every element of a group of lines as an entry of a
+ * selection by sorting, line after line.
+ *
+ * @tparam T The storage type of the source.
+ */
+template <typename T>
+__global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
+top_selection_stage_kernel(
+	top_selection_sort_pass pass,
+	flat_layout<3> lines,
+	std::array<std::int64_t, 3> axis_strides,
+	top_selection_memory memory
+)
+{
+	auto *const entries =
+		static_cast<top_selection_sort_entry<T>*>(memory.sort_entries);
+	const auto count = pass.line_count * pass.length;
+	const std::uint64_t step = std::uint64_t(gridDim.x) * blockDim.x;
+	for (auto index = std::uint64_t(blockIdx.x) * blockDim.x + threadIdx.x;
+		index < count; index += step)
+	{
+		const auto line = pass.first_line + index / pass.length;
+		const auto position = index % pass.length;
+		const auto offsets = locate(lines, line);
+		const top_selection_source_candidates<T> candidates(
+			memory,
+			offsets,
+			axis_strides,
+			top_selection_pass{},
+			line
+		);
+		const auto candidate = candidates.get(position);
+
+		top_selection_sort_entry<T> entry;
+		entry.line = line;
+		entry.position = candidate.position;
+		entry.slot = 0;
+		entry.value = candidate.value;
+		entries[index] = entry;
+	}
+}
+
+/**
+ * @brief Write the first entries of each line of a sorted group to the
+ * outputs.
+ *
+ * @tparam T The storage type of the values.
+ */
+template <typename T>
+__global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
+top_selection_gather_kernel(
+	top_selection_sort_pass pass,
+	flat_layout<3> lines,
+	std::array<std::int64_t, 3> axis_strides,
+	top_selection_memory memory
+)
+{
+	const auto *const entries =
+		static_cast<const top_selection_sort_entry<T>*>(memory.sort_entries);
+	const auto count = pass.line_count * pass.kept;
+	const std::uint64_t step = std::uint64_t(gridDim.x) * blockDim.x;
+	for (auto index = std::uint64_t(blockIdx.x) * blockDim.x + threadIdx.x;
+		index < count; index += step)
+	{
+		const auto line = index / pass.kept;
+		const auto slot = static_cast<std::int64_t>(index % pass.kept);
+		const auto &entry = entries[line * pass.length + slot];
+		const auto offsets = locate(lines, entry.line);
+		*reinterpret_cast<T*>(
+			static_cast<char*>(memory.values) + offsets[0] +
+				slot * axis_strides[0]
+		) = entry.value;
+		*reinterpret_cast<std::int64_t*>(
+			static_cast<char*>(memory.indices) + offsets[1] +
+				slot * axis_strides[1]
+		) = entry.position;
+	}
+}
+
+/**
+ * @brief Launch a pass of a selection by threads or by blocks over a source
+ * of given storage type.
+ *
+ * A @ref top_selection_launch_signature.
+ *
+ * @tparam Order The order of the selection, default constructible.
+ * @tparam T The storage type of the source and of the values.
+ */
+template <typename Order, typename T>
+void launch_top_selection(
+	cudaStream_t stream,
+	unsigned grid_size,
+	const top_selection_pass &pass,
+	const flat_layout<3> &lines,
+	const std::array<std::int64_t, 3> &axis_strides,
+	const top_selection_memory &memory
+)
+{
+	static_assert(
+		sizeof(Order) + sizeof(top_selection_pass) + sizeof(lines) +
+			sizeof(axis_strides) + sizeof(top_selection_memory) <=
+			max_kernel_parameter_size,
+		"The parameters of the kernel are larger than a kernel can take."
+	);
+
+	if (grid_size == 0)
+	{
+		return;
+	}
+
+	const Order order = Order();
+	if (pass.regime == top_selection_regime::thread)
+	{
+		top_selection_thread_kernel<Order, T>
+			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+				order, pass, lines, axis_strides, memory
+			);
+	}
+	else if (pass.source == reduction_source::scratch)
+	{
+		top_selection_block_kernel<Order, T, top_selection_run_candidates<T>>
+			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+				order, pass, lines, axis_strides, memory
+			);
+	}
+	else
+	{
+		top_selection_block_kernel<Order, T, top_selection_source_candidates<T>>
+			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+				order, pass, lines, axis_strides, memory
+			);
+	}
+	REXLIB_CUDA_CHECK( cudaGetLastError() );
+}
+
+/**
+ * @brief Launch the selection by sorting of a group of lines over a source
+ * of given storage type.
+ *
+ * A @ref top_selection_sort_signature.
+ *
+ * @tparam Order The order of the selection, default constructible.
+ * @tparam T The storage type of the source and of the values.
+ */
+template <typename Order, typename T>
+void launch_top_selection_sort(
+	cudaStream_t stream,
+	const top_selection_sort_pass &pass,
+	const flat_layout<3> &lines,
+	const std::array<std::int64_t, 3> &axis_strides,
+	const top_selection_memory &memory
+)
+{
+	static_assert(
+		sizeof(T) <= sizeof(std::uint64_t) &&
+			sizeof(top_selection_sort_entry<T>) ==
+			make_top_selection_sort_entry_size(sizeof(T)),
+		"An entry must have the size its plan sizes the scratch with."
+	);
+
+	const auto count = pass.line_count * pass.length;
+	if (count == 0 || pass.kept == 0)
+	{
+		return;
+	}
+
+	top_selection_stage_kernel<T>
+		<<<pass.stage_grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+			pass, lines, axis_strides, memory
+		);
+	REXLIB_CUDA_CHECK( cudaGetLastError() );
+
+	auto storage_bytes = static_cast<std::size_t>(pass.sort_storage_bytes);
+	REXLIB_CUDA_CHECK(
+		cub::DeviceMergeSort::SortKeys(
+			memory.sort_storage,
+			storage_bytes,
+			static_cast<top_selection_sort_entry<T>*>(memory.sort_entries),
+			static_cast<std::int64_t>(count),
+			top_selection_sort_entry_ranks_before<Order>{ Order() },
+			stream
+		)
+	);
+
+	top_selection_gather_kernel<T>
+		<<<pass.gather_grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+			pass, lines, axis_strides, memory
+		);
+	REXLIB_CUDA_CHECK( cudaGetLastError() );
+}
+
+/**
+ * @brief Size the temporary storage of the sort of a selection by sorting
+ * over a source of given storage type.
+ *
+ * A @ref top_selection_sort_storage_signature.
+ *
+ * @tparam Order The order of the selection, default constructible.
+ * @tparam T The storage type of the source.
+ */
+template <typename Order, typename T>
+std::size_t size_top_selection_sort_storage(std::uint64_t entry_count)
+{
+	std::size_t result = 0;
+	REXLIB_CUDA_CHECK(
+		cub::DeviceMergeSort::SortKeys(
+			nullptr,
+			result,
+			static_cast<top_selection_sort_entry<T>*>(nullptr),
+			static_cast<std::int64_t>(entry_count),
+			top_selection_sort_entry_ranks_before<Order>{ Order() },
+			cudaStream_t()
+		)
+	);
+	return result;
+}
+
+} // namespace cuda
+} // namespace rexlib

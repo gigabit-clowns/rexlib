@@ -85,3 +85,47 @@
 #ifndef REXLIB_CUDA_REDUCTION_THREADS
 	#define REXLIB_CUDA_REDUCTION_THREADS (1U << 17)
 #endif
+
+/// Elements of a line at most for which one thread selects the line whole.
+/// A guess: a line this short gives a block too little to share, while one
+/// thread still selects it in a few hundred comparisons.
+#ifndef REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH
+	#define REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH 256U
+#endif
+
+/// Entries a block holds in shared memory while it selects: the elements it
+/// keeps and those waiting to be merged among them. A multiple of
+/// REXLIB_CUDA_BLOCK_SIZE. A guess: a sort of this many entries of 16 bytes
+/// fits in 32 KB, which leaves room for two blocks on each multiprocessor.
+#ifndef REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY
+	#define REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY 2048U
+#endif
+
+/// Elements kept at most by a block; a selection keeping more sorts. At
+/// most REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY less REXLIB_CUDA_BLOCK_SIZE.
+/// A guess: half the entries of a block, so that each merge takes in at
+/// least as many waiting elements as it keeps.
+#ifndef REXLIB_CUDA_TOP_SELECTION_MAX_KEPT
+	#define REXLIB_CUDA_TOP_SELECTION_MAX_KEPT 1024U
+#endif
+
+/// Candidates a partition of a line holds at least, whatever the elements
+/// kept. A guess: several merges' worth of a block's entries, so that the
+/// elements a block keeps are few beside those it reads.
+#ifndef REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION
+	#define REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION 8192U
+#endif
+
+/// Candidates a partition holds at least for each element kept. At least 2,
+/// so that each pass over the runs of a line cuts them. A guess: each pass
+/// cuts the candidates by this, so that a few passes merge any line.
+#ifndef REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO
+	#define REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO 8U
+#endif
+
+/// Bytes of scratch a selection by sorting stages its entries in at most,
+/// past which it sorts its lines in groups. A guess: a fraction of a small
+/// device's memory. A line larger than this is still sorted whole.
+#ifndef REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES
+	#define REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES (256UL << 20)
+#endif
