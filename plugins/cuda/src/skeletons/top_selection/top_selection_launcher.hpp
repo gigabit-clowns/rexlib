@@ -19,7 +19,7 @@ namespace cuda
 {
 
 /**
- * @brief Launch a pass of a selection by threads or by blocks over a source
+ * @brief Launch a pass of a selection by warps or by blocks over a source
  * of given element type.
  *
  * @param stream The stream the work is issued on.

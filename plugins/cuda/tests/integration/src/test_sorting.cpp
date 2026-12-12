@@ -318,9 +318,10 @@ TEST_CASE(
 		fixture.get_cpu_context(),
 		fixture.get_context()
 	);
-	// A thread a line, a block a line, and sorting; along an inner and an
+	// A warp a line, a block a line, and sorting; along an inner and an
 	// outer axis, and keeping one, a few or every element.
 	const std::vector<small_selection> selections = {
+		{ { 50, 20 }, 1, 5 },
 		{ { 6, 40 }, 1, 3 },
 		{ { 40, 6 }, 0, 1 },
 		{ { 3, 4, 50 }, 2, 50 },

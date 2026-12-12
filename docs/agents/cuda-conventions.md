@@ -360,7 +360,7 @@ n and k alone:
 
 | Regime | When | How |
 |---|---|---|
-| thread | n ≤ `REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH` | One thread a line runs the CPU's heap in the outputs. |
+| warp | n ≤ `REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH` | One warp a line sorts it in registers with `cub::WarpMergeSort`, empty slots last, and writes the first k. |
 | block | k ≤ `REXLIB_CUDA_TOP_SELECTION_MAX_KEPT` | A block a partition keeps a sorted run in shared memory; candidates that rank before its worst wait after it, and `cub::BlockMergeSort` merges them in when no more fit. The runs of the partitions go to scratch, and passes over them merge them until one partition remains. |
 | sort | otherwise | Every element is staged as an entry `{line, position, value}`, `cub::DeviceMergeSort` sorts them by line and then by the selection's order, and the first k of each line are written out. Lines are taken in groups whose entries fit `REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES`. |
 

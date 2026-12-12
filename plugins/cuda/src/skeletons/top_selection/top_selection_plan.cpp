@@ -75,9 +75,9 @@ top_selection_regime choose_regime(
 	std::uint64_t kept
 ) noexcept
 {
-	if (length <= REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH)
+	if (length <= REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH)
 	{
-		return top_selection_regime::thread;
+		return top_selection_regime::warp;
 	}
 	if (kept <= REXLIB_CUDA_TOP_SELECTION_MAX_KEPT)
 	{
@@ -136,10 +136,10 @@ top_selection_plan::top_selection_plan(
 
 	switch (m_regime)
 	{
-	case top_selection_regime::thread:
+	case top_selection_regime::warp:
 	{
 		top_selection_pass pass{};
-		pass.regime = top_selection_regime::thread;
+		pass.regime = top_selection_regime::warp;
 		pass.line_count = m_lines_layout.get_kernel_element_count();
 		pass.length = m_length;
 		pass.kept = m_kept;

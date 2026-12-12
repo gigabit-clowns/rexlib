@@ -213,8 +213,16 @@ TEST_CASE(
 	const auto &launches = get_launches();
 	REQUIRE( launches.size() == 1 );
 	CHECK_FALSE( launches[0].is_sort );
-	CHECK( launches[0].grid_size == 4 );
-	CHECK( launches[0].pass.regime == cuda::top_selection_regime::thread );
+	// A warp a line.
+	const unsigned warps = REXLIB_CUDA_BLOCK_SIZE / 32;
+	CHECK(
+		launches[0].grid_size ==
+		std::min<unsigned>(
+			(1000 + warps - 1) / warps,
+			4 * REXLIB_CUDA_BLOCKS_PER_MULTIPROCESSOR
+		)
+	);
+	CHECK( launches[0].pass.regime == cuda::top_selection_regime::warp );
 	CHECK( launches[0].memory.values == fixture.get_device_ptr(0) );
 	CHECK( launches[0].memory.indices == fixture.get_device_ptr(1) );
 	CHECK( launches[0].memory.source == fixture.get_device_ptr(2) );

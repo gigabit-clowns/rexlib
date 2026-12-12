@@ -16,6 +16,7 @@
 #include <rexlib/backends/portable/programs/sorting/ranks_before.hpp>
 
 #include <cub/block/block_merge_sort.cuh>
+#include <cub/warp/warp_merge_sort.cuh>
 #include <cub/device/device_merge_sort.cuh>
 
 #include <array>
@@ -139,160 +140,6 @@ struct top_selection_sort_entry_ranks_before
 };
 
 /**
- * @brief The elements one thread keeps of a line, held as a heap in two
- * strided arrays: their values and their positions along the line.
- *
- * The CPU's top_selection_heap, on a device: an element goes before
- * another as portable::ranks_before tells, and the first element of the
- * heap is the one every other goes before, the worst of those kept.
- *
- * @tparam Order The order of the selection.
- * @tparam T The storage type of the values.
- */
-template <typename Order, typename T>
-class top_selection_thread_heap
-{
-public:
-	__device__ top_selection_thread_heap(
-		const Order &order,
-		char *values,
-		std::int64_t value_stride,
-		char *positions,
-		std::int64_t position_stride,
-		std::uint64_t count
-	) noexcept
-		: m_order(order)
-		, m_values(values)
-		, m_value_stride(value_stride)
-		, m_positions(positions)
-		, m_position_stride(position_stride)
-		, m_count(count)
-	{
-	}
-
-	/// Put an element at a slot, without keeping the heap.
-	__device__ void put(
-		std::uint64_t slot,
-		const T &value,
-		std::int64_t position
-	) const noexcept
-	{
-		*get_value(slot) = value;
-		*get_position(slot) = position;
-	}
-
-	/// Arrange the elements, in any order, as a heap.
-	__device__ void build() const noexcept
-	{
-		for (auto start = m_count / 2; start > 0; --start)
-		{
-			const auto slot = start - 1;
-			sift_down(slot, *get_value(slot), *get_position(slot), m_count);
-		}
-	}
-
-	/// Replace the worst element kept by another when it goes before it.
-	__device__ void offer(const T &value, std::int64_t position) const noexcept
-	{
-		if (goes_before(load(&value), position, 0))
-		{
-			sift_down(0, value, position, m_count);
-		}
-	}
-
-	/// Sort the elements of the heap, each before the next.
-	__device__ void sort() const noexcept
-	{
-		for (auto size = m_count; size > 1; --size)
-		{
-			const auto last = size - 1;
-			const T value = *get_value(last);
-			const auto position = *get_position(last);
-			put(last, *get_value(0), *get_position(0));
-			sift_down(0, value, position, last);
-		}
-	}
-
-private:
-	const Order &m_order;
-	char *m_values;
-	std::int64_t m_value_stride;
-	char *m_positions;
-	std::int64_t m_position_stride;
-	std::uint64_t m_count;
-
-	__device__ T* get_value(std::uint64_t slot) const noexcept
-	{
-		return reinterpret_cast<T*>(
-			m_values + static_cast<std::int64_t>(slot) * m_value_stride
-		);
-	}
-
-	__device__ std::int64_t* get_position(std::uint64_t slot) const noexcept
-	{
-		return reinterpret_cast<std::int64_t*>(
-			m_positions + static_cast<std::int64_t>(slot) * m_position_stride
-		);
-	}
-
-	template <typename Value>
-	__device__ bool goes_before(
-		const Value &value,
-		std::int64_t position,
-		std::uint64_t slot
-	) const noexcept
-	{
-		return portable::ranks_before(
-			m_order,
-			value,
-			position,
-			load(get_value(slot)),
-			*get_position(slot)
-		);
-	}
-
-	// The value is taken by copy: build passes an element of the heap,
-	// which the sift overwrites before it puts the value down.
-	__device__ void sift_down(
-		std::uint64_t start,
-		T value,
-		std::int64_t position,
-		std::uint64_t size
-	) const noexcept
-	{
-		const auto moved = load(&value);
-		auto hole = start;
-		for (;;)
-		{
-			auto child = 2 * hole + 1;
-			if (child >= size)
-			{
-				break;
-			}
-
-			const auto sibling = child + 1;
-			if (
-				sibling < size &&
-				goes_before(load(get_value(child)), *get_position(child), sibling)
-			)
-			{
-				child = sibling;
-			}
-
-			if (!goes_before(moved, position, child))
-			{
-				break;
-			}
-
-			put(hole, *get_value(child), *get_position(child));
-			hole = child;
-		}
-
-		put(hole, value, position);
-	}
-};
-
-/**
  * @brief The candidates of a line that are elements of the source: the
  * candidate at i is the element at position i along the axis.
  *
@@ -370,19 +217,21 @@ private:
 };
 
 /**
- * @brief Select each line whole, one thread a line, in a heap in the
- * outputs.
+ * @brief Select each line whole, one warp a line, sorting it in
+ * registers.
  *
- * The first k elements of the line are the heap, and every element after
- * them is offered to it; the heap is then sorted, as the CPU selects a
- * line.
+ * Each lane holds the elements of the line a warp apart, and empty slots
+ * past its end, which rank last; `cub::WarpMergeSort` sorts them, and the
+ * lanes holding the first k write them out.
  *
  * @tparam Order The order of the selection.
  * @tparam T The storage type of the source and of the values.
+ * @tparam Items The slots of each lane: a warp sorts 32 times as many, at
+ * least the length of a line.
  */
-template <typename Order, typename T>
+template <typename Order, typename T, unsigned Items>
 __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
-top_selection_thread_kernel(
+top_selection_warp_kernel(
 	Order order,
 	top_selection_pass pass,
 	flat_layout<3> lines,
@@ -390,8 +239,22 @@ top_selection_thread_kernel(
 	top_selection_memory memory
 )
 {
-	const std::uint64_t step = std::uint64_t(gridDim.x) * blockDim.x;
-	for (auto line = std::uint64_t(blockIdx.x) * blockDim.x + threadIdx.x;
+	constexpr unsigned warp_size = 32;
+	constexpr unsigned warps = REXLIB_CUDA_BLOCK_SIZE / warp_size;
+	constexpr unsigned items = Items;
+	static_assert(
+		REXLIB_CUDA_BLOCK_SIZE % warp_size == 0,
+		"A block must hold whole warps."
+	);
+
+	using entry_type = top_selection_entry<T>;
+	using sort_type = cub::WarpMergeSort<entry_type, items, warp_size>;
+	__shared__ typename sort_type::TempStorage storage[warps];
+
+	const unsigned warp = threadIdx.x / warp_size;
+	const unsigned lane = threadIdx.x % warp_size;
+	const std::uint64_t step = std::uint64_t(gridDim.x) * warps;
+	for (auto line = std::uint64_t(blockIdx.x) * warps + warp;
 		line < pass.line_count; line += step)
 	{
 		const auto offsets = locate(lines, line);
@@ -402,27 +265,43 @@ top_selection_thread_kernel(
 			pass,
 			line
 		);
-		const top_selection_thread_heap<Order, T> heap(
-			order,
-			static_cast<char*>(memory.values) + offsets[0],
-			axis_strides[0],
-			static_cast<char*>(memory.indices) + offsets[1],
-			axis_strides[1],
-			pass.kept
+
+		entry_type keys[items];
+		for (unsigned item = 0; item < items; ++item)
+		{
+			const std::uint64_t index = item * warp_size + lane;
+			if (index < pass.length)
+			{
+				keys[item] = candidates.get(index);
+			}
+			else
+			{
+				keys[item].value = T();
+				keys[item].position = -1;
+			}
+		}
+
+		sort_type(storage[warp]).Sort(
+			keys,
+			top_selection_entry_ranks_before<Order>{ order }
 		);
 
-		for (std::uint64_t i = 0; i < pass.kept; ++i)
+		auto *const values = static_cast<char*>(memory.values) + offsets[0];
+		auto *const indices = static_cast<char*>(memory.indices) + offsets[1];
+		for (unsigned item = 0; item < items; ++item)
 		{
-			const auto candidate = candidates.get(i);
-			heap.put(i, candidate.value, candidate.position);
+			const std::uint64_t rank = lane * items + item;
+			if (rank < pass.kept)
+			{
+				const auto step_bytes = static_cast<std::int64_t>(rank);
+				*reinterpret_cast<T*>(values + step_bytes * axis_strides[0]) =
+					keys[item].value;
+				*reinterpret_cast<std::int64_t*>(
+					indices + step_bytes * axis_strides[1]
+				) = keys[item].position;
+			}
 		}
-		heap.build();
-		for (auto i = pass.kept; i < pass.length; ++i)
-		{
-			const auto candidate = candidates.get(i);
-			heap.offer(candidate.value, candidate.position);
-		}
-		heap.sort();
+		__syncwarp();
 	}
 }
 
@@ -895,7 +774,7 @@ top_selection_gather_kernel(
 }
 
 /**
- * @brief Launch a pass of a selection by threads or by blocks over a source
+ * @brief Launch a pass of a selection by warps or by blocks over a source
  * of given storage type.
  *
  * A @ref top_selection_launch_signature.
@@ -926,12 +805,41 @@ void launch_top_selection(
 	}
 
 	const Order order = Order();
-	if (pass.regime == top_selection_regime::thread)
+	if (pass.regime == top_selection_regime::warp)
 	{
-		top_selection_thread_kernel<Order, T>
-			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
-				order, pass, lines, axis_strides, memory
-			);
+		static_assert(
+			REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH <= 8 * 32,
+			"A warp sorts at most 8 slots a lane."
+		);
+		// The fewest slots that hold a line: a sort costs what it holds.
+		if (pass.length <= 32)
+		{
+			top_selection_warp_kernel<Order, T, 1>
+				<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+					order, pass, lines, axis_strides, memory
+				);
+		}
+		else if (pass.length <= 64)
+		{
+			top_selection_warp_kernel<Order, T, 2>
+				<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+					order, pass, lines, axis_strides, memory
+				);
+		}
+		else if (pass.length <= 128)
+		{
+			top_selection_warp_kernel<Order, T, 4>
+				<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+					order, pass, lines, axis_strides, memory
+				);
+		}
+		else
+		{
+			top_selection_warp_kernel<Order, T, 8>
+				<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
+					order, pass, lines, axis_strides, memory
+				);
+		}
 	}
 	else if (pass.source == reduction_source::scratch)
 	{

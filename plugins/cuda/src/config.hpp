@@ -86,11 +86,12 @@
 	#define REXLIB_CUDA_REDUCTION_THREADS (1U << 17)
 #endif
 
-/// Elements of a line at most for which one thread selects the line whole.
-/// A guess: a line this short gives a block too little to share, while one
-/// thread still selects it in a few hundred comparisons.
-#ifndef REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH
-	#define REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH 256U
+/// Elements of a line at most for which one warp selects the line whole,
+/// sorting it in registers, at most 256: the warp sorts 32, 64, 128 or 256
+/// slots, the fewest that hold the line. A guess: a line this short gives
+/// a block too little to share.
+#ifndef REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH
+	#define REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH 256U
 #endif
 
 /// Entries a block holds in shared memory while it selects: the elements it

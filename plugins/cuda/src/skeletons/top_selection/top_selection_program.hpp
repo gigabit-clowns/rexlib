@@ -24,7 +24,7 @@ namespace cuda
  * line.
  *
  * Runs the launches of its plan for each launch of the lines, one after the
- * other in stream order: the passes of a selection by threads or by blocks,
+ * other in stream order: the passes of a selection by warps or by blocks,
  * or, group by group, those of a selection by sorting. Asks for device
  * scratch for the runs the passes keep, or for the entries a sort stages
  * and its temporary storage.

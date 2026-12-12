@@ -106,13 +106,12 @@ void top_selection_program::launch(
 		const auto line_layout = lines.make_flat_layout<3>(launch);
 		for (const auto &pass : passes)
 		{
-			const bool by_threads =
-				pass.regime == top_selection_regime::thread;
+			const bool by_warps = pass.regime == top_selection_regime::warp;
 			m_launcher.select(
 				context.get_stream(),
 				make_top_selection_grid_size(
 					pass.line_count * pass.partition_count,
-					by_threads ? REXLIB_CUDA_BLOCK_SIZE : 1,
+					by_warps ? REXLIB_CUDA_BLOCK_SIZE / 32 : 1,
 					profile
 				),
 				pass,

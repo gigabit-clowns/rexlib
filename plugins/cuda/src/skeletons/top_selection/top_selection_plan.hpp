@@ -35,8 +35,8 @@ class device_profile;
  *
  * Of each line of n elements, k are kept. The regime follows from n and k:
  *
- * - n at most `REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH`: one thread selects
- *   a line, in one pass;
+ * - n at most `REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH`: one warp selects a
+ *   line, in one pass;
  * - otherwise k at most `REXLIB_CUDA_TOP_SELECTION_MAX_KEPT`: blocks
  *   select, a partition of a line each. Where a line is cut into several
  *   partitions, each leaves the elements it keeps in scratch, and further

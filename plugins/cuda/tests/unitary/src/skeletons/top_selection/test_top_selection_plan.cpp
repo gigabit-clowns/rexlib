@@ -143,16 +143,16 @@ void check_block_passes(
 } // anonymous namespace
 
 TEST_CASE(
-	"a top_selection_plan should select short lines a thread a line",
+	"a top_selection_plan should select short lines a warp a line",
 	"[top_selection_plan]"
 )
 {
 	const auto plan = make_plan({ 1000, 64 }, 1, 4);
 
-	CHECK( plan.get_regime() == cuda::top_selection_regime::thread );
+	CHECK( plan.get_regime() == cuda::top_selection_regime::warp );
 	const auto passes = plan.get_passes();
 	REQUIRE( passes.size() == 1 );
-	CHECK( passes[0].regime == cuda::top_selection_regime::thread );
+	CHECK( passes[0].regime == cuda::top_selection_regime::warp );
 	CHECK( passes[0].line_count == 1000 );
 	CHECK( passes[0].length == 64 );
 	CHECK( passes[0].kept == 4 );
@@ -175,11 +175,11 @@ TEST_CASE(
 	"[top_selection_plan]"
 )
 {
-	const std::size_t limit = REXLIB_CUDA_TOP_SELECTION_THREAD_LENGTH;
+	const std::size_t limit = REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH;
 
 	CHECK(
 		make_plan({ 8, limit }, 1, limit).get_regime() ==
-		cuda::top_selection_regime::thread
+		cuda::top_selection_regime::warp
 	);
 	CHECK(
 		make_plan({ 8, limit + 1 }, 1, 1).get_regime() ==

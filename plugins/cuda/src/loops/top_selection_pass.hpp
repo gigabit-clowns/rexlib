@@ -18,9 +18,9 @@ namespace cuda
  */
 enum class top_selection_regime
 {
-	/// One thread selects a line whole, in a heap in the outputs: for
-	/// short lines.
-	thread,
+	/// A warp selects a line whole, sorting it in registers: for short
+	/// lines.
+	warp,
 
 	/// A block selects a partition of a line, in a run in shared memory.
 	block,
@@ -31,7 +31,7 @@ enum class top_selection_regime
 };
 
 /**
- * @brief One launch of a selection by threads or by blocks: what it
+ * @brief One launch of a selection by warps or by blocks: what it
  * selects from, how it is partitioned and where the elements kept go.
  *
  * A pass selects, for each of its lines, the elements that rank first
@@ -47,7 +47,7 @@ enum class top_selection_regime
  */
 struct top_selection_pass
 {
-	/// Who selects a partition: a thread or a block. Never
+	/// Who selects a partition: a warp or a block. Never
 	/// top_selection_regime::sort.
 	top_selection_regime regime;
 
