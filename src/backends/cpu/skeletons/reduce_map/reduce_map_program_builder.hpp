@@ -5,12 +5,11 @@
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 
 #include <rexlib/core/dispatch/program_builder_registry.hpp>
+#include <rexlib/core/dispatch/reduce_map_layout_plan.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <rexlib/core/platform/cpp_attributes.hpp>
-
-#include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
 
 #include <memory>
 

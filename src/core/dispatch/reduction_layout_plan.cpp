@@ -26,16 +26,16 @@ namespace
  * take an operand alongside the one being folded, such as a second vector.
  */
 std::vector<std::size_t> broadcast_input_extents(
-	span<const operand_descriptor> input_descriptors
+	span<const strided_layout> input_layouts
 )
 {
 	std::vector<std::size_t> extents;
-	input_descriptors[0].get_layout().get_extents(extents);
+	input_layouts[0].get_extents(extents);
 
 	std::vector<std::size_t> other;
-	for (std::size_t i = 1; i < input_descriptors.size(); ++i)
+	for (std::size_t i = 1; i < input_layouts.size(); ++i)
 	{
-		input_descriptors[i].get_layout().get_extents(other);
+		input_layouts[i].get_extents(other);
 		broadcast_extents_accumulate(extents, make_span(other));
 	}
 
@@ -101,6 +101,22 @@ void check_counted_axes(
 	}
 }
 
+/**
+ * @brief The layouts of some operands.
+ */
+std::vector<strided_layout> collect_layouts(
+	span<const operand_descriptor> descriptors
+)
+{
+	std::vector<strided_layout> layouts;
+	layouts.reserve(descriptors.size());
+	for (const auto &descriptor : descriptors)
+	{
+		layouts.push_back(descriptor.get_layout());
+	}
+	return layouts;
+}
+
 } // anonymous namespace
 
 reduction_layout_plan::reduction_layout_plan(
@@ -110,16 +126,33 @@ reduction_layout_plan::reduction_layout_plan(
 	bool keep_dimensions,
 	span<const std::vector<std::size_t>> counters
 )
+	: reduction_layout_plan(
+		make_span(collect_layouts(output_descriptors)),
+		make_span(collect_layouts(input_descriptors)),
+		axes,
+		keep_dimensions,
+		counters
+	)
+{
+}
+
+reduction_layout_plan::reduction_layout_plan(
+	span<const strided_layout> output_layouts,
+	span<const strided_layout> input_layouts,
+	span<const std::size_t> axes,
+	bool keep_dimensions,
+	span<const std::vector<std::size_t>> counters
+)
 	: m_reduction_count(0)
 {
-	if (input_descriptors.empty())
+	if (input_layouts.empty())
 	{
 		throw std::invalid_argument(
 			"reduction_layout_plan: A reduction needs an input to fold."
 		);
 	}
 
-	const auto extents = broadcast_input_extents(input_descriptors);
+	const auto extents = broadcast_input_extents(input_layouts);
 	const auto rank = extents.size();
 
 	std::vector<bool> is_reduced(rank, false);
@@ -162,10 +195,9 @@ reduction_layout_plan::reduction_layout_plan(
 	// The inputs come first so that they, and not the outputs, decide the
 	// axis ordering: a reduction walks its inputs once per folded element for
 	// every single output write.
-	for (const auto &descriptor : input_descriptors)
+	for (const auto &input_layout : input_layouts)
 	{
-		const auto layout =
-			descriptor.get_layout().broadcast_to(make_span(extents));
+		const auto layout = input_layout.broadcast_to(make_span(extents));
 		add_operand_along(kept_builder, layout, make_span(kept_axes));
 
 		// The offset belongs to the kept layout alone. The reduced cursor
@@ -191,9 +223,8 @@ reduction_layout_plan::reduction_layout_plan(
 		);
 	}
 
-	for (const auto &descriptor : output_descriptors)
+	for (const auto &layout : output_layouts)
 	{
-		const auto &layout = descriptor.get_layout();
 		const auto output_strides = map_output_strides(
 			layout,
 			kept_axes,

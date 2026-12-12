@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
+#include <rexlib/core/dispatch/reduce_map_layout_plan.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
@@ -17,7 +17,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {
@@ -79,17 +78,17 @@ TEST_CASE(
 	const auto plan = make_plan({ 3, 4 }, { 3, 4 }, { 1 });
 
 	CHECK( plan.get_block_count() == 3 );
-	CHECK( plan.get_reduction_count() == 4 );
+	CHECK( plan.get_reduction_layouts().get_reduction_count() == 4 );
 
 	// The kept layout holds the input and then the statistics.
-	const auto &kept = plan.get_kept_layout();
+	const auto &kept = plan.get_reduction_layouts().get_kept_layout();
 	REQUIRE( kept.get_number_of_operands() == 2 );
 	CHECK( kept.compute_element_count() == 3 );
 	CHECK( get_strides(kept, 0) == std::vector<std::ptrdiff_t>{ 4 } );
 	CHECK( get_strides(kept, 1) == std::vector<std::ptrdiff_t>{ 1 } );
 
 	// The reduced layout holds the input alone.
-	const auto &reduced = plan.get_reduced_layout();
+	const auto &reduced = plan.get_reduction_layouts().get_reduced_layout();
 	REQUIRE( reduced.get_number_of_operands() == 1 );
 	CHECK( reduced.compute_element_count() == 4 );
 	CHECK( get_strides(reduced, 0) == std::vector<std::ptrdiff_t>{ 1 } );
@@ -120,17 +119,17 @@ TEST_CASE(
 	const auto plan = make_plan({ 3, 4 }, { 3, 4 }, { 0 });
 
 	CHECK( plan.get_block_count() == 4 );
-	CHECK( plan.get_reduction_count() == 3 );
+	CHECK( plan.get_reduction_layouts().get_reduction_count() == 3 );
 	CHECK(
-		get_strides(plan.get_kept_layout(), 0) ==
+		get_strides(plan.get_reduction_layouts().get_kept_layout(), 0) ==
 		std::vector<std::ptrdiff_t>{ 1 }
 	);
 	CHECK(
-		get_strides(plan.get_kept_layout(), 1) ==
+		get_strides(plan.get_reduction_layouts().get_kept_layout(), 1) ==
 		std::vector<std::ptrdiff_t>{ 1 }
 	);
 	CHECK(
-		get_strides(plan.get_reduced_layout(), 0) ==
+		get_strides(plan.get_reduction_layouts().get_reduced_layout(), 0) ==
 		std::vector<std::ptrdiff_t>{ 4 }
 	);
 	CHECK(
@@ -148,7 +147,7 @@ TEST_CASE(
 	const auto plan = make_plan({ 2, 3, 5 }, { 2, 3, 5 }, { 1 });
 
 	CHECK( plan.get_block_count() == 10 );
-	CHECK( plan.get_reduction_count() == 3 );
+	CHECK( plan.get_reduction_layouts().get_reduction_count() == 3 );
 	CHECK(
 		get_strides(plan.get_map_layout(), map_statistics) ==
 		std::vector<std::ptrdiff_t>{ 1, 0, 5 }
@@ -164,8 +163,11 @@ TEST_CASE(
 	const auto plan = make_plan({ 3, 4 }, { 3, 4 }, { 0, 1 });
 
 	CHECK( plan.get_block_count() == 1 );
-	CHECK( plan.get_reduction_count() == 12 );
-	CHECK( plan.get_kept_layout().compute_element_count() == 1 );
+	CHECK( plan.get_reduction_layouts().get_reduction_count() == 12 );
+	CHECK(
+		plan.get_reduction_layouts().get_kept_layout()
+			.compute_element_count() == 1
+	);
 
 	const auto &map = plan.get_map_layout();
 	CHECK( map.compute_element_count() == 12 );
@@ -184,8 +186,11 @@ TEST_CASE(
 	const auto plan = make_plan({ 3, 4 }, { 3, 4 }, {});
 
 	CHECK( plan.get_block_count() == 12 );
-	CHECK( plan.get_reduction_count() == 1 );
-	CHECK( plan.get_kept_layout().compute_element_count() == 12 );
+	CHECK( plan.get_reduction_layouts().get_reduction_count() == 1 );
+	CHECK(
+		plan.get_reduction_layouts().get_kept_layout()
+			.compute_element_count() == 12
+	);
 	CHECK( plan.get_map_layout().compute_element_count() == 12 );
 }
 
@@ -199,7 +204,7 @@ TEST_CASE(
 		const auto plan = make_plan({ 0, 4 }, { 0, 4 }, { 1 });
 
 		CHECK( plan.get_block_count() == 0 );
-		CHECK( plan.get_reduction_count() == 4 );
+		CHECK( plan.get_reduction_layouts().get_reduction_count() == 4 );
 		CHECK( plan.get_map_layout().compute_element_count() == 0 );
 	}
 
@@ -208,7 +213,7 @@ TEST_CASE(
 		const auto plan = make_plan({ 3, 0 }, { 3, 0 }, { 1 });
 
 		CHECK( plan.get_block_count() == 3 );
-		CHECK( plan.get_reduction_count() == 0 );
+		CHECK( plan.get_reduction_layouts().get_reduction_count() == 0 );
 		CHECK( plan.get_map_layout().compute_element_count() == 0 );
 	}
 }
@@ -223,7 +228,7 @@ TEST_CASE(
 
 	CHECK( plan.get_block_count() == 3 );
 	CHECK(
-		get_strides(plan.get_kept_layout(), 0) ==
+		get_strides(plan.get_reduction_layouts().get_kept_layout(), 0) ==
 		std::vector<std::ptrdiff_t>{ 0 }
 	);
 	CHECK(
@@ -261,5 +266,17 @@ TEST_CASE(
 	CHECK_THROWS_AS(
 		make_plan({ 3, 4 }, { 3, 4 }, { 2 }),
 		std::out_of_range
+	);
+}
+
+TEST_CASE(
+	"reduce_map_layout_plan should reject an input that does not broadcast "
+	"to the first output",
+	"[reduce_map_layout_plan]"
+)
+{
+	CHECK_THROWS_AS(
+		make_plan({ 3, 4 }, { 2, 4 }, { 1 }),
+		std::invalid_argument
 	);
 }

@@ -7,12 +7,12 @@
 
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
-#include <backends/cpu/skeletons/reduce_map/reduce_map_layout_plan.hpp>
 #include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/reduce_map_layout_plan.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>

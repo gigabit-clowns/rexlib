@@ -59,11 +59,12 @@ void reduce_map_loop_functor<
 	thread_pool &pool
 ) const
 {
+	const auto &layouts = m_plan.get_reduction_layouts();
 	run_reduction_vector_loop(
 		m_reduction,
-		m_plan.get_kept_layout(),
-		m_plan.get_reduced_layout(),
-		m_plan.get_reduction_count(),
+		layouts.get_kept_layout(),
+		layouts.get_reduced_layout(),
+		layouts.get_reduction_count(),
 		statistics,
 		inputs,
 		no_index_tag(),
