@@ -3,5 +3,6 @@
 add_subdirectory(lookup)
 add_subdirectory(reduce_map)
 add_subdirectory(reduction)
+add_subdirectory(roll)
 add_subdirectory(scan)
 add_subdirectory(top_selection)
