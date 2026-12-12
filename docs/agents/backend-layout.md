@@ -341,6 +341,16 @@ all of it:
    comparison is a template argument, never a policy function that
    returns a `bool`: a device keeps such a `bool` in a register instead of
    a predicate, and pays for it in every merge.
+
+   An operation that reduces along its axes and then maps every element
+   with the result, a reduce-map, has an `<operation>_statistics_reducer`
+   whose `finalize` gives the statistics of a block, a plain `struct` of
+   its own such as `softmax_statistics<T>`, which a backend keeps one per
+   block, and an `<operation>_map_functor` called with the elements of
+   the inputs and then the statistics of their block. The accumulator of
+   such a reducer depends on the type of the input alone, since there is
+   no output to compute in: `softmax_statistics_reducer` derives from
+   `logsumexp_reducer` and hides its `finalize`.
 6. The values are in the types the backend computes in, which are not its
    storage types: half precision is computed in `float`, and a complex is
    whatever complex type the backend's kernels have. Portable code
@@ -421,7 +431,13 @@ on the host from a parameter type do not depend on the backend either.
 They stay in the CPU backend until a second backend implements a program
 that needs them, and moving them changes the plugin surface (see
 [plugins](plugins.md)). `reduction_layout_plan`, the kept and the reduced
-layouts of a reduction, is in `core/dispatch/` for that reason.
+layouts of a reduction, is in `core/dispatch/` for that reason, and so is
+`reduce_map_layout_plan`, which holds the `reduction_layout_plan` of a
+reduction into statistics, one element per block, contiguous over the
+axes kept, and the layout of the map of every element with the statistics
+of its block. A backend chooses the type of the statistics; the plan only
+lays them out, through the overload of `reduction_layout_plan` over
+layouts, since they are no array of a numerical type.
 
 An index that a kernel is handed, such as the position of an element, is a
 counter: a layout from core's `make_counter_layout`, which counts some axes
