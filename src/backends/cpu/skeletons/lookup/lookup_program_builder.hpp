@@ -2,9 +2,8 @@
 
 #pragma once
 
-#include <backends/cpu/skeletons/lookup/lookup_layout_plan.hpp>
-
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
+#include <rexlib/core/dispatch/lookup_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/meta/type_list.hpp>
@@ -37,7 +36,8 @@ namespace cpu
  * The kernel factory is invoked as
  * `factory(operation, output_types, input_types, plan)`, where the type
  * arguments are type_list-s of the resolved element types and plan is the
- * lookup_layout_plan of the program, which holds the cores to look up. The
+ * core's lookup_layout_plan of the program, which holds the cores to look
+ * up, without counters. The
  * kernel it returns is a run kernel, as run_elementwise_vector_loop
  * describes, over the outputs, in signature order, followed by the inputs,
  * in signature order.

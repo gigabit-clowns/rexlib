@@ -84,8 +84,8 @@ public:
 	 * @param core_indexing Selects the index within the core.
 	 * @throws std::invalid_argument When there is no output, when the cores
 	 * do not match the inputs, when an input with a core of its own leads it
-	 * with a run of axes or does not have its axes, or when an operand does
-	 * not broadcast to the frame.
+	 * with a run of axes, does not have its axes or has more than three, or
+	 * when an operand does not broadcast to the frame.
 	 */
 	template <typename CoreIndexing>
 	batched_core_layout_plan(

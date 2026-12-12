@@ -65,6 +65,32 @@ span<const core_dimensions_descriptor> affine_cores() noexcept
 const std::array<std::size_t, 1> core_images = {{ 0 }};
 
 /**
+ * @brief Images, and a volume of four axes per image: a core of its own
+ * with more axes than a kernel of the skeleton takes.
+ */
+using four_axis_shape_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<>,
+		extent_from_inputs<>,
+		extent_from_inputs<>,
+		extent_from_inputs<>,
+		extent_from_inputs<>,
+		extent_from_inputs<>
+	>,
+	type_list<core_dimensions<axis_same_as<0>, axis_same_as<1>>>,
+	type_list<
+		core_dimensions<axis_same_as<0>, axis_same_as<1>>,
+		core_dimensions<
+			axis_same_as<2>,
+			axis_same_as<3>,
+			axis_same_as<4>,
+			axis_same_as<5>
+		>
+	>,
+	trailing_core
+>;
+
+/**
  * @brief The offsets of every operand at every position of a layout, in
  * row-major order over its own axes.
  */
@@ -594,6 +620,35 @@ TEST_CASE(
 			rule.get_input_cores(),
 			rule.get_placement(),
 			make_span(core_positions),
+			no_index_tag()
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"batched_core_layout_plan should reject an input with a core of its own "
+	"of more than three axes",
+	"[batched_core_layout_plan]"
+)
+{
+	const std::array<operand_descriptor, 1> outputs = {{
+		make_operand_descriptor({ 4, 3, 5 })
+	}};
+	const std::array<operand_descriptor, 2> inputs = {{
+		make_operand_descriptor({ 4, 3, 5 }),
+		make_operand_descriptor({ 4, 2, 2, 2, 2 })
+	}};
+
+	CHECK_THROWS_AS(
+		batched_core_layout_plan(
+			make_trailing_core_frame({ 4, 3, 5 }, 2),
+			make_span(outputs),
+			make_span(inputs),
+			shape_rule_descriptor_of<four_axis_shape_rule>::get()
+				.get_input_cores(),
+			core_placement::trailing,
+			make_span(core_images),
 			no_index_tag()
 		),
 		std::invalid_argument

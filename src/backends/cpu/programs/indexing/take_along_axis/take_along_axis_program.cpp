@@ -5,10 +5,14 @@
 #include "take_along_axis_kernel.hpp"
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/lookup/lookup_layout_plan.hpp>
 #include <backends/cpu/skeletons/lookup/lookup_program_builder.hpp>
 
+#include <rexlib/core/dispatch/lookup_layout_plan.hpp>
+#include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/meta/type_list.hpp>
+
+#include <cstddef>
+#include <vector>
 
 namespace rexlib
 {
@@ -28,11 +32,12 @@ struct take_along_axis_kernel_factory
 		const lookup_layout_plan &plan
 	) const
 	{
+		std::vector<std::size_t> extents;
+		std::vector<std::ptrdiff_t> strides;
 		const auto &line = plan.get_input_core(0);
-		return take_along_axis_kernel(
-			line.get_stride(0),
-			line.get_extent(0)
-		);
+		line.get_extents(extents);
+		line.get_strides(strides);
+		return take_along_axis_kernel(strides[0], extents[0]);
 	}
 };
 

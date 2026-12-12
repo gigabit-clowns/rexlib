@@ -2,16 +2,12 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
-
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/operation/shape_rule/core_dimensions_descriptor.hpp>
 #include <rexlib/core/operation/shape_rule/core_placement.hpp>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 /**
@@ -33,7 +29,8 @@ namespace cpu
  * @param layout The layout of the input.
  * @param core The core of the input, as the shape rule declares it.
  * @param placement Where the shape rule places the cores.
- * @param own_core Receives the core, of three axes at most.
+ * @param own_core Receives the core: its extents and strides, in the order
+ * of the axes of the input, at offset zero.
  * @return strided_layout The batch axes of the input, at its offset. Under
  * named axes it has one axis per batch axis of the frame.
  * @throws std::invalid_argument When the core leads with a run of axes, or
@@ -44,8 +41,7 @@ strided_layout split_own_core(
 	const strided_layout &layout,
 	const core_dimensions_descriptor &core,
 	core_placement placement,
-	operand_core &own_core
+	strided_layout &own_core
 );
 
-} // namespace cpu
 } // namespace rexlib

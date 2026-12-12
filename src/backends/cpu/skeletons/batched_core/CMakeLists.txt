@@ -5,5 +5,4 @@ target_sources(
 	PRIVATE
 		batched_core_layout_plan.cpp
 		core_reduction_layout_plan.cpp
-		own_core.cpp
 )

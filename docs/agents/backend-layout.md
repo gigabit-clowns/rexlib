@@ -200,7 +200,8 @@ plugins/cuda/src/
   there; one that maps the core, or reduces it and then maps it, takes part
   wrapped in `core_map_kernel_factory` or `core_reduce_map_kernel_factory`.
   The kernel of `lookup/` is a run kernel over every element of the
-  outputs, handed the start of the core of each input it looks up.
+  outputs, handed the start of the core of each input it looks up, as
+  core's `lookup_layout_plan` places it.
   Its kernels, weights and helpers go beside it, in a directory of its own.
 - **A skeleton.** A directory under `skeletons/`, or `em/skeletons/`, holding
   its program builder and everything its iteration needs. The builder
@@ -463,6 +464,10 @@ layouts, since they are no array of a numerical type. `scan_layout_plan`,
 the slab and batch axes of a scan along one axis, is there too: the CPU
 walks slabs of at least `REXLIB_MINIMUM_SCAN_SLAB_SIZE` elements, and a
 backend that scans line by line asks for a minimum no slab reaches.
+`lookup_layout_plan`, the walk over every element of the outputs with
+the inputs looked up placed at the start of their cores, is there as
+well. It hands each such core over as a `strided_layout` and takes the
+counters a backend asks for, as `reduction_layout_plan` does.
 
 An index that a kernel is handed, such as the position of an element, is a
 counter: a layout from core's `make_counter_layout`, which counts some axes

@@ -3,6 +3,5 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_lookup_layout_plan.cpp
 		test_lookup_program_builder.cpp
 )
