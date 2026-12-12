@@ -13,6 +13,7 @@ target_sources(
 		program_cache_key.cpp
 		program_service.cpp
 		reduce_map_layout_plan.cpp
+		scan_layout_plan.cpp
 		reduction_counter.cpp
 		reduction_layout_plan.cpp
 )

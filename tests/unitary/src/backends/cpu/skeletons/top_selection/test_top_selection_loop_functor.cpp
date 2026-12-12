@@ -7,7 +7,7 @@
 
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/numerical/branchless_ordering.hpp>
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 
 #include <rexlib/backends/portable/numerical/ordering.hpp>
 

@@ -9,7 +9,7 @@
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 
 #include <memory>
 

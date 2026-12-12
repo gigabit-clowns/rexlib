@@ -3,7 +3,7 @@
 #pragma once
 
 #include <backends/cpu/skeletons/scan/scan_kernel.hpp>
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 #include <backends/cpu/skeletons/scan/scan_run.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
