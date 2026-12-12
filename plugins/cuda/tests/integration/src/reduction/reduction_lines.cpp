@@ -389,6 +389,44 @@ std::vector<logsumexp_line> measure_logsumexp_lines(
 	return lines;
 }
 
+void walk_prefix_lines(
+	const_array_ref input,
+	std::size_t axis,
+	const std::function<void(
+		std::size_t,
+		const reduction_line&,
+		const std::array<double, 2>&
+	)> &visit
+)
+{
+	const auto type = input.get_descriptor().get_data_type();
+	require_numerical(type);
+	const auto component_type = make_real(type);
+	const auto component_size = get_size(component_type);
+	const auto part_count = get_size(type) / component_size;
+
+	const std::size_t *const axes = &axis;
+	std::vector<reduction_line> lines;
+	walk_lines(
+		input,
+		make_span(axes, 1),
+		[&] (std::size_t line, const unsigned char *data)
+		{
+			auto &current = lines[line];
+			++current.count;
+			std::array<double, 2> components = {};
+			for (std::size_t part = 0; part < part_count; ++part)
+			{
+				components[part] =
+					read_component(component_type, data + part * component_size);
+				add_component(current, part, components[part]);
+			}
+			visit(line, current, components);
+		},
+		[&] (std::size_t count) { lines.resize(count); }
+	);
+}
+
 std::vector<line_element> list_line_elements(
 	const_array_ref input,
 	span<const std::size_t> axes

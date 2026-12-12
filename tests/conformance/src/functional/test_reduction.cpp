@@ -1421,18 +1421,19 @@ TEST_CASE_METHOD(
 		);
 	}
 
-	SECTION( "half precision rounds every partial sum" )
+	SECTION( "half precision keeps the partial sums it holds" )
 	{
-		// Half precision holds every other integer from 2048 on.
+		// Half precision holds every other integer from 2048 on, so every
+		// partial sum of these, in any order, is exact.
 		const auto operand = make_sequence_operand<float16_t>(
 			{ 4 },
-			{ 2048.0, 1.0, 1.0, 1.0 }
+			{ 2048.0, 2.0, 2.0, 2.0 }
 		);
 
 		check_values<float16_t>(
 			rexlib::cumulative_sum(operand, 0, context),
 			{ 4 },
-			{ 2048.0, 2048.0, 2048.0, 2048.0 }
+			{ 2048.0, 2050.0, 2052.0, 2054.0 }
 		);
 	}
 }

@@ -53,6 +53,7 @@ reduction_subject::reduction_subject(
 	, m_make_large_domain(make_bounded_whole_numbers)
 	, m_admits_empty_axes(true)
 	, m_keeps_axes(true)
+	, m_takes_one_axis(false)
 {
 	if (!m_make_operation || !m_make_tolerance)
 	{
@@ -127,6 +128,18 @@ reduction_subject reduction_subject::without_kept_axes() const
 bool reduction_subject::keeps_axes() const noexcept
 {
 	return m_keeps_axes;
+}
+
+reduction_subject reduction_subject::along_one_axis() const
+{
+	auto result = *this;
+	result.m_takes_one_axis = true;
+	return result;
+}
+
+bool reduction_subject::takes_one_axis() const noexcept
+{
+	return m_takes_one_axis;
 }
 
 reduction_subject reduction_subject::with_domain(

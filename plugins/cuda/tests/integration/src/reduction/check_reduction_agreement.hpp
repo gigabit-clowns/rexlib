@@ -17,7 +17,8 @@ namespace cuda
 /**
  * @brief Check reductions on every type they admit, along every set of
  * axes of a small array, kept or not, wherever their operands lie.
- * Subjects that cannot keep their axes are checked without keeping them.
+ * Subjects that cannot keep their axes are checked without keeping them,
+ * and subjects along one axis only along each axis.
  *
  * The axis sets are each axis, adjacent and non-adjacent pairs, every axis
  * and none; the layouts those of the layout sweep in the memories of the
@@ -34,7 +35,8 @@ void check_reduction_across_layouts(
 /**
  * @brief Check reductions along axes without elements, and of arrays
  * without elements to keep, on every type they admit, for the subjects
- * that admit empty axes.
+ * that admit empty axes; along one axis only for the subjects that take
+ * one.
  *
  * @param runner Runs the cases.
  * @param subjects The reductions.
@@ -63,7 +65,8 @@ void check_reduction_on_notable_values(
 /**
  * @brief Check reductions of large arrays on some types: long lines, many
  * outputs, lines split across a merge, and more axes than a kernel takes,
- * none of them merging, reduced and kept.
+ * none of them merging, reduced and kept; along one axis only for the
+ * subjects that take one.
  *
  * The values come from each subject's domain for large arrays: by
  * default whole numbers small enough that every fold of a line is exact on

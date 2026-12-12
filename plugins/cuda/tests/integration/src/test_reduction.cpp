@@ -4,6 +4,7 @@
 
 #include "differential/differential_run.hpp"
 #include "reduction/check_reduction_agreement.hpp"
+#include "reduction/cumulative_sum_tolerance.hpp"
 #include "reduction/logsumexp_tolerance.hpp"
 #include "reduction/product_tolerance.hpp"
 #include "reduction/reduction_subject.hpp"
@@ -21,6 +22,7 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/cumulative_sum_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
@@ -59,6 +61,16 @@ std::shared_ptr<const operation> make_softmax(
 )
 {
 	return std::make_shared<ops::softmax_operation>(std::move(axes));
+}
+
+/// Make the operation of a cumulative sum along one axis, which it has no
+/// choice to keep.
+std::shared_ptr<const operation> make_cumulative_sum(
+	ops::axis_list axes,
+	bool /*keep_dimensions*/
+)
+{
+	return std::make_shared<ops::cumulative_sum_operation>(std::move(axes));
 }
 
 /// The tolerance of a reduction whose result does not depend on the
@@ -116,8 +128,26 @@ std::optional<value_domain> make_large_product_domain(
 	}
 }
 
-/// The reductions the device computes, and softmax, which reduces and
-/// then maps.
+/// The domain of a large cumulative sum: fractions for floating point and
+/// complex values, so that the order of the additions shows in the bits,
+/// and any integers, which wrap in any order.
+std::optional<value_domain> make_large_scan_domain(
+	numerical_type type,
+	std::uint64_t /*reduced*/
+)
+{
+	switch (get_category(type))
+	{
+	case numerical_type_category::floating_point:
+	case numerical_type_category::complex:
+		return value_domain(-1.0, 1.0);
+	default:
+		return value_domain();
+	}
+}
+
+/// The reductions the device computes, softmax, which reduces and then
+/// maps, and cumulative_sum, which scans.
 std::vector<reduction_subject> make_subjects()
 {
 	return {
@@ -162,6 +192,14 @@ std::vector<reduction_subject> make_subjects()
 		),
 		reduction_subject(make_softmax, cuda::make_softmax_tolerance, 3)
 			.without_kept_axes(),
+		reduction_subject(
+			make_cumulative_sum,
+			cuda::make_cumulative_sum_tolerance,
+			16
+		)
+			.without_kept_axes()
+			.along_one_axis()
+			.with_large_domain(make_large_scan_domain),
 	};
 }
 
