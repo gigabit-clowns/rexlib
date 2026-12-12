@@ -6,6 +6,7 @@
 
 #include <rexlib/core/span.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -141,6 +142,22 @@ public:
 	flat_layout<Operands> make_flat_layout(std::size_t launch) const noexcept;
 
 	/**
+	 * @brief Make the layout one of the launches walks over some of the
+	 * operands, in an order of their own.
+	 *
+	 * @tparam Operands Number of operands of the layout made.
+	 * @param launch The launch, below @ref get_launch_count.
+	 * @param operands The operand of this layout that each operand of the
+	 * one made is, each below @ref get_number_of_operands.
+	 * @return flat_layout<Operands> The layout of the launch.
+	 */
+	template <std::size_t Operands>
+	flat_layout<Operands> make_flat_layout(
+		std::size_t launch,
+		const std::array<std::size_t, Operands> &operands
+	) const noexcept;
+
+	/**
 	 * @brief Get the stride of an operand along an axis.
 	 *
 	 * @param operand The operand.
@@ -169,6 +186,20 @@ flat_layout<Operands> kernel_layout::make_flat_layout(
 	std::size_t launch
 ) const noexcept
 {
+	std::array<std::size_t, Operands> operands = {};
+	for (std::size_t operand = 0; operand < Operands; ++operand)
+	{
+		operands[operand] = operand;
+	}
+	return make_flat_layout(launch, operands);
+}
+
+template <std::size_t Operands>
+flat_layout<Operands> kernel_layout::make_flat_layout(
+	std::size_t launch,
+	const std::array<std::size_t, Operands> &operands
+) const noexcept
+{
 	flat_layout<Operands> result;
 	result.set_rank(m_kernel_rank);
 	for (std::size_t axis = 0; axis < m_kernel_rank; ++axis)
@@ -178,10 +209,11 @@ flat_layout<Operands> kernel_layout::make_flat_layout(
 
 	for (std::size_t operand = 0; operand < Operands; ++operand)
 	{
-		result.set_offset(operand, compute_offset(operand, launch));
+		const auto source = operands[operand];
+		result.set_offset(operand, compute_offset(source, launch));
 		for (std::size_t axis = 0; axis < m_kernel_rank; ++axis)
 		{
-			result.set_stride(operand, axis, get_stride(operand, axis));
+			result.set_stride(operand, axis, get_stride(source, axis));
 		}
 	}
 

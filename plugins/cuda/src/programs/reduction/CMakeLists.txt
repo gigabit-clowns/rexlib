@@ -17,6 +17,8 @@ target_sources(
 		argmin_program.cpp
 		count_nonzero_launch_table.cu
 		count_nonzero_program.cpp
+		cumulative_sum_launch_table.cu
+		cumulative_sum_program.cpp
 		logsumexp_launch_table.cu
 		logsumexp_program.cpp
 		mean_launch_table.cu
