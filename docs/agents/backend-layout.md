@@ -256,7 +256,8 @@ include/rexlib/backends/portable/
   programs/<category>/    <operation>_functor: what an operation computes
                           for one element; <operation>_reducer: how a
                           reduction folds its elements into one; an
-                          order: how a selection ranks two values
+                          order: how a selection ranks two values; a
+                          position rule: which element an index names
   em/parameters/<type>/   what a parameter type evaluates to at one point
 ```
 
