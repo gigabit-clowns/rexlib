@@ -405,6 +405,18 @@ are written once, in `tests/integration/src/reduction/`, and
 The first also `CHECK`s the count of types the rule admits against the
 subject's.
 
+`vecdot`, a reduction of two operands along one axis whose other axes
+broadcast, does not fit `reduction_subject`, which makes one input; its
+cases are in `test_linalg.cpp`, built on the same pieces: pairs of shapes
+along each axis and broadcast either way, over the layout sweep; axes
+without elements; every notable value of one operand against every one of
+the other, alone and in lines of two and three; and large arrays of signs.
+`measure_vecdot_lines` measures the products of each output element as
+`measure_reduction_lines` measures elements, and `fold_error.hpp` holds the
+bound of a fold that `sum`, `mean` and `vecdot` share: the error of `k`
+roundings on the path of each term, plus the roundings that may land in
+the subnormal range.
+
 #### Tolerance
 
 An output is compared exactly unless its case says otherwise: integers,
