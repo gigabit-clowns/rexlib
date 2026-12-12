@@ -105,11 +105,12 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      elementwise/  reduction/  top_selection/
+  skeletons/      elementwise/  lookup/  reduce_map/  reduction/  scan/
+                  top_selection/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
-                  compare/  complex/  creation/  floating_point/  logical/
-                  power/  random/  reduction/  rounding/  selection/
-                  sorting/  trigonometric/
+                  compare/  complex/  creation/  floating_point/  indexing/
+                  linalg/  logical/  power/  random/  reduction/  rounding/
+                  selection/  sorting/  trigonometric/
 ```
 
 ## Rules

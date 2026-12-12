@@ -397,6 +397,32 @@ Its differential case compares the values and the indices exactly, and a
 second check compares the raw bytes of the values with the CPU's, since the
 harness counts any two NaNs as equal.
 
+A lookup program, an operation that computes every element of its
+outputs from the cores of some of its inputs, is the builder of
+`skeletons/lookup/`, `lookup_program_builder<Op, Launchers>`. It plans
+with core's `lookup_layout_plan`, the CPU's too, and `lookup_plan` makes
+one `kernel_layout` over the outputs, the inputs and the indices, an input
+it looks up placed at the first element of its core, and a `lookup_core`
+for every input: the extents of its core and its strides in bytes, at most
+`REXLIB_CUDA_MAX_LOOKUP_CORE_RANK` axes, none for an input that carries
+the core of the outputs. A thread computes one element, as in an
+elementwise program, in the order of memory of the outputs whatever the
+axis of a core, and the program is an `elementwise_program` whose launcher
+carries the cores. `Launchers` is as for an elementwise program, its
+entries `lookup_launcher`s, which take the cores after the inputs; its
+`indexing_type` is `no_index_tag`, or `core_index_tag`, for which the
+plan asks for the counter of the core axes of the frame.
+
+An index the operation reads is defined for every value, so no kernel has
+an index out of range to report: `take_along_axis` takes the position
+`portable::along_axis_position` names, which counts an index below zero
+from the end and takes the nearest end for one still outside the line.
+Its kernels copy the element as a word of its size, as `copy` between
+equal types does, so the bits are kept and types of one size share a
+kernel; its launch table is its own, `take_along_axis_launchers`, and its
+differential case compares exactly, with a second check of the raw bytes
+at the extreme indices.
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
