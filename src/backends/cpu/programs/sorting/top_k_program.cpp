@@ -6,7 +6,7 @@
 #include <backends/cpu/skeletons/top_selection/top_selection_program_builder.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/numerical/branchless_ordering.hpp>
 
-#include <rexlib/backends/portable/numerical/ordering.hpp>
+#include <rexlib/backends/portable/programs/sorting/larger_first.hpp>
 
 namespace rexlib
 {
@@ -17,18 +17,10 @@ namespace
 {
 
 /**
- * @brief The order that puts the larger of two values first.
- *
- * A not-a-number goes before every number, as argmax has it.
+ * @brief The order of top_k, with the comparison a group is asked with.
  */
-struct larger_first
+struct larger_first : portable::larger_first
 {
-	template <typename T>
-	bool operator()(const T &x, const T &y) const noexcept
-	{
-		return portable::exceeds(x, y);
-	}
-
 	template <typename T>
 	bool branchless(const T &x, const T &y) const noexcept
 	{

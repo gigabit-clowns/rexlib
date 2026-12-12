@@ -2,6 +2,8 @@
 
 #include "top_selection_heap.hpp"
 
+#include <rexlib/backends/portable/programs/sorting/ranks_before.hpp>
+
 #include <utility>
 
 namespace rexlib
@@ -89,12 +91,13 @@ bool top_selection_heap<Order, T>::goes_before(
 	std::size_t position
 ) const noexcept
 {
-	const auto held = load(get_value(position));
-	if (m_order(value, held))
-	{
-		return true;
-	}
-	return !m_order(held, value) && index < *get_index(position);
+	return portable::ranks_before(
+		m_order,
+		value,
+		index,
+		load(get_value(position)),
+		*get_index(position)
+	);
 }
 
 template <typename Order, typename T>
