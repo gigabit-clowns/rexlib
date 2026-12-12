@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "../../skeletons/reduction/test_reducer_launch_table.hpp"
+#include "../../skeletons/scan/test_scan_launch_table.hpp"
 
 #include <loops/element_index_tags.hpp>
 
@@ -24,6 +25,7 @@
 #include <rexlib/ops/reduction/argmax_operation.hpp>
 #include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
+#include <rexlib/ops/reduction/cumulative_sum_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
 #include <rexlib/ops/reduction/product_operation.hpp>
@@ -166,4 +168,18 @@ TEST_CASE(
 	);
 
 	CHECK( count == 14 );
+}
+
+TEST_CASE(
+	"the launchers of cumulative_sum should be those of the types it takes",
+	"[reduction][launch_table]"
+)
+{
+	const auto count =
+		cuda::check_reducer_scan_launch_table<portable::sum_reducer>(
+			ops::cumulative_sum_operation(ops::axis_list{ 0 }),
+			{ 4 }
+		);
+
+	CHECK( count == 16 );
 }

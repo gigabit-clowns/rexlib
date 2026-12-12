@@ -52,8 +52,8 @@ them. It has exactly one of five homes:
    `standardize_background`.
 5. It belongs to one iteration (its plan, tuning, tiling, culling geometry,
    chunks, row views or phase conventions), or it is written in the kernel
-   vocabulary of one skeleton, as `sum_fold` is a fold of the scan
-   skeleton: that skeleton's directory.
+   vocabulary of one skeleton, as `axis_phase` holds the phase convention
+   of the Fourier skeleton: that skeleton's directory.
 
 A helper that fits none of them is a design question, not a new directory.
 When a second operation needs a helper that sits in a program or a skeleton,
@@ -351,6 +351,13 @@ all of it:
    such a reducer depends on the type of the input alone, since there is
    no output to compute in: `softmax_statistics_reducer` derives from
    `logsumexp_reducer` and hides its `finalize`.
+
+   A scan keeps the accumulator of every prefix of a line as an element of
+   its output, and takes the reducer of the reduction it scans:
+   `cumulative_sum` takes `sum_reducer`. Each stored element is read back
+   as the accumulator of the elements up to it, so a reducer a scan takes
+   accumulates in the type its output is computed in, and its `finalize`
+   is not called.
 6. The values are in the types the backend computes in, which are not its
    storage types: half precision is computed in `float`, and a complex is
    whatever complex type the backend's kernels have. Portable code
@@ -411,7 +418,10 @@ its launchers ask for last, and stores. From a reducer, the CPU's
 `reducer_reduction_kernel` seeds its accumulator with `lift`, of one
 element of each input, folds each further element in with `portable::accumulate` and stores what `finalize`
 gives, and so does CUDA's `reduction_kernel`, each row of a tile from
-its own first element before the rows merge. A CUDA build has to
+its own first element before the rows merge. The CPU's `scan_kernel`
+stores the `lift` of the first element of a line, and each further
+element accumulated with `portable::accumulate` into the element stored
+before it. A CUDA build has to
 compile portable code with `--expt-relaxed-constexpr`, without which a
 kernel may not unpack a pair nor index the `std::array` of a Philox block,
 and `random/` as C++17 or later: until then the indexing of a
@@ -437,7 +447,10 @@ reduction into statistics, one element per block, contiguous over the
 axes kept, and the layout of the map of every element with the statistics
 of its block. A backend chooses the type of the statistics; the plan only
 lays them out, through the overload of `reduction_layout_plan` over
-layouts, since they are no array of a numerical type.
+layouts, since they are no array of a numerical type. `scan_layout_plan`,
+the slab and batch axes of a scan along one axis, is there too: the CPU
+walks slabs of at least `REXLIB_MINIMUM_SCAN_SLAB_SIZE` elements, and a
+backend that scans line by line asks for a minimum no slab reaches.
 
 An index that a kernel is handed, such as the position of an element, is a
 counter: a layout from core's `make_counter_layout`, which counts some axes

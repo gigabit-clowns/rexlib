@@ -394,13 +394,13 @@ are written once, in `tests/integration/src/reduction/`, and
 
 | Name | Is |
 |---|---|
-| `reduction_subject` | How to make the operation along some axes, kept or not, or never kept for an operation that has no such choice (`without_kept_axes`), the count of input types its rule admits, and the tolerance of its output for a type and the axes; and, where the defaults do not suit it, the domain of its arrays across layouts (`with_domain`), that of its large arrays per type, or none to leave a type out (`with_large_domain`), and that its shape rule rejects empty axes (`without_empty_axes`) |
-| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them; `measure_logsumexp_lines`, the largest finite element, the sum of the exponentials relative to it and their spread below it; `list_line_elements`, each element with the line it folds into |
-| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance`, `make_logsumexp_tolerance`, `make_softmax_tolerance` | The tolerance of a sum, a mean, a product, a logarithm of a sum of exponentials and a softmax, from those lines (see [Tolerance](#tolerance)) |
+| `reduction_subject` | How to make the operation along some axes, kept or not, or never kept for an operation that has no such choice (`without_kept_axes`), or along one axis only for an operation that takes one (`along_one_axis`), the count of input types its rule admits, and the tolerance of its output for a type and the axes; and, where the defaults do not suit it, the domain of its arrays across layouts (`with_domain`), that of its large arrays per type, or none to leave a type out (`with_large_domain`), and that its shape rule rejects empty axes (`without_empty_axes`) |
+| `measure_reduction_lines` | For each output element, the elements of the input it folds, measured per component: how many, the sum of the moduli and the sum of the finite ones, whether all are whole and whether any is not finite; `measure_product_lines` measures the logarithms of the product of the moduli, of those above one and of those below one, and whether a zero or a non-finite element is among them; `measure_logsumexp_lines`, the largest finite element, the sum of the exponentials relative to it and their spread below it; `list_line_elements`, each element with the line it folds into; `walk_prefix_lines`, each element with the line of the elements up to it along an axis |
+| `make_sum_tolerance`, `make_mean_tolerance`, `make_product_tolerance`, `make_logsumexp_tolerance`, `make_softmax_tolerance`, `make_cumulative_sum_tolerance` | The tolerance of a sum, a mean, a product, a logarithm of a sum of exponentials, a softmax and a cumulative sum, from those lines (see [Tolerance](#tolerance)) |
 | `check_reduction_across_layouts` | Every subject and admitted type on three axes, along each, along adjacent and non-adjacent pairs, along all and along none, and twice keeping the axes, over the layout sweep in both of the device's memories, drawn from the subject's domain |
 | `check_reduction_over_empty_axes` | Axes without elements reduced, into some elements and into one, and arrays without elements to keep, for the subjects that admit them |
 | `check_reduction_on_notable_values` | Pairs of notable values, each reduced on its own so that a NaN spoils one element only: each value with those some steps after it, all of them where they are few |
-| `check_reduction_on_large_arrays` | On a sample of types: many short lines, few long ones split across a merge, a line of 2^24 elements contiguous and strided, 2^17 along a reduced axis and kept, the tiles of each kind, and 17 alternating axes reduced, kept and every other one. By default the values are whole numbers, at most 2^24 over the line, so every partial sum is exact on both sides and the tolerance finds the comparison exact; a subject may give each type a domain of its own, as `product` gives signs to real floats and leaves complex types out |
+| `check_reduction_on_large_arrays` | On a sample of types: many short lines, few long ones split across a merge, a line of 2^24 elements contiguous and strided, 2^17 along a reduced axis and kept, the tiles of each kind, 17 alternating axes reduced, kept and every other one, and a reduction along the last of 18. By default the values are whole numbers, at most 2^24 over the line, so every partial sum is exact on both sides and the tolerance finds the comparison exact; a subject may give each type a domain of its own, as `product` gives signs to real floats and leaves complex types out |
 
 The first also `CHECK`s the count of types the rule admits against the
 subject's.
@@ -409,6 +409,12 @@ subject's.
 reducing: its output has the extents of its input, it takes the drivers'
 axis sets without keeping them, and its tolerance gives one distance per
 element of the input.
+
+`cumulative_sum` is one too, a scan: its output has the extents of its
+input, it takes only the drivers' cases along one axis, and its tolerance
+gives each element the distance of the sum of the elements up to it. Its
+large arrays are fractions for floating point and complex types, so that
+the order of the additions shows in the bits.
 
 `vecdot`, a reduction of two operands along one axis whose other axes
 broadcast, does not fit `reduction_subject`, which makes one input; its
@@ -517,9 +523,16 @@ softmax `exp(x − M) / L` adds to the error of `L`, and its conversion to
 the compute type, those of the difference `x − M`, which grows with the
 distance below `M`, of the exponential and of the division, relative to
 the result, and among subnormal results an absolute one; an element that
-is a NaN, 0 or 1 on both sides is exact. `sum_tolerance.hpp`,
-`product_tolerance.hpp`, `logsumexp_tolerance.hpp` and
-`softmax_tolerance.hpp` hold the analyses. Reducers whose merge is
+is a NaN, 0 or 1 on both sides is exact. A cumulative sum is bounded at
+each element as a sum of the `k + 1` elements up to it, each side a tree of
+merges over exactly those, `2·γ(k)·Σ|x|`; in half precision, where the CPU
+rounds every partial sum to half precision and its own bound soon means
+nothing, the CPU's distance from the exact prefix is measured by repeating
+its additions, in single precision rounded to half, and the device's
+`γ(k)·Σ|x|` and one rounding to half are added to it. `sum_tolerance.hpp`,
+`product_tolerance.hpp`, `logsumexp_tolerance.hpp`,
+`softmax_tolerance.hpp` and `cumulative_sum_tolerance.hpp` hold the
+analyses. Reducers whose merge is
 exact, as a minimum, and those of integers or booleans, compare exactly.
 
 `n` comes from the error analysis of the formula on both sides, written

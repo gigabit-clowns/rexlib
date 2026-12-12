@@ -5,8 +5,8 @@
 #include <backends/cpu/skeletons/scan/scan_kernel.hpp>
 
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
 #include <cmath>
@@ -20,7 +20,7 @@ using namespace rexlib::cpu;
 namespace
 {
 
-using sum_scan = scan_kernel<sum_fold>;
+using sum_scan = scan_kernel<portable::sum_reducer>;
 
 // Scan a contiguous line.
 template <typename T>

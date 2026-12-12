@@ -29,9 +29,9 @@ namespace cuda
  * agree.
  *
  * The operation takes one input and gives one output, whose type its type
- * rule deduces from the input's: a reduction, or a reduction followed by a
- * map of every element, as `softmax`, whose output has the extents of its
- * input.
+ * rule deduces from the input's: a reduction, a reduction followed by a
+ * map of every element, as `softmax`, or a scan along one axis, as
+ * `cumulative_sum`, whose outputs have the extents of their input.
  */
 class reduction_subject
 {
@@ -138,6 +138,23 @@ public:
 	bool keeps_axes() const noexcept;
 
 	/**
+	 * @brief Get the subject with the cases along other than one axis left
+	 * out, for an operation along one axis, as a scan.
+	 *
+	 * @return reduction_subject The subject, whose operation is made only
+	 * along one axis.
+	 */
+	reduction_subject along_one_axis() const;
+
+	/**
+	 * @brief Check whether the operation takes one axis only.
+	 *
+	 * @return true It is made only along one axis.
+	 * @return false It takes any set of axes, as by default.
+	 */
+	bool takes_one_axis() const noexcept;
+
+	/**
 	 * @brief Get the subject with another domain for the arrays it sweeps
 	 * across layouts.
 	 *
@@ -213,6 +230,7 @@ private:
 	large_domain_maker m_make_large_domain;
 	bool m_admits_empty_axes;
 	bool m_keeps_axes;
+	bool m_takes_one_axis;
 };
 
 } // namespace cuda

@@ -21,10 +21,10 @@ namespace cpu
 
 template <
 	typename Op,
-	typename Fold,
+	typename Reducer,
 	template <typename...> class Support
 >
-scan_layout_plan scan_program_builder<Op, Fold, Support>::make_plan(
+scan_layout_plan scan_program_builder<Op, Reducer, Support>::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -45,12 +45,12 @@ scan_layout_plan scan_program_builder<Op, Fold, Support>::make_plan(
 
 template <
 	typename Op,
-	typename Fold,
+	typename Reducer,
 	template <typename...> class Support
 >
 template <typename Out, typename In>
 std::shared_ptr<program>
-scan_program_builder<Op, Fold, Support>::make_program(
+scan_program_builder<Op, Reducer, Support>::make_program(
 	const Op& /*operation*/,
 	scan_layout_plan &plan,
 	type_list<Out> output_element_types,
@@ -62,8 +62,8 @@ scan_program_builder<Op, Fold, Support>::make_program(
 	const auto minimum_block_count =
 		std::max<std::size_t>(REXLIB_MINIMUM_SCAN_BLOCK_BYTES / sizeof(Out), 1);
 	return make_functor_program(
-		scan_loop_functor<Fold, Out, In>(
-			scan_kernel<Fold>(),
+		scan_loop_functor<Reducer, Out, In>(
+			scan_kernel<Reducer>(),
 			std::move(plan),
 			minimum_block_count
 		),

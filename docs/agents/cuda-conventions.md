@@ -297,6 +297,53 @@ template struct rexlib::cuda::reducer_map_launchers<
 >;
 ```
 
+A scan program, an operation that keeps the accumulator of every prefix of
+a line along one axis, is the builder of `skeletons/scan/`,
+`scan_program_builder<Op, Launchers>`. It plans with core's
+`scan_layout_plan`, the CPU's too, asking for a minimum slab no slab
+reaches, so that the plan goes line by line, and `scan_plan` makes one
+`kernel_layout` of the lines over the output and the input, and the
+stride of each along the axis. Each pass takes its `flat_layout` from that
+one layout with the operands in the order its kernel reads them, the input
+first for a reduction, the output first for a scan, so that the lines of
+every pass are visited in the same order. The rows go first where the axis
+lies closer in memory than the lines, the lanes otherwise, as for a
+reduction. A line within one chunk per thread is scanned in one pass. A
+longer one takes three, in stream order and over device scratch, one slot
+per line and chunk: a reduction pass, through the operation's reduction
+launcher, leaves the accumulator of every chunk; a scan of those
+accumulators in place, rows first, makes each the accumulator of its line
+up to the end of its chunk; and a scan of every chunk starts from the slot
+of the chunk before it. The last pass keeps the chunks of the first, and
+takes one thread per line where the lanes go first.
+
+A tile of a scan is scanned by one thread in order, by `cub::WarpScan`, or
+by `cub::BlockScan` with `BLOCK_SCAN_WARP_SCANS`, each named so that the
+order of the merges is CUB's fixed one. Rows past the end of a line hold a
+copy of an element of the tile and come after every valid row, so each
+element of a line is a tree of merges over exactly the elements up to it,
+the identity merged into none, and the next tile merges the last element
+of this one before its own. How a line is cut, like a reduction's, depends
+on the extents, the strides and the constants of `config.hpp` alone, so a
+result is the same on every run; it may differ with the layout. Each thread
+reads an element before it writes its result, so an output may be its
+input. The reducer's accumulator is the compute type of the output, which
+a static assertion holds, since every accumulator is stored as an element
+of the output (see [backend-layout](backend-layout.md#portable-code)). A
+`scan_launcher` holds the launcher of the reduction and the scan's launch;
+`reducer_scan_launchers<Op, Reducer>` makes both, so `cumulative_sum` is a
+launch table and a program:
+
+```cpp
+// cumulative_sum_launch_table.cu
+#include "../../skeletons/scan/reducer_scan_launch.hpp"
+
+template struct rexlib::cuda::reducer_scan_launchers<
+	rexlib::ops::cumulative_sum_operation,
+	rexlib::portable::sum_reducer
+>;
+```
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the

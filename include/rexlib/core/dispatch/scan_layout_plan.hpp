@@ -3,6 +3,7 @@
 #pragma once
 
 #include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -12,9 +13,6 @@ namespace rexlib
 {
 
 class operand_descriptor;
-
-namespace cpu
-{
 
 /**
  * @brief The iteration of a scan along one axis.
@@ -30,7 +28,8 @@ namespace cpu
  * are batch axes: the scan of a batch element does not depend on any
  * other. A scan whose slabs hold few elements goes line by line instead:
  * the axes of a slab are made batch axes too, and each slab is then one
- * element.
+ * element. A minimum no slab reaches, such as the largest std::size_t,
+ * makes every scan go line by line.
  *
  * The operands are the outputs, in order, followed by the inputs, in
  * order.
@@ -57,6 +56,7 @@ public:
 	 * @throws std::out_of_range When the axis is not within the rank of the
 	 * first output.
 	 */
+	REXLIB_API
 	scan_layout_plan(
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
@@ -76,6 +76,7 @@ public:
 	 *
 	 * @return const joint_layout& The batch layout, over every operand.
 	 */
+	REXLIB_API
 	const joint_layout& get_batch_layout() const noexcept;
 
 	/**
@@ -86,6 +87,7 @@ public:
 	 *
 	 * @return const joint_layout& The slab layout, over every operand.
 	 */
+	REXLIB_API
 	const joint_layout& get_slab_layout() const noexcept;
 
 	/**
@@ -94,6 +96,7 @@ public:
 	 * @return std::size_t The number of elements. It is one when a slab has
 	 * no axes.
 	 */
+	REXLIB_API
 	std::size_t get_slab_count() const noexcept;
 
 	/**
@@ -104,6 +107,7 @@ public:
 	 * operands.
 	 * @return std::size_t The number of slabs.
 	 */
+	REXLIB_API
 	std::size_t get_axis_extent(std::size_t operand) const noexcept;
 
 	/**
@@ -113,6 +117,7 @@ public:
 	 * operands.
 	 * @return std::ptrdiff_t The stride, in elements.
 	 */
+	REXLIB_API
 	std::ptrdiff_t get_axis_stride(std::size_t operand) const noexcept;
 
 private:
@@ -123,5 +128,4 @@ private:
 	std::vector<std::ptrdiff_t> m_axis_strides;
 };
 
-} // namespace cpu
 } // namespace rexlib

@@ -3,7 +3,7 @@
 #pragma once
 
 #include <backends/cpu/skeletons/scan/scan_kernel.hpp>
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 #include <backends/cpu/skeletons/scan/scan_run.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
@@ -42,11 +42,11 @@ class loop_schedule;
  *
  * The result may be the value.
  *
- * @tparam Fold The fold of the scan, as scan_kernel takes it.
+ * @tparam Reducer The reducer of the scan, as scan_kernel takes it.
  * @tparam Out The element type of the result.
  * @tparam In The element type of the value.
  */
-template <typename Fold, typename Out, typename In>
+template <typename Reducer, typename Out, typename In>
 class scan_loop_functor
 {
 public:
@@ -59,7 +59,7 @@ public:
 	 * thread of their own. Not zero.
 	 */
 	scan_loop_functor(
-		scan_kernel<Fold> kernel,
+		scan_kernel<Reducer> kernel,
 		scan_layout_plan plan,
 		std::size_t minimum_block_count
 	);
@@ -101,7 +101,7 @@ private:
 		const In *value
 	) const;
 
-	REXLIB_NO_UNIQUE_ADDRESS scan_kernel<Fold> m_kernel;
+	REXLIB_NO_UNIQUE_ADDRESS scan_kernel<Reducer> m_kernel;
 	scan_layout_plan m_plan;
 	std::size_t m_minimum_block_count;
 };

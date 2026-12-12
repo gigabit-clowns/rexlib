@@ -325,6 +325,39 @@ The measure is GB/s on the four shapes of the A5 benchmark, `[2^22, 4]`
 along either axis and 2^24 contiguous and strided, in float16, int8 and
 int16, against the copy; float32 and float64 must not lose.
 
+## 13. Few lines and double precision in the CUDA scan
+
+Two shapes of `cumulative_sum` on CUDA run far below a copy on an RTX
+A500, whose copy runs at 89 GB/s.
+
+**Few lines whose elements lie apart.** `[2^22, 4]` along axis 0, four
+lines of 2^22 next to each other in memory, runs at 10.6 GB/s. The scan of
+each chunk goes lanes first with one thread per line, so a block of 256
+threads holds four that work. When the lines are fewer than a block
+holds, the threads of a block can also spread over consecutive chunks of
+those lines, each scanning one chunk of one line in order, the chunks
+being those of the reduction pass. The cut still depends on the extents
+alone. What it changes:
+
+- `skeletons/scan/scan_plan.cpp`: the lanes of the scan of each chunk, as
+  many as the lines rounded up to a power of two, and the chunks a block
+  takes;
+- `loops/scan_launch.hpp`: a thread's line and chunk from its lane and
+  its place among the chunks of the block.
+
+**Double precision.** A long line of float64 runs at 42 GB/s, where
+`cub::DeviceScan` with `run_to_run` runs at 68 GB/s on 2^24 elements; in
+float32 the scan runs at 59 GB/s and `DeviceScan` at 54. The A500 adds in
+double precision at a fraction of the rate of single, and a tile of the
+scan adds about five times per element in `cub::WarpScan`, besides the
+chunk reduction. A thread can fold several consecutive elements in order
+first and scan their accumulators across the tile, which the tolerance
+covers, being that of any order of the elements up to each.
+
+The measure is GB/s on `[2^22, 4]` along either axis, `[4, 2^22]` along
+1, `[4096, 4096]` along either axis and 2^24, in float32 and float64,
+against the copy and `DeviceScan`.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.

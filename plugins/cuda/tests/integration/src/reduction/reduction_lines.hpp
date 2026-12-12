@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <vector>
 
@@ -209,6 +210,33 @@ std::vector<logsumexp_line> measure_logsumexp_lines(
 std::vector<line_element> list_line_elements(
 	const_array_ref input,
 	span<const std::size_t> axes
+);
+
+/**
+ * @brief Walk the elements of an array in row-major order, each with the
+ * line of the elements up to it along an axis, for the bound of a scan.
+ *
+ * The line of an element holds the elements before it along @p axis and
+ * the element itself, measured as @ref measure_reduction_lines measures a
+ * line.
+ *
+ * @param input The array, on the host.
+ * @param axis The axis scanned, below the rank of @p input.
+ * @param visit Called once per element, in row-major order, with the index
+ * of its line in row-major order over the other axes, the line up to it,
+ * and its components as @ref measure_reduction_lines reads them: the real
+ * part, then the imaginary part, 0 for a real type.
+ * @throws std::invalid_argument If @p input is not a numerical array, or
+ * @p axis is out of range.
+ */
+void walk_prefix_lines(
+	const_array_ref input,
+	std::size_t axis,
+	const std::function<void(
+		std::size_t,
+		const reduction_line&,
+		const std::array<double, 2>&
+	)> &visit
 );
 
 } // namespace cuda

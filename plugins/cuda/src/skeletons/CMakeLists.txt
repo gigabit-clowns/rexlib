@@ -2,3 +2,4 @@
 
 add_subdirectory(reduce_map)
 add_subdirectory(reduction)
+add_subdirectory(scan)

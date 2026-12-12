@@ -9,7 +9,7 @@
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 
 #include <memory>
 
@@ -23,9 +23,9 @@ namespace cpu
  * axis they name.
  *
  * A scan keeps every partial result of a fold along the axis: the first
- * element of the result is the first value, and every other element is the
- * fold of the element before it and of its value. A cumulative sum is the
- * scan of a sum.
+ * element of the result is the lift of the first value, and every other
+ * element is the element before it with its value accumulated. A
+ * cumulative sum is the scan of a sum.
  *
  * Every element is computed from the element stored before it, so the
  * result is the same whatever the strides of the operands and the number of
@@ -33,8 +33,8 @@ namespace cpu
  *
  * @tparam Op The operation type this builder targets. It has one output and
  * one input, and its shape rule names the one axis.
- * @tparam Fold The binary operation of the scan, invoked as
- * fold(accumulator, value), as sum_fold is.
+ * @tparam Reducer The reducer of the scan, as scan_kernel takes it, such as
+ * portable::sum_reducer.
  * @tparam Support Predicate over the element types the type rule resolves
  * its pivots to. It says which combinations this backend can execute, and
  * accepts every one by default.
@@ -43,12 +43,12 @@ namespace cpu
  */
 template <
 	typename Op,
-	typename Fold,
+	typename Reducer,
 	template <typename...> class Support = rule_always_supported
 >
 class scan_program_builder final
 	: public rule_program_builder<
-		scan_program_builder<Op, Fold, Support>,
+		scan_program_builder<Op, Reducer, Support>,
 		cpu_program_builder,
 		Op,
 		Support

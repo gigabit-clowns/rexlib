@@ -5,12 +5,12 @@
 
 #include <backends/cpu/skeletons/scan/scan_loop_functor.hpp>
 
-#include <backends/cpu/skeletons/reduction/sum_fold.hpp>
 #include <backends/cpu/skeletons/scan/scan_kernel.hpp>
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
@@ -28,7 +28,7 @@ using namespace rexlib::cpu;
 namespace
 {
 
-using sum_scan_functor = scan_loop_functor<sum_fold, float, float>;
+using sum_scan_functor = scan_loop_functor<portable::sum_reducer, float, float>;
 
 operand_descriptor describe(const strided_layout &layout)
 {
@@ -55,7 +55,7 @@ void accumulate(
 	);
 
 	const sum_scan_functor functor(
-		scan_kernel<sum_fold>(),
+		scan_kernel<portable::sum_reducer>(),
 		std::move(plan),
 		2
 	);

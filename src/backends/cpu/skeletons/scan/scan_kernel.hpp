@@ -12,17 +12,20 @@ namespace cpu
 {
 
 /**
- * @brief The arithmetic of a scan with a fold.
+ * @brief The arithmetic of a scan with a reducer.
  *
- * The first element of the result is the first value. Every other element
- * is the fold of the element of the result before it, as it was stored, and
- * of its value. Its members compute the same elements whichever of them is
- * used.
+ * The first element of the result is the lift of the first value. Every
+ * other element is the element of the result before it, as it was stored,
+ * with its value accumulated through @ref portable::accumulate. Its members
+ * compute the same elements whichever of them is used.
  *
- * @tparam Fold The binary operation, invoked as fold(accumulator, value)
- * with both in the computation type of the result, as sum_fold is.
+ * A stored element is read back as the accumulator of the elements up to
+ * it, so the reducer's accumulator is the compute type of the result, and
+ * its `finalize` is not called.
+ *
+ * @tparam Reducer The reducer, as @ref portable::sum_reducer is.
  */
-template <typename Fold>
+template <typename Reducer>
 class scan_kernel
 {
 public:
@@ -70,7 +73,7 @@ public:
 	) const noexcept;
 
 private:
-	REXLIB_NO_UNIQUE_ADDRESS Fold m_fold;
+	REXLIB_NO_UNIQUE_ADDRESS Reducer m_reducer;
 };
 
 } // namespace cpu

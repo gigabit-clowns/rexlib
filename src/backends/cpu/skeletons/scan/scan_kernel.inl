@@ -4,25 +4,40 @@
 
 #include <backends/cpu/numerical/load_store.hpp>
 
+#include <rexlib/backends/portable/programs/reduction/accumulate.hpp>
+
+#include <type_traits>
+
 namespace rexlib
 {
 namespace cpu
 {
 
-template <typename Fold>
+template <typename Reducer>
 template <typename Out, typename In>
 inline
-void scan_kernel<Fold>::seed(Out *result, const In *value) const noexcept
+void scan_kernel<Reducer>::seed(Out *result, const In *value) const noexcept
 {
 	using accumulator_type = typename element_compute_type<Out>::type;
+	static_assert(
+		std::is_same<
+			typename Reducer::template accumulator_type<
+				accumulator_type,
+				typename element_compute_type<In>::type
+			>,
+			accumulator_type
+		>::value,
+		"scan_kernel: Expected the reducer to accumulate in the compute type "
+		"of the result."
+	);
 
-	store(result, static_cast<accumulator_type>(load(value)));
+	store(result, m_reducer.template lift<accumulator_type>(load(value)));
 }
 
-template <typename Fold>
+template <typename Reducer>
 template <typename Out, typename In>
 inline
-void scan_kernel<Fold>::step(
+void scan_kernel<Reducer>::step(
 	Out *result,
 	const Out *previous,
 	const In *value
@@ -30,17 +45,18 @@ void scan_kernel<Fold>::step(
 {
 	using accumulator_type = typename element_compute_type<Out>::type;
 
-	const auto next = m_fold(
-		load(previous),
-		static_cast<accumulator_type>(load(value))
+	const accumulator_type next = portable::accumulate(
+		m_reducer,
+		static_cast<accumulator_type>(load(previous)),
+		load(value)
 	);
 	store(result, next);
 }
 
-template <typename Fold>
+template <typename Reducer>
 template <typename Out, typename In>
 inline
-void scan_kernel<Fold>::scan_line(
+void scan_kernel<Reducer>::scan_line(
 	Out *result,
 	std::ptrdiff_t result_stride,
 	const In *value,

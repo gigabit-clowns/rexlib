@@ -107,6 +107,15 @@ ops::axis_list list_axes(
 	return result;
 }
 
+/// Whether a subject is made along a set of axes.
+bool takes_axes(
+	const reduction_subject &subject,
+	const ops::axis_list &axes
+) noexcept
+{
+	return !subject.takes_one_axis() || axes.size() == 1;
+}
+
 /// The steps between the two notable values of a pair: every step up to
 /// the number of values when they are few, and some spread out otherwise.
 std::vector<std::size_t> list_pair_steps(std::size_t count)
@@ -164,7 +173,10 @@ void check_reduction_across_layouts(
 			std::size_t compared = 0;
 			for (const auto &set : axis_sets)
 			{
-				if (set.keep_dimensions && !subject.keeps_axes())
+				if (
+					(set.keep_dimensions && !subject.keeps_axes()) ||
+					!takes_axes(subject, set.axes)
+				)
 				{
 					continue;
 				}
@@ -230,6 +242,10 @@ void check_reduction_over_empty_axes(
 			std::size_t compared = 0;
 			for (const auto &reduction : reductions)
 			{
+				if (!takes_axes(subject, reduction.axes))
+				{
+					continue;
+				}
 				const auto test = subject.make_case(
 					type,
 					reduction.extents,
@@ -342,6 +358,12 @@ void check_reduction_on_large_arrays(
 			list_axes(long_rank, 2, 1),
 			placement_layout::alternating
 		},
+		// More axes kept than a kernel takes, along the last one.
+		{
+			shape_type(long_rank + 1, 2),
+			{ long_rank },
+			placement_layout::alternating
+		},
 	};
 
 	std::uint64_t seed = 1;
@@ -363,6 +385,10 @@ void check_reduction_on_large_arrays(
 			std::size_t expected = 0;
 			for (const auto &reduction : reductions)
 			{
+				if (!takes_axes(subject, reduction.axes))
+				{
+					continue;
+				}
 				const auto domain = subject.make_large_domain(
 					type,
 					count_reduced(reduction.extents, reduction.axes)

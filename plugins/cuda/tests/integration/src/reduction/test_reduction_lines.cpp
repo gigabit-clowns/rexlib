@@ -15,6 +15,7 @@
 #include <rexlib/core/span.hpp>
 #include <rexlib/functional/creation.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -580,6 +581,83 @@ TEST_CASE(
 
 	CHECK_THROWS_AS(
 		cuda::list_line_elements(const_array_ref(input), make_span(axes)),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"walk_prefix_lines should give each element the line of the elements up "
+	"to it along the axis",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto input = make_floats(
+		{ 2, 2 },
+		numerical_type::complex_float32,
+		{ 1.0F, 2.0F, -3.0F, 0.5F, 4.0F, -1.0F, 0.25F, 6.0F },
+		fixture.get_cpu_context()
+	);
+
+	std::vector<std::size_t> lines;
+	std::vector<cuda::reduction_line> prefixes;
+	std::vector<double> imaginaries;
+	cuda::walk_prefix_lines(
+		const_array_ref(input),
+		0,
+		[&] (
+			std::size_t line,
+			const cuda::reduction_line &prefix,
+			const std::array<double, 2> &components
+		)
+		{
+			lines.push_back(line);
+			prefixes.push_back(prefix);
+			imaginaries.push_back(components[1]);
+		}
+	);
+
+	REQUIRE( prefixes.size() == 4 );
+	CHECK( lines == std::vector<std::size_t>{ 0, 1, 0, 1 } );
+	CHECK( imaginaries == std::vector<double>{ 2.0, 0.5, -1.0, 6.0 } );
+	CHECK( prefixes[0].count == 1 );
+	CHECK( prefixes[0].sums[0] == 1.0 );
+	CHECK( prefixes[1].count == 1 );
+	CHECK( prefixes[1].magnitudes[0] == 3.0 );
+	CHECK( prefixes[2].count == 2 );
+	CHECK( prefixes[2].sums[0] == 5.0 );
+	CHECK( prefixes[2].sums[1] == 1.0 );
+	CHECK( prefixes[2].magnitudes[1] == 3.0 );
+	CHECK( prefixes[3].count == 2 );
+	CHECK( prefixes[3].sums[0] == -2.75 );
+	CHECK( prefixes[2].are_whole[1] );
+	CHECK( !prefixes[3].are_whole[0] );
+	CHECK( !prefixes[3].are_whole[1] );
+}
+
+TEST_CASE(
+	"walk_prefix_lines should reject an axis out of range",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto input = make_floats(
+		{ 2 },
+		numerical_type::float32,
+		{ 1.0F, 2.0F },
+		fixture.get_cpu_context()
+	);
+
+	CHECK_THROWS_AS(
+		cuda::walk_prefix_lines(
+			const_array_ref(input),
+			1,
+			[] (
+				std::size_t,
+				const cuda::reduction_line&,
+				const std::array<double, 2>&
+			) {}
+		),
 		std::invalid_argument
 	);
 }

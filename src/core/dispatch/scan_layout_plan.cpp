@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/skeletons/scan/scan_layout_plan.hpp>
+#include <rexlib/core/dispatch/scan_layout_plan.hpp>
 
 #include <core/layout/axis_values.hpp>
 
@@ -18,8 +18,6 @@
 #include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 namespace
@@ -231,5 +229,4 @@ scan_layout_plan::get_axis_stride(std::size_t operand) const noexcept
 	return m_axis_strides[operand];
 }
 
-} // namespace cpu
 } // namespace rexlib
