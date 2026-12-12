@@ -47,8 +47,9 @@ class device_profile;
  *
  * The elements of a line rank in a strict total order (see
  * portable::ranks_before), so the elements kept do not depend on the
- * regime, the partitions or the threads. The plan still depends only on the
- * extents, the strides and the constants of `config.hpp`.
+ * regime, the partitions or the threads. So the plan may depend on the
+ * device: it cuts lines into no more partitions than its budget, which
+ * @ref make_top_selection_partition_budget makes one wave of the device.
  */
 class top_selection_plan
 {
@@ -60,6 +61,8 @@ public:
 	 * axis selected along is a batch axis.
 	 * @param value_size The size in bytes of the elements of the source and
 	 * of the values.
+	 * @param partition_budget The partitions a pass cuts its lines into at
+	 * most, all lines together; at least 1.
 	 *
 	 * @throws std::invalid_argument If the iteration has slab axes, if the
 	 * values and the indices do not have the same extent along the axis or
@@ -67,7 +70,8 @@ public:
 	 */
 	top_selection_plan(
 		const scan_layout_plan &layouts,
-		std::size_t value_size
+		std::size_t value_size,
+		std::uint64_t partition_budget
 	);
 
 	/**
@@ -152,6 +156,7 @@ private:
 	kernel_layout m_lines_layout;
 	std::array<std::int64_t, 3> m_axis_strides;
 	std::size_t m_value_size;
+	std::uint64_t m_partition_budget;
 	std::uint64_t m_length;
 	std::uint64_t m_kept;
 	top_selection_regime m_regime;
@@ -162,6 +167,18 @@ private:
 	void plan_block_passes();
 	void plan_sort_groups(std::size_t value_size);
 };
+
+/**
+ * @brief Make the partitions a pass of a selection on a device cuts its
+ * lines into at most: one wave of its block kernel.
+ *
+ * @param profile The profile of the device.
+ * @return std::uint64_t The multiprocessors times
+ * @ref REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR. Never zero.
+ */
+std::uint64_t make_top_selection_partition_budget(
+	const device_profile &profile
+) noexcept;
 
 /**
  * @brief Size the grid of a launch of a selection.

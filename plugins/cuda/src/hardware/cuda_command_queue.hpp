@@ -70,6 +70,13 @@ public:
 	int get_ordinal() const noexcept;
 
 	/**
+	 * @brief Get the profile of the device of this queue.
+	 *
+	 * @return const device_profile& The profile.
+	 */
+	const device_profile& get_profile() const noexcept;
+
+	/**
 	 * @brief Get the timeline of the commands of this queue.
 	 *
 	 * @return const std::shared_ptr<stream_timeline>& The timeline. Never

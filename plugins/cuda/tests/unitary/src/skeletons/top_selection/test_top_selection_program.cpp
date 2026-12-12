@@ -134,7 +134,7 @@ cuda::top_selection_plan make_plan(
 		axis,
 		std::numeric_limits<std::size_t>::max()
 	);
-	return cuda::top_selection_plan(layouts, 4);
+	return cuda::top_selection_plan(layouts, 4, 32);
 }
 
 /// The buffers of a selection, and its launch. The recording launchers

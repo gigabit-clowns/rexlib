@@ -5,6 +5,7 @@
 #include "top_selection_program.hpp"
 
 #include "../../dispatch/pivot_type_index.hpp"
+#include "../../hardware/cuda_command_queue.hpp"
 
 #include <rexlib/core/dispatch/scan_layout_plan.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
@@ -23,7 +24,7 @@ namespace cuda
 
 template <typename Op, typename Launchers>
 inline
-top_selection_plan top_selection_program_builder<Op, Launchers>::make_plan(
+scan_layout_plan top_selection_program_builder<Op, Launchers>::make_plan(
 	const Op &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -39,16 +40,11 @@ top_selection_plan top_selection_program_builder<Op, Launchers>::make_plan(
 	const auto axes =
 		accessors_type::get_named_axes(operation.get_parameters());
 
-	const scan_layout_plan layouts(
+	return scan_layout_plan(
 		output_descriptors,
 		input_descriptors,
 		axes[0],
 		std::numeric_limits<std::size_t>::max()
-	);
-
-	return top_selection_plan(
-		layouts,
-		get_size(input_descriptors[0].get_data_type())
 	);
 }
 
@@ -58,10 +54,10 @@ inline
 std::shared_ptr<program>
 top_selection_program_builder<Op, Launchers>::make_program(
 	const Op& /*operation*/,
-	top_selection_plan &plan,
+	scan_layout_plan &plan,
 	type_list<T, std::int64_t> /*output_element_types*/,
 	type_list<T> /*input_element_types*/,
-	command_queue& /*queue*/,
+	command_queue &queue,
 	program_cache* /*cache*/
 ) const
 {
@@ -84,7 +80,16 @@ top_selection_program_builder<Op, Launchers>::make_program(
 		);
 	}
 
-	return std::make_shared<top_selection_program>(std::move(plan), launcher);
+	return std::make_shared<top_selection_program>(
+		top_selection_plan(
+			plan,
+			get_size(numerical_type_of<T>::value),
+			make_top_selection_partition_budget(
+				cuda_command_queue::cast(queue).get_profile()
+			)
+		),
+		launcher
+	);
 }
 
 } // namespace cuda

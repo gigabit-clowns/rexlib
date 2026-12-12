@@ -355,8 +355,9 @@ rule, rank the elements of a line in a strict total order, so the k first
 are unique and so is their order. Any exact algorithm then gives the CPU's
 bits, whatever order the work is done in. Every comparison takes the
 position, and values are copied in their storage type, never through
-their compute type. The plan takes one of three regimes, from the length
-n and k alone:
+their compute type. So the plan may depend on the device: the program's
+builder plans it once it has the queue. It takes one of three regimes,
+from the length n and k alone:
 
 | Regime | When | How |
 |---|---|---|
@@ -368,7 +369,11 @@ A partition of the block regime holds at least
 `max(REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION,
 REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO · k)` candidates, so each merge pass
 cuts the candidates of a line by `REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO` or
-more. The passes alternate between two pairs of scratch arrays, values and
+more. A pass cuts its lines into no more partitions, all lines together,
+than one wave of the block kernel on the device: its multiprocessors
+times `REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR`, which the
+kernel's launch bounds guarantee, since every partition merges at least
+twice. The passes alternate between two pairs of scratch arrays, values and
 positions, so a pass never reads what it writes. An
 order is a portable comparison object, default constructible, such as
 `portable::larger_first`; `order_top_selection_launchers<Op, Order>` makes

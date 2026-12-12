@@ -65,9 +65,10 @@ public:
 	 * @param output_descriptors The descriptors of the values and of the
 	 * indices.
 	 * @param input_descriptors The descriptor of the input.
-	 * @return top_selection_plan The plan.
+	 * @return scan_layout_plan The iteration, line by line; the program
+	 * plans its launches from it and the device of its queue.
 	 */
-	top_selection_plan make_plan(
+	scan_layout_plan make_plan(
 		const Op &operation,
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors
@@ -90,7 +91,7 @@ public:
 	template <typename T>
 	std::shared_ptr<program> make_program(
 		const Op &operation,
-		top_selection_plan &plan,
+		scan_layout_plan &plan,
 		type_list<T, std::int64_t> output_element_types,
 		type_list<T> input_element_types,
 		command_queue &queue,

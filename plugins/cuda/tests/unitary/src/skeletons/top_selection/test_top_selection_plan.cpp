@@ -27,6 +27,11 @@ using namespace rexlib;
 namespace
 {
 
+/// The partition budget of the plans of these tests: one wave of 16
+/// multiprocessors.
+constexpr std::uint64_t partition_budget =
+	16 * REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR;
+
 strided_layout make_contiguous(std::vector<std::size_t> extents)
 {
 	return strided_layout::make_contiguous_layout(make_span(extents));
@@ -34,12 +39,13 @@ strided_layout make_contiguous(std::vector<std::size_t> extents)
 
 /// The plan of a selection of k of the float elements of a contiguous
 /// source along an axis, into contiguous outputs, line by line unless a
-/// smaller minimum slab is given.
+/// smaller minimum slab is given, with a budget of partitions.
 cuda::top_selection_plan make_plan(
 	std::vector<std::size_t> extents,
 	std::size_t axis,
 	std::size_t kept,
-	std::size_t minimum_slab_count = std::numeric_limits<std::size_t>::max()
+	std::size_t minimum_slab_count = std::numeric_limits<std::size_t>::max(),
+	std::uint64_t budget = partition_budget
 )
 {
 	const auto source = make_contiguous(extents);
@@ -58,7 +64,7 @@ cuda::top_selection_plan make_plan(
 		axis,
 		minimum_slab_count
 	);
-	return cuda::top_selection_plan(layouts, 4);
+	return cuda::top_selection_plan(layouts, 4, budget);
 }
 
 /// A layout of axes of two elements whose strides alternate in sign, so
@@ -248,7 +254,14 @@ TEST_CASE(
 	"[top_selection_plan]"
 )
 {
-	const auto plan = make_plan({ std::size_t(1) << 24 }, 0, 1024);
+	// Partitions enough that their runs need two merge passes.
+	const auto plan = make_plan(
+		{ std::size_t(1) << 24 },
+		0,
+		1024,
+		std::numeric_limits<std::size_t>::max(),
+		256
+	);
 
 	CHECK( plan.get_passes().size() > 2 );
 	CHECK( plan.get_run_slot_count(0) > 0 );
@@ -291,12 +304,11 @@ TEST_CASE(
 
 TEST_CASE(
 	"a top_selection_plan should not cut lines into more partitions than "
-	"its budget of blocks gives them",
+	"its budget gives them",
 	"[top_selection_plan]"
 )
 {
-	const std::uint64_t budget =
-		REXLIB_CUDA_REDUCTION_THREADS / REXLIB_CUDA_BLOCK_SIZE;
+	const std::uint64_t budget = partition_budget;
 	// Long enough that each of 4 lines would take twice its share.
 	const std::size_t length =
 		2 * (budget / 4) * REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION;
@@ -389,7 +401,7 @@ TEST_CASE(
 		rank - 1,
 		std::numeric_limits<std::size_t>::max()
 	);
-	const cuda::top_selection_plan plan(layouts, 4);
+	const cuda::top_selection_plan plan(layouts, 4, partition_budget);
 
 	CHECK( plan.get_lines_layout().get_launch_count() == 2 );
 	REQUIRE( plan.get_passes().size() == 1 );
@@ -431,5 +443,19 @@ TEST_CASE(
 	);
 	CHECK(
 		cuda::make_top_selection_grid_size(1000000, 1, profile) == filled
+	);
+}
+
+TEST_CASE(
+	"make_top_selection_partition_budget should give one wave of the block "
+	"kernel on the device",
+	"[top_selection_plan]"
+)
+{
+	const cuda::device_profile profile(16, 65535);
+
+	CHECK(
+		cuda::make_top_selection_partition_budget(profile) ==
+			16 * REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR
 	);
 }

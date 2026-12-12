@@ -110,6 +110,17 @@
 	#define REXLIB_CUDA_TOP_SELECTION_MAX_KEPT 1024U
 #endif
 
+/// Blocks of a selection's block kernel each multiprocessor holds at once,
+/// which its launch bounds guarantee. A pass cuts its lines into at most
+/// this many partitions for each multiprocessor of the device, one wave:
+/// each partition merges its entries at least twice, so fewer partitions
+/// cost fewer merges. On an RTX A500, 16 multiprocessors, one line of 2^24
+/// float32 read at 47, 68, 50, 59, 45 and 35 GB/s with 16, 32, 48, 64, 128
+/// and 256 partitions at k = 1.
+#ifndef REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR
+	#define REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR 2U
+#endif
+
 /// Candidates a partition of a line holds at least, whatever the elements
 /// kept. Measured on an RTX A500: every partition merges at least twice,
 /// when its entries first fill and at its end, so a partition reads many

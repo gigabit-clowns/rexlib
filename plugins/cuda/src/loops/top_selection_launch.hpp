@@ -612,7 +612,10 @@ private:
  * @ref top_selection_run_candidates.
  */
 template <typename Order, typename T, typename Candidates>
-__global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
+__global__ void __launch_bounds__(
+	REXLIB_CUDA_BLOCK_SIZE,
+	REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR
+)
 top_selection_block_kernel(
 	Order order,
 	top_selection_pass pass,

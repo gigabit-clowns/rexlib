@@ -87,8 +87,9 @@ top_selection_regime choose_regime(
 }
 
 /// The partitions of each line of a pass by blocks: as many as the budget
-/// of blocks allows, each holding enough candidates.
+/// allows, each holding enough candidates.
 std::uint64_t count_partitions(
+	std::uint64_t budget,
 	std::uint64_t line_count,
 	std::uint64_t length,
 	std::uint64_t kept
@@ -98,11 +99,8 @@ std::uint64_t count_partitions(
 		REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION,
 		std::uint64_t(REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO) * kept
 	);
-	const std::uint64_t block_budget =
-		REXLIB_CUDA_REDUCTION_THREADS / REXLIB_CUDA_BLOCK_SIZE;
 	const auto by_size = length / minimum_size;
-	const auto by_budget =
-		std::max<std::uint64_t>(block_budget / line_count, 1);
+	const auto by_budget = std::max<std::uint64_t>(budget / line_count, 1);
 	return std::max<std::uint64_t>(std::min(by_size, by_budget), 1);
 }
 
@@ -110,7 +108,8 @@ std::uint64_t count_partitions(
 
 top_selection_plan::top_selection_plan(
 	const scan_layout_plan &layouts,
-	std::size_t value_size
+	std::size_t value_size,
+	std::uint64_t partition_budget
 )
 	: m_lines_layout(
 		check_layouts(layouts).get_batch_layout(),
@@ -123,6 +122,7 @@ top_selection_plan::top_selection_plan(
 		layouts.get_axis_stride(2) * static_cast<std::int64_t>(value_size)
 	}
 	, m_value_size(value_size)
+	, m_partition_budget(std::max<std::uint64_t>(partition_budget, 1))
 	, m_length(layouts.get_axis_extent(2))
 	, m_kept(layouts.get_axis_extent(0))
 	, m_regime(choose_regime(m_length, m_kept))
@@ -222,7 +222,7 @@ void top_selection_plan::plan_block_passes()
 	for (;;)
 	{
 		const auto partition_count =
-			count_partitions(line_count, length, m_kept);
+			count_partitions(m_partition_budget, line_count, length, m_kept);
 
 		top_selection_pass pass{};
 		pass.regime = top_selection_regime::block;
@@ -262,6 +262,14 @@ void top_selection_plan::plan_sort_groups(std::size_t value_size)
 		1
 	);
 	m_sort_group_line_count = std::min(group, line_count);
+}
+
+std::uint64_t make_top_selection_partition_budget(
+	const device_profile &profile
+) noexcept
+{
+	return std::uint64_t(profile.get_multiprocessor_count()) *
+		REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR;
 }
 
 unsigned make_top_selection_grid_size(
