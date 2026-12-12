@@ -8,8 +8,10 @@
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 
 namespace rexlib
@@ -241,6 +243,61 @@ void require_numerical(numerical_type type)
 	}
 }
 
+/// Add a term of a contraction, the product of two factors, negated or
+/// not, to a part of its line. A term that is not finite counts only when
+/// its factors are, as an overflow, and one that double rounds is not a
+/// whole number, whatever it rounds to.
+void add_term(
+	reduction_line &line,
+	std::size_t part,
+	double x,
+	double y,
+	bool is_negated,
+	bool are_factors_finite
+)
+{
+	const auto product = x * y;
+	if (!std::isfinite(product))
+	{
+		if (are_factors_finite)
+		{
+			line.magnitudes[part] = std::numeric_limits<double>::infinity();
+		}
+		return;
+	}
+
+	add_component(line, part, is_negated ? -product : product);
+	if (std::fma(x, y, -product) != 0.0)
+	{
+		line.are_whole[part] = false;
+	}
+}
+
+/// The extents and strides of an array aligned at its last axis to a
+/// rank, with no stride along an axis it lacks or broadcasts.
+void align_operand(
+	const_array_ref operand,
+	std::size_t rank,
+	std::vector<std::size_t> &extents,
+	std::vector<std::ptrdiff_t> &strides
+)
+{
+	std::vector<std::size_t> own_extents;
+	std::vector<std::ptrdiff_t> own_strides;
+	const auto &layout = operand.get_descriptor().get_layout();
+	layout.get_extents(own_extents);
+	layout.get_strides(own_strides);
+
+	extents.assign(rank, 1);
+	strides.assign(rank, 0);
+	const auto shift = rank - own_extents.size();
+	for (std::size_t axis = 0; axis < own_extents.size(); ++axis)
+	{
+		extents[shift + axis] = own_extents[axis];
+		strides[shift + axis] = own_extents[axis] == 1 ? 0 : own_strides[axis];
+	}
+}
+
 } // anonymous namespace
 
 std::vector<reduction_line> measure_reduction_lines(
@@ -329,6 +386,135 @@ std::vector<logsumexp_line> measure_logsumexp_lines(
 		},
 		[&] (std::size_t count) { lines.resize(count); }
 	);
+	return lines;
+}
+
+std::vector<reduction_line> measure_vecdot_lines(
+	const_array_ref left,
+	const_array_ref right,
+	std::size_t axis
+)
+{
+	const auto type = left.get_descriptor().get_data_type();
+	require_numerical(type);
+	if (right.get_descriptor().get_data_type() != type)
+	{
+		throw std::invalid_argument(
+			"measure_vecdot_lines: Expected arrays of one type."
+		);
+	}
+	const auto component_type = make_real(type);
+	const auto component_size = get_size(component_type);
+	const bool is_complex = get_size(type) != component_size;
+
+	const auto rank = std::max(
+		left.get_descriptor().get_layout().get_rank(),
+		right.get_descriptor().get_layout().get_rank()
+	);
+	if (axis >= rank)
+	{
+		throw std::invalid_argument(
+			"measure_vecdot_lines: Expected an axis below the rank."
+		);
+	}
+	std::vector<std::size_t> left_extents;
+	std::vector<std::ptrdiff_t> left_strides;
+	std::vector<std::size_t> right_extents;
+	std::vector<std::ptrdiff_t> right_strides;
+	align_operand(left, rank, left_extents, left_strides);
+	align_operand(right, rank, right_extents, right_strides);
+
+	// The broadcast extents, and the step in the output of a step along
+	// each axis: row-major over every axis but the contracted one.
+	std::vector<std::size_t> extents(rank, 1);
+	std::vector<std::size_t> output_steps(rank, 0);
+	std::size_t line_count = 1;
+	std::size_t element_count = 1;
+	for (std::size_t current = rank; current-- > 0;)
+	{
+		const auto l = left_extents[current];
+		const auto r = right_extents[current];
+		if (l != r && l != 1 && r != 1)
+		{
+			throw std::invalid_argument(
+				"measure_vecdot_lines: Expected arrays that broadcast."
+			);
+		}
+		extents[current] = l == 1 ? r : l;
+		element_count *= extents[current];
+		if (current != axis)
+		{
+			output_steps[current] = line_count;
+			line_count *= extents[current];
+		}
+	}
+
+	std::vector<reduction_line> lines(line_count);
+	if (element_count == 0)
+	{
+		return lines;
+	}
+
+	const auto *const left_base =
+		static_cast<const unsigned char*>(get_host_data(left));
+	const auto *const right_base =
+		static_cast<const unsigned char*>(get_host_data(right));
+	const auto element_size = static_cast<std::ptrdiff_t>(get_size(type));
+	std::ptrdiff_t left_offset =
+		left.get_descriptor().get_layout().get_offset();
+	std::ptrdiff_t right_offset =
+		right.get_descriptor().get_layout().get_offset();
+	std::vector<std::size_t> index(rank, 0);
+	std::size_t line = 0;
+	for (std::size_t element = 0; element < element_count; ++element)
+	{
+		const auto *const x = left_base + left_offset * element_size;
+		const auto *const y = right_base + right_offset * element_size;
+		auto &current = lines[line];
+		++current.count;
+		const auto a = read_component(component_type, x);
+		const auto c = read_component(component_type, y);
+		if (!is_complex)
+		{
+			add_term(
+				current,
+				0,
+				a,
+				c,
+				false,
+				std::isfinite(a) && std::isfinite(c)
+			);
+		}
+		else
+		{
+			const auto b = read_component(component_type, x + component_size);
+			const auto d = read_component(component_type, y + component_size);
+			const bool are_finite = std::isfinite(a) && std::isfinite(b) &&
+				std::isfinite(c) && std::isfinite(d);
+			add_term(current, 0, a, c, false, are_finite);
+			add_term(current, 0, b, d, false, are_finite);
+			add_term(current, 1, a, d, false, are_finite);
+			add_term(current, 1, b, c, true, are_finite);
+		}
+
+		// Step the index in row-major order.
+		for (std::size_t step = rank; step-- > 0;)
+		{
+			++index[step];
+			left_offset += left_strides[step];
+			right_offset += right_strides[step];
+			line += output_steps[step];
+			if (index[step] < extents[step])
+			{
+				break;
+			}
+			const auto back = static_cast<std::ptrdiff_t>(index[step]);
+			left_offset -= left_strides[step] * back;
+			right_offset -= right_strides[step] * back;
+			line -= output_steps[step] * index[step];
+			index[step] = 0;
+		}
+	}
 	return lines;
 }
 

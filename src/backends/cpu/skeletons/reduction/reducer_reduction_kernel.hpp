@@ -25,7 +25,9 @@ namespace cpu
  * `portable::accumulate`: the reducer's `accumulate` where it has one, the
  * `merge` of the element's `lift` otherwise. So the reducer alone
  * decides what a reduction computes, and the loops of the CPU decide in
- * which grouping and order.
+ * which grouping and order. A reduction over several inputs, such as
+ * `vecdot`, hands the reducer one element of each, in the order of the
+ * inputs.
  *
  * Built with @ref linear_index_tag, the loops hand `seed` and `combine` the
  * linear index of the element within the reduced space after it, which
@@ -77,11 +79,14 @@ public:
 		>;
 	};
 
-	template <typename Accumulator, typename T>
-	void seed(Accumulator &accumulator, const T *value) const noexcept;
+	template <typename Accumulator, typename... Ts>
+	void seed(Accumulator &accumulator, const Ts *...values) const noexcept;
 
-	template <typename Accumulator, typename T>
-	void combine(Accumulator &accumulator, const T *value) const noexcept;
+	template <typename Accumulator, typename... Ts>
+	void combine(
+		Accumulator &accumulator,
+		const Ts *...values
+	) const noexcept;
 
 	template <typename Accumulator, typename T>
 	void seed(
