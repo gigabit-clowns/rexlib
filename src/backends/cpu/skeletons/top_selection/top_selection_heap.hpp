@@ -19,9 +19,10 @@ namespace cpu
  *
  * The elements are in two strided arrays: their values and the positions
  * they were taken from along the line. An element goes before another when
- * the order puts its value first, or when the order puts neither value
- * first and its position is the smaller one. No two elements of a line
- * have the same position, so of any two one goes before the other.
+ * it ranks before it, as portable::ranks_before tells: when the order puts
+ * its value first, or when the order puts neither value first and its
+ * position is the smaller one. No two elements of a line have the same
+ * position, so of any two one goes before the other.
  *
  * As a heap, the first element is the one every other goes before: the
  * worst of those kept. The heap does not own the arrays.

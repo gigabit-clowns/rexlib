@@ -358,6 +358,49 @@ The measure is GB/s on `[2^22, 4]` along either axis, `[4, 2^22]` along
 1, `[4096, 4096]` along either axis and 2^24, in float32 and float64,
 against the copy and `DeviceScan`.
 
+## 14. Adversarial orders, large k and strided lines in the CUDA selection
+
+Three cases of `top_k` on CUDA run far below a copy on an RTX A500, whose
+copy runs at 89 GB/s; random float32 lines of 2^24 read at 80, 73 and
+33 GB/s at k = 1, 64 and 1024.
+
+**Ascending lines.** Every element ranks before the worst kept, so the
+block regime merges whenever the entries of a block fill, every 1024
+elements or so: one line of
+2^24 float32 reads at 5.2, 5.1 and 1.2 GB/s at k = 1, 64 and 1024.
+
+**More kept than a block holds.** Past
+`REXLIB_CUDA_TOP_SELECTION_MAX_KEPT` the plan sorts every element with
+`cub::DeviceMergeSort`: 0.3 to 0.6 GB/s at k = 4096, whatever the shape
+or the order of the data.
+
+Both have one remedy, a radix select, as AIR top-k and PyTorch do: a
+histogram of the digits of an order-preserving key of each element, best
+digit first, fixes the k-th element in a few reads of the line whatever
+the order of the data, and a pass in order of position then keeps the
+elements before it and, among those equal to it, the first. The kept
+elements are then sorted by the selection's order, which is exact as any
+sort by a total order is. What it adds:
+
+- an order-preserving key for each admitted type and order, with the
+  NaNs as one class above every number and ±0 as one;
+- a regime in `skeletons/top_selection/top_selection_plan.cpp`, its
+  histogram, digit-choice and compaction passes in
+  `loops/top_selection_launch.hpp`, and its scratch.
+
+**Lines that lie closer than their axis.** 10^5 float32 lines of 1000
+along an outer axis, each element 400 KB after the one before, read at
+3.6 GB/s at k = 1 and 64: the lines outnumber the partitions a wave runs,
+so each takes one block, whose threads read elements of one line far
+apart.
+Threads can take consecutive lines instead, as the lanes of the scan do,
+each keeping its own candidates.
+
+The measure is GB/s on 1 × 2^24, 1000 × 10^5 and 4 × 2^22 along the
+inner axis and 10^5 × 1000 along the outer one, at k = 1, 64, 1024 and
+4096, on random, ascending and tied float32 and float64, against the copy;
+the random cases must not lose.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.

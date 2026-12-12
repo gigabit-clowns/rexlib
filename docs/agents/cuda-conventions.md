@@ -344,6 +344,59 @@ template struct rexlib::cuda::reducer_scan_launchers<
 >;
 ```
 
+A selection program, an operation that keeps the k first elements of a
+line along one axis and their positions, is the builder of
+`skeletons/top_selection/`, `top_selection_program_builder<Op, Launchers>`.
+It plans with core's `scan_layout_plan`, line by line, and
+`top_selection_plan` makes one `kernel_layout` of the lines over the
+values, the indices and the source, and the stride of each along the axis.
+The order of the operation and `portable::ranks_before`, the family's tie
+rule, rank the elements of a line in a strict total order, so the k first
+are unique and so is their order. Any exact algorithm then gives the CPU's
+bits, whatever order the work is done in. Every comparison takes the
+position, and values are copied in their storage type, never through
+their compute type. So the plan may depend on the device: the program's
+builder plans it once it has the queue. It takes one of three regimes,
+from the length n and k alone:
+
+| Regime | When | How |
+|---|---|---|
+| warp | n ≤ `REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH` | One warp a line sorts it in registers with `cub::WarpMergeSort`, empty slots last, and writes the first k. |
+| block | k ≤ `REXLIB_CUDA_TOP_SELECTION_MAX_KEPT` | A block a partition keeps a sorted run in shared memory; candidates that rank before its worst wait after it, and `cub::BlockMergeSort` merges them in when no more fit. The runs of the partitions go to scratch, and passes over them merge them until one partition remains. |
+| sort | otherwise | Every element is staged as an entry `{line, position, value}`, `cub::DeviceMergeSort` sorts them by line and then by the selection's order, and the first k of each line are written out. Lines are taken in groups whose entries fit `REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES`. |
+
+A partition of the block regime holds at least
+`max(REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION,
+REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO · k)` candidates, so each merge pass
+cuts the candidates of a line by `REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO` or
+more. A block holds `REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY`
+entries where a tile still fits after the k it keeps, and
+`REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY` otherwise, since a merge costs
+what it holds. A pass cuts its lines into no more partitions, all lines together,
+than one wave of the block kernel on the device: its multiprocessors
+times `REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR`, which the
+kernel's launch bounds guarantee, since every partition merges at least
+twice. The passes alternate between two pairs of scratch arrays, values and
+positions, so a pass never reads what it writes. An
+order is a portable comparison object, default constructible, such as
+`portable::larger_first`; `order_top_selection_launchers<Op, Order>` makes
+the launches of every type the rule admits, so `top_k` is a launch table
+and a program:
+
+```cpp
+// top_k_launch_table.cu
+#include "../../skeletons/top_selection/order_top_selection_launch.hpp"
+
+template struct rexlib::cuda::order_top_selection_launchers<
+	rexlib::ops::top_k_operation,
+	rexlib::portable::larger_first
+>;
+```
+
+Its differential case compares the values and the indices exactly, and a
+second check compares the raw bytes of the values with the CPU's, since the
+harness counts any two NaNs as equal.
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the

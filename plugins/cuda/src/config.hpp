@@ -85,3 +85,72 @@
 #ifndef REXLIB_CUDA_REDUCTION_THREADS
 	#define REXLIB_CUDA_REDUCTION_THREADS (1U << 17)
 #endif
+
+/// Elements of a line at most for which one warp selects the line whole,
+/// sorting it in registers, at most 256: the warp sorts 32, 64, 128 or 256
+/// slots, the fewest that hold the line. A guess: a line this short gives
+/// a block too little to share.
+#ifndef REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH
+	#define REXLIB_CUDA_TOP_SELECTION_WARP_LENGTH 256U
+#endif
+
+/// Entries a block holds in shared memory while it selects: the elements it
+/// keeps and those waiting to be merged among them. A multiple of
+/// REXLIB_CUDA_BLOCK_SIZE. A guess: a sort of this many entries of 16 bytes
+/// fits in 32 KB, which leaves room for two blocks on each multiprocessor.
+#ifndef REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY
+	#define REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY 2048U
+#endif
+
+/// Entries a block holds while it selects when it keeps few enough that a
+/// tile of 4 candidates a thread fits after them: k ≤ 256 for 1280. A
+/// multiple of REXLIB_CUDA_BLOCK_SIZE, below
+/// REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY. Measured on an RTX A500: a merge
+/// costs what it holds, and 1280 lifts one line of 2^24 float32 from 68 to
+/// 80 GB/s at k = 1 and 1000 lines of 10^5 from 27 to 42 GB/s at k = 64.
+#ifndef REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY
+	#define REXLIB_CUDA_TOP_SELECTION_SMALL_RUN_CAPACITY 1280U
+#endif
+
+/// Elements kept at most by a block; a selection keeping more sorts. At
+/// most REXLIB_CUDA_TOP_SELECTION_RUN_CAPACITY less a tile of 4 candidates
+/// a thread.
+/// A guess: half the entries of a block, so that each merge takes in at
+/// least as many waiting elements as it keeps.
+#ifndef REXLIB_CUDA_TOP_SELECTION_MAX_KEPT
+	#define REXLIB_CUDA_TOP_SELECTION_MAX_KEPT 1024U
+#endif
+
+/// Blocks of a selection's block kernel each multiprocessor holds at once,
+/// which its launch bounds guarantee. A pass cuts its lines into at most
+/// this many partitions for each multiprocessor of the device, one wave:
+/// each partition merges its entries at least twice, so fewer partitions
+/// cost fewer merges. On an RTX A500, 16 multiprocessors, one line of 2^24
+/// float32 read at 47, 68, 50, 59, 45 and 35 GB/s with 16, 32, 48, 64, 128
+/// and 256 partitions at k = 1.
+#ifndef REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR
+	#define REXLIB_CUDA_TOP_SELECTION_BLOCKS_PER_MULTIPROCESSOR 2U
+#endif
+
+/// Candidates a partition of a line holds at least, whatever the elements
+/// kept. Measured on an RTX A500: every partition merges at least twice,
+/// when its entries first fill and at its end, so a partition reads many
+/// times a block's entries; 65536 took one line of 2^24 float32 from 15 to
+/// 19 GB/s and 64 lines along an outer axis from 7 to 20 over 8192.
+#ifndef REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION
+	#define REXLIB_CUDA_TOP_SELECTION_MIN_PARTITION 65536U
+#endif
+
+/// Candidates a partition holds at least for each element kept. At least 2,
+/// so that each pass over the runs of a line cuts them. A guess: each pass
+/// cuts the candidates by this, so that a few passes merge any line.
+#ifndef REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO
+	#define REXLIB_CUDA_TOP_SELECTION_KEPT_RATIO 8U
+#endif
+
+/// Bytes of scratch a selection by sorting stages its entries in at most,
+/// past which it sorts its lines in groups. A guess: a fraction of a small
+/// device's memory. A line larger than this is still sorted whole.
+#ifndef REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES
+	#define REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES (256UL << 20)
+#endif

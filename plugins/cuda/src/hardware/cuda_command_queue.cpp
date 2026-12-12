@@ -189,6 +189,11 @@ const cuda_command_queue& cuda_command_queue::cast(const command_queue &queue)
 	return *result;
 }
 
+const device_profile& cuda_command_queue::get_profile() const noexcept
+{
+	return *m_profile;
+}
+
 cuda_command_queue* cuda_command_queue::try_cast(command_queue &queue) noexcept
 {
 	return dynamic_cast<cuda_command_queue*>(&queue);
