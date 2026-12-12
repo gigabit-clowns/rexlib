@@ -6,12 +6,15 @@
 
 #include <backends/cpu/programs/power/softmax/softmax_reduction_kernel.hpp>
 
+#include <rexlib/backends/portable/programs/power/softmax_statistics.hpp>
+
 #include <cmath>
 #include <cstddef>
 #include <limits>
 #include <vector>
 
 using namespace rexlib::cpu;
+using rexlib::portable::softmax_statistics;
 using Catch::Matchers::WithinRel;
 
 namespace
@@ -19,7 +22,7 @@ namespace
 
 // Fold elements the way run_reduction_loop does, and return the statistics.
 template <typename T>
-softmax_statistics reduce(const std::vector<T> &elements)
+softmax_statistics<T> reduce(const std::vector<T> &elements)
 {
 	const softmax_reduction_kernel kernel;
 	rexlib::portable::logsumexp_accumulator<T> accumulator{};
@@ -36,7 +39,7 @@ softmax_statistics reduce(const std::vector<T> &elements)
 		}
 	}
 
-	softmax_statistics statistics(0.0, 0.0);
+	softmax_statistics<T> statistics{};
 	kernel.finalize(&statistics, accumulator, elements.size());
 	return statistics;
 }
@@ -52,12 +55,15 @@ TEST_CASE(
 	const auto expected = 1.0 + std::exp(-2.0) + std::exp(-1.0);
 
 	const auto singles = reduce(std::vector<float>{ 1.0F, 3.0F, 2.0F });
-	CHECK( singles.get_largest() == 3.0 );
-	CHECK_THAT( singles.get_divisor(), WithinRel(expected, 1.0e-6) );
+	CHECK( singles.largest == 3.0F );
+	CHECK_THAT(
+		singles.divisor,
+		WithinRel(static_cast<float>(expected), 1.0e-6F)
+	);
 
 	const auto doubles = reduce(std::vector<double>{ 1.0, 3.0, 2.0 });
-	CHECK( doubles.get_largest() == 3.0 );
-	CHECK_THAT( doubles.get_divisor(), WithinRel(expected, 1.0e-14) );
+	CHECK( doubles.largest == 3.0 );
+	CHECK_THAT( doubles.divisor, WithinRel(expected, 1.0e-14) );
 }
 
 TEST_CASE(
@@ -69,8 +75,8 @@ TEST_CASE(
 	const auto statistics =
 		reduce(std::vector<float>{ 5.0F, 5.0F, -1000.0F, 5.0F });
 
-	CHECK( statistics.get_largest() == 5.0 );
-	CHECK( statistics.get_divisor() == 3.0 );
+	CHECK( statistics.largest == 5.0F );
+	CHECK( statistics.divisor == 3.0F );
 }
 
 TEST_CASE(
@@ -90,5 +96,5 @@ TEST_CASE(
 		std::vector<float>{}
 	);
 
-	CHECK( std::isnan(reduce(elements).get_divisor()) );
+	CHECK( std::isnan(reduce(elements).divisor) );
 }

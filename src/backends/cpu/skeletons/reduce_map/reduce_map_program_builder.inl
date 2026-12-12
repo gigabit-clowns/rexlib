@@ -21,7 +21,7 @@ namespace cpu
 
 template <
 	typename Op,
-	typename Statistics,
+	template <typename...> class Statistics,
 	typename ReductionKernelFactory,
 	typename MapKernelFactory,
 	template <typename...> class Support
@@ -51,7 +51,7 @@ reduce_map_program_builder<
 
 template <
 	typename Op,
-	typename Statistics,
+	template <typename...> class Statistics,
 	typename ReductionKernelFactory,
 	typename MapKernelFactory,
 	template <typename...> class Support
@@ -73,27 +73,28 @@ reduce_map_program_builder<
 	program_cache* /*cache*/
 ) const
 {
+	using statistics_type = typename Statistics<Ins...>::type;
 	static_assert(
-		std::is_trivially_copyable<Statistics>::value,
+		std::is_trivially_copyable<statistics_type>::value,
 		"The statistics are kept in a scratch buffer, so they are trivially "
 		"copyable."
 	);
 
 	auto reduction = m_reduction_kernel_factory(
 		operation,
-		type_list<Statistics>(),
+		type_list<statistics_type>(),
 		input_element_types
 	);
 	auto map = m_map_kernel_factory(
 		operation,
 		output_element_types,
-		type_list<Ins..., Statistics>()
+		type_list<Ins..., statistics_type>()
 	);
 
 	const std::array<program_scratch_requirement, 1> scratch = {{
 		program_scratch_requirement(
-			plan.get_block_count() * sizeof(Statistics),
-			alignof(Statistics),
+			plan.get_block_count() * sizeof(statistics_type),
+			alignof(statistics_type),
 			memory_resource_affinity::host
 		)
 	}};
@@ -101,7 +102,7 @@ reduce_map_program_builder<
 	using loop_functor_type = reduce_map_loop_functor<
 		decltype(reduction),
 		decltype(map),
-		Statistics,
+		statistics_type,
 		type_list<Outs...>,
 		type_list<Ins...>
 	>;
@@ -113,7 +114,7 @@ reduce_map_program_builder<
 		),
 		output_element_types,
 		input_element_types,
-		type_list<Statistics>(),
+		type_list<statistics_type>(),
 		scratch
 	);
 }

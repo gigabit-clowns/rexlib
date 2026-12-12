@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "softmax_statistics.hpp"
+#include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 
 #include <cstddef>
 #include <tuple>
@@ -16,8 +16,8 @@ namespace cpu
  * @brief Run kernel dividing the exponential of each element, relative to
  * the largest one of its block, by the divisor of the block.
  *
- * The largest element and the divisor are converted to the computation
- * type of the value, where the exponential and the division are made. The
+ * It computes what @ref portable::softmax_map_functor says, in the
+ * computation type of the value, which is that of the statistics. The
  * result element may be the value element.
  */
 class softmax_map_kernel
@@ -35,15 +35,58 @@ public:
 	template <
 		typename Out,
 		typename In,
+		typename Statistics,
 		typename OutStride,
 		typename InStride,
 		typename StatisticsStride
 	>
 	void operator()(
-		const std::tuple<Out*, const In*, const softmax_statistics*> &pointers,
+		const std::tuple<Out*, const In*, const Statistics*> &pointers,
 		const std::tuple<OutStride, InStride, StatisticsStride> &strides,
 		std::size_t count
 	) const noexcept;
+
+private:
+	/// The statistics of a run that lies in one block, read once.
+	template <typename Statistics>
+	class block_statistics
+	{
+	public:
+		/// @param statistics The statistics of the block.
+		explicit block_statistics(const Statistics &statistics) noexcept;
+
+		/// The statistics of the block, for any element of the run.
+		const Statistics &operator[](std::ptrdiff_t) const noexcept;
+
+	private:
+		Statistics m_statistics;
+	};
+
+	/**
+	 * @brief Read the statistics of a run along which they are strided.
+	 *
+	 * @param statistics The statistics of the first element.
+	 * @param stride The stride of the statistics, in elements.
+	 * @return An iterator over the statistics of each element.
+	 */
+	template <typename Statistics, typename Stride>
+	static auto read_statistics(const Statistics *statistics, Stride stride)
+		noexcept;
+
+	/**
+	 * @brief Read the statistics of a run that lies in one block.
+	 *
+	 * They are copied, since a store to the result could otherwise alias
+	 * them and make them be loaded again for each element.
+	 *
+	 * @param statistics The statistics of the block.
+	 * @return The statistics of the block, for each element.
+	 */
+	template <typename Statistics>
+	static block_statistics<Statistics> read_statistics(
+		const Statistics *statistics,
+		broadcasting_stride_tag
+	) noexcept;
 };
 
 } // namespace cpu
