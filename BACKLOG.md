@@ -388,15 +388,16 @@ sort by a total order is. What it adds:
   histogram, digit-choice and compaction passes in
   `loops/top_selection_launch.hpp`, and its scratch.
 
-**Lines that lie closer than their axis.** 1000 lines of 10^5 along an
-outer axis, each element 4000 bytes after the one before, read at
-3.6 GB/s at k = 64: the lines outnumber the partitions a wave runs, so
-each takes one block, whose threads read elements of one line far apart.
+**Lines that lie closer than their axis.** 10^5 float32 lines of 1000
+along an outer axis, each element 400 KB after the one before, read at
+3.6 GB/s at k = 1 and 64: the lines outnumber the partitions a wave runs,
+so each takes one block, whose threads read elements of one line far
+apart.
 Threads can take consecutive lines instead, as the lanes of the scan do,
 each keeping its own candidates.
 
 The measure is GB/s on 1 × 2^24, 1000 × 10^5 and 4 × 2^22 along the
-inner axis and 1000 × 10^5 along the outer one, at k = 1, 64, 1024 and
+inner axis and 10^5 × 1000 along the outer one, at k = 1, 64, 1024 and
 4096, on random, ascending and tied float32 and float64, against the copy;
 the random cases must not lose.
 
