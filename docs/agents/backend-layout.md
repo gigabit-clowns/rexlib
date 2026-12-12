@@ -105,11 +105,11 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      elementwise/  reduction/
+  skeletons/      elementwise/  reduction/  top_selection/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
                   compare/  complex/  creation/  floating_point/  logical/
                   power/  random/  reduction/  rounding/  selection/
-                  trigonometric/
+                  sorting/  trigonometric/
 ```
 
 ## Rules
@@ -255,7 +255,8 @@ include/rexlib/backends/portable/
   random/                 the Philox generator, key derivation, draws
   programs/<category>/    <operation>_functor: what an operation computes
                           for one element; <operation>_reducer: how a
-                          reduction folds its elements into one
+                          reduction folds its elements into one; an
+                          order: how a selection ranks two values
   em/parameters/<type>/   what a parameter type evaluates to at one point
 ```
 
@@ -358,6 +359,16 @@ all of it:
    as the accumulator of the elements up to it, so a reducer a scan takes
    accumulates in the type its output is computed in, and its `finalize`
    is not called.
+
+   A selection keeps the k first elements of a line and takes an order,
+   a comparison object whose `operator()` tells whether a value goes
+   before another, a strict weak order on the values a type rule admits:
+   `top_k` takes `larger_first`, which is `exceeds`. Two elements that tie
+   go by `ranks_before`, the family's tie rule, the smaller position
+   first, so the elements of a line are in a strict total order and every
+   backend selects the same ones in the same order. A comparison only a
+   backend's loops want, such as one without a branch, is that backend's,
+   in a class derived from the order.
 6. The values are in the types the backend computes in, which are not its
    storage types: half precision is computed in `float`, and a complex is
    whatever complex type the backend's kernels have. Portable code
