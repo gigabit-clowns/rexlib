@@ -46,7 +46,11 @@ struct sum_arithmetic
  *
  * - `lift` makes the accumulator of one element. A fold starts from the
  *   lift of its first element, so that a reduction over one element gives
- *   that element as it is, `-0` included.
+ *   that element as it is, `-0` included. A reducer that depends on where
+ *   an element lies, as `argmin_reducer`, takes after the element its
+ *   index as `std::int64_t`, in `lift` and in `accumulate`: its linear
+ *   position along the reduced axes in row-major order, whatever order a
+ *   backend visits the elements in.
  * - `merge` folds two accumulators, each of some of the elements, into the
  *   accumulator of all of them. It is associative and commutative,
  *   exactly for integers and up to rounding for floating point values,

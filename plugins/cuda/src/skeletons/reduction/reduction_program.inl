@@ -18,11 +18,11 @@ namespace rexlib
 namespace cuda
 {
 
-template <std::size_t Inputs>
+template <std::size_t Inputs, std::size_t Counters>
 inline
-reduction_program<Inputs>::reduction_program(
+reduction_program<Inputs, Counters>::reduction_program(
 	reduction_plan plan,
-	reduction_launcher<Inputs> launcher
+	reduction_launcher<Inputs, Counters> launcher
 )
 	: m_plan(std::move(plan))
 	, m_launcher(launcher)
@@ -42,17 +42,17 @@ reduction_program<Inputs>::reduction_program(
 	}
 }
 
-template <std::size_t Inputs>
+template <std::size_t Inputs, std::size_t Counters>
 inline
 span<const program_scratch_requirement>
-reduction_program<Inputs>::get_scratch_requirements() const
+reduction_program<Inputs, Counters>::get_scratch_requirements() const
 {
 	return make_span(m_scratch_requirements);
 }
 
-template <std::size_t Inputs>
+template <std::size_t Inputs, std::size_t Counters>
 inline
-void reduction_program<Inputs>::launch(
+void reduction_program<Inputs, Counters>::launch(
 	span<const std::shared_ptr<buffer>> output_operands,
 	span<const std::shared_ptr<const buffer>> input_operands,
 	span<const std::shared_ptr<buffer>> scratch_operands,
@@ -101,8 +101,10 @@ void reduction_program<Inputs>::launch(
 					pass,
 					kept_layout,
 					is_reduced_empty
-						? flat_layout<Inputs>()
-						: reduced.template make_flat_layout<Inputs>(launch),
+						? flat_layout<Inputs + Counters>()
+						: reduced.template make_flat_layout<Inputs + Counters>(
+							launch
+						),
 					output,
 					inputs,
 					scratch

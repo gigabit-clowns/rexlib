@@ -27,8 +27,10 @@ namespace cuda
  * there.
  *
  * @tparam Inputs Number of inputs.
+ * @tparam Counters Number of counters of the reduced layout, after the
+ * inputs.
  */
-template <std::size_t Inputs>
+template <std::size_t Inputs, std::size_t Counters = 0>
 class reduction_program final
 	: public stream_program
 {
@@ -42,7 +44,7 @@ public:
 	 */
 	reduction_program(
 		reduction_plan plan,
-		reduction_launcher<Inputs> launcher
+		reduction_launcher<Inputs, Counters> launcher
 	);
 
 	span<const program_scratch_requirement>
@@ -57,7 +59,7 @@ public:
 
 private:
 	reduction_plan m_plan;
-	reduction_launcher<Inputs> m_launcher;
+	reduction_launcher<Inputs, Counters> m_launcher;
 	std::vector<program_scratch_requirement> m_scratch_requirements;
 };
 

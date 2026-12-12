@@ -7,14 +7,19 @@ namespace rexlib
 namespace cuda
 {
 
-template <typename Reducer, typename Out, typename... Ins>
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
 inline
 void launch_reducer_reduction(
 	cudaStream_t stream,
 	unsigned grid_size,
 	const reduction_pass &pass,
 	const flat_layout<sizeof...(Ins) + 1> &kept,
-	const flat_layout<sizeof...(Ins)> &reduced,
+	const flat_layout<sizeof...(Ins) + Counters> &reduced,
 	void *output,
 	const std::array<const void*, sizeof...(Ins)> &inputs,
 	void *scratch
@@ -28,7 +33,7 @@ void launch_reducer_reduction(
 	}
 	pointers.scratch = scratch;
 
-	launch_reduction<Reducer, Out, Ins...>(
+	launch_reduction<Reducer, Counters, Out, Ins...>(
 		stream,
 		grid_size,
 		pass,
@@ -38,8 +43,13 @@ void launch_reducer_reduction(
 	);
 }
 
-template <typename Reducer, typename Out, typename... Ins>
-constexpr reduction_launcher<sizeof...(Ins)> get_reducer_launcher(
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
+constexpr reduction_launcher<sizeof...(Ins), Counters> get_reducer_launcher(
 	type_list<Out> /*output_element_types*/,
 	type_list<Ins...> /*input_element_types*/
 ) noexcept
@@ -59,6 +69,7 @@ constexpr reduction_launcher<sizeof...(Ins)> get_reducer_launcher(
 	return {
 		&launch_reducer_reduction<
 			Reducer,
+			Counters,
 			output_storage_type,
 			storage_type_t<numerical_type_of<Ins>::value>...
 		>,
@@ -67,17 +78,20 @@ constexpr reduction_launcher<sizeof...(Ins)> get_reducer_launcher(
 	};
 }
 
-template <typename Rule, typename Reducer, typename Pivot>
-constexpr reduction_launcher<Rule::input_count> make_reducer_launcher(
-	std::true_type /*admitted*/
-) noexcept
+template <
+	typename Rule,
+	typename Reducer,
+	std::size_t Counters,
+	typename Pivot
+>
+constexpr reduction_launcher<Rule::input_count, Counters>
+make_reducer_launcher(std::true_type /*admitted*/) noexcept
 {
 	static_assert(
 		Rule::output_count == 1,
 		"A reduction has one output."
 	);
-
-	return get_reducer_launcher<Reducer>(
+	return get_reducer_launcher<Reducer, Counters>(
 		type_rule_operand_types_t<
 			typename Rule::output_slot_list_type,
 			type_list<Pivot>
@@ -89,22 +103,32 @@ constexpr reduction_launcher<Rule::input_count> make_reducer_launcher(
 	);
 }
 
-template <typename Rule, typename Reducer, typename Pivot>
-constexpr reduction_launcher<Rule::input_count> make_reducer_launcher(
-	std::false_type /*admitted*/
-) noexcept
+template <
+	typename Rule,
+	typename Reducer,
+	std::size_t Counters,
+	typename Pivot
+>
+constexpr reduction_launcher<Rule::input_count, Counters>
+make_reducer_launcher(std::false_type /*admitted*/) noexcept
 {
 	return { nullptr, 0, 0 };
 }
 
-template <typename Rule, typename Reducer, std::size_t... Types>
-constexpr reduction_launch_table<Rule::input_count>
+template <
+	typename Rule,
+	typename Reducer,
+	std::size_t Counters,
+	std::size_t... Types
+>
+constexpr reduction_launch_table<Rule::input_count, Counters>
 make_reducer_launch_table(std::index_sequence<Types...> /*types*/) noexcept
 {
 	return {{
 		make_reducer_launcher<
 			Rule,
 			Reducer,
+			Counters,
 			typename native_type_of<static_cast<numerical_type>(Types)>::type
 		>(
 			std::integral_constant<
@@ -122,22 +146,24 @@ make_reducer_launch_table(std::index_sequence<Types...> /*types*/) noexcept
 	}};
 }
 
-template <typename Op, typename Reducer>
-const typename reducer_reduction_launchers<Op, Reducer>::table_type&
-reducer_reduction_launchers<Op, Reducer>::get() noexcept
+template <typename Op, typename Reducer, typename Indexing>
+const typename reducer_reduction_launchers<Op, Reducer, Indexing>::table_type&
+reducer_reduction_launchers<Op, Reducer, Indexing>::get() noexcept
 {
 	static_assert(
 		Op::type_rule_type::pivot_count == 1,
 		"The type rule of the operation must have one pivot."
 	);
 
-	static constexpr table_type table =
-		make_reducer_launch_table<typename Op::type_rule_type, Reducer>(
-			std::make_index_sequence<
-				static_cast<std::size_t>(numerical_type::count)
-			>()
-		);
-
+	static constexpr table_type table = make_reducer_launch_table<
+		typename Op::type_rule_type,
+		Reducer,
+		Indexing::count
+	>(
+		std::make_index_sequence<
+			static_cast<std::size_t>(numerical_type::count)
+		>()
+	);
 	return table;
 }
 

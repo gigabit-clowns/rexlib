@@ -114,7 +114,7 @@ cuda::reduction_plan make_plan(
 		false
 	);
 	const std::array<std::size_t, 1> input_sizes = { 4 };
-	return cuda::reduction_plan(layouts, make_span(input_sizes), 4);
+	return cuda::reduction_plan(layouts, make_span(input_sizes), 4, 0);
 }
 
 strided_layout make_contiguous(std::vector<std::size_t> extents)

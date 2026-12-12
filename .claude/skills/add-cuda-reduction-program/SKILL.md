@@ -29,9 +29,11 @@ say which fails.
   reduction over no elements, and `accumulate` where folding one element
   in is cheaper than merging its lift. Without `identity` the shape rule
   rejects empty axes, or the kernel traps.
-- It takes the values of its inputs only. A reducer that needs the index of
-  an element, as `argmin`'s, needs a counter over the reduced space, which
-  the skeleton does not pass yet: stop and say so.
+- It takes the values of its inputs, and at most the linear index of an
+  element within the reduced space after them, as `argmin_reducer` does.
+  A reducer that needs anything else of where an element lies, such as
+  its coordinates, needs another counter, which the skeleton does not
+  pass: stop and say so.
 - The operation has one output, its shape rule is `reduction_shape_rule`
   with `reduction_axes` parameters, and its type rule has one pivot, which
   an input supplies.
@@ -43,10 +45,14 @@ In `plugins/cuda/`, for an operation `<op>`:
 1. `src/programs/reduction/<op>_launch_table.cu` and
    `src/programs/reduction/<op>_program.cpp`, as `sum`'s, with the names
    changed and nothing else, listed in alphabetical order in that
-   directory's `CMakeLists.txt`.
+   directory's `CMakeLists.txt`. A reducer that takes the index adds
+   `linear_index_tag` as the third argument of `reducer_reduction_launchers`
+   in both, as `argmin`'s do.
 2. A case in
    `tests/unitary/src/programs/reduction/test_reduction_launch_tables.cpp`
-   that calls `check_reducer_launch_table<Reducer>(operation)` and checks
+   that calls `check_reducer_launch_table<Reducer>(operation)`, or
+   `check_reducer_launch_table<Reducer, linear_index_tag>(operation)` for a
+   reducer that takes the index, and checks
    the count of launchers against the count of types the rule admits,
    worked out from the rule and not from a run.
 3. A subject in `make_subjects` of `tests/integration/src/test_reduction.cpp`:

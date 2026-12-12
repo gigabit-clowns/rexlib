@@ -6,6 +6,7 @@
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/loops/reduction_loop.hpp>
 
+#include <rexlib/backends/portable/programs/reduction/argmin_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/fixed_width_float.hpp>
@@ -14,6 +15,7 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
 
 using namespace rexlib;
@@ -219,6 +221,12 @@ TEST_CASE(
 	STATIC_REQUIRE_FALSE(
 		has_reduction_identity<maximum_kernel, type_list<double>>::value
 	);
+	STATIC_REQUIRE_FALSE(
+		has_reduction_identity<
+			reducer_reduction_kernel<portable::argmin_reducer>,
+			type_list<portable::extremum_location<float>>
+		>::value
+	);
 }
 
 TEST_CASE(
@@ -232,4 +240,24 @@ TEST_CASE(
 	kernel.identity(accumulator);
 
 	CHECK( accumulator == 0.0 );
+}
+
+TEST_CASE(
+	"reducer_reduction_kernel hands its reducer the index of each element",
+	"[reducer_reduction_kernel]"
+)
+{
+	// A reduced space walked for locality visits its elements out of index
+	// order, so the smaller index of a tie may arrive last.
+	const auto kernel = reducer_reduction_kernel<portable::argmin_reducer>();
+	const std::array<float, 3> values = { 5.0F, 2.0F, 2.0F };
+
+	auto accumulator = portable::extremum_location<float>();
+	kernel.seed(accumulator, &values[0], std::size_t(4));
+	kernel.combine(accumulator, &values[2], std::size_t(3));
+	kernel.combine(accumulator, &values[1], std::size_t(1));
+
+	std::int64_t result = -1;
+	kernel.finalize(&result, accumulator, values.size());
+	CHECK( result == 1 );
 }

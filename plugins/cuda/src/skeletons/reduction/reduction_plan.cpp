@@ -74,6 +74,21 @@ std::vector<std::size_t> make_kept_element_sizes(
 	return sizes;
 }
 
+/// The inputs, then the counters, whose elements are one byte apart so that
+/// the offset of one in bytes is the index it counts.
+std::vector<std::size_t> make_reduced_element_sizes(
+	span<const std::size_t> input_element_sizes,
+	std::size_t counter_count
+)
+{
+	std::vector<std::size_t> sizes(
+		input_element_sizes.begin(),
+		input_element_sizes.end()
+	);
+	sizes.insert(sizes.end(), counter_count, 1);
+	return sizes;
+}
+
 unsigned choose_rows(
 	std::uint64_t kept_count,
 	std::uint64_t reduced_count
@@ -204,7 +219,8 @@ unsigned make_reduction_grid_size(
 reduction_plan::reduction_plan(
 	const reduction_layout_plan &layouts,
 	span<const std::size_t> input_element_sizes,
-	std::size_t output_element_size
+	std::size_t output_element_size,
+	std::size_t counter_count
 )
 	: m_kept_layout(
 		layouts.get_kept_layout(),
@@ -212,7 +228,12 @@ reduction_plan::reduction_plan(
 			make_kept_element_sizes(input_element_sizes, output_element_size)
 		)
 	)
-	, m_reduced_layout(layouts.get_reduced_layout(), input_element_sizes)
+	, m_reduced_layout(
+		layouts.get_reduced_layout(),
+		make_span(
+			make_reduced_element_sizes(input_element_sizes, counter_count)
+		)
+	)
 	, m_scratch_slot_count(0)
 {
 	const auto kept_count = m_kept_layout.get_kernel_element_count();

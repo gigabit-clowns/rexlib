@@ -4,6 +4,8 @@
 
 #include <rexlib/backends/portable/programs/reduction/accumulate.hpp>
 
+#include <cstdint>
+
 namespace rexlib
 {
 namespace cpu
@@ -29,6 +31,38 @@ void reducer_reduction_kernel<Reducer>::combine(
 ) const noexcept
 {
 	accumulator = portable::accumulate(m_reducer, accumulator, load(value));
+}
+
+template <typename Reducer>
+template <typename Accumulator, typename T>
+inline
+void reducer_reduction_kernel<Reducer>::seed(
+	Accumulator &accumulator,
+	const T *value,
+	std::size_t index
+) const noexcept
+{
+	accumulator = m_reducer.template lift<Accumulator>(
+		load(value),
+		static_cast<std::int64_t>(index)
+	);
+}
+
+template <typename Reducer>
+template <typename Accumulator, typename T>
+inline
+void reducer_reduction_kernel<Reducer>::combine(
+	Accumulator &accumulator,
+	const T *value,
+	std::size_t index
+) const noexcept
+{
+	accumulator = portable::accumulate(
+		m_reducer,
+		accumulator,
+		load(value),
+		static_cast<std::int64_t>(index)
+	);
 }
 
 template <typename Reducer>

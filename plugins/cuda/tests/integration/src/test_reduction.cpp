@@ -16,6 +16,8 @@
 #include <rexlib/ops/reduction/amax_operation.hpp>
 #include <rexlib/ops/reduction/amin_operation.hpp>
 #include <rexlib/ops/reduction/any_operation.hpp>
+#include <rexlib/ops/reduction/argmax_operation.hpp>
+#include <rexlib/ops/reduction/argmin_operation.hpp>
 #include <rexlib/ops/reduction/count_nonzero_operation.hpp>
 #include <rexlib/ops/reduction/logsumexp_operation.hpp>
 #include <rexlib/ops/reduction/mean_operation.hpp>
@@ -71,6 +73,17 @@ value_domain make_product_domain(numerical_type type)
 	}
 }
 
+/// The domain of the location of an extremum across layouts: four whole
+/// numbers, so that most lines hold the extremum more than once and the
+/// smallest index has to win the tie wherever the elements are merged.
+/// Booleans hold two values anyway.
+value_domain make_tied_domain(numerical_type type)
+{
+	return type == numerical_type::boolean
+		? value_domain()
+		: value_domain::make_whole_numbers(0, 3);
+}
+
 /// The domain of a large product: any integers, which wrap in any order,
 /// and signs for real floating point values, whose products of other
 /// values soon overflow or underflow. Complex values are left out: their
@@ -111,6 +124,12 @@ std::vector<reduction_subject> make_subjects()
 			.without_empty_axes(),
 		reduction_subject(make_reduction<ops::amax_operation>, make_exact, 13)
 			.without_empty_axes(),
+		reduction_subject(make_reduction<ops::argmin_operation>, make_exact, 13)
+			.without_empty_axes()
+			.with_domain(make_tied_domain),
+		reduction_subject(make_reduction<ops::argmax_operation>, make_exact, 13)
+			.without_empty_axes()
+			.with_domain(make_tied_domain),
 		reduction_subject(make_reduction<ops::any_operation>, make_exact, 16),
 		reduction_subject(make_reduction<ops::all_operation>, make_exact, 16),
 		reduction_subject(

@@ -33,5 +33,19 @@ struct core_index_tag
 	static constexpr std::size_t count = 1;
 };
 
+/**
+ * @brief Tag of a reduction kernel that is handed the linear index of every
+ * element within the reduced space.
+ *
+ * The index counts the positions along the reduced axes in row-major
+ * order, the last axis varying fastest, whatever order the elements are
+ * visited in.
+ */
+struct linear_index_tag
+{
+	/// The number of indices the kernel is handed.
+	static constexpr std::size_t count = 1;
+};
+
 } // namespace cuda
 } // namespace rexlib

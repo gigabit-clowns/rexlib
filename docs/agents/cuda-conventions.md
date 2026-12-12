@@ -196,6 +196,11 @@ A reduction program is the builder of `skeletons/reduction/`,
 `reduction_program_builder<Op, Launchers>`. It plans with core's
 `reduction_layout_plan`, the CPU's too: a kept layout over the inputs and
 the output and a reduced layout over the inputs, each a `kernel_layout`.
+When `Launchers::indexing_type` is `linear_index_tag`, the reduced layout
+also holds, after the inputs, the counter of every reduced axis
+(`make_reduction_counter`), whose elements are one byte apart: its offset
+is the index of the element, and a host launch's offset carries the axes
+the host walks.
 `reduction_plan` then plans the passes. A pass is a grid-stride loop over
 whole work items, each a chunk of the reduced elements of one tile of kept
 elements, so what each thread folds is fixed by the plan, never by the grid
@@ -219,7 +224,10 @@ The kernel computes what the operation's portable reducer says (see
 [backend-layout](backend-layout.md#portable-code)): it lifts the first
 element of each row, folds each one after it in through
 `portable::accumulate`, merges the rows, and finalizes with the count of
-elements folded, in the compute types of the operands. A reducer's
+elements folded, in the compute types of the operands. A reducer that is
+handed an index takes it after the element, and keeps it in its
+accumulator through every merge, as `argmin_reducer` does: the merges of
+a tile and of scratch need nothing more. A reducer's
 accumulator may be a `struct`, as `logsumexp_reducer`'s is, which CUB and
 scratch take as they take any trivially copyable type. `Launchers` gives one entry per element type of the
 pivot, a `reduction_launcher`: the launch, and the size and alignment of the
@@ -250,6 +258,9 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 	>
 );
 ```
+
+A reducer that is handed the index names `linear_index_tag` as the third
+argument of `reducer_reduction_launchers` in both files, as `argmin`'s do.
 
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the

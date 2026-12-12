@@ -27,6 +27,11 @@ namespace cpu
  * decides what a reduction computes, and the loops of the CPU decide in
  * which grouping and order.
  *
+ * Built with @ref linear_index_tag, the loops hand `seed` and `combine` the
+ * linear index of the element within the reduced space after it, which
+ * goes on to the reducer as `std::int64_t`, as a reducer that depends on
+ * where an element lies, such as `portable::argmin_reducer`, takes it.
+ *
  * A program derives its kernel from this in an anonymous namespace of its
  * own: over a type that several files share, gcc stops inlining the loops.
  * A kernel whose reducer adds an element otherwise than its `merge` would,
@@ -77,6 +82,20 @@ public:
 
 	template <typename Accumulator, typename T>
 	void combine(Accumulator &accumulator, const T *value) const noexcept;
+
+	template <typename Accumulator, typename T>
+	void seed(
+		Accumulator &accumulator,
+		const T *value,
+		std::size_t index
+	) const noexcept;
+
+	template <typename Accumulator, typename T>
+	void combine(
+		Accumulator &accumulator,
+		const T *value,
+		std::size_t index
+	) const noexcept;
 
 	template <typename Accumulator>
 	void merge(

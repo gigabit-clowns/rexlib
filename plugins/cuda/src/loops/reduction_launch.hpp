@@ -135,21 +135,29 @@ struct reduction_pointers
 /**
  * @brief Lift the element of every input at an offset into an accumulator.
  *
- * @return Accumulator What the reducer lifts the loaded values into.
+ * The offsets of the reduced layout hold those of the inputs and then those
+ * of its counters, which are the indices of the element: a counter's
+ * elements are one byte apart.
+ *
+ * @return Accumulator What the reducer lifts the loaded values and the
+ * indices into.
  */
 template <
 	typename Accumulator,
 	typename Reducer,
 	typename... Ins,
 	std::size_t Inputs,
-	std::size_t... InputIndices
+	std::size_t Reduced,
+	std::size_t... InputIndices,
+	std::size_t... CounterIndices
 >
 __device__ inline Accumulator lift_inputs(
 	const Reducer &reducer,
 	const std::array<const char*, Inputs> &inputs,
 	const std::array<std::int64_t, Inputs + 1> &kept_offsets,
-	const std::array<std::int64_t, Inputs> &reduced_offsets,
-	std::index_sequence<InputIndices...> /*input_indices*/
+	const std::array<std::int64_t, Reduced> &reduced_offsets,
+	std::index_sequence<InputIndices...> /*input_indices*/,
+	std::index_sequence<CounterIndices...> /*counter_indices*/
 ) noexcept
 {
 	return reducer.template lift<Accumulator>(
@@ -158,31 +166,38 @@ __device__ inline Accumulator lift_inputs(
 				inputs[InputIndices] + kept_offsets[InputIndices] +
 				reduced_offsets[InputIndices]
 			)
-		)...
+		)...,
+		reduced_offsets[Inputs + CounterIndices]...
 	);
 }
 
 /**
  * @brief Fold the element of every input at an offset into an accumulator.
  *
+ * The indices of the element come after the values, as in
+ * @ref lift_inputs.
+ *
  * @return Accumulator The accumulator of the elements before and this one,
  * through the reducer's `accumulate` where it has one, or the merge of
- * what it lifts the loaded values into.
+ * what it lifts the loaded values and the indices into.
  */
 template <
 	typename Accumulator,
 	typename Reducer,
 	typename... Ins,
 	std::size_t Inputs,
-	std::size_t... InputIndices
+	std::size_t Reduced,
+	std::size_t... InputIndices,
+	std::size_t... CounterIndices
 >
 __device__ inline Accumulator accumulate_inputs(
 	const Reducer &reducer,
 	const Accumulator &accumulator,
 	const std::array<const char*, Inputs> &inputs,
 	const std::array<std::int64_t, Inputs + 1> &kept_offsets,
-	const std::array<std::int64_t, Inputs> &reduced_offsets,
-	std::index_sequence<InputIndices...> /*input_indices*/
+	const std::array<std::int64_t, Reduced> &reduced_offsets,
+	std::index_sequence<InputIndices...> /*input_indices*/,
+	std::index_sequence<CounterIndices...> /*counter_indices*/
 ) noexcept
 {
 	return portable::accumulate(
@@ -193,7 +208,8 @@ __device__ inline Accumulator accumulate_inputs(
 				inputs[InputIndices] + kept_offsets[InputIndices] +
 				reduced_offsets[InputIndices]
 			)
-		)...
+		)...,
+		reduced_offsets[Inputs + CounterIndices]...
 	);
 }
 
@@ -419,25 +435,35 @@ struct lanes_first_tile
  * accumulator to scratch, or the finalized output element.
  *
  * A row locates its first element once per work item, and then steps along
- * the innermost reduced axis, locating anew only where it wraps.
+ * the innermost reduced axis, locating anew only where it wraps. The
+ * counters step with the inputs, so the index of an element travels in its
+ * accumulator through every merge, of a tile and of scratch alike.
  *
  * @tparam Reducer The reducer.
  * @tparam Tile How the threads of a block share a tile:
  * @ref rows_first_tile or @ref lanes_first_tile.
+ * @tparam Counters Number of counters of the reduced layout.
  * @tparam Out The storage type of the output.
  * @tparam Ins The storage type of each input.
  * @param reducer The reducer.
  * @param pass The pass.
  * @param kept The layout of the kept axes: the inputs, then the output.
- * @param reduced The layout of the reduced axes: the inputs.
+ * @param reduced The layout of the reduced axes: the inputs, then the
+ * counters.
  * @param pointers The memory of the pass.
  */
-template <typename Reducer, typename Tile, typename Out, typename... Ins>
+template <
+	typename Reducer,
+	typename Tile,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
 __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 	Reducer reducer,
 	reduction_pass pass,
 	flat_layout<sizeof...(Ins) + 1> kept,
-	flat_layout<sizeof...(Ins)> reduced,
+	flat_layout<sizeof...(Ins) + Counters> reduced,
 	reduction_pointers<Out, sizeof...(Ins)> pointers
 )
 {
@@ -448,6 +474,7 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 	using accumulator_type =
 		reduction_accumulator_t<Reducer, Out, first_input_type>;
 	constexpr std::size_t input_count = sizeof...(Ins);
+	constexpr std::size_t reduced_operand_count = input_count + Counters;
 	const Tile shape(pass);
 	const std::uint64_t rows = shape.get_rows();
 	const std::uint64_t lanes = shape.get_lanes();
@@ -458,11 +485,11 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 	const bool has_reduced_axis = reduced.get_rank() != 0;
 	const std::uint64_t innermost_extent =
 		has_reduced_axis ? reduced.get_extent(0) : 1;
-	std::array<std::int64_t, input_count> row_steps = {};
-	for (std::size_t input = 0; input < input_count; ++input)
+	std::array<std::int64_t, reduced_operand_count> row_steps = {};
+	for (std::size_t operand = 0; operand < reduced_operand_count; ++operand)
 	{
-		row_steps[input] = has_reduced_axis
-			? static_cast<std::int64_t>(rows) * reduced.get_stride(input, 0)
+		row_steps[operand] = has_reduced_axis
+			? static_cast<std::int64_t>(rows) * reduced.get_stride(operand, 0)
 			: 0;
 	}
 
@@ -501,23 +528,26 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
 						pointers.inputs,
 						kept_offsets,
 						reduced_offsets,
-						std::index_sequence_for<Ins...>()
+						std::index_sequence_for<Ins...>(),
+						std::make_index_sequence<Counters>()
 					)
 					: lift_inputs<accumulator_type, Reducer, Ins...>(
 						reducer,
 						pointers.inputs,
 						kept_offsets,
 						reduced_offsets,
-						std::index_sequence_for<Ins...>()
+						std::index_sequence_for<Ins...>(),
+						std::make_index_sequence<Counters>()
 					);
 				is_seeded = true;
 
 				position += rows;
 				if (position < innermost_extent)
 				{
-					for (std::size_t input = 0; input < input_count; ++input)
+					for (std::size_t operand = 0; operand < reduced_operand_count;
+						++operand)
 					{
-						reduced_offsets[input] += row_steps[input];
+						reduced_offsets[operand] += row_steps[operand];
 					}
 				}
 				else if (index + rows < end)
@@ -589,24 +619,32 @@ __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE) reduction_kernel(
  * @brief Launch a pass of a reduction.
  *
  * @tparam Reducer The reducer, default constructible.
+ * @tparam Counters Number of counters of the reduced layout, each of which
+ * hands the reducer an index after the elements.
  * @tparam Out The storage type of the output.
  * @tparam Ins The storage type of each input.
  * @param stream The stream the work is issued on.
  * @param grid_size Blocks of the grid. Nothing is launched for none.
  * @param pass The pass.
  * @param kept The layout of the kept axes: the inputs, then the output.
- * @param reduced The layout of the reduced axes: the inputs.
+ * @param reduced The layout of the reduced axes: the inputs, then the
+ * counters.
  * @param pointers The memory of the pass.
  *
  * @throws error If the launch fails.
  */
-template <typename Reducer, typename Out, typename... Ins>
+template <
+	typename Reducer,
+	std::size_t Counters,
+	typename Out,
+	typename... Ins
+>
 void launch_reduction(
 	cudaStream_t stream,
 	unsigned grid_size,
 	const reduction_pass &pass,
 	const flat_layout<sizeof...(Ins) + 1> &kept,
-	const flat_layout<sizeof...(Ins)> &reduced,
+	const flat_layout<sizeof...(Ins) + Counters> &reduced,
 	const reduction_pointers<Out, sizeof...(Ins)> &pointers
 )
 {
@@ -624,21 +662,21 @@ void launch_reduction(
 	const Reducer reducer = Reducer();
 	if (pass.rows == 1)
 	{
-		reduction_kernel<Reducer, rows_first_tile<1>, Out, Ins...>
+		reduction_kernel<Reducer, rows_first_tile<1>, Counters, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);
 	}
 	else if (pass.order == reduction_order::lanes_first)
 	{
-		reduction_kernel<Reducer, lanes_first_tile, Out, Ins...>
+		reduction_kernel<Reducer, lanes_first_tile, Counters, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);
 	}
 	else if (pass.rows == 32)
 	{
-		reduction_kernel<Reducer, rows_first_tile<32>, Out, Ins...>
+		reduction_kernel<Reducer, rows_first_tile<32>, Counters, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);
@@ -646,7 +684,7 @@ void launch_reduction(
 	else
 	{
 		using block_tile = rows_first_tile<REXLIB_CUDA_BLOCK_SIZE>;
-		reduction_kernel<Reducer, block_tile, Out, Ins...>
+		reduction_kernel<Reducer, block_tile, Counters, Out, Ins...>
 			<<<grid_size, REXLIB_CUDA_BLOCK_SIZE, 0, stream>>>(
 				reducer, pass, kept, reduced, pointers
 			);

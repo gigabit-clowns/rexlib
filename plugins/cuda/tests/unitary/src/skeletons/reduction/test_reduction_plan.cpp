@@ -9,6 +9,7 @@
 #include <loops/reduction_pass.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/reduction_counter.hpp>
 #include <rexlib/core/dispatch/reduction_layout_plan.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
@@ -36,23 +37,36 @@ operand_descriptor make_descriptor(std::vector<std::size_t> extents)
 	);
 }
 
-/// The plan of a reduction of one float input into one float output.
+/// The plan of a reduction of one float input into one float output, with
+/// the counter of the linear index within the reduced space if asked.
 cuda::reduction_plan make_plan(
 	const operand_descriptor &output,
 	const operand_descriptor &input,
-	std::vector<std::size_t> axes
+	std::vector<std::size_t> axes,
+	bool is_indexed = false
 )
 {
 	const std::array<operand_descriptor, 1> outputs = {{ output }};
 	const std::array<operand_descriptor, 1> inputs = {{ input }};
+	std::vector<std::vector<std::size_t>> counters;
+	if (is_indexed)
+	{
+		counters.push_back(make_reduction_counter(make_span(axes)));
+	}
 	const reduction_layout_plan layouts(
 		make_span(outputs),
 		make_span(inputs),
 		make_span(axes),
-		false
+		false,
+		make_span(counters)
 	);
 	const std::array<std::size_t, 1> input_sizes = { 4 };
-	return cuda::reduction_plan(layouts, make_span(input_sizes), 4);
+	return cuda::reduction_plan(
+		layouts,
+		make_span(input_sizes),
+		4,
+		counters.size()
+	);
 }
 
 /// A layout of axes of two elements whose strides alternate in sign, so
@@ -426,4 +440,83 @@ TEST_CASE(
 	REQUIRE_FALSE( inner.empty() );
 	CHECK( inner[0].order == cuda::reduction_order::rows_first );
 	CHECK( inner[0].rows == REXLIB_CUDA_BLOCK_SIZE );
+}
+
+TEST_CASE(
+	"a reduction_plan should step a counter by one byte per position along "
+	"the reduced axes",
+	"[reduction_plan]"
+)
+{
+	// The axes 0 and 2 of a 2 x 3 x 4 input, counted in row-major order:
+	// along axis 2 a step of one position, along axis 0 one of four.
+	const auto plan = make_plan(
+		make_descriptor({ 3 }),
+		make_descriptor({ 2, 3, 4 }),
+		{ 2, 0 },
+		true
+	);
+
+	const auto &reduced = plan.get_reduced_layout();
+	REQUIRE( reduced.get_kernel_rank() == 2 );
+	CHECK( reduced.get_stride(0, 0) == 4 );
+	CHECK( reduced.get_stride(1, 0) == 1 );
+	CHECK( reduced.get_stride(0, 1) == 48 );
+	CHECK( reduced.get_stride(1, 1) == 4 );
+	CHECK( plan.get_kept_layout().get_kernel_element_count() == 3 );
+}
+
+TEST_CASE(
+	"a reduction_plan should place a counter at every index once across the "
+	"launches of the host",
+	"[reduction_plan]"
+)
+{
+	// More reduced axes than a kernel takes, none of which merge: the host
+	// walks one, and the counter's offset of each launch carries it.
+	const auto rank = cuda::flat_layout<2>::max_rank + 1;
+	const auto input = make_alternating_layout(rank);
+	std::vector<std::size_t> axes(rank);
+	for (std::size_t axis = 0; axis < rank; ++axis)
+	{
+		axes[axis] = axis;
+	}
+
+	const auto plan = make_plan(
+		make_descriptor(std::vector<std::size_t>()),
+		make_descriptor(input),
+		axes,
+		true
+	);
+
+	const auto &reduced = plan.get_reduced_layout();
+	REQUIRE( reduced.get_launch_count() == 2 );
+	const std::uint64_t count = std::uint64_t(1) << rank;
+	std::vector<bool> is_seen(count, false);
+	std::uint64_t seen = 0;
+	for (std::size_t launch = 0; launch < 2; ++launch)
+	{
+		const auto layout = reduced.make_flat_layout<2>(launch);
+		for (std::uint64_t element = 0;
+			element < reduced.get_kernel_element_count(); ++element)
+		{
+			auto offset = layout.get_offset(1);
+			auto rest = element;
+			for (std::size_t axis = 0; axis < layout.get_rank(); ++axis)
+			{
+				const auto extent = layout.get_extent(axis);
+				offset += static_cast<std::int64_t>(rest % extent) *
+					layout.get_stride(1, axis);
+				rest /= extent;
+			}
+			REQUIRE( offset >= 0 );
+			REQUIRE( static_cast<std::uint64_t>(offset) < count );
+			if (!is_seen[static_cast<std::size_t>(offset)])
+			{
+				is_seen[static_cast<std::size_t>(offset)] = true;
+				++seen;
+			}
+		}
+	}
+	CHECK( seen == count );
 }

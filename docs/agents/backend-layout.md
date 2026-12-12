@@ -294,7 +294,11 @@ all of it:
    elements of one output element fold together, and leaves the order to
    the backend. It names an `accumulator_type<Output, Input>` from the
    types the output and the input are computed in, and has:
-   - `lift`, the accumulator of one element;
+   - `lift`, the accumulator of one element. A reducer whose result
+     depends on where an element lies takes after it the element's index
+     as `std::int64_t`, its linear position along the reduced axes in
+     row-major order, whatever order the backend visits them in; the CPU
+     hands it for `linear_index_tag`, CUDA through a counter;
    - `merge`, which folds two accumulators, each of some elements, into
      that of all of them. It is associative and commutative, exactly for
      integers and up to rounding for floating point values, and up to
@@ -304,7 +308,8 @@ all of it:
      ordered by the reducer, as `amin_reducer` puts `-0` below `+0`. An
      operation whose result depends on the order, such as the first of
      equal minima, makes its accumulator carry what decides it, such as
-     the index;
+     the index: `argmin_reducer` keeps the value and the index, and a tie
+     goes to the smaller index, which makes its merge exact in any order;
    - `finalize`, the value of the output from the accumulator of every
      element and their count;
    - optionally `identity`, the accumulator of no elements;
@@ -325,8 +330,9 @@ all of it:
    derive from it, so that each operation keeps its reducer's name:
    `sum_reducer` and `product_reducer` derive from `arithmetic_reducer`
    over a policy `struct` in their own header, which supplies the
-   operation, and `amin_reducer` and `amax_reducer` from
-   `extremum_reducer` over an `extremum`. A choice that decides a
+   operation, `amin_reducer` and `amax_reducer` from `extremum_reducer`
+   over an `extremum`, and `argmin_reducer` and `argmax_reducer` from
+   `extremum_location_reducer` over the same. A choice that decides a
    comparison is a template argument, never a policy function that
    returns a `bool`: a device keeps such a `bool` in a register instead of
    a predicate, and pays for it in every merge.
