@@ -292,15 +292,15 @@ TEST_CASE(
 		make_span(strides),
 		7
 	);
-	const auto &core =
+	const auto cores =
 		shape_rule_descriptor_of<four_axis_core_rule>::get()
-			.get_input_cores()[0];
+			.get_input_cores();
 	strided_layout own_core;
 
 	const auto batch = split_own_core(
 		make_named_frame(),
 		layout,
-		core,
+		cores[0],
 		core_placement::trailing,
 		own_core
 	);
