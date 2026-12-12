@@ -122,6 +122,36 @@ std::vector<reduction_line> measure_reduction_lines(
 );
 
 /**
+ * @brief Measure the lines that a contraction of two arrays along one axis
+ * folds, for the bound of `vecdot`.
+ *
+ * The terms of a line are the exact products the contraction adds: for
+ * real elements x·y, and for complex elements x = a+bi and y = c+di, whose
+ * product conj(x)·y the contraction adds, a·c and b·d for the real part and
+ * a·d and −b·c for the imaginary part. A line holds the sum of the moduli
+ * and the sum of the terms of each part, in double, and whether every term
+ * is a whole number that double holds exactly, over the pairs of finite
+ * elements; a pair of finite elements whose product overflows double makes
+ * the magnitude infinite.
+ * An integer element counts as the double it converts to.
+ *
+ * @param left The first array, on the host.
+ * @param right The second array, on the host, of the type of @p left.
+ * @param axis The axis contracted, below the larger rank of the two, which
+ * are aligned at their last axes; every other axis broadcasts.
+ * @return std::vector<reduction_line> One line per element of the output,
+ * in row-major order over the broadcast axes but @p axis, each counting
+ * the pairs along @p axis.
+ * @throws std::invalid_argument If the arrays are not numerical, are of
+ * different types, do not broadcast, or @p axis is out of range.
+ */
+std::vector<reduction_line> measure_vecdot_lines(
+	const_array_ref left,
+	const_array_ref right,
+	std::size_t axis
+);
+
+/**
  * @brief Measure the lines of an array that a reduction along some axes
  * folds, for the bound of a product.
  *

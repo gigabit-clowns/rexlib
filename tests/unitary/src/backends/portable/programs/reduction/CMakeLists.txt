@@ -13,4 +13,5 @@ target_sources(
 		test_mean_reducer.cpp
 		test_product_reducer.cpp
 		test_sum_reducer.cpp
+		test_vecdot_reducer.cpp
 )

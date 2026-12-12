@@ -25,6 +25,7 @@
 
 using namespace rexlib;
 using rexlib::cuda::measure_reduction_lines;
+using rexlib::cuda::measure_vecdot_lines;
 
 namespace
 {
@@ -332,6 +333,199 @@ TEST_CASE(
 
 	CHECK_THROWS_AS(
 		cuda::measure_logsumexp_lines(const_array_ref(input), make_span(all)),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"measure_vecdot_lines should measure the products along the axis, "
+	"broadcasting the other axes",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const auto left = make_floats(
+		{ 2, 3 },
+		numerical_type::float32,
+		{ 1.0F, -2.0F, 0.5F, 3.0F, 4.0F, -1.0F },
+		context
+	);
+	const auto right = make_floats(
+		{ 3 },
+		numerical_type::float32,
+		{ 2.0F, 0.25F, -4.0F },
+		context
+	);
+
+	// Along the last axis, against a vector: one line per row.
+	const auto rows =
+		measure_vecdot_lines(const_array_ref(left), const_array_ref(right), 1);
+	// Along the first axis, the vector broadcast over it: one line per
+	// column, of two pairs.
+	const auto columns = measure_vecdot_lines(
+		const_array_ref(left),
+		const_array_ref(make_floats(
+			{ 1, 3 },
+			numerical_type::float32,
+			{ 2.0F, 0.25F, -4.0F },
+			context
+		)),
+		0
+	);
+
+	REQUIRE( rows.size() == 2 );
+	CHECK( rows[0].count == 3 );
+	CHECK( rows[0].magnitudes[0] == 2.0 + 0.5 + 2.0 );
+	CHECK( rows[0].sums[0] == 2.0 - 0.5 - 2.0 );
+	CHECK_FALSE( rows[0].are_whole[0] );
+	CHECK( rows[1].magnitudes[0] == 6.0 + 1.0 + 4.0 );
+	CHECK( rows[1].sums[0] == 6.0 + 1.0 + 4.0 );
+	CHECK( rows[1].are_whole[0] );
+	REQUIRE( columns.size() == 3 );
+	CHECK( columns[0].count == 2 );
+	CHECK( columns[0].magnitudes[0] == 2.0 + 6.0 );
+	CHECK( columns[2].sums[0] == -2.0 + 4.0 );
+}
+
+TEST_CASE(
+	"measure_vecdot_lines should measure the four products of complex "
+	"pairs, the first conjugated",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	// (1 + 2i) and (3 + 4i): conj(x)·y = (3 + 8) + (4 - 6)i.
+	const auto left = make_floats(
+		{ 1 },
+		numerical_type::complex_float32,
+		{ 1.0F, 2.0F },
+		context
+	);
+	const auto right = make_floats(
+		{ 1 },
+		numerical_type::complex_float32,
+		{ 3.0F, 4.0F },
+		context
+	);
+
+	const auto lines =
+		measure_vecdot_lines(const_array_ref(left), const_array_ref(right), 0);
+
+	REQUIRE( lines.size() == 1 );
+	CHECK( lines[0].count == 1 );
+	CHECK( lines[0].magnitudes[0] == 3.0 + 8.0 );
+	CHECK( lines[0].sums[0] == 11.0 );
+	CHECK( lines[0].magnitudes[1] == 4.0 + 6.0 );
+	CHECK( lines[0].sums[1] == -2.0 );
+}
+
+TEST_CASE(
+	"measure_vecdot_lines should leave out pairs that are not finite",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto left = make_floats(
+		{ 2 },
+		numerical_type::float32,
+		{ infinity, 2.0F },
+		context
+	);
+	const auto right = make_floats(
+		{ 2 },
+		numerical_type::float32,
+		{ 1.0F, 3.0F },
+		context
+	);
+
+	const auto lines =
+		measure_vecdot_lines(const_array_ref(left), const_array_ref(right), 0);
+
+	REQUIRE( lines.size() == 1 );
+	CHECK( lines[0].count == 2 );
+	CHECK( lines[0].magnitudes[0] == 6.0 );
+}
+
+TEST_CASE(
+	"measure_vecdot_lines should not count a product double rounds as whole",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	// (2^26 + 1/2)^2 = 2^52 + 2^26 + 1/4, which double rounds to a whole
+	// number; 3 · 5 is whole and exact.
+	auto pairs = empty(
+		make_contiguous_array_descriptor(
+			make_span(std::vector<std::size_t>{ 2, 1 }),
+			numerical_type::float64
+		),
+		memory_resource_affinity::host,
+		fixture.get_cpu_context()
+	);
+	auto others = empty(
+		make_contiguous_array_descriptor(
+			make_span(std::vector<std::size_t>{ 2, 1 }),
+			numerical_type::float64
+		),
+		memory_resource_affinity::host,
+		fixture.get_cpu_context()
+	);
+	const double half_whole = std::ldexp(1.0, 26) + 0.5;
+	const double pair_values[] = { half_whole, 3.0 };
+	const double other_values[] = { half_whole, 5.0 };
+	std::memcpy(
+		get_host_data(array_ref(pairs)),
+		pair_values,
+		sizeof(pair_values)
+	);
+	std::memcpy(
+		get_host_data(array_ref(others)),
+		other_values,
+		sizeof(other_values)
+	);
+
+	const auto lines = measure_vecdot_lines(
+		const_array_ref(pairs),
+		const_array_ref(others),
+		1
+	);
+
+	REQUIRE( lines.size() == 2 );
+	CHECK_FALSE( lines[0].are_whole[0] );
+	CHECK( lines[1].are_whole[0] );
+	CHECK( lines[1].sums[0] == 15.0 );
+}
+
+TEST_CASE(
+	"measure_vecdot_lines should reject arrays it cannot contract",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const auto pair = make_floats({ 2 }, numerical_type::float32, {}, context);
+	const auto triple = make_floats({ 3 }, numerical_type::float32, {}, context);
+	const auto complex_pair =
+		make_floats({ 2 }, numerical_type::complex_float32, {}, context);
+
+	CHECK_THROWS_AS(
+		measure_vecdot_lines(const_array_ref(pair), const_array_ref(triple), 0),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		measure_vecdot_lines(
+			const_array_ref(pair),
+			const_array_ref(complex_pair),
+			0
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		measure_vecdot_lines(const_array_ref(pair), const_array_ref(pair), 1),
 		std::invalid_argument
 	);
 }

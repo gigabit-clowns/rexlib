@@ -222,7 +222,7 @@ reducer's identity; no kept element launches nothing.
 
 The kernel computes what the operation's portable reducer says (see
 [backend-layout](backend-layout.md#portable-code)): it lifts the first
-element of each row, folds each one after it in through
+element of each row, one of each input, folds each one after it in through
 `portable::accumulate`, merges the rows, and finalizes with the count of
 elements folded, in the compute types of the operands. A reducer that is
 handed an index takes it after the element, and keeps it in its
@@ -233,7 +233,12 @@ scratch take as they take any trivially copyable type. `Launchers` gives one ent
 pivot, a `reduction_launcher`: the launch, and the size and alignment of the
 accumulator, which the program sizes its scratch with, since the builder
 plans before it knows the type. A reduction of a portable reducer writes no
-kernel, as an elementwise operation of a portable functor does not:
+kernel, as an elementwise operation of a portable functor does not. nvcc
+may contract a product into the addition that takes it, where the CPU
+rounds the product and then the sum: `vecdot` fuses each complex product,
+and its bound counts the roundings on the path of each term, so it holds
+whatever nvcc fuses (see `vecdot_tolerance.hpp`). A program
+of a portable reducer is two files, whatever the number of inputs:
 
 ```cpp
 // sum_launch_table.cu

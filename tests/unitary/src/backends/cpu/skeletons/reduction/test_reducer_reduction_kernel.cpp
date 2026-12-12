@@ -8,6 +8,7 @@
 
 #include <rexlib/backends/portable/programs/reduction/argmin_reducer.hpp>
 #include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
+#include <rexlib/backends/portable/programs/reduction/vecdot_reducer.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 
@@ -260,4 +261,31 @@ TEST_CASE(
 	std::int64_t result = -1;
 	kernel.finalize(&result, accumulator, values.size());
 	CHECK( result == 1 );
+}
+
+TEST_CASE(
+	"reducer_reduction_kernel hands its reducer one element of each input",
+	"[reducer_reduction_kernel]"
+)
+{
+	// The conjugate of the first input's element times the second's,
+	// loaded as the types they are computed in.
+	const auto kernel = reducer_reduction_kernel<portable::vecdot_reducer>();
+	const std::array<std::complex<float>, 2> left = {
+		std::complex<float>(1.0F, 2.0F),
+		std::complex<float>(0.0F, 1.0F)
+	};
+	const std::array<std::complex<float>, 2> right = {
+		std::complex<float>(3.0F, 4.0F),
+		std::complex<float>(0.0F, 1.0F)
+	};
+
+	auto accumulator = std::complex<float>();
+	kernel.seed(accumulator, &left[0], &right[0]);
+	kernel.combine(accumulator, &left[1], &right[1]);
+
+	std::complex<float> result;
+	kernel.finalize(&result, accumulator, left.size());
+	// (1 - 2i)(3 + 4i) + (-i)(i) = 11 - 2i + 1.
+	CHECK( result == std::complex<float>(12.0F, -2.0F) );
 }

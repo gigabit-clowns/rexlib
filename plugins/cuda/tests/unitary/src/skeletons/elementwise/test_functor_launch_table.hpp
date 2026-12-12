@@ -56,13 +56,15 @@ bool has_launcher(Launch *launch) noexcept
  * @param operation The operation.
  * @param table The table.
  * @param make_input_types Gives the types of the inputs.
+ * @param extents The extents of every input, rank zero by default.
  * @return std::size_t The number of entries.
  */
 template <typename Op, typename Table, typename InputTypes>
 std::size_t check_launch_table(
 	const Op &operation,
 	const Table &table,
-	InputTypes make_input_types
+	InputTypes make_input_types,
+	const std::vector<std::size_t> &extents = {}
 )
 {
 	using pivot_type = typename type_list_element<
@@ -81,7 +83,7 @@ std::size_t check_launch_table(
 		std::vector<operand_specification> inputs;
 		for (const auto input_type : input_types)
 		{
-			inputs.emplace_back(std::vector<std::size_t>(), input_type);
+			inputs.emplace_back(extents, input_type);
 		}
 		bool is_taken = true;
 		try

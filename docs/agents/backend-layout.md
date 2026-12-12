@@ -294,7 +294,10 @@ all of it:
    elements of one output element fold together, and leaves the order to
    the backend. It names an `accumulator_type<Output, Input>` from the
    types the output and the input are computed in, and has:
-   - `lift`, the accumulator of one element. A reducer whose result
+   - `lift`, the accumulator of one element: of each input's element at
+     that position, in the order of the inputs, for a reduction over
+     several, as `vecdot_reducer` lifts a pair into the product of the
+     conjugate of the first and the second. A reducer whose result
      depends on where an element lies takes after it the element's index
      as `std::int64_t`, its linear position along the reduced axes in
      row-major order, whatever order the backend visits them in; the CPU
@@ -330,7 +333,9 @@ all of it:
    derive from it, so that each operation keeps its reducer's name:
    `sum_reducer` and `product_reducer` derive from `arithmetic_reducer`
    over a policy `struct` in their own header, which supplies the
-   operation, `amin_reducer` and `amax_reducer` from `extremum_reducer`
+   operation, `vecdot_reducer` from `arithmetic_reducer` over `sum`'s
+   policy with a `lift` of its own, which hides the inherited one,
+   `amin_reducer` and `amax_reducer` from `extremum_reducer`
    over an `extremum`, and `argmin_reducer` and `argmax_reducer` from
    `extremum_location_reducer` over the same. A choice that decides a
    comparison is a template argument, never a policy function that
@@ -393,8 +398,8 @@ Each backend makes its kernel from a functor: on the CPU,
 index of the element last when the loop gives one, and stores what it
 returns, and on CUDA `functor_element` loads, calls it, with the indices
 its launchers ask for last, and stores. From a reducer, the CPU's
-`reducer_reduction_kernel` seeds its accumulator with `lift`, folds each
-further element in with `portable::accumulate` and stores what `finalize`
+`reducer_reduction_kernel` seeds its accumulator with `lift`, of one
+element of each input, folds each further element in with `portable::accumulate` and stores what `finalize`
 gives, and so does CUDA's `reduction_kernel`, each row of a tile from
 its own first element before the rows merge. A CUDA build has to
 compile portable code with `--expt-relaxed-constexpr`, without which a

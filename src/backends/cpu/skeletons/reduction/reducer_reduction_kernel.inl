@@ -12,25 +12,26 @@ namespace cpu
 {
 
 template <typename Reducer>
-template <typename Accumulator, typename T>
+template <typename Accumulator, typename... Ts>
 inline
 void reducer_reduction_kernel<Reducer>::seed(
 	Accumulator &accumulator,
-	const T *value
+	const Ts *...values
 ) const noexcept
 {
-	accumulator = m_reducer.template lift<Accumulator>(load(value));
+	accumulator = m_reducer.template lift<Accumulator>(load(values)...);
 }
 
 template <typename Reducer>
-template <typename Accumulator, typename T>
+template <typename Accumulator, typename... Ts>
 inline
 void reducer_reduction_kernel<Reducer>::combine(
 	Accumulator &accumulator,
-	const T *value
+	const Ts *...values
 ) const noexcept
 {
-	accumulator = portable::accumulate(m_reducer, accumulator, load(value));
+	accumulator =
+		portable::accumulate(m_reducer, accumulator, load(values)...);
 }
 
 template <typename Reducer>

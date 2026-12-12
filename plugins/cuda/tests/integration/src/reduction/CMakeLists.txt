@@ -4,6 +4,7 @@ target_sources(
 	rexlib-cuda-integration-tests
 	PRIVATE
 		check_reduction_agreement.cpp
+		fold_error.cpp
 		logsumexp_tolerance.cpp
 		product_tolerance.cpp
 		reduction_lines.cpp
@@ -13,4 +14,6 @@ target_sources(
 		test_product_tolerance.cpp
 		test_reduction_lines.cpp
 		test_sum_tolerance.cpp
+		test_vecdot_tolerance.cpp
+		vecdot_tolerance.cpp
 )
