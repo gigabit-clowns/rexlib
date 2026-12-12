@@ -17,6 +17,7 @@ namespace cuda
 /**
  * @brief Check reductions on every type they admit, along every set of
  * axes of a small array, kept or not, wherever their operands lie.
+ * Subjects that cannot keep their axes are checked without keeping them.
  *
  * The axis sets are each axis, adjacent and non-adjacent pairs, every axis
  * and none; the layouts those of the layout sweep in the memories of the

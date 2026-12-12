@@ -17,6 +17,56 @@ namespace cuda
 {
 
 /**
+ * @brief What the compute type and the storage type of a real floating
+ * point element type round by, for the bounds of a sum of exponentials.
+ */
+struct logsumexp_rounding
+{
+	/// The unit roundoff of the compute type.
+	double compute_roundoff;
+	/// The ULPs of the exponential in the compute type, on either side.
+	double exponential_ulps;
+	/// The least distance between two subnormal values of the compute
+	/// type, half of which a rounding among them moves a value by at most.
+	double compute_absolute;
+	/// What rounding the compute type to the storage type moves a value by,
+	/// relative to it.
+	double storage_roundoff;
+	/// What the same rounding moves a value by at most among subnormal
+	/// values, where it is absolute.
+	double storage_absolute;
+	/// The least value that rounds to infinity in the storage type.
+	double overflow;
+};
+
+/**
+ * @brief Get what an element type rounds by.
+ *
+ * @param type The element type, real floating point.
+ * @return logsumexp_rounding Its rounding: float for float16 and float32,
+ * double for float64, with `expf` within 2 ULPs on either side and `exp`
+ * within 1.
+ */
+logsumexp_rounding get_logsumexp_rounding(numerical_type type) noexcept;
+
+/**
+ * @brief Get the greatest relative error of the sum of the exponentials of
+ * a line on one side.
+ *
+ * `L = Σ exp(x − M)` over the finite elements, folded as
+ * @ref measure_logsumexp_distance describes: `g + 2·(u_c + u_d)·S·(1 + g)
+ * / L`.
+ *
+ * @param type The element type, real floating point.
+ * @param line The line, with a finite element.
+ * @return double The relative error.
+ */
+double measure_logsumexp_sum_error(
+	numerical_type type,
+	const logsumexp_line &line
+);
+
+/**
  * @brief Get the greatest distance two logarithms of sums of exponentials
  * of the same line may be apart.
  *

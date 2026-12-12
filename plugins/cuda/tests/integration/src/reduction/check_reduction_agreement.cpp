@@ -164,6 +164,10 @@ void check_reduction_across_layouts(
 			std::size_t compared = 0;
 			for (const auto &set : axis_sets)
 			{
+				if (set.keep_dimensions && !subject.keeps_axes())
+				{
+					continue;
+				}
 				const auto test = subject.make_case(
 					type,
 					extents,
