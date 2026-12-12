@@ -447,7 +447,10 @@ reduction into statistics, one element per block, contiguous over the
 axes kept, and the layout of the map of every element with the statistics
 of its block. A backend chooses the type of the statistics; the plan only
 lays them out, through the overload of `reduction_layout_plan` over
-layouts, since they are no array of a numerical type.
+layouts, since they are no array of a numerical type. `scan_layout_plan`,
+the slab and batch axes of a scan along one axis, is there too: the CPU
+walks slabs of at least `REXLIB_MINIMUM_SCAN_SLAB_SIZE` elements, and a
+backend that scans line by line asks for a minimum no slab reaches.
 
 An index that a kernel is handed, such as the position of an element, is a
 counter: a layout from core's `make_counter_layout`, which counts some axes
