@@ -423,6 +423,23 @@ kernel; its launch table is its own, `take_along_axis_launchers`, and its
 differential case compares exactly, with a second check of the raw bytes
 at the extreme indices.
 
+A roll program, an operation that shifts its input cyclically along the
+axes it names, is the builder of `skeletons/roll/`,
+`roll_program_builder<Op, ShiftPolicy>`, with no kernel of its own. It
+plans with core's `roll_layout_plan`, the CPU's too, into `2^k` blocks for
+`k` shifted axes, each a `kernel_layout` in bytes, and `roll_program`
+copies them one after the other in stream order with the copy kernel of
+the element type into itself, `copy_launchers[t][t]`, which moves words
+of its size. `ShiftPolicy` gives how far an axis moves:
+`portable::fftshift_shift_policy` and `portable::ifftshift_shift_policy`
+for `fftshift` and `ifftshift`, whose programs are registrations only. A
+gather in one launch would spare the launches of the smaller blocks, but
+needs kernels of its own, and on the lookup skeleton it would cap the
+shifted axes at `REXLIB_CUDA_MAX_LOOKUP_CORE_RANK`, where the blocks take
+any number; what the extra launches cost is BACKLOG entry 15. Its
+differential case compares exactly, with a second check of the raw bytes
+of NaN payloads.
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
