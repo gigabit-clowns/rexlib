@@ -146,11 +146,10 @@ def test_a_shape_without_a_data_type_is_refused(name, __setup_context):
 		getattr(rexlib, name)((2, 3), context=__setup_context)
 
 def test_a_descriptor_with_a_data_type_is_refused(__setup_context):
+	descriptor = __setup_descriptor()
 	with pytest.raises(TypeError, match="carries its own"):
 		rexlib.zeros(
-			__setup_descriptor(),
-			rexlib.NumericalType.float32,
-			context=__setup_context
+			descriptor, rexlib.NumericalType.float32, context=__setup_context
 		)
 
 def test_an_affinity_in_place_of_the_data_type_is_refused(__setup_context):
