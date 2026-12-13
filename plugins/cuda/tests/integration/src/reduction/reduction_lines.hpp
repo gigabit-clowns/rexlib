@@ -35,6 +35,9 @@ struct reduction_line
 
 	/// The sum of the finite components, in double.
 	std::array<double, 2> sums = {};
+	/// The sum of the squares of the finite components, in double: the
+	/// square of the Euclidean norm of the line, part by part.
+	std::array<double, 2> squares = {};
 
 	/// Whether every finite component is a whole number.
 	std::array<bool, 2> are_whole = { true, true };

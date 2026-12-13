@@ -76,6 +76,7 @@ void add_component(reduction_line &line, std::size_t part, double value)
 
 	line.magnitudes[part] += std::abs(value);
 	line.sums[part] += value;
+	line.squares[part] += value * value;
 	line.are_whole[part] = line.are_whole[part] && value == std::floor(value);
 }
 

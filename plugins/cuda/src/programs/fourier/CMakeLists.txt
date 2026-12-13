@@ -3,6 +3,8 @@
 target_sources(
 	rexlib-cuda-objects
 	PRIVATE
+		fft_program.cpp
 		fftshift_program.cpp
+		ifft_program.cpp
 		ifftshift_program.cpp
 )
