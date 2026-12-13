@@ -42,8 +42,10 @@ namespace cuda
  * names the transformed axes, and it gives its convention through
  * `get_normalization()`.
  * @tparam Transform The transform, such as
- * @ref forward_complex_fourier_transform. Its `fft_type` is the algorithm,
- * whose `supports` predicate says which element types this builder accepts.
+ * @ref forward_complex_fourier_transform or
+ * @ref real_to_complex_fourier_transform. Its `fft_type` is the algorithm,
+ * whose `supports` predicate says which element types this builder accepts,
+ * and its `get_kind()` the domain of each operand.
  */
 template <typename Op, typename Transform>
 class fourier_program_builder final

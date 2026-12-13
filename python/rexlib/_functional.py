@@ -682,6 +682,9 @@ def irfft(
 ) -> Array:
 	"""Transform a half spectrum back to a real array.
 
+	The half spectrum is that of a real signal. Any other gives a result
+	that depends on the backend.
+
 	Args:
 		x: The array.
 		extent: The number of samples along the last axis

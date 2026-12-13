@@ -13,6 +13,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +28,7 @@ using namespace rexlib;
 using cuda::cufft_plan;
 using cuda::fourier_side_geometry;
 using cuda::fourier_transform_geometry;
+using cuda::fourier_transform_kind;
 
 namespace
 {
@@ -41,6 +43,7 @@ fourier_transform_geometry make_line_geometry()
 {
 	const fourier_side_geometry side(embed_type{{ length, 1, 1 }}, 1, length);
 	return fourier_transform_geometry(
+		fourier_transform_kind::complex_to_complex,
 		1,
 		embed_type{{ length, 1, 1 }},
 		1,
@@ -147,6 +150,106 @@ bool is_flat_spectrum(const device_memory &spectrum)
 		}
 	}
 	return true;
+}
+
+/// A transform of 8 by 6 points between a real signal and its half
+/// spectrum, both contiguous.
+fourier_transform_geometry make_real_geometry(fourier_transform_kind kind)
+{
+	const fourier_side_geometry real(embed_type{{ 8, 6, 1 }}, 1, 48);
+	const fourier_side_geometry half(embed_type{{ 8, 4, 1 }}, 1, 32);
+	const bool forward = kind == fourier_transform_kind::real_to_complex;
+	return fourier_transform_geometry(
+		kind,
+		2,
+		embed_type{{ 8, 6, 1 }},
+		1,
+		forward ? real : half,
+		forward ? half : real
+	);
+}
+
+/// Copy a vector to the device.
+template <typename T>
+void upload(const device_memory &destination, const std::vector<T> &values)
+{
+	REQUIRE(
+		cudaMemcpy(
+			destination.get(),
+			values.data(),
+			values.size() * sizeof(T),
+			cudaMemcpyHostToDevice
+		) == cudaSuccess
+	);
+}
+
+/// Copy a vector from the device.
+template <typename T>
+std::vector<T> download(const device_memory &source, std::size_t count)
+{
+	std::vector<T> values(count);
+	REQUIRE(
+		cudaMemcpy(
+			values.data(),
+			source.get(),
+			count * sizeof(T),
+			cudaMemcpyDeviceToHost
+		) == cudaSuccess
+	);
+	return values;
+}
+
+/// Transform a real signal forward and back in one precision: the signal
+/// comes back multiplied by its 48 samples, and is left as it was.
+template <typename T>
+void check_real_round_trip(numerical_type complex_type)
+{
+	const cufft_plan forward(
+		make_real_geometry(fourier_transform_kind::real_to_complex),
+		complex_type,
+		0
+	);
+	const cufft_plan inverse(
+		make_real_geometry(fourier_transform_kind::complex_to_real),
+		complex_type,
+		0
+	);
+
+	std::vector<T> samples(48);
+	for (std::size_t i = 0; i < samples.size(); ++i)
+	{
+		samples[i] = static_cast<T>((i * 7) % 11) - T(5);
+	}
+	const device_memory signal(48 * sizeof(T));
+	const device_memory spectrum(32 * 2 * sizeof(T));
+	const device_memory restored(48 * sizeof(T));
+	const device_memory forward_work(forward.get_work_size());
+	const device_memory inverse_work(inverse.get_work_size());
+	upload(signal, samples);
+
+	const test_stream stream;
+	forward.execute(
+		ops::fourier_direction::forward,
+		spectrum.get(),
+		signal.get(),
+		forward_work.get(),
+		stream.get()
+	);
+	inverse.execute(
+		ops::fourier_direction::inverse,
+		restored.get(),
+		spectrum.get(),
+		inverse_work.get(),
+		stream.get()
+	);
+	REQUIRE( cudaStreamSynchronize(stream.get()) == cudaSuccess );
+
+	CHECK( download<T>(signal, 48) == samples );
+	const auto values = download<T>(restored, 48);
+	for (std::size_t i = 0; i < samples.size(); ++i)
+	{
+		CHECK( std::abs(values[i] - T(48) * samples[i]) < T(1e-3) );
+	}
 }
 
 } // anonymous namespace
@@ -265,4 +368,25 @@ TEST_CASE(
 	CHECK( destroyed );
 	REQUIRE( cudaStreamSynchronize(stream.get()) == cudaSuccess );
 	CHECK( is_flat_spectrum(spectrum) );
+}
+
+TEST_CASE(
+	"a cufft_plan should transform a real signal into its half spectrum and "
+	"back, leaving the signal as it was",
+	"[cufft_plan]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	SECTION( "in single precision" )
+	{
+		check_real_round_trip<float>(numerical_type::complex_float32);
+	}
+	SECTION( "in double precision" )
+	{
+		check_real_round_trip<double>(numerical_type::complex_float64);
+	}
 }

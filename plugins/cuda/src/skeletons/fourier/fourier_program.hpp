@@ -24,7 +24,9 @@ namespace cuda
  *
  * Issues, in stream order: the copy of a staged input, the transforms of
  * every batch the host walks, then the last pass, which copies a staged
- * output over and scales it, or scales the output in place. Asks for the
+ * output over and scales it, or scales the output in place. A staged half
+ * spectrum is scaled as it is copied instead, and the last pass only
+ * copies. Asks for the
  * algorithm's work area as its first scratch buffer, when it needs one, and
  * for the staging buffer after it.
  *
@@ -44,11 +46,13 @@ public:
 	 * plan's geometry. Present exactly when the plan has a transform.
 	 * @param direction Which way round to transform.
 	 * @param scale The factor every transformed element is multiplied by.
-	 * @param copy_in The copy from the type of the input to that of the
-	 * output. Not null when the plan copies the input.
+	 * @param copy_in The copy from the type of the input to the type it is
+	 * staged as: the output's for a complex transform, its own for a real
+	 * one. Not null when the plan copies the input.
 	 * @param copy The copy of the output's type into itself. Not null when
 	 * the plan stages the output.
-	 * @param scale_launcher The scaling of the output's type. Not null.
+	 * @param scale_launcher The scaling of the type of the complex operand.
+	 * Not null.
 	 */
 	fourier_program(
 		fourier_plan plan,

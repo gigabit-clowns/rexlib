@@ -269,7 +269,7 @@ back from both sides and compared.
 | `placed_operand` | A base in a context's memory, its values where the view reaches and the sentinel elsewhere |
 | `tolerance` | How two outputs must agree: exactly, within a number of ULPs, within a number of epsilons of the modulus or of a magnitude the case gives, or within a distance per element that the case works out from the inputs |
 | `comparison_report` | The elements of two bases that disagree under a tolerance, as a message |
-| `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output |
+| `differential_case` | An operation, its operands' types and extents, a domain per input and a tolerance per output; optionally, per input, an `input_preparation` that makes its values from those drawn, on the reference context, such as the half spectrum of a real signal for `irfft` |
 | `output_placement` | Where an output lies: left to the library, in a base of its own, or on an input |
 | `placement_assignment` | A placement per input of a case and an `output_placement` per output |
 | `differential_run` | Runs a case under an assignment on both contexts and gives its `differential_outcome` |

@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "fourier_transform_kind.hpp"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -85,7 +87,12 @@ private:
 
 /**
  * @brief A batch of transforms of one to three axes, in the advanced layout
- * of an FFT library: their extents, how many, and where each side is.
+ * of an FFT library: their kind, their extents, how many, and where each
+ * side is.
+ *
+ * The extents are the signal's. A half spectrum holds `n / 2 + 1` elements
+ * along the innermost axis, the one of the last extent, and the embeds of
+ * its side are counted in them.
  */
 class fourier_transform_geometry
 {
@@ -96,6 +103,7 @@ public:
 	/**
 	 * @brief Describe a batch of transforms.
 	 *
+	 * @param kind The domain of each side.
 	 * @param rank The number of transformed axes, from 1 to @ref max_rank.
 	 * @param extents The extent of each transformed axis, outermost first.
 	 * Entries past @p rank are one.
@@ -104,12 +112,20 @@ public:
 	 * @param output Where the transforms write.
 	 */
 	fourier_transform_geometry(
+		fourier_transform_kind kind,
 		std::size_t rank,
 		const std::array<std::int64_t, 3> &extents,
 		std::int64_t batch,
 		const fourier_side_geometry &input,
 		const fourier_side_geometry &output
 	) noexcept;
+
+	/**
+	 * @brief Get the domain of each side.
+	 *
+	 * @return fourier_transform_kind The kind.
+	 */
+	fourier_transform_kind get_kind() const noexcept;
 
 	/**
 	 * @brief Get the number of transformed axes.
@@ -159,7 +175,8 @@ public:
 		const fourier_transform_geometry &rhs
 	) noexcept
 	{
-		return lhs.m_rank == rhs.m_rank &&
+		return lhs.m_kind == rhs.m_kind &&
+			lhs.m_rank == rhs.m_rank &&
 			lhs.m_extents == rhs.m_extents &&
 			lhs.m_batch == rhs.m_batch &&
 			lhs.m_input == rhs.m_input &&
@@ -175,6 +192,7 @@ public:
 	}
 
 private:
+	fourier_transform_kind m_kind;
 	std::size_t m_rank;
 	std::array<std::int64_t, 3> m_extents;
 	std::int64_t m_batch;

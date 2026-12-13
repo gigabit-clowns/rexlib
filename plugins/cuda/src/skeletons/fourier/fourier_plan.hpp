@@ -47,15 +47,31 @@ enum class fourier_buffer
  * group of most elements with positive strides, is the library's batch; the
  * others are walked by the host, one transform per position.
  *
- * Any other operand is staged, as is a real input: the input is copied into
- * the output when the output is described, and transformed there in place,
- * and otherwise into a dense staging buffer, which then holds the output
- * until a last pass copies it over. A staging buffer holds the transformed
- * axes innermost, in the plan's order, and the batch axes outside them.
+ * A real transform, to or from a half spectrum, halves the last axis named.
+ * That axis is the innermost of the library's layout, after the others,
+ * whatever the strides; an operand is described when its strides nest in
+ * that order, the half spectrum's counted in its own extents, and the
+ * signal when each launch starts it on a whole complex element: its offset
+ * and its strides along the batch axes the host walks are even.
+ *
+ * Any other operand is staged. For a complex transform the input is copied
+ * into the output when the output is described, and transformed there in
+ * place, as is a real input to it, and otherwise into a dense staging
+ * buffer, which then holds the output until a last pass copies it over. A
+ * staging buffer holds the transformed axes innermost, in the plan's order,
+ * and the batch axes outside them.
+ *
+ * A real transform stages through that buffer alone, dense in elements of
+ * the half spectrum. Seen as real, the halved axis keeps its stride and
+ * every other doubles: each line of the half spectrum holds its signal's
+ * line, padded, and a transform between the two views runs in place. A
+ * half spectrum is always staged, and the copy that stages it carries the
+ * scale.
  *
  * Transformed axes of extent one are left out: a transform along them is
- * the identity. Without any other, the program is a copy that converts the
- * input to the type of the output.
+ * the identity. Without any other, a complex program is a copy that
+ * converts the input to the type of the output. The halved axis is kept,
+ * whatever its extent.
  *
  * Offsets and strides of kernel layouts are in bytes; those of the geometry
  * in elements.
@@ -64,19 +80,23 @@ class fourier_plan
 {
 public:
 	/**
-	 * @brief Plan the transform between two operands of the same extents.
+	 * @brief Plan the transform between two operands.
 	 *
-	 * @param output The layout of the output, a complex operand.
-	 * @param input The layout of the input, complex or real.
+	 * @param output The layout of the output.
+	 * @param input The layout of the input.
 	 * @param axes The transformed axes, without repetitions, at most
 	 * @ref fourier_transform_geometry::max_rank of them.
 	 * @param output_element_size The size of an element of the output.
 	 * @param input_element_size The size of an element of the input. A real
 	 * input is one smaller than the output's.
+	 * @param kind The domain of each operand. The real one of a real
+	 * transform is the signal, and the other holds `n / 2 + 1` elements
+	 * along the last axis named.
 	 *
-	 * @throws std::invalid_argument When the operands do not have the same
-	 * extents, when a transformed axis is empty, or when there are more axes
-	 * than a transform has.
+	 * @throws std::invalid_argument When the operands do not have the
+	 * extents @p kind implies, when a real transform names no axis, when a
+	 * transformed axis is empty, or when there are more axes than a
+	 * transform has.
 	 * @throws std::out_of_range When an axis is not within the rank.
 	 */
 	fourier_plan(
@@ -84,13 +104,15 @@ public:
 		const strided_layout &input,
 		span<const std::size_t> axes,
 		std::size_t output_element_size,
-		std::size_t input_element_size
+		std::size_t input_element_size,
+		fourier_transform_kind kind
 	);
 
 	/**
 	 * @brief Get the number of samples that reach each transformed value.
 	 *
-	 * @return std::size_t The product of the extents along the named axes.
+	 * @return std::size_t The product of the signal's extents along the
+	 * named axes: those of the operand that is not a half spectrum.
 	 */
 	std::size_t get_sample_count() const noexcept;
 
@@ -153,6 +175,15 @@ public:
 	const kernel_layout* get_copy_in() const noexcept;
 
 	/**
+	 * @brief Tell whether the copy of the input carries the scale.
+	 *
+	 * @return bool True for a half spectrum, which is always copied before
+	 * its transform; the scale is then left out of the last pass. False
+	 * otherwise: the last pass scales.
+	 */
+	bool is_copy_in_scaled() const noexcept;
+
+	/**
 	 * @brief Get the buffer the input is copied into.
 	 *
 	 * @return fourier_buffer The output or the staging buffer.
@@ -198,6 +229,7 @@ private:
 	std::vector<std::int64_t> m_host_destination_strides;
 	std::optional<kernel_layout> m_copy_in;
 	fourier_buffer m_copy_in_destination;
+	bool m_is_copy_in_scaled;
 	std::optional<kernel_layout> m_copy_out;
 	std::optional<kernel_layout> m_output_layout;
 	std::size_t m_scratch_size;

@@ -86,13 +86,14 @@ std::vector<std::size_t> map_elements_to_lines(
 	return result;
 }
 
-} // anonymous namespace
-
-double measure_fourier_distance(
+/// The distance of two transforms of a line, with levels on top of those
+/// of a complex transform.
+double measure_distance(
 	numerical_type type,
 	span<const std::size_t> extents,
 	double square_sum,
-	double scale
+	double scale,
+	double extra_levels
 )
 {
 	if (get_category(type) != numerical_type_category::complex)
@@ -109,10 +110,39 @@ double measure_fourier_distance(
 		sample_count *= static_cast<double>(extent);
 	}
 
-	const auto side = (fourier_level_error * count_levels(extents) + 1.0) *
+	const auto levels = count_levels(extents) + extra_levels;
+	const auto side = (fourier_level_error * levels + 1.0) *
 		get_unit_roundoff(component_type) *
 		std::sqrt(sample_count * square_sum) * scale;
 	return 2.0 * side + get_smallest_subnormal(component_type);
+}
+
+} // anonymous namespace
+
+double measure_fourier_distance(
+	numerical_type type,
+	span<const std::size_t> extents,
+	double square_sum,
+	double scale
+)
+{
+	return measure_distance(type, extents, square_sum, scale, 0.0);
+}
+
+double measure_real_fourier_distance(
+	numerical_type type,
+	span<const std::size_t> extents,
+	double square_sum,
+	double scale
+)
+{
+	return measure_distance(
+		type,
+		extents,
+		square_sum,
+		scale,
+		fourier_real_levels
+	);
 }
 
 tolerance make_fourier_tolerance(
@@ -168,6 +198,84 @@ tolerance make_fourier_tolerance(
 
 			const auto element_lines =
 				map_elements_to_lines(extents, is_transformed);
+			std::vector<double> distances;
+			distances.reserve(element_lines.size());
+			for (const auto line : element_lines)
+			{
+				distances.push_back(line_distances[line]);
+			}
+			return distances;
+		}
+	);
+}
+
+tolerance make_real_fourier_tolerance(
+	numerical_type type,
+	std::vector<std::size_t> axes,
+	std::size_t extent,
+	ops::fourier_normalization normalization,
+	ops::fourier_direction direction
+)
+{
+	if (get_category(type) != numerical_type_category::complex)
+	{
+		throw std::invalid_argument(
+			"make_real_fourier_tolerance: Expected a complex type."
+		);
+	}
+	if (axes.empty())
+	{
+		throw std::invalid_argument(
+			"make_real_fourier_tolerance: Expected the halved axis."
+		);
+	}
+
+	return tolerance::make_within_distances(
+		[type, extent, normalization, direction, axes = std::move(axes)]
+		(span<const const_array_ref> inputs)
+		{
+			const bool forward = direction == ops::fourier_direction::forward;
+			const auto halved = axes.back();
+			std::vector<std::size_t> signal;
+			inputs[0].get_descriptor().get_layout().get_extents(signal);
+			auto output = signal;
+			signal.at(halved) = extent;
+			output[halved] = forward ? extent / 2 + 1 : extent;
+
+			std::vector<bool> is_transformed(signal.size(), false);
+			std::vector<std::size_t> transformed;
+			std::size_t sample_count = 1;
+			for (const auto axis : axes)
+			{
+				is_transformed.at(axis) = true;
+				transformed.push_back(signal[axis]);
+				sample_count *= signal[axis];
+			}
+
+			const auto scale = ops::get_fourier_scale(
+				normalization,
+				direction,
+				sample_count
+			);
+			const double weight = forward ? 1.0 : 2.0;
+			const auto lines = measure_reduction_lines(
+				inputs[0],
+				make_span(axes)
+			);
+			std::vector<double> line_distances;
+			line_distances.reserve(lines.size());
+			for (const auto &line : lines)
+			{
+				line_distances.push_back(measure_real_fourier_distance(
+					type,
+					make_span(transformed),
+					weight * (line.squares[0] + line.squares[1]),
+					scale
+				));
+			}
+
+			const auto element_lines =
+				map_elements_to_lines(output, is_transformed);
 			std::vector<double> distances;
 			distances.reserve(element_lines.size());
 			for (const auto line : element_lines)

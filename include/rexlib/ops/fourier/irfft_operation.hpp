@@ -35,6 +35,9 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  * The inverse of rfft. An axis of m coefficients comes from either
  * 2*(m - 1) or 2*m - 1 samples, so the operation carries the extent of the
  * restored axis.
+ *
+ * The spectrum is that of a real signal. Any other spectrum gives a result
+ * that depends on the backend.
  */
 REXLIB_BEGIN_TEMPLATE_BASE
 class REXLIB_API irfft_operation final

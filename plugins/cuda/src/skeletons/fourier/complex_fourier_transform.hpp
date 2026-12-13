@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "fourier_transform_kind.hpp"
+
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
 
 namespace rexlib
@@ -38,6 +40,17 @@ struct complex_fourier_transform
 	static constexpr ops::fourier_direction get_direction() noexcept
 	{
 		return Direction;
+	}
+
+	/**
+	 * @brief Get the domain of each operand.
+	 *
+	 * @return fourier_transform_kind Always
+	 * fourier_transform_kind::complex_to_complex.
+	 */
+	static constexpr fourier_transform_kind get_kind() noexcept
+	{
+		return fourier_transform_kind::complex_to_complex;
 	}
 };
 

@@ -20,6 +20,7 @@ using cuda::cufft_fft;
 using cuda::cufft_plan_key;
 using cuda::fourier_side_geometry;
 using cuda::fourier_transform_geometry;
+using cuda::fourier_transform_kind;
 
 namespace
 {
@@ -30,6 +31,7 @@ fourier_transform_geometry make_geometry()
 {
 	const fourier_side_geometry side(embed_type{{ 16, 16, 1 }}, 1, 256);
 	return fourier_transform_geometry(
+		fourier_transform_kind::complex_to_complex,
 		2,
 		embed_type{{ 16, 16, 1 }},
 		4,

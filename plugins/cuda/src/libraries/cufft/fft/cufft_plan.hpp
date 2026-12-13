@@ -22,8 +22,8 @@ namespace cuda
 class event;
 
 /**
- * @brief A cuFFT plan of complex transforms on one device, which streams
- * share.
+ * @brief A cuFFT plan of transforms on one device, which streams share:
+ * complex ones, or real ones to or from a half spectrum.
  *
  * Built without a work area of its own: each transform is handed one, so
  * that transforms on several streams can run at the same time. A transform
@@ -39,8 +39,9 @@ public:
 	/**
 	 * @brief Plan a batch of transforms.
 	 *
-	 * @param geometry The batch.
-	 * @param complex_type The element type, complex_float32 or complex_float64.
+	 * @param geometry The batch, whose kind says the domain of each side.
+	 * @param complex_type The complex element type, complex_float32 or
+	 * complex_float64; a real side has elements of its parts.
 	 * @param ordinal The device the transforms run on.
 	 *
 	 * @throws std::invalid_argument If @p complex_type is not one of the
@@ -73,10 +74,14 @@ public:
 	 * Returns once they are issued. The device of the plan is the current
 	 * one.
 	 *
-	 * @param direction Which way round to transform. Unnormalised.
+	 * @param direction Which way round to transform. Unnormalised. A
+	 * transform from a real side goes forward, and one to a real side goes
+	 * back.
 	 * @param output Where the transforms write, aligned to the element.
 	 * @param input Where they read: @p output, or memory that does not
-	 * overlap it. It is left as it was when it is not @p output.
+	 * overlap it. It is left as it was when it is not @p output, unless the
+	 * output is real: a transform from a half spectrum may overwrite its
+	 * input, so it is given memory nothing reads afterwards.
 	 * @param work_area At least @ref get_work_size bytes, aligned to the
 	 * element, which no other transform uses until these are done. May be
 	 * null when the size is zero.
@@ -95,6 +100,7 @@ public:
 private:
 	int m_handle;
 	int m_ordinal;
+	fourier_transform_kind m_kind;
 	bool m_double_precision;
 	std::size_t m_work_size;
 	mutable std::mutex m_mutex;

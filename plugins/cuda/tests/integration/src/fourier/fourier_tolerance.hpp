@@ -19,6 +19,9 @@ namespace cuda
 /// The error of one side, in unit roundoffs per level of a transform.
 constexpr double fourier_level_error = 24.0;
 
+/// The levels a real transform adds along the halved axis to a complex one.
+constexpr double fourier_real_levels = 1.0;
+
 /**
  * @brief Get the greatest distance two complex transforms of the same line
  * may be apart, in each part of each element.
@@ -76,6 +79,60 @@ double measure_fourier_distance(
 tolerance make_fourier_tolerance(
 	numerical_type type,
 	std::vector<std::size_t> axes,
+	ops::fourier_normalization normalization,
+	ops::fourier_direction direction
+);
+
+/**
+ * @brief Get the greatest distance two real transforms of the same line may
+ * be apart, in each part of each element.
+ *
+ * As @ref measure_fourier_distance, with @ref fourier_real_levels more:
+ * a real transform of `n` points runs a complex one of `n / 2` points,
+ * `log2(n) − 1` levels, and a pass that splits or joins its halves with
+ * one product by a twiddle factor and one sum, no more than two levels.
+ *
+ * @param type The element type of the spectrum, a complex type.
+ * @param extents The extents of the signal along the transformed axes.
+ * @param square_sum The square of the Euclidean norm of the whole line of
+ * the input, all parts.
+ * @param scale The factor the transform multiplies its result by.
+ * @return double The distance.
+ * @throws std::invalid_argument If @p type is not complex.
+ */
+double measure_real_fourier_distance(
+	numerical_type type,
+	span<const std::size_t> extents,
+	double square_sum,
+	double scale
+);
+
+/**
+ * @brief Make the tolerance of a transform between a real signal and its
+ * half spectrum along some axes.
+ *
+ * The distance of each element is that @ref measure_real_fourier_distance
+ * gives from the line of the input the element is a transform of. A signal
+ * gives the norm of its line. A half spectrum gives `√2` times the norm of
+ * its line: the spectrum of a real signal holds the conjugate of each
+ * coefficient it stores, but the first and, for an even signal, the last,
+ * so the whole line's norm is at most that.
+ *
+ * @param type The element type of the spectrum, a complex type.
+ * @param axes The transformed axes, each below the rank of the input. The
+ * last is halved.
+ * @param extent The number of samples of the signal along the last axis.
+ * @param normalization Which of the transform pair carries the scaling.
+ * @param direction Forward from the signal to its half spectrum, inverse
+ * from the half spectrum to the signal.
+ * @return tolerance The distance of each element.
+ * @throws std::invalid_argument If @p type is not complex, or if @p axes
+ * is empty.
+ */
+tolerance make_real_fourier_tolerance(
+	numerical_type type,
+	std::vector<std::size_t> axes,
+	std::size_t extent,
 	ops::fourier_normalization normalization,
 	ops::fourier_direction direction
 );
