@@ -164,7 +164,12 @@ def parse_arguments() -> argparse.Namespace:
 		help="batches read ahead (default: %(default)s)"
 	)
 	parser.add_argument(
-		"--threads", type=int, default=8,
+		"-j", "--threads", type=int, default=None,
+		help="threads computing (default: one per hardware thread, or "
+		"REXLIB_NUM_THREADS)"
+	)
+	parser.add_argument(
+		"--io-threads", type=int, default=8,
 		help="threads reading the particles (default: %(default)s)"
 	)
 	return parser.parse_args()
@@ -259,7 +264,7 @@ def make_batches(
 		dataset,
 		batch_size=arguments.batch_size,
 		loader=vio.loader(
-			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.threads)
+			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
 		),
 		prefetch=arguments.prefetch,
 	)
@@ -801,26 +806,25 @@ def estimate_noise(
 	"""
 	power = None
 	total = None
-	with rexlib.device("cpu"):
-		for images in batches:
-			spectra = rexlib.rfft2(rexlib.from_dlpack(images["image"]))
-			shells = rexlib.sum(
-				rexlib.em.half_spectrum_radial_average_2d(
-					rexlib.square(rexlib.abs(spectra))
-				),
-				axes=(0,),
-			)
-			part = rexlib.sum(spectra, axes=(0,))
-			power = shells if power is None else power + shells
-			total = part if total is None else total + part
+	for images in batches:
+		spectra = rexlib.rfft2(rexlib.from_dlpack(images["image"]))
+		shells = rexlib.sum(
+			rexlib.em.half_spectrum_radial_average_2d(
+				rexlib.square(rexlib.abs(spectra))
+			),
+			axes=(0,),
+		)
+		part = rexlib.sum(spectra, axes=(0,))
+		power = shells if power is None else power + shells
+		total = part if total is None else total + part
 
-		mean = np.abs(np.asarray(total) / count) ** 2
-		of_mean = rexlib.em.half_spectrum_radial_average_2d(
-			rexlib.from_dlpack(mean.astype(REAL))
-		)
-		variance = (
-			np.asarray(power, dtype=np.float64) / count - np.asarray(of_mean)
-		)
+	mean = np.abs(np.asarray(total) / count) ** 2
+	of_mean = rexlib.em.half_spectrum_radial_average_2d(
+		rexlib.from_dlpack(mean.astype(REAL))
+	)
+	variance = (
+		np.asarray(power, dtype=np.float64) / count - np.asarray(of_mean)
+	)
 	return replace_negatives(variance)
 
 
@@ -1289,7 +1293,7 @@ def iterate(
 		total=total, unit="particle", unit_scale=True,
 		desc="Aligning", smoothing=0.1,
 	)
-	with progress, rexlib.device("cpu"):
+	with progress:
 		weights = weigh_shells(run.model.variance)
 		frequencies = rexlib.from_dlpack(
 			count_frequencies(run.imaging.size).astype(REAL)
@@ -1404,8 +1408,9 @@ def main() -> None:
 	root = arguments.root
 	if root is None:
 		root = arguments.star.parent
+	cpu = rexlib.cpu.create_cpu_device_session(arguments.threads)
 
-	with rexlib.device("cpu"):
+	with rexlib.device(cpu):
 		reference = make_reference(arguments.reference, imaging, big)
 		signal = measure_signal(reference)
 		search = make_search(arguments, imaging)
@@ -1420,9 +1425,10 @@ def main() -> None:
 	groups = find_groups(particles)
 	if arguments.previous_model is None:
 		first = particles.iloc[:NOISE_PARTICLES]
-		variance = estimate_noise(
-			make_batches(first, {}, root, arguments), len(first)
-		)
+		with rexlib.device(cpu):
+			variance = estimate_noise(
+				make_batches(first, {}, root, arguments), len(first)
+			)
 		print(f"Noise spectrum estimated from {len(first)} particles")
 		model = Model(
 			variance=variance,
@@ -1445,13 +1451,14 @@ def main() -> None:
 	}
 	batches = make_batches(particles, columns, root, arguments)
 	sums = make_sums(big, run)
-	poses = iterate(batches, reference, sums, run, len(particles))
+	with rexlib.device(cpu):
+		poses = iterate(batches, reference, sums, run, len(particles))
 	write_particles(
 		particles, optics, poses, imaging.pixel_size, arguments.output
 	)
 	print(f"Aligned particles written to {arguments.output}")
 
-	with rexlib.device("cpu"):
+	with rexlib.device(cpu):
 		spectra = summarize(sums, run)
 		volume = np.asarray(finish(sums, run))
 	vio.write_single(volume, arguments.volume)

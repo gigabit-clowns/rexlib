@@ -46,7 +46,8 @@ python reconstruct.py particles.star volume.mrc
 | `--no-ctf` | off | Insert without the CTF |
 | `--root` | the STAR file's directory | Directory the image names are relative to |
 | `--prefetch` | 4 | Batches read ahead |
-| `--threads` | 8 | Threads reading the particles |
+| `-j`, `--threads` | one per hardware thread, or `REXLIB_NUM_THREADS` | Threads computing |
+| `--io-threads` | 8 | Threads reading the particles |
 
 The volume is written as an MRC file of the box size of the particles. The
 script prints the time spent waiting for reads, in the FFT and in the

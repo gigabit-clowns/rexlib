@@ -16,9 +16,10 @@ submodule names come from.
 It reaches through nesting where rexlib's directories nest. An area under
 `em/` sits inside `namespace em` the way `core/hardware/` sits inside
 `namespace rexlib`, so it binds as `em.<area>` rather than as `em`, even where
-its functions carry no qualifier of their own. The path is what keeps the
-areas apart, which is why it is the path and not the function name that names
-them. See #143.
+its functions carry no qualifier of their own. A backend does the same: what
+is under `backends/cpu/hardware/` binds as `backends.cpu.hardware`. The path
+is what keeps the areas apart, which is why it is the path and not the
+function name that names them. See #143.
 
 `_binding` carries at its top level what the directories below it sit in:
 
@@ -29,6 +30,7 @@ them. See #143.
 | `_binding.ndarray` | `python/src/core/ndarray/` | `Array` and its buffer protocol, `ArrayDescriptor`, the functions that put an array's memory in a DLPack capsule and take one out, and the type caster that loads `const_array_ref` and `array_ref` from an `Array` |
 | `_binding.layout` | `python/src/core/layout/` | `Slice`, and the type caster that loads a `dynamic_subscript` from an int, a `Slice`, `...` or `None` |
 | `_binding.hardware` | `python/src/core/hardware/` | Devices, sessions, queues, memory resources |
+| `_binding.backends.cpu.hardware` | `python/src/backends/cpu/hardware/` | `create_cpu_device_session`, a session on the CPU over a thread count of the caller's choosing |
 | `_binding.dispatch` | `python/src/core/dispatch/` | `ExecutionContext`, `Dispatcher`, `ProgramService` |
 | `_binding.ops.fourier` | `python/src/ops/fourier/` | `FourierNormalization`, the convention of the Fourier transforms |
 | `_binding.functional` | `python/src/functional/` | The operations, each taking an explicit context |
@@ -54,6 +56,7 @@ declarations need.
 | `_device.py` | `rexlib.device(...)`, the `with` block that activates one |
 | `_functional.py` | The operations again, with `context` defaulting to the active one |
 | `_ndarray.py` | Installs onto `Array` the Python operators, `__array__` and the two DLPack methods; holds `from_dlpack` |
+| `cpu.py` | `create_cpu_device_session`, its thread count optional |
 | `em/` | The operations of `rexlib::em`, flat, with `context` defaulting to the active one |
 
 `_dll_directories` is imported first in `__init__.py`, and the order matters:

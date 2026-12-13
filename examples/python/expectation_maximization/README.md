@@ -115,7 +115,8 @@ python expectation_maximization.py particles.star reference.mrc \
 | `--limit` | all | Only the first particles |
 | `--root` | the STAR file's directory | Directory the image names are relative to |
 | `--prefetch` | 4 | Batches read ahead |
-| `--threads` | 8 | Threads reading the particles |
+| `-j`, `--threads` | one per hardware thread, or `REXLIB_NUM_THREADS` | Threads computing |
+| `--io-threads` | 8 | Threads reading the particles |
 
 The first output is the STAR file of the input with `rlnAngleRot`,
 `rlnAngleTilt` and `rlnAnglePsi` of the most probable hypothesis of each

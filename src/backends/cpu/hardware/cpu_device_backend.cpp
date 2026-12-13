@@ -2,11 +2,12 @@
 
 #include "cpu_device_backend.hpp"
 
+#include "cpu_device_properties.hpp"
+
 #include <rexlib/backends/cpu/hardware/cpu_device.hpp>
 
 #include <rexlib/core/hardware/device_service.hpp>
 #include <rexlib/core/library_version.hpp>
-#include <rexlib/core/system/host.hpp>
 
 namespace rexlib
 {
@@ -37,11 +38,7 @@ bool cpu_device_backend::get_device_properties(
 
 	if (id == 0)
 	{
-		desc.set_name(get_hostname());
-		desc.set_type(device_type::cpu);
-		desc.set_physical_location("");
-		desc.set_total_memory_bytes(get_total_system_memory());
-		desc.set_optimal_data_alignment(64); //AVX-512
+		desc = make_cpu_device_properties();
 		result = true;
 	}
 

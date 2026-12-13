@@ -87,7 +87,12 @@ def parse_arguments() -> argparse.Namespace:
 		help="batches read ahead (default: %(default)s)"
 	)
 	parser.add_argument(
-		"--threads", type=int, default=8,
+		"-j", "--threads", type=int, default=None,
+		help="threads computing (default: one per hardware thread, or "
+		"REXLIB_NUM_THREADS)"
+	)
+	parser.add_argument(
+		"--io-threads", type=int, default=8,
 		help="threads reading the particles (default: %(default)s)"
 	)
 	return parser.parse_args()
@@ -176,7 +181,7 @@ def make_batches(
 		dataset,
 		batch_size=arguments.batch_size,
 		loader=vio.loader(
-			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.threads)
+			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
 		),
 		prefetch=arguments.prefetch,
 	)
@@ -262,6 +267,7 @@ def main() -> None:
 	)
 
 	batches = make_batches(particles, pixel_size, root, arguments)
+	cpu = rexlib.cpu.create_cpu_device_session(arguments.threads)
 
 	shape = (big, big, big // 2 + 1)
 	numerator = rexlib.from_dlpack(np.zeros(shape, dtype=np.complex64))
@@ -274,7 +280,7 @@ def main() -> None:
 		total=len(particles), unit="particle", unit_scale=True,
 		desc="Inserting", smoothing=0.1,
 	)
-	with progress, rexlib.device("cpu"):
+	with progress, rexlib.device(cpu):
 		iterator = iter(batches)
 		while True:
 			begin = time.perf_counter()
@@ -317,7 +323,7 @@ def main() -> None:
 	)
 
 	begin = time.perf_counter()
-	with rexlib.device("cpu"):
+	with rexlib.device(cpu):
 		volume = np.asarray(finish(numerator, denominator, size, window))
 	vio.write_single(volume, arguments.output)
 	print(

@@ -8,5 +8,7 @@ target_sources(
 		cpu_command_queue.cpp
 		cpu_device.cpp
 		cpu_device_backend.cpp
+		cpu_device_properties.cpp
+		cpu_device_session.cpp
 		thread_pool.cpp
 )

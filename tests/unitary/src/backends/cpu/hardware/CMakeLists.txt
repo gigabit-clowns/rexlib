@@ -8,6 +8,7 @@ target_sources(
 		test_cpu_command_queue.cpp
 		test_cpu_device.cpp
 		test_cpu_device_backend.cpp
+		test_cpu_device_session.cpp
 		test_functor_program.cpp
 		test_thread_pool.cpp
 )

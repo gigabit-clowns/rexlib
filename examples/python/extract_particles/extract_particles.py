@@ -173,7 +173,12 @@ def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
 		help="data type of the stacks (default: %(default)s)"
 	)
 	parser.add_argument(
-		"-j", "--threads", type=positive_int, default=os.cpu_count() or 1,
+		"-j", "--threads", type=positive_int, default=None,
+		help="threads computing (default: one per hardware thread, or "
+		"REXLIB_NUM_THREADS)"
+	)
+	parser.add_argument(
+		"--io-threads", type=positive_int, default=os.cpu_count() or 1,
 		help="threads reading and writing (default: %(default)s)"
 	)
 	return parser.parse_args(argv)
@@ -454,7 +459,7 @@ def extract(
 	background_radius = arguments.background_radius or 3 * box_size / 8
 	bounds = (-arguments.black_dust, arguments.white_dust)
 
-	executor = vio.ThreadPoolExecutor(arguments.threads)
+	executor = vio.ThreadPoolExecutor(arguments.io_threads)
 	loader = vio.loader(cache=BATCHES_IN_FLIGHT, executor=executor)
 	writers = vio.writer_provider()
 	saver = vio.saver(writers, executor=executor)
@@ -468,7 +473,8 @@ def extract(
 	)
 	writes = start_writes(normalized, saver)
 	progress = tqdm(total=len(particles), unit="particle")
-	with progress, rexlib.device("cpu"):
+	cpu = rexlib.cpu.create_cpu_device_session(arguments.threads)
+	with progress, rexlib.device(cpu):
 		for batch, writing in keep_in_flight(writes):
 			writing.get()
 			stacks.mark_stored(batch.destinations)
