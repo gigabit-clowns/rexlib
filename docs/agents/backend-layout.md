@@ -105,12 +105,12 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      elementwise/  lookup/  reduce_map/  reduction/  scan/
-                  top_selection/
+  skeletons/      elementwise/  lookup/  reduce_map/  reduction/  roll/
+                  scan/  top_selection/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
-                  compare/  complex/  creation/  floating_point/  indexing/
-                  linalg/  logical/  power/  random/  reduction/  rounding/
-                  selection/  sorting/  trigonometric/
+                  compare/  complex/  creation/  floating_point/  fourier/
+                  indexing/  linalg/  logical/  power/  random/  reduction/
+                  rounding/  selection/  sorting/  trigonometric/
 ```
 
 ## Rules
@@ -469,6 +469,11 @@ backend that scans line by line asks for a minimum no slab reaches.
 the inputs looked up placed at the start of their cores, is there as
 well. It hands each such core over as a `strided_layout` and takes the
 counters a backend asks for, as `reduction_layout_plan` does.
+`roll_layout_plan`, the `2^k` blocks a cyclic shift of `k` axes
+decomposes into, each a copy that does not wrap, is there too, with the
+`roll_axis_shift`s it takes. How far fftshift and ifftshift move an axis,
+`portable::fftshift_shift_policy` and `portable::ifftshift_shift_policy`,
+is portable code, used on the host by both backends.
 
 An index that a kernel is handed, such as the position of an element, is a
 counter: a layout from core's `make_counter_layout`, which counts some axes

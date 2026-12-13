@@ -16,6 +16,7 @@ target_sources(
 		test_reduce_map_layout_plan.cpp
 		test_reduction_counter.cpp
 		test_reduction_layout_plan.cpp
+		test_roll_layout_plan.cpp
 		test_rule_program_builder.cpp
 		test_scan_layout_plan.cpp
 		test_typed_program_cache_key.cpp

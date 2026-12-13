@@ -401,6 +401,36 @@ inner axis and 10^5 × 1000 along the outer one, at k = 1, 64, 1024 and
 4096, on random, ascending and tied float32 and float64, against the copy;
 the random cases must not lose.
 
+## 15. Small arrays and shifted inner axes in the CUDA roll
+
+`fftshift` and `ifftshift` on CUDA copy the `2^k` blocks of a shift of `k`
+axes one launch after the other (see
+[CUDA conventions](docs/agents/cuda-conventions.md)). Two cases run below a
+copy of the same float32 array on an RTX A500, timed from the host:
+
+**Small arrays.** Each block costs a launch: about 6 µs more per block
+than a copy. A 64 × 64 image takes 24.5 µs shifted on both axes, 12.7 µs
+on one and 11.8 µs to copy; a 16³ volume takes 20.9 µs on its three axes,
+against 4.8 µs.
+
+**A shifted inner axis.** A block holds part of each row, so the copy of
+a contiguous array walks its blocks by the strided path: 4096² reads at
+79 GB/s shifted on both axes or the last, and at 89 shifted on the first
+only, against a copy's 90; 256³ on all three axes at 70.
+
+One launch over every block, each thread finding its block from the
+prefix of the blocks' element counts, removes the extra launches and
+keeps any number of axes. A gather that walks whole rows of the output and
+wraps the position along the shifted axes keeps the dense path as well,
+at the cost of kernels of its own. What it changes:
+
+- `skeletons/roll/`: the plan of the one launch, and its program;
+- `loops/`: the walk over several layouts in one launch, or the gather.
+
+The measure is time per call on 64² and 16³ along their shifted axes,
+and GB/s on 4096², 256 × 128² along its last two axes and 256³, against
+the copy; the large arrays must not lose.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.
