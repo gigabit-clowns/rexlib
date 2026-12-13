@@ -165,6 +165,35 @@ std::vector<reduction_line> measure_vecdot_lines(
 );
 
 /**
+ * @brief Measure the lines that a cross product of two arrays along one
+ * axis folds, for the bound of `cross`.
+ *
+ * Component i of a product is a contraction of two pairs, l[i + 1]·r[i + 2]
+ * and −l[i + 2]·r[i + 1], the indices modulo three. Its terms are the exact
+ * products: for real elements x·y, and for complex elements x = a+bi and
+ * y = c+di, whose product x·y is not conjugated, a·c and −b·d for the real
+ * part and a·d and b·c for the imaginary part, each negated with its pair.
+ * A line holds them as @ref measure_vecdot_lines holds the terms of a line
+ * of two pairs.
+ * An integer element counts as the double it converts to.
+ *
+ * @param left The first array, on the host.
+ * @param right The second array, on the host, of the type of @p left.
+ * @param axis The axis of the components, below the larger rank of the
+ * two, which are aligned at their last axes; every other axis broadcasts.
+ * @return std::vector<reduction_line> One line per element of the output,
+ * in row-major order over the broadcast axes, @p axis included.
+ * @throws std::invalid_argument If the arrays are not numerical, are of
+ * different types, do not broadcast, @p axis is out of range, or either
+ * array does not hold three components along it.
+ */
+std::vector<reduction_line> measure_cross_lines(
+	const_array_ref left,
+	const_array_ref right,
+	std::size_t axis
+);
+
+/**
  * @brief Measure the lines of an array that a reduction along some axes
  * folds, for the bound of a product.
  *

@@ -30,4 +30,5 @@ target_sources(
 add_subdirectory(differential)
 add_subdirectory(elementwise)
 add_subdirectory(fourier)
+add_subdirectory(linalg)
 add_subdirectory(reduction)
