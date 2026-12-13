@@ -59,8 +59,23 @@ public:
 	 */
 	std::int64_t get_distance() const noexcept;
 
-	bool operator==(const fourier_side_geometry &other) const noexcept;
-	bool operator!=(const fourier_side_geometry &other) const noexcept;
+	friend bool operator==(
+		const fourier_side_geometry &lhs,
+		const fourier_side_geometry &rhs
+	) noexcept
+	{
+		return lhs.m_embed == rhs.m_embed &&
+			lhs.m_stride == rhs.m_stride &&
+			lhs.m_distance == rhs.m_distance;
+	}
+
+	friend bool operator!=(
+		const fourier_side_geometry &lhs,
+		const fourier_side_geometry &rhs
+	) noexcept
+	{
+		return !(lhs == rhs);
+	}
 
 private:
 	std::array<std::int64_t, 3> m_embed;
@@ -139,8 +154,25 @@ public:
 	 */
 	std::size_t hash() const noexcept;
 
-	bool operator==(const fourier_transform_geometry &other) const noexcept;
-	bool operator!=(const fourier_transform_geometry &other) const noexcept;
+	friend bool operator==(
+		const fourier_transform_geometry &lhs,
+		const fourier_transform_geometry &rhs
+	) noexcept
+	{
+		return lhs.m_rank == rhs.m_rank &&
+			lhs.m_extents == rhs.m_extents &&
+			lhs.m_batch == rhs.m_batch &&
+			lhs.m_input == rhs.m_input &&
+			lhs.m_output == rhs.m_output;
+	}
+
+	friend bool operator!=(
+		const fourier_transform_geometry &lhs,
+		const fourier_transform_geometry &rhs
+	) noexcept
+	{
+		return !(lhs == rhs);
+	}
 
 private:
 	std::size_t m_rank;

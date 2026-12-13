@@ -36,22 +36,6 @@ std::int64_t fourier_side_geometry::get_distance() const noexcept
 	return m_distance;
 }
 
-bool fourier_side_geometry::operator==(
-	const fourier_side_geometry &other
-) const noexcept
-{
-	return m_embed == other.m_embed &&
-		m_stride == other.m_stride &&
-		m_distance == other.m_distance;
-}
-
-bool fourier_side_geometry::operator!=(
-	const fourier_side_geometry &other
-) const noexcept
-{
-	return !(*this == other);
-}
-
 fourier_transform_geometry::fourier_transform_geometry(
 	std::size_t rank,
 	const std::array<std::int64_t, 3> &extents,
@@ -111,24 +95,6 @@ std::size_t fourier_transform_geometry::hash() const noexcept
 		boost::hash_combine(seed, side->get_distance());
 	}
 	return seed;
-}
-
-bool fourier_transform_geometry::operator==(
-	const fourier_transform_geometry &other
-) const noexcept
-{
-	return m_rank == other.m_rank &&
-		m_extents == other.m_extents &&
-		m_batch == other.m_batch &&
-		m_input == other.m_input &&
-		m_output == other.m_output;
-}
-
-bool fourier_transform_geometry::operator!=(
-	const fourier_transform_geometry &other
-) const noexcept
-{
-	return !(*this == other);
 }
 
 } // namespace cuda
