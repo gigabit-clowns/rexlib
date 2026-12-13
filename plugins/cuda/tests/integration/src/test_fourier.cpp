@@ -31,6 +31,8 @@
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
 #include <rexlib/ops/fourier/ifft_operation.hpp>
 #include <rexlib/ops/fourier/ifftshift_operation.hpp>
+#include <rexlib/ops/fourier/irfft_operation.hpp>
+#include <rexlib/ops/fourier/rfft_operation.hpp>
 #include <rexlib/ops/parameters/axis_list.hpp>
 #include <rexlib/ops/parameters/axis_selection.hpp>
 
@@ -38,6 +40,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <utility>
@@ -841,6 +844,682 @@ TEST_CASE(
 	);
 	CHECK_THROWS_AS(
 		ifft(value, make_span(axes), context),
+		unsupported_operation_error
+	);
+}
+
+namespace
+{
+
+/// A real transform: the signal's extents and the axes, the last halved.
+using real_transform_shapes = transform_shapes;
+
+/// The axes of a transform, as the functions take them.
+std::vector<std::ptrdiff_t> to_signed(const std::vector<std::size_t> &axes)
+{
+	return std::vector<std::ptrdiff_t>(axes.begin(), axes.end());
+}
+
+/// The extents of the half spectrum of a signal.
+shape_type halve(shape_type extents, std::size_t halved)
+{
+	extents[halved] = extents[halved] / 2 + 1;
+	return extents;
+}
+
+/// Make a real signal of some extents on a context.
+using signal_maker = std::function<
+	array(const shape_type &extents, const execution_context &context)
+>;
+
+/**
+ * @brief Make the preparation of a half spectrum: the half spectrum of a
+ * signal of the restored extent along the halved axis, or of one sample
+ * where the placement repeats one coefficient along it.
+ *
+ * Without a maker, the signal is the drawn spectrum taken back and forth,
+ * which keeps it where it is the spectrum of a real signal.
+ */
+cuda::input_preparation make_spectrum_preparation(
+	std::vector<std::size_t> axes,
+	std::size_t extent,
+	signal_maker maker
+)
+{
+	return [axes = std::move(axes), extent, maker = std::move(maker)]
+		(const const_array_ref &values, const execution_context &context)
+	{
+		shape_type extents;
+		values.get_descriptor().get_layout().get_extents(extents);
+		const auto halved = axes.back();
+		const auto restored =
+			extents[halved] == extent / 2 + 1 ? extent : std::size_t(1);
+		const auto signed_axes = to_signed(axes);
+		auto signal_extents = extents;
+		signal_extents[halved] = restored;
+		const auto signal = maker
+			? maker(signal_extents, context)
+			: irfft(
+				values,
+				make_span(signed_axes),
+				restored,
+				ops::fourier_normalization::backward,
+				context
+			);
+		return rfft(
+			signal,
+			make_span(signed_axes),
+			ops::fourier_normalization::backward,
+			context
+		);
+	};
+}
+
+/// A transform between a signal and its half spectrum. The forward one
+/// draws its signal from [-1, 1]; the inverse one draws a spectrum from
+/// [-1, 1] and keeps the part that is the spectrum of a real signal, or
+/// takes the half spectrum of the signal @p maker makes. Compared within
+/// the bound of @ref cuda::make_real_fourier_tolerance; the output is the
+/// library's, or given when @p is_output_given.
+differential_case make_real_transform_case(
+	ops::fourier_direction direction,
+	numerical_type real_type,
+	const real_transform_shapes &shapes,
+	ops::fourier_normalization normalization,
+	bool is_output_given = false,
+	signal_maker maker = signal_maker()
+)
+{
+	const auto complex_type = make_complex(real_type);
+	const auto halved = shapes.axes.back();
+	const auto extent = shapes.extents[halved];
+	const auto spectrum = halve(shapes.extents, halved);
+	const bool forward = direction == ops::fourier_direction::forward;
+	ops::axis_list list(shapes.axes.begin(), shapes.axes.end());
+	std::shared_ptr<const operation> operation;
+	if (forward)
+	{
+		operation = std::make_shared<ops::rfft_operation>(
+			std::move(list),
+			normalization
+		);
+	}
+	else
+	{
+		operation = std::make_shared<ops::irfft_operation>(
+			std::move(list),
+			extent,
+			normalization
+		);
+	}
+	auto tolerance = cuda::make_real_fourier_tolerance(
+		complex_type,
+		shapes.axes,
+		extent,
+		normalization,
+		direction
+	);
+	const operand_specification signal_operand(shapes.extents, real_type);
+	const operand_specification spectrum_operand(spectrum, complex_type);
+	const auto &input = forward ? signal_operand : spectrum_operand;
+	const auto &output = forward ? spectrum_operand : signal_operand;
+
+	auto result = is_output_given
+		? differential_case(
+			std::move(operation),
+			{ output },
+			{ input },
+			{ cuda::value_domain(-1.0, 1.0) },
+			{ std::move(tolerance) }
+		)
+		: differential_case(
+			std::move(operation),
+			{ input },
+			{ cuda::value_domain(-1.0, 1.0) },
+			{ std::move(tolerance) }
+		);
+	if (!forward)
+	{
+		result.set_preparation(
+			0,
+			make_spectrum_preparation(
+				shapes.axes,
+				extent,
+				std::move(maker)
+			)
+		);
+	}
+	else if (maker)
+	{
+		result.set_preparation(
+			0,
+			[maker](const const_array_ref &values, const execution_context &context)
+			{
+				shape_type extents;
+				values.get_descriptor().get_layout().get_extents(extents);
+				return maker(extents, context);
+			}
+		);
+	}
+	return result;
+}
+
+/// The two real types.
+const std::vector<numerical_type> real_types = {
+	numerical_type::float32,
+	numerical_type::float64,
+};
+
+/// Describe a real transform for a message.
+std::string describe_real_transform(
+	ops::fourier_direction direction,
+	numerical_type type,
+	const real_transform_shapes &shapes,
+	ops::fourier_normalization normalization
+)
+{
+	return std::string(
+		direction == ops::fourier_direction::forward ? "rfft " : "irfft "
+	) + describe_transform(direction, type, shapes, normalization);
+}
+
+/// A notable signal along the halved axis.
+enum class signal_pattern
+{
+	zeros,
+	impulse,
+	constant,
+	alternating
+};
+
+/// Make a real signal of a pattern along an axis, in host memory.
+signal_maker make_pattern(
+	signal_pattern pattern,
+	numerical_type type,
+	std::size_t halved
+)
+{
+	return [pattern, type, halved](
+		const shape_type &extents,
+		const execution_context &context
+	)
+	{
+		auto result = empty(
+			make_contiguous_array_descriptor(make_span(extents), type),
+			memory_resource_affinity::host,
+			context
+		);
+		std::size_t inner = 1;
+		for (std::size_t axis = halved + 1; axis < extents.size(); ++axis)
+		{
+			inner *= extents[axis];
+		}
+		std::size_t count = 1;
+		for (const auto extent : extents)
+		{
+			count *= extent;
+		}
+		auto *data = get_host_data(array_ref(result));
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const auto position = (i / inner) % extents[halved];
+			double value = 0.0;
+			switch (pattern)
+			{
+			case signal_pattern::zeros: value = 0.0; break;
+			case signal_pattern::impulse: value = i == 0 ? 1.0 : 0.0; break;
+			case signal_pattern::constant: value = 1.0; break;
+			case signal_pattern::alternating:
+				value = position % 2 == 0 ? 1.0 : -1.0;
+				break;
+			}
+			if (type == numerical_type::float32)
+			{
+				static_cast<float*>(data)[i] = static_cast<float>(value);
+			}
+			else
+			{
+				static_cast<double*>(data)[i] = value;
+			}
+		}
+		return result;
+	};
+}
+
+/// Powers of two, primes that cuFFT runs through Bluestein's algorithm,
+/// mixed radices, odd and even restored extents, large arrays and a large
+/// batch, for real transforms.
+const std::vector<real_transform_shapes> sized_real_transforms = {
+	{ { 1 }, { 0 } },
+	{ { 2 }, { 0 } },
+	{ { 3 }, { 0 } },
+	{ { 1024 }, { 0 } },
+	{ { 1 << 20 }, { 0 } },
+	{ { 127 }, { 0 } },
+	{ { 4099 }, { 0 } },
+	{ { 210 }, { 0 } },
+	{ { 2310 }, { 0 } },
+	{ { 64, 4096 }, { 1 } },
+	{ { 4096, 64 }, { 0 } },
+	{ { 256, 256 }, { 0, 1 } },
+	{ { 101, 210 }, { 0, 1 } },
+	{ { 210, 101 }, { 0, 1 } },
+	{ { 32, 32, 32 }, { 0, 1, 2 } },
+	{ { 17, 30, 49 }, { 0, 1, 2 } },
+	{ { 6, 20, 30, 7 }, { 1, 2, 3 } },
+};
+
+} // anonymous namespace
+
+TEST_CASE(
+	"rfft and irfft should agree with the CPU along up to three axes, under "
+	"every normalization, wherever their operands lie",
+	"[cuda][fourier]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	// The last axis, even and odd; the first alone; the first halved
+	// outside the second; two of three; three out of order; three; even
+	// and odd signals of one half spectrum; halved axes of one, two and
+	// three samples; an axis of one sample named; no elements in a batch
+	// axis.
+	const std::vector<real_transform_shapes> transforms = {
+		{ { 16 }, { 0 } },
+		{ { 15 }, { 0 } },
+		{ { 7, 6 }, { 1 } },
+		{ { 6, 7 }, { 0 } },
+		{ { 4, 6 }, { 1, 0 } },
+		{ { 4, 5, 6 }, { 0, 1 } },
+		{ { 3, 4, 5 }, { 2, 0 } },
+		{ { 3, 5, 4 }, { 0, 1, 2 } },
+		{ { 4, 8 }, { 0, 1 } },
+		{ { 4, 9 }, { 0, 1 } },
+		{ { 5, 1 }, { 0, 1 } },
+		{ { 5, 2 }, { 0, 1 } },
+		{ { 5, 3 }, { 0, 1 } },
+		{ { 4, 1, 6 }, { 1, 2 } },
+		{ { 0, 8 }, { 1 } },
+	};
+
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto direction :
+		{ ops::fourier_direction::forward, ops::fourier_direction::inverse })
+	{
+		for (const auto type : real_types)
+		{
+			for (const auto &transform : transforms)
+			{
+				for (const auto normalization : normalizations)
+				{
+					INFO(
+						describe_real_transform(
+							direction,
+							type,
+							transform,
+							normalization
+						)
+					);
+					const auto test = make_real_transform_case(
+						direction,
+						type,
+						transform,
+						normalization
+					);
+					const auto assignments = cuda::make_layout_sweep(
+						test,
+						make_span(device_memories)
+					);
+					compared += cuda::check_agreement(
+						runner,
+						test,
+						make_span(assignments),
+						seed
+					);
+					seed += assignments.size();
+				}
+			}
+		}
+	}
+	CHECK( compared > 0 );
+}
+
+TEST_CASE(
+	"rfft and irfft should agree with the CPU when given their output, "
+	"wherever it lies",
+	"[cuda][fourier]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const std::vector<real_transform_shapes> transforms = {
+		{ { 4, 6 }, { 0, 1 } },
+		{ { 4, 7 }, { 1, 0 } },
+		{ { 3, 5, 4 }, { 2 } },
+	};
+
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto direction :
+		{ ops::fourier_direction::forward, ops::fourier_direction::inverse })
+	{
+		for (const auto type : real_types)
+		{
+			for (const auto &transform : transforms)
+			{
+				const auto test = make_real_transform_case(
+					direction,
+					type,
+					transform,
+					ops::fourier_normalization::ortho,
+					true
+				);
+				const auto assignments = cuda::make_layout_sweep(
+					test,
+					make_span(device_memories)
+				);
+				compared += cuda::check_agreement(
+					runner,
+					test,
+					make_span(assignments),
+					seed
+				);
+				seed += assignments.size();
+			}
+		}
+	}
+	CHECK( compared > 0 );
+}
+
+TEST_CASE(
+	"rfft and irfft should agree with the CPU on every kind of size",
+	"[cuda][fourier]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto direction :
+		{ ops::fourier_direction::forward, ops::fourier_direction::inverse })
+	{
+		for (const auto type : real_types)
+		{
+			for (const auto &transform : sized_real_transforms)
+			{
+				INFO(
+					describe_real_transform(
+						direction,
+						type,
+						transform,
+						ops::fourier_normalization::backward
+					)
+				);
+				const auto test = make_real_transform_case(
+					direction,
+					type,
+					transform,
+					ops::fourier_normalization::backward
+				);
+				const std::vector<placement_assignment> assignments = {
+					make_contiguous_assignment(test),
+				};
+				compared += cuda::check_agreement(
+					runner,
+					test,
+					make_span(assignments),
+					seed
+				);
+				++seed;
+			}
+		}
+	}
+	CHECK( compared > 0 );
+}
+
+TEST_CASE(
+	"rfft and irfft should agree with the CPU on notable signals",
+	"[cuda][fourier]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const std::vector<real_transform_shapes> transforms = {
+		{ { 8 }, { 0 } },
+		{ { 9 }, { 0 } },
+		{ { 3, 8 }, { 0, 1 } },
+		{ { 6, 4 }, { 1, 0 } },
+	};
+
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto direction :
+		{ ops::fourier_direction::forward, ops::fourier_direction::inverse })
+	{
+		for (const auto type : real_types)
+		{
+			for (const auto &transform : transforms)
+			{
+				for (const auto pattern : {
+					signal_pattern::zeros,
+					signal_pattern::impulse,
+					signal_pattern::constant,
+					signal_pattern::alternating })
+				{
+					for (const auto normalization : normalizations)
+					{
+						const auto test = make_real_transform_case(
+							direction,
+							type,
+							transform,
+							normalization,
+							false,
+							make_pattern(
+								pattern,
+								type,
+								transform.axes.back()
+							)
+						);
+						const auto assignments = cuda::make_layout_sweep(
+							test,
+							make_span(device_memories)
+						);
+						compared += cuda::check_agreement(
+							runner,
+							test,
+							make_span(assignments),
+							seed
+						);
+						seed += assignments.size();
+					}
+				}
+			}
+		}
+	}
+	CHECK( compared > 0 );
+}
+
+TEST_CASE(
+	"rfft and irfft should report how much of their bound they use",
+	"[.][cuda][fourier][fourier_bound]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	std::uint64_t seed = 1;
+	for (const auto direction :
+		{ ops::fourier_direction::forward, ops::fourier_direction::inverse })
+	{
+		for (const auto type : real_types)
+		{
+			double greatest = 0.0;
+			std::string worst;
+			for (const auto &transform : sized_real_transforms)
+			{
+				for (const auto normalization : normalizations)
+				{
+					const auto test = make_real_transform_case(
+						direction,
+						type,
+						transform,
+						normalization
+					);
+					const auto outcome = runner.run(
+						test,
+						make_contiguous_assignment(test),
+						seed++
+					);
+					CHECK( outcome.agrees() );
+					for (const auto &report : outcome.get_reports())
+					{
+						if (report.get_greatest_distance() > greatest)
+						{
+							greatest = report.get_greatest_distance();
+							worst = describe_real_transform(
+								direction,
+								type,
+								transform,
+								normalization
+							);
+						}
+					}
+				}
+			}
+			WARN(
+				(direction == ops::fourier_direction::forward ? "rfft " :
+					"irfft ") << to_string(type) << ": greatest fraction "
+				"of the bound " << greatest << " (" << worst << ")"
+			);
+		}
+	}
+}
+
+TEST_CASE(
+	"rfft and irfft should leave their input as it was, staged or not",
+	"[cuda][fourier]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const auto &context = fixture.get_context();
+	const shape_type extents = { 16, 9 };
+	const std::vector<std::ptrdiff_t> both = { 0, 1 };
+	const std::vector<std::ptrdiff_t> halved_first = { 1, 0 };
+	const std::vector<std::ptrdiff_t> last = { 1 };
+	for (const auto type :
+		{ numerical_type::float32, numerical_type::complex_float64 })
+	{
+		INFO( "type " << to_string(type) );
+		std::vector<unsigned char> bytes(
+			extents[0] * extents[1] * get_size(type)
+		);
+		for (std::size_t i = 0; i < bytes.size(); ++i)
+		{
+			// Small whole numbers in the high bytes keep the values finite.
+			bytes[i] = static_cast<unsigned char>((i * 37 + 3) % 61);
+		}
+		const auto host = make_array_of_bytes(extents, type, bytes, context);
+		const auto value = to_device_copy(host, context);
+
+		if (get_category(type) == numerical_type_category::complex)
+		{
+			// A half spectrum of 9 coefficients comes from 16 samples.
+			irfft(value, make_span(both), 16, context);
+			irfft(value, make_span(last), 16, context);
+			irfft(value, make_span(halved_first), 30, context);
+		}
+		else
+		{
+			rfft(value, make_span(both), context);
+			rfft(value, make_span(halved_first), context);
+		}
+
+		CHECK( read_bytes(to_host_copy(value, context)) == bytes );
+	}
+}
+
+TEST_CASE(
+	"rfft and irfft along four axes should be unsupported on the device",
+	"[cuda][fourier]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const auto &context = fixture.get_context();
+	const shape_type extents = { 2, 3, 4, 5 };
+	const std::vector<std::ptrdiff_t> axes = { 0, 1, 2, 3 };
+	const auto make = [&](numerical_type type)
+	{
+		return to_device_copy(
+			empty(
+				make_contiguous_array_descriptor(make_span(extents), type),
+				memory_resource_affinity::host,
+				context
+			),
+			context
+		);
+	};
+
+	CHECK_THROWS_AS(
+		rfft(make(numerical_type::float32), make_span(axes), context),
+		unsupported_operation_error
+	);
+	CHECK_THROWS_AS(
+		irfft(
+			make(numerical_type::complex_float32),
+			make_span(axes),
+			8,
+			context
+		),
 		unsupported_operation_error
 	);
 }

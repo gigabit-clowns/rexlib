@@ -17,6 +17,7 @@ using namespace rexlib;
 using cuda::fourier_buffer;
 using cuda::fourier_plan;
 using cuda::fourier_transform_geometry;
+using cuda::fourier_transform_kind;
 using cuda::kernel_layout;
 
 namespace
@@ -60,7 +61,45 @@ fourier_plan plan_of(
 		input,
 		make_span(axes),
 		complex_size,
-		input_element_size
+		input_element_size,
+		fourier_transform_kind::complex_to_complex
+	);
+}
+
+/// The size of a float32.
+constexpr std::size_t real_size = 4;
+
+/// A plan of a transform of a real signal into its half spectrum.
+fourier_plan plan_forward(
+	const strided_layout &output,
+	const strided_layout &input,
+	const axes_type &axes
+)
+{
+	return fourier_plan(
+		output,
+		input,
+		make_span(axes),
+		complex_size,
+		real_size,
+		fourier_transform_kind::real_to_complex
+	);
+}
+
+/// A plan of a transform of a half spectrum into its real signal.
+fourier_plan plan_backward(
+	const strided_layout &output,
+	const strided_layout &input,
+	const axes_type &axes
+)
+{
+	return fourier_plan(
+		output,
+		input,
+		make_span(axes),
+		real_size,
+		complex_size,
+		fourier_transform_kind::complex_to_real
 	);
 }
 
@@ -420,4 +459,383 @@ TEST_CASE(
 		plan_of(make_contiguous({ 4, 0 }), make_contiguous({ 4, 0 }), { 1 }),
 		std::invalid_argument
 	);
+}
+
+TEST_CASE(
+	"a fourier_plan should name the kind of its transform in its geometry",
+	"[fourier_plan]"
+)
+{
+	const auto layout = make_contiguous({ 4, 6 });
+
+	CHECK(
+		geometry_of(plan_of(layout, layout, { 1 })).get_kind() ==
+			fourier_transform_kind::complex_to_complex
+	);
+	CHECK(
+		geometry_of(
+			plan_forward(make_contiguous({ 4, 4 }), layout, { 1 })
+		).get_kind() == fourier_transform_kind::real_to_complex
+	);
+	CHECK(
+		geometry_of(
+			plan_backward(layout, make_contiguous({ 4, 4 }), { 1 })
+		).get_kind() == fourier_transform_kind::complex_to_real
+	);
+}
+
+TEST_CASE(
+	"a fourier_plan should transform a real signal into its half spectrum "
+	"where both are, each side in its own extents",
+	"[fourier_plan]"
+)
+{
+	const auto plan = plan_forward(
+		make_contiguous({ 4, 4 }),
+		make_contiguous({ 4, 6 }),
+		{ 0, 1 }
+	);
+
+	CHECK( plan.get_sample_count() == 24 );
+	CHECK( plan.get_transform_source() == fourier_buffer::input );
+	CHECK( plan.get_transform_destination() == fourier_buffer::output );
+	CHECK( plan.get_copy_in() == nullptr );
+	CHECK( plan.get_copy_out() == nullptr );
+	CHECK( plan.get_scratch_size() == 0 );
+	CHECK_FALSE( plan.is_copy_in_scaled() );
+
+	const auto &geometry = geometry_of(plan);
+	CHECK( geometry.get_rank() == 2 );
+	CHECK( geometry.get_extents() == embed_type{{ 4, 6, 1 }} );
+	CHECK( geometry.get_batch() == 1 );
+	CHECK( geometry.get_input().get_embed() == embed_type{{ 4, 6, 1 }} );
+	CHECK( geometry.get_input().get_distance() == 24 );
+	CHECK( geometry.get_output().get_embed() == embed_type{{ 4, 4, 1 }} );
+	CHECK( geometry.get_output().get_distance() == 16 );
+}
+
+TEST_CASE(
+	"a fourier_plan should count the samples of the signal, whichever side "
+	"it is on",
+	"[fourier_plan]"
+)
+{
+	// Seven samples and six both keep four coefficients.
+	const auto spectrum = make_contiguous({ 3, 4 });
+
+	CHECK(
+		plan_forward(spectrum, make_contiguous({ 3, 7 }), { 0, 1 })
+			.get_sample_count() == 21
+	);
+	CHECK(
+		plan_backward(make_contiguous({ 3, 6 }), spectrum, { 0, 1 })
+			.get_sample_count() == 18
+	);
+	CHECK(
+		plan_backward(make_contiguous({ 3, 7 }), spectrum, { 1 })
+			.get_sample_count() == 7
+	);
+}
+
+TEST_CASE(
+	"a fourier_plan should halve the last axis named innermost, and stage "
+	"operands where it is not",
+	"[fourier_plan]"
+)
+{
+	// The first axis is halved, and lies outside the second in memory.
+	const auto plan = plan_forward(
+		make_contiguous({ 3, 6 }),
+		make_contiguous({ 4, 6 }),
+		{ 1, 0 }
+	);
+
+	CHECK( plan.get_transform_source() == fourier_buffer::scratch );
+	CHECK( plan.get_transform_destination() == fourier_buffer::scratch );
+	CHECK( plan.get_copy_in_destination() == fourier_buffer::scratch );
+	CHECK( copy_in_of(plan).get_element_count() == 24 );
+	CHECK( copy_out_of(plan).get_element_count() == 18 );
+	CHECK( plan.get_scratch_size() == 18 * complex_size );
+	CHECK_FALSE( plan.is_copy_in_scaled() );
+
+	// The real view keeps the halved axis innermost, padded to the
+	// half spectrum's line of 3 elements, 6 reals.
+	const auto &geometry = geometry_of(plan);
+	CHECK( geometry.get_extents() == embed_type{{ 6, 4, 1 }} );
+	CHECK( geometry.get_input().get_embed() == embed_type{{ 6, 6, 1 }} );
+	CHECK( geometry.get_input().get_stride() == 1 );
+	CHECK( geometry.get_output().get_embed() == embed_type{{ 6, 3, 1 }} );
+	CHECK( geometry.get_output().get_stride() == 1 );
+}
+
+TEST_CASE(
+	"a fourier_plan should transform along one halved axis where it is, "
+	"whatever its stride",
+	"[fourier_plan]"
+)
+{
+	const auto plan = plan_forward(
+		make_contiguous({ 4, 5 }),
+		make_contiguous({ 6, 5 }),
+		{ 0 }
+	);
+
+	CHECK( plan.get_copy_in() == nullptr );
+	CHECK( plan.get_copy_out() == nullptr );
+	const auto &geometry = geometry_of(plan);
+	CHECK( geometry.get_rank() == 1 );
+	CHECK( geometry.get_extents() == embed_type{{ 6, 1, 1 }} );
+	CHECK( geometry.get_batch() == 5 );
+	CHECK( geometry.get_input().get_stride() == 5 );
+	CHECK( geometry.get_input().get_distance() == 1 );
+	CHECK( geometry.get_output().get_stride() == 5 );
+	CHECK( geometry.get_output().get_distance() == 1 );
+}
+
+TEST_CASE(
+	"a fourier_plan should stage a real signal whose strides do not nest, "
+	"and write its half spectrum where it is",
+	"[fourier_plan]"
+)
+{
+	const auto plan = plan_forward(
+		make_contiguous({ 4, 4 }),
+		make_custom({ 4, 6 }, { 1, 4 }),
+		{ 0, 1 }
+	);
+
+	CHECK( plan.get_transform_source() == fourier_buffer::scratch );
+	CHECK( plan.get_transform_destination() == fourier_buffer::output );
+	CHECK( plan.get_copy_in_destination() == fourier_buffer::scratch );
+	CHECK( plan.get_copy_out() == nullptr );
+	CHECK( plan.get_scratch_size() == 16 * complex_size );
+	CHECK( geometry_of(plan).get_input().get_embed() == embed_type{{ 4, 8, 1 }} );
+	CHECK( geometry_of(plan).get_input().get_distance() == 32 );
+}
+
+TEST_CASE(
+	"a fourier_plan should read a real signal where it is into a staged "
+	"half spectrum",
+	"[fourier_plan]"
+)
+{
+	const auto plan = plan_forward(
+		make_custom({ 4, 4 }, { 1, 4 }),
+		make_contiguous({ 4, 6 }),
+		{ 0, 1 }
+	);
+
+	CHECK( plan.get_transform_source() == fourier_buffer::input );
+	CHECK( plan.get_transform_destination() == fourier_buffer::scratch );
+	CHECK( plan.get_copy_in() == nullptr );
+	CHECK( copy_out_of(plan).get_element_count() == 16 );
+	CHECK( plan.get_scratch_size() == 16 * complex_size );
+}
+
+TEST_CASE(
+	"a fourier_plan should always stage a half spectrum, scaling it as it is "
+	"copied",
+	"[fourier_plan]"
+)
+{
+	SECTION( "into a signal where it is" )
+	{
+		const auto plan = plan_backward(
+			make_contiguous({ 4, 6 }),
+			make_contiguous({ 4, 4 }),
+			{ 0, 1 }
+		);
+
+		CHECK( plan.is_copy_in_scaled() );
+		CHECK( plan.get_copy_in_destination() == fourier_buffer::scratch );
+		CHECK( copy_in_of(plan).get_element_count() == 16 );
+		CHECK( plan.get_transform_source() == fourier_buffer::scratch );
+		CHECK( plan.get_transform_destination() == fourier_buffer::output );
+		CHECK( plan.get_copy_out() == nullptr );
+		CHECK( plan.get_scratch_size() == 16 * complex_size );
+
+		const auto &geometry = geometry_of(plan);
+		CHECK( geometry.get_input().get_embed() == embed_type{{ 4, 4, 1 }} );
+		CHECK( geometry.get_output().get_embed() == embed_type{{ 4, 6, 1 }} );
+	}
+
+	SECTION( "into a staged signal, in place" )
+	{
+		const auto plan = plan_backward(
+			make_custom({ 4, 6 }, { 1, 4 }),
+			make_contiguous({ 4, 4 }),
+			{ 0, 1 }
+		);
+
+		CHECK( plan.is_copy_in_scaled() );
+		CHECK( plan.get_transform_source() == fourier_buffer::scratch );
+		CHECK( plan.get_transform_destination() == fourier_buffer::scratch );
+		CHECK( copy_out_of(plan).get_element_count() == 24 );
+		CHECK( plan.get_scratch_size() == 16 * complex_size );
+
+		const auto &geometry = geometry_of(plan);
+		CHECK( geometry.get_input().get_embed() == embed_type{{ 4, 4, 1 }} );
+		CHECK( geometry.get_output().get_embed() == embed_type{{ 4, 8, 1 }} );
+		CHECK( plan.get_source_offset(0) == plan.get_destination_offset(0) );
+	}
+
+	SECTION( "along one axis" )
+	{
+		const auto plan = plan_backward(
+			make_contiguous({ 3, 5 }),
+			make_contiguous({ 3, 3 }),
+			{ 1 }
+		);
+
+		CHECK( plan.is_copy_in_scaled() );
+		CHECK( plan.get_transform_source() == fourier_buffer::scratch );
+		CHECK( plan.get_transform_destination() == fourier_buffer::output );
+		CHECK( geometry_of(plan).get_batch() == 3 );
+	}
+}
+
+TEST_CASE(
+	"a fourier_plan should transform a halved axis of one element",
+	"[fourier_plan]"
+)
+{
+	SECTION( "with another axis" )
+	{
+		const auto plan = plan_forward(
+			make_contiguous({ 6, 1 }),
+			make_contiguous({ 6, 1 }),
+			{ 0, 1 }
+		);
+
+		const auto &geometry = geometry_of(plan);
+		CHECK( geometry.get_rank() == 2 );
+		CHECK( geometry.get_extents() == embed_type{{ 6, 1, 1 }} );
+		CHECK( plan.get_copy_in() == nullptr );
+	}
+
+	SECTION( "alone" )
+	{
+		const auto layout = make_contiguous({ 1 });
+		const auto plan = plan_backward(layout, layout, { 0 });
+
+		CHECK( geometry_of(plan).get_extents() == embed_type{{ 1, 1, 1 }} );
+		CHECK( plan.get_sample_count() == 1 );
+	}
+}
+
+TEST_CASE(
+	"a fourier_plan should walk on the host the batch axes of a real "
+	"transform that do not coalesce, each side in its own elements",
+	"[fourier_plan]"
+)
+{
+	// Rows of the half spectrum 4 apart, and planes 20 apart rather than 16.
+	const auto plan = plan_forward(
+		make_custom({ 3, 4, 4 }, { 20, 4, 1 }),
+		make_contiguous({ 3, 4, 6 }),
+		{ 2 }
+	);
+
+	CHECK( plan.get_launch_count() == 3 );
+	CHECK( geometry_of(plan).get_batch() == 4 );
+	CHECK( plan.get_source_offset(1) == 24 * real_size );
+	CHECK( plan.get_destination_offset(1) == 20 * complex_size );
+}
+
+TEST_CASE(
+	"a fourier_plan should plan no real transform for operands without "
+	"elements",
+	"[fourier_plan]"
+)
+{
+	const auto plan = plan_forward(
+		make_contiguous({ 0, 4 }),
+		make_contiguous({ 0, 6 }),
+		{ 1 }
+	);
+
+	CHECK( plan.get_geometry() == nullptr );
+	CHECK( plan.get_copy_in() == nullptr );
+	CHECK( plan.get_sample_count() == 6 );
+}
+
+TEST_CASE(
+	"a fourier_plan should turn away a half spectrum its signal does not "
+	"imply",
+	"[fourier_plan]"
+)
+{
+	const auto signal = make_contiguous({ 4, 6 });
+
+	CHECK_THROWS_AS(
+		plan_forward(make_contiguous({ 4, 5 }), signal, { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		plan_forward(make_contiguous({ 3, 4 }), signal, { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		plan_backward(signal, make_contiguous({ 4, 6 }), { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		plan_backward(signal, make_contiguous({ 4, 4, 1 }), { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		plan_forward(make_contiguous({ 4, 4 }), signal, {}),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		plan_forward(make_contiguous({ 4, 4 }), signal, { 2 }),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
+	"a fourier_plan should stage a signal a launch would start between two "
+	"complex elements",
+	"[fourier_plan]"
+)
+{
+	const auto spectrum = make_contiguous({ 7, 4 });
+
+	SECTION( "an odd offset" )
+	{
+		const auto plan = plan_forward(
+			spectrum,
+			make_custom({ 7, 6 }, { 6, 1 }, 3),
+			{ 1 }
+		);
+
+		CHECK( plan.get_transform_source() == fourier_buffer::scratch );
+		CHECK( copy_in_of(plan).get_element_count() == 42 );
+	}
+
+	SECTION( "an odd stride along a batch axis the host walks" )
+	{
+		// The batch axis runs backwards, so the host walks it.
+		const auto plan = plan_backward(
+			make_custom({ 7, 6 }, { -7, 1 }, 42),
+			spectrum,
+			{ 1 }
+		);
+
+		CHECK( plan.get_transform_destination() == fourier_buffer::scratch );
+		CHECK( copy_out_of(plan).get_element_count() == 42 );
+	}
+
+	SECTION( "an even offset and stride" )
+	{
+		// Both operands run backwards along the batch axis.
+		const auto plan = plan_forward(
+			make_custom({ 7, 4 }, { -4, 1 }, 24),
+			make_custom({ 7, 6 }, { -6, 1 }, 36),
+			{ 1 }
+		);
+
+		CHECK( plan.get_transform_source() == fourier_buffer::input );
+		CHECK( plan.get_launch_count() == 7 );
+	}
 }

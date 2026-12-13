@@ -10,6 +10,7 @@
 using namespace rexlib;
 using cuda::fourier_side_geometry;
 using cuda::fourier_transform_geometry;
+using cuda::fourier_transform_kind;
 
 namespace
 {
@@ -18,7 +19,8 @@ using embed_type = std::array<std::int64_t, 3>;
 
 fourier_transform_geometry make_geometry(
 	std::int64_t batch = 3,
-	std::int64_t output_stride = 1
+	std::int64_t output_stride = 1,
+	fourier_transform_kind kind = fourier_transform_kind::complex_to_complex
 )
 {
 	const fourier_side_geometry input(embed_type{{ 4, 6, 1 }}, 1, 24);
@@ -28,6 +30,7 @@ fourier_transform_geometry make_geometry(
 		24
 	);
 	return fourier_transform_geometry(
+		kind,
 		2,
 		embed_type{{ 4, 6, 1 }},
 		batch,
@@ -45,6 +48,7 @@ TEST_CASE(
 {
 	const auto geometry = make_geometry();
 
+	CHECK( geometry.get_kind() == fourier_transform_kind::complex_to_complex );
 	CHECK( geometry.get_rank() == 2 );
 	CHECK( geometry.get_extents() == embed_type{{ 4, 6, 1 }} );
 	CHECK( geometry.get_batch() == 3 );
@@ -65,5 +69,9 @@ TEST_CASE(
 	CHECK( geometry.hash() == make_geometry().hash() );
 	CHECK( geometry != make_geometry(4) );
 	CHECK( geometry != make_geometry(3, 2) );
+	CHECK(
+		geometry !=
+			make_geometry(3, 1, fourier_transform_kind::complex_to_real)
+	);
 	CHECK( geometry.get_input() != make_geometry(3, 2).get_output() );
 }

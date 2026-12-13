@@ -236,6 +236,25 @@ differential_outcome differential_run::run(
 				m_reference
 			)
 		);
+		if (const auto &preparation = test.get_preparation(i))
+		{
+			auto prepared = preparation(values.back(), m_reference);
+			std::vector<std::size_t> prepared_extents;
+			prepared.get_descriptor().get_layout().get_extents(
+				prepared_extents
+			);
+			if (
+				prepared.get_descriptor().get_data_type() !=
+					inputs[i].get_data_type() ||
+				prepared_extents != extents
+			)
+			{
+				return differential_outcome::make_failed(
+					"the preparation of an input changed its type or extents"
+				);
+			}
+			values.back() = std::move(prepared);
+		}
 	}
 
 	std::vector<placed_operand> expected;

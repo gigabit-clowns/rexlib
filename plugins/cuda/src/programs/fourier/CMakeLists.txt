@@ -7,4 +7,6 @@ target_sources(
 		fftshift_program.cpp
 		ifft_program.cpp
 		ifftshift_program.cpp
+		irfft_program.cpp
+		rfft_program.cpp
 )

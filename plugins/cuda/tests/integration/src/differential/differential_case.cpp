@@ -46,6 +46,7 @@ differential_case::differential_case(
 	: m_operation(std::move(operation))
 	, m_inputs(std::move(inputs))
 	, m_domains(std::move(domains))
+	, m_preparations(m_inputs.size())
 	, m_tolerances(std::move(tolerances))
 	, m_outputs_deduced(true)
 {
@@ -88,6 +89,7 @@ differential_case::differential_case(
 	, m_outputs(std::move(outputs))
 	, m_inputs(std::move(inputs))
 	, m_domains(std::move(domains))
+	, m_preparations(m_inputs.size())
 	, m_tolerances(std::move(tolerances))
 	, m_outputs_deduced(false)
 {
@@ -126,6 +128,21 @@ differential_case::get_inputs() const noexcept
 span<const value_domain> differential_case::get_domains() const noexcept
 {
 	return make_span(m_domains);
+}
+
+void differential_case::set_preparation(
+	std::size_t input,
+	input_preparation preparation
+)
+{
+	m_preparations.at(input) = std::move(preparation);
+}
+
+const input_preparation& differential_case::get_preparation(
+	std::size_t input
+) const
+{
+	return m_preparations.at(input);
 }
 
 span<const tolerance> differential_case::get_tolerances() const noexcept

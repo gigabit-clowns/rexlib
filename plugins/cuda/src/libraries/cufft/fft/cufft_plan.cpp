@@ -9,6 +9,8 @@
 #include "../../../hardware/event.hpp"
 #include "../../../logger.hpp"
 
+#include <rexlib/core/platform/assert.hpp>
+
 #include <array>
 #include <exception>
 #include <stdexcept>
@@ -43,6 +45,21 @@ bool is_double_precision(numerical_type complex_type)
 	}
 }
 
+/// The cuFFT type of a kind of transform, in single or double precision.
+cufftType get_type(fourier_transform_kind kind, bool double_precision)
+{
+	switch (kind)
+	{
+	case fourier_transform_kind::real_to_complex:
+		return double_precision ? CUFFT_D2Z : CUFFT_R2C;
+	case fourier_transform_kind::complex_to_real:
+		return double_precision ? CUFFT_Z2D : CUFFT_C2R;
+	case fourier_transform_kind::complex_to_complex:
+	default:
+		return double_precision ? CUFFT_Z2Z : CUFFT_C2C;
+	}
+}
+
 /// The extents and embeds of a geometry, as cuFFT reads them.
 std::array<long long, 3> to_cufft(const std::array<std::int64_t, 3> &values)
 {
@@ -58,6 +75,7 @@ cufft_plan::cufft_plan(
 )
 	: m_handle(0)
 	, m_ordinal(ordinal)
+	, m_kind(geometry.get_kind())
 	, m_double_precision(is_double_precision(complex_type))
 	, m_work_size(0)
 {
@@ -81,7 +99,7 @@ cufft_plan::cufft_plan(
 				output_embed.data(),
 				geometry.get_output().get_stride(),
 				geometry.get_output().get_distance(),
-				m_double_precision ? CUFFT_Z2Z : CUFFT_C2C,
+				get_type(m_kind, m_double_precision),
 				geometry.get_batch(),
 				&m_work_size
 			)
@@ -129,11 +147,17 @@ void cufft_plan::execute(
 	cudaStream_t stream
 ) const
 {
+	REXLIB_ASSERT(
+		m_kind == fourier_transform_kind::complex_to_complex ||
+		(m_kind == fourier_transform_kind::real_to_complex) ==
+			(direction == ops::fourier_direction::forward)
+	);
 	const auto sign = direction == ops::fourier_direction::forward
 		? CUFFT_FORWARD
 		: CUFFT_INVERSE;
-	// cuFFT takes the input as writable, but an out-of-place complex
-	// transform leaves it as it was.
+	// cuFFT takes the input as writable. An out-of-place transform from a
+	// complex or real input leaves it as it was; one to a real output is
+	// given memory it may overwrite.
 	auto *source = const_cast<void*>(input);
 
 	const std::lock_guard<std::mutex> lock(m_mutex);
@@ -159,27 +183,77 @@ void cufft_plan::execute(
 
 	REXLIB_CUFFT_CHECK( cufftSetStream(m_handle, stream) );
 	REXLIB_CUFFT_CHECK( cufftSetWorkArea(m_handle, work_area) );
-	if (m_double_precision)
+	switch (m_kind)
 	{
-		REXLIB_CUFFT_CHECK(
-			cufftExecZ2Z(
-				m_handle,
-				static_cast<cufftDoubleComplex*>(source),
-				static_cast<cufftDoubleComplex*>(output),
-				sign
-			)
-		);
-	}
-	else
-	{
-		REXLIB_CUFFT_CHECK(
-			cufftExecC2C(
-				m_handle,
-				static_cast<cufftComplex*>(source),
-				static_cast<cufftComplex*>(output),
-				sign
-			)
-		);
+	case fourier_transform_kind::real_to_complex:
+		if (m_double_precision)
+		{
+			REXLIB_CUFFT_CHECK(
+				cufftExecD2Z(
+					m_handle,
+					static_cast<cufftDoubleReal*>(source),
+					static_cast<cufftDoubleComplex*>(output)
+				)
+			);
+		}
+		else
+		{
+			REXLIB_CUFFT_CHECK(
+				cufftExecR2C(
+					m_handle,
+					static_cast<cufftReal*>(source),
+					static_cast<cufftComplex*>(output)
+				)
+			);
+		}
+		break;
+	case fourier_transform_kind::complex_to_real:
+		if (m_double_precision)
+		{
+			REXLIB_CUFFT_CHECK(
+				cufftExecZ2D(
+					m_handle,
+					static_cast<cufftDoubleComplex*>(source),
+					static_cast<cufftDoubleReal*>(output)
+				)
+			);
+		}
+		else
+		{
+			REXLIB_CUFFT_CHECK(
+				cufftExecC2R(
+					m_handle,
+					static_cast<cufftComplex*>(source),
+					static_cast<cufftReal*>(output)
+				)
+			);
+		}
+		break;
+	case fourier_transform_kind::complex_to_complex:
+	default:
+		if (m_double_precision)
+		{
+			REXLIB_CUFFT_CHECK(
+				cufftExecZ2Z(
+					m_handle,
+					static_cast<cufftDoubleComplex*>(source),
+					static_cast<cufftDoubleComplex*>(output),
+					sign
+				)
+			);
+		}
+		else
+		{
+			REXLIB_CUFFT_CHECK(
+				cufftExecC2C(
+					m_handle,
+					static_cast<cufftComplex*>(source),
+					static_cast<cufftComplex*>(output),
+					sign
+				)
+			);
+		}
+		break;
 	}
 
 	auto &recorded = m_idle.back();

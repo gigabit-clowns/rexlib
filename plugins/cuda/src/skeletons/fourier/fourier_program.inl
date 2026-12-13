@@ -99,15 +99,30 @@ void fourier_program<Fft>::launch(
 		return which == fourier_buffer::output ? output : staging;
 	};
 
+	const bool scale_in = m_plan.is_copy_in_scaled() && m_scale != 1.0;
 	if (const auto *const copy_in = m_plan.get_copy_in())
 	{
-		run_fourier_copy(
-			m_copy_in,
-			*copy_in,
-			writable(m_plan.get_copy_in_destination()),
-			input,
-			context
-		);
+		if (scale_in)
+		{
+			run_fourier_scale(
+				m_scale_launcher,
+				*copy_in,
+				writable(m_plan.get_copy_in_destination()),
+				input,
+				m_scale,
+				context
+			);
+		}
+		else
+		{
+			run_fourier_copy(
+				m_copy_in,
+				*copy_in,
+				writable(m_plan.get_copy_in_destination()),
+				input,
+				context
+			);
+		}
 	}
 
 	// The adaptor is there exactly when the plan has a transform.
@@ -132,9 +147,10 @@ void fourier_program<Fft>::launch(
 		);
 	}
 
+	const bool scale_out = !m_plan.is_copy_in_scaled() && m_scale != 1.0;
 	if (const auto *const copy_out = m_plan.get_copy_out())
 	{
-		if (m_scale == 1.0)
+		if (!scale_out)
 		{
 			run_fourier_copy(
 				m_copy,
@@ -156,7 +172,7 @@ void fourier_program<Fft>::launch(
 			);
 		}
 	}
-	else if (m_scale != 1.0)
+	else if (scale_out)
 	{
 		run_fourier_scale(
 			m_scale_launcher,

@@ -489,7 +489,9 @@ and `std::bad_alloc` where the library ran out of memory.
 
 A Fourier transform program is the builder of `skeletons/fourier/`,
 `fourier_program_builder<Op, Transform>`, where `Transform` is a
-`complex_fourier_transform<Fft, Direction>` and `Fft` the adaptor,
+`complex_fourier_transform<Fft, Direction>`, a
+`real_to_complex_fourier_transform<Fft>` or a
+`complex_to_real_fourier_transform<Fft>`, and `Fft` the adaptor,
 `cufft_fft`, whose `supports` is the builder's support predicate. A
 transform along more than three axes is unsupported, as is half
 precision; nothing decomposes it. `fourier_plan` plans on the host: it drops
@@ -505,10 +507,29 @@ for is a pass of its own, in place on the output or fused into the copy out
 of a staged one, multiplying each part by the factor in the part's type, as
 pocketfft does; what that pass costs, with the half precision and the
 axes left out, is BACKLOG entry 16. One plan serves `fft` and `ifft`, since
-cuFFT takes the direction when it executes. A transform along no axes, or along axes of one
-element only, is a copy. Its differential case bounds each element by the
-Euclidean norm of the line it is a transform of (see
-`tests/integration/src/fourier/fourier_tolerance.hpp`).
+cuFFT takes the direction when it executes. A complex transform along no
+axes, or along axes of one element only, is a copy. The kind of a
+transform, `fourier_transform_kind`, is part of its geometry and so of
+its plan's key. A real transform halves the last axis named, which cuFFT
+takes as the innermost of its layout: the other axes are ordered before
+it whatever the strides, the halved axis is kept whatever its extent, and
+each operand is direct when its strides nest in that order, in its own
+extents. Otherwise it is staged through one scratch buffer, dense in
+elements of the half spectrum, whose real view keeps the halved axis's
+stride and doubles the others, so that a transform between the two views
+runs in place. cuFFT takes a real operand only where it starts on a whole
+complex element, so a real operand is direct only when its offset and its
+strides along the batch axes the host walks are even. A half spectrum is
+always staged, since cuFFT may
+overwrite the input of a transform to a real output, and the copy that
+stages it carries the scale. The scale counts the samples of the signal.
+Its differential case bounds each element by the Euclidean norm of the
+line it is a transform of, a half spectrum's by `√2` times its own, with
+one more level for a real transform (see
+`tests/integration/src/fourier/fourier_tolerance.hpp`). The result of
+`irfft` on a spectrum that is not that of a real signal is the backend's:
+cuFFT differs from pocketfft on some shapes, so the differential case of
+`irfft` prepares its spectra as the half spectra of real signals.
 
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the

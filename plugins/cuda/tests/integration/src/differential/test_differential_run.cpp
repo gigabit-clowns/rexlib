@@ -17,6 +17,8 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/functional/arithmetic.hpp>
+#include <rexlib/functional/reduction.hpp>
 #include <rexlib/ops/arithmetic/add_operation.hpp>
 #include <rexlib/ops/arithmetic/divmod_operation.hpp>
 #include <rexlib/ops/assignment/copy_operation.hpp>
@@ -32,6 +34,7 @@ using namespace rexlib;
 using rexlib::cuda::differential_case;
 using rexlib::cuda::differential_outcome;
 using rexlib::cuda::differential_run;
+using rexlib::cuda::input_preparation;
 using rexlib::cuda::operand_placement;
 using rexlib::cuda::output_placement;
 using rexlib::cuda::placement_assignment;
@@ -425,6 +428,105 @@ TEST_CASE(
 				operand_placement::layout::contiguous,
 				placement_memory::device
 			)
+		),
+		1
+	);
+
+	CHECK( outcome.get_kind() == differential_outcome::kind::failed );
+}
+
+TEST_CASE(
+	"differential_run should prepare the values of an input from those drawn "
+	"for it, once per run",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const operand_placement strided(
+		operand_placement::layout::strided,
+		placement_memory::device
+	);
+	differential_case test(
+		std::make_shared<ops::add_operation>(),
+		{
+			operand_specification({ 4, 6 }, numerical_type::float32),
+			operand_specification({ 4, 6 }, numerical_type::float32),
+		},
+		{ value_domain(), value_domain() },
+		{ tolerance() }
+	);
+	std::size_t calls = 0;
+	test.set_preparation(
+		1,
+		[&calls](
+			const const_array_ref &values,
+			const execution_context &context
+		)
+		{
+			++calls;
+			return abs(values, context);
+		}
+	);
+
+	const auto outcome = runner.run(
+		test,
+		placement_assignment(
+			{ output_placement::make_allocated() },
+			{ strided, strided }
+		),
+		1
+	);
+
+	CHECK( outcome.get_kind() == differential_outcome::kind::compared );
+	CHECK( outcome.agrees() );
+	CHECK( calls == 1 );
+	CHECK_FALSE( test.get_preparation(0) );
+	CHECK( test.get_preparation(1) );
+	CHECK_THROWS_AS( test.get_preparation(2), std::out_of_range );
+	CHECK_THROWS_AS(
+		test.set_preparation(2, input_preparation()),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
+	"differential_run should fail a preparation that changes the extents of "
+	"its input",
+	"[differential_run][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_cpu_context()
+	);
+	const operand_placement contiguous(
+		operand_placement::layout::contiguous,
+		placement_memory::device
+	);
+	differential_case test(
+		std::make_shared<ops::exp_operation>(),
+		{ operand_specification({ 4, 6 }, numerical_type::float32) },
+		{ value_domain() },
+		{ tolerance() }
+	);
+	test.set_preparation(
+		0,
+		[](const const_array_ref &values, const execution_context &context)
+		{
+			return sum(values, context);
+		}
+	);
+
+	const auto outcome = runner.run(
+		test,
+		placement_assignment(
+			{ output_placement::make_allocated() },
+			{ contiguous }
 		),
 		1
 	);

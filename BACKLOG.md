@@ -433,20 +433,23 @@ the copy; the large arrays must not lose.
 
 ## 16. Half precision, more axes and the scale pass in the CUDA Fourier transforms
 
-`fft` and `ifft` on CUDA run cuFFT through `skeletons/fourier/` (see
-[CUDA conventions](docs/agents/cuda-conventions.md)). Three things are left
-out, and are each worth a pull request once a caller needs them:
+`fft`, `ifft`, `rfft` and `irfft` on CUDA run cuFFT through
+`skeletons/fourier/` (see [CUDA conventions](docs/agents/cuda-conventions.md)).
+Three things are left out, and are each worth a pull request once a caller
+needs them:
 
 **The scale pass.** A normalization other than the identity costs a pass
 of its own over the output, unless the output is staged, where it is
-fused into the copy out. On an RTX A500, timed from the host, a float32
-`ifft` of 1024 rows of 4096 points takes 1482 µs against the transform's
-747, and of 1024² 572 µs against 384; a transform of the same plan
-straight through cuFFT takes what `fft` takes, within noise. Two ways out:
-fuse the scale into the copy in when the input is staged, which costs
-nothing new; and cuFFT's callbacks for the rest, whose legacy form needs
-the static library and whose LTO form needs nvJitLink at run time and a
-driver that takes the toolkit's PTX, which driver 535 does not for 12.9.
+fused into the copy out, or the input is a half spectrum, whose staging
+copy carries it: `irfft` never pays one. On an RTX A500, timed from the
+host, a float32 `ifft` of 1024 rows of 4096 points takes 1482 µs against
+the transform's 747, and of 1024² 572 µs against 384; a transform of the
+same plan straight through cuFFT takes what `fft` takes, within noise. Two
+ways out: fuse the scale into the copy in when the input is staged, which
+costs nothing new; and cuFFT's callbacks for the rest, whose legacy form
+needs the static library and whose LTO form needs nvJitLink at run time
+and a driver that takes the toolkit's PTX, which driver 535 does not for
+12.9.
 
 **More than three axes.** A transform along four or more named axes is
 unsupported. One along three of them and then along the rest, as two

@@ -4,6 +4,7 @@
 
 #include "fourier_program.hpp"
 #include "fourier_scale_launch_table.hpp"
+#include "fourier_transform_kind.hpp"
 
 #include "../../hardware/cuda_command_queue.hpp"
 #include "../../programs/assignment/copy/copy_launch_table.hpp"
@@ -73,7 +74,8 @@ fourier_plan fourier_program_builder<Op, Transform>::make_plan(
 		input.get_layout(),
 		accessors_type::get_named_axes(operation.get_parameters()),
 		get_size(output.get_data_type()),
-		get_size(input.get_data_type())
+		get_size(input.get_data_type()),
+		Transform::get_kind()
 	);
 }
 
@@ -93,11 +95,22 @@ std::shared_ptr<program> fourier_program_builder<Op, Transform>::make_program(
 
 	constexpr auto output_type = numerical_type_of<Out>::value;
 	constexpr auto input_type = numerical_type_of<In>::value;
+	constexpr auto kind = Transform::get_kind();
+	// The input is staged as the output's type for a complex transform,
+	// and as itself for a real one; the complex operand is scaled.
 	const auto output_index = static_cast<std::size_t>(output_type);
-	const auto copy_in =
-		copy_launchers[output_index][static_cast<std::size_t>(input_type)];
+	const auto input_index = static_cast<std::size_t>(input_type);
+	const auto staged_index =
+		kind == fourier_transform_kind::complex_to_complex
+			? output_index
+			: input_index;
+	const auto complex_type = kind == fourier_transform_kind::complex_to_real
+		? input_type
+		: output_type;
+	const auto complex_index = static_cast<std::size_t>(complex_type);
+	const auto copy_in = copy_launchers[staged_index][input_index];
 	const auto copy = copy_launchers[output_index][output_index];
-	const auto scale_launcher = fourier_scale_launchers[output_index];
+	const auto scale_launcher = fourier_scale_launchers[complex_index];
 	if (copy_in == nullptr || copy == nullptr || scale_launcher == nullptr)
 	{
 		throw std::logic_error(
@@ -111,7 +124,7 @@ std::shared_ptr<program> fourier_program_builder<Op, Transform>::make_program(
 	{
 		fft.emplace(
 			*geometry,
-			output_type,
+			complex_type,
 			cuda_command_queue::cast(queue).get_ordinal(),
 			cache
 		);
