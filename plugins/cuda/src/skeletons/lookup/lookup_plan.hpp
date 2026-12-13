@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include "lookup_core.hpp"
-
+#include "../../loops/device_core.hpp"
 #include "../../loops/kernel_layout.hpp"
 
 #include <rexlib/core/span.hpp>
@@ -40,7 +39,7 @@ public:
 	 * @param input_element_sizes The size in bytes of the elements of each
 	 * input.
 	 * @throws std::invalid_argument If the core of an input has more than
-	 * @ref lookup_core::max_rank axes, or if the plan has fewer operands
+	 * @ref device_core::max_rank axes, or if the plan has fewer operands
 	 * than the outputs and the inputs.
 	 */
 	lookup_plan(
@@ -61,14 +60,14 @@ public:
 	 * @brief Get the core of an input.
 	 *
 	 * @param input The input.
-	 * @return const lookup_core& The core, without axes for an input that
+	 * @return const device_core& The core, without axes for an input that
 	 * carries the core of the outputs.
 	 */
-	const lookup_core& get_core(std::size_t input) const noexcept;
+	const device_core& get_core(std::size_t input) const noexcept;
 
 private:
 	kernel_layout m_layout;
-	std::vector<lookup_core> m_cores;
+	std::vector<device_core> m_cores;
 };
 
 } // namespace cuda

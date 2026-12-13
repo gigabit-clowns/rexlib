@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include "lookup_core.hpp"
-
+#include "../../loops/device_core.hpp"
 #include "../../loops/flat_layout.hpp"
 
 #include <rexlib/core/numerical/numerical_type.hpp>
@@ -51,7 +50,7 @@ using lookup_launch_signature = void (
 	const flat_layout<Outputs + Inputs + Indices> &layout,
 	const std::array<void*, Outputs> &outputs,
 	const std::array<const void*, Inputs> &inputs,
-	const std::array<lookup_core, Inputs> &cores
+	const std::array<device_core, Inputs> &cores
 );
 
 /**

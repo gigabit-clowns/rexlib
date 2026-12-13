@@ -54,36 +54,20 @@ std::vector<std::size_t> get_element_sizes(
 /**
  * @brief Make the core of an input from the one the plan split off.
  */
-lookup_core make_lookup_core(
+device_core make_lookup_core(
 	const strided_layout &core,
 	std::size_t element_size
 )
 {
-	if (core.get_rank() > lookup_core::max_rank)
-	{
-		throw std::invalid_argument(
-			"lookup_plan: The core of an input has more axes than a kernel "
-			"looks up."
-		);
-	}
-
 	std::vector<std::size_t> extents;
 	std::vector<std::ptrdiff_t> strides;
 	core.get_extents(extents);
 	core.get_strides(strides);
-
-	lookup_core result;
-	result.set_rank(extents.size());
-	for (std::size_t axis = 0; axis < extents.size(); ++axis)
-	{
-		result.set_axis(
-			axis,
-			static_cast<std::int64_t>(extents[axis]),
-			static_cast<std::int64_t>(strides[axis]) *
-				static_cast<std::int64_t>(element_size)
-		);
-	}
-	return result;
+	return make_device_core(
+		make_span(extents),
+		make_span(strides),
+		element_size
+	);
 }
 
 } // anonymous namespace
@@ -117,7 +101,7 @@ const kernel_layout& lookup_plan::get_layout() const noexcept
 	return m_layout;
 }
 
-const lookup_core& lookup_plan::get_core(std::size_t input) const noexcept
+const device_core& lookup_plan::get_core(std::size_t input) const noexcept
 {
 	return m_cores[input];
 }

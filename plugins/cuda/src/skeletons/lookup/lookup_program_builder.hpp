@@ -38,7 +38,7 @@ namespace cuda
  * A thread computes one element of the outputs, together with the element
  * of every input that carries the core of the outputs. An input with a core
  * of its own is looked up: the kernel finds the first element of that core
- * in the batch element it computes, and its @ref lookup_core, and reads of
+ * in the batch element it computes, and its @ref device_core, and reads of
  * it what it needs.
  *
  * It plans with core's @ref lookup_layout_plan, then one
@@ -78,7 +78,7 @@ public:
 	 * @param input_descriptors The descriptors of the inputs.
 	 * @return lookup_plan The layout and the cores.
 	 * @throws std::invalid_argument If a core has more than
-	 * @ref lookup_core::max_rank axes, or as @ref lookup_layout_plan does.
+	 * @ref device_core::max_rank axes, or as @ref lookup_layout_plan does.
 	 */
 	lookup_plan make_plan(
 		const Op &operation,

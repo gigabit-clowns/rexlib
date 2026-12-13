@@ -36,7 +36,7 @@ public:
 		void *result,
 		const void *values,
 		const void *indices,
-		const lookup_core &line
+		const device_core &line
 	) noexcept
 		: m_result(static_cast<char*>(result))
 		, m_values(static_cast<const char*>(values))
@@ -76,7 +76,7 @@ void launch_take_along_axis(
 	const flat_layout<3> &layout,
 	const std::array<void*, 1> &outputs,
 	const std::array<const void*, 2> &inputs,
-	const std::array<lookup_core, 2> &cores
+	const std::array<device_core, 2> &cores
 )
 {
 	launch_elementwise(

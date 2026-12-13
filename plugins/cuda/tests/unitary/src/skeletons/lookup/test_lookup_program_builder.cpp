@@ -5,11 +5,11 @@
 #include <skeletons/lookup/lookup_program_builder.hpp>
 
 #include <hardware/device_memory_resource.hpp>
+#include <loops/device_core.hpp>
 #include <loops/element_index_tags.hpp>
 #include <loops/flat_layout.hpp>
 #include <loops/kernel_layout.hpp>
 #include <skeletons/elementwise/elementwise_program.hpp>
-#include <skeletons/lookup/lookup_core.hpp>
 #include <skeletons/lookup/lookup_launcher.hpp>
 #include <skeletons/lookup/lookup_plan.hpp>
 
@@ -43,7 +43,7 @@ void launch_nothing(
 	const cuda::flat_layout<3>& /*layout*/,
 	const std::array<void*, 1>& /*outputs*/,
 	const std::array<const void*, 2>& /*inputs*/,
-	const std::array<cuda::lookup_core, 2>& /*cores*/
+	const std::array<cuda::device_core, 2>& /*cores*/
 )
 {
 }
@@ -80,7 +80,7 @@ void launch_nothing_indexed(
 	const cuda::flat_layout<4>& /*layout*/,
 	const std::array<void*, 1>& /*outputs*/,
 	const std::array<const void*, 2>& /*inputs*/,
-	const std::array<cuda::lookup_core, 2>& /*cores*/
+	const std::array<cuda::device_core, 2>& /*cores*/
 )
 {
 }
