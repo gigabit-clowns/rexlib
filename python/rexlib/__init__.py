@@ -44,6 +44,7 @@ from ._plugins import (
 	discover_entry_point_plugins as discover_entry_point_plugins,
 )
 
+from . import cpu as cpu
 from . import em as em
 
 # Imported for its effect: it installs the Python operators onto Array,
@@ -242,6 +243,7 @@ __all__ = [
 	"cos",
 	"cosh",
 	"count_nonzero",
+	"cpu",
 	"cross",
 	"cumulative_sum",
 	"degrees",

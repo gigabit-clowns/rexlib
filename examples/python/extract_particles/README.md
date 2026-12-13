@@ -71,7 +71,8 @@ python extract_particles.py -m CtfFind/job003/micrographs_ctf.star \
 | `--stack-file` | the output with `.mrcs` | Stack every particle goes to |
 | `--stack-dir` | | Directory to write a stack per micrograph to, instead |
 | `--data-type` | `float32` | Data type of the stacks: `float32` or `float16` |
-| `-j`, `--threads` | the number of CPUs | Threads reading and writing |
+| `-j`, `--threads` | one per hardware thread, or `REXLIB_NUM_THREADS` | Threads computing |
+| `--io-threads` | the number of CPUs | Threads reading and writing |
 
 The default background radius is RELION's default: a background circle
 whose diameter is 75% of the box. The particles are read and normalized

@@ -72,15 +72,20 @@ state. Its modules carry a leading underscore and `__init__.py` re-exports
 what they hold, so that the public surface is one flat namespace rather than a
 set of import paths.
 
-A public subpackage is the exception to that, and `em/` is the one: its module
-path *is* the API, so the directories are named without an underscore and each
-carries an `__all__` of its own. Anything private inside one still takes the
-underscore.
+A public subpackage or module is the exception to that, and `em/` and
+`cpu.py` are the two: the module path *is* the API, so they are named without
+an underscore and each carries an `__all__` of its own. Anything private
+inside one still takes the underscore.
 
 `em` holds the operations of `rexlib::em`, which rexlib declares under
 `em/functional/` the way it declares its own under `functional/`. They are
 flat in `rexlib.em`, as the operations of `rexlib` are flat in `rexlib`, each
 with its context defaulted by `em/_functional.py`.
+
+`cpu` holds what the CPU backend takes beyond a `DeviceIndex`: the factory of
+`backends/cpu/hardware/cpu_device_session.hpp`, which creates a session over a
+thread count of the caller's choosing. A backend's own configuration stays out
+of `device_backend`, whose `create_device` takes an id and nothing else.
 
 The rule that follows: if a change could be expressed in either place, it goes
 in `python/rexlib/`. C++ is the expensive side to change and the one that has

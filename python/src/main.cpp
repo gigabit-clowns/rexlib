@@ -1,4 +1,5 @@
 
+#include "backends/main.hpp"
 #include "core/hardware/main.hpp"
 #include "core/layout/main.hpp"
 #include "core/ndarray/main.hpp"
@@ -34,6 +35,9 @@ NB_MODULE(_binding, m) {
 
 	auto hardware_module = m.def_submodule("hardware");
 	bind_hardware(hardware_module);
+
+	auto backends_module = m.def_submodule("backends");
+	bind_backends(backends_module);
 
 	auto dispatch_module = m.def_submodule("dispatch");
 	bind_dispatch(dispatch_module);
