@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/libraries/eigen/gemm/eigen_gemm_scalar.hpp>
+#include "wrapping_uint16.hpp"
 
 namespace rexlib
 {

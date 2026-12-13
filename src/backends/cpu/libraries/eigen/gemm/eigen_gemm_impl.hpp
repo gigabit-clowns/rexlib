@@ -46,21 +46,6 @@ struct NumTraits<rexlib::cpu::wrapping_uint16>
 	using NonInteger = rexlib::cpu::wrapping_uint16;
 	using Nested = rexlib::cpu::wrapping_uint16;
 	using Literal = rexlib::cpu::wrapping_uint16;
-
-	// NOLINTBEGIN(cppcoreguidelines-use-enum-class)
-	// NOLINTBEGIN(readability-identifier-naming)
-	enum
-	{
-		IsComplex = 0,
-		IsInteger = 1,
-		IsSigned = 0,
-		RequireInitialization = 0,
-		ReadCost = 1,
-		AddCost = 1,
-		MulCost = 1
-	};
-	// NOLINTEND(readability-identifier-naming)
-	// NOLINTEND(cppcoreguidelines-use-enum-class)
 };
 
 } // namespace Eigen
