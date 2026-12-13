@@ -10,7 +10,7 @@ from rexlib._binding.backends.cpu import hardware
 def test_creates_a_session_over_the_threads_it_is_given(thread_count):
 	session = hardware.create_cpu_device_session(thread_count)
 	assert isinstance(session, rexlib.hardware.DeviceSession)
-	assert session.properties.type == rexlib.hardware.DeviceType.cpu
+	assert session.properties.type == rexlib.hardware.DeviceType.CPU
 
 def test_creates_a_session_over_the_default_threads():
 	session = hardware.create_cpu_device_session()
