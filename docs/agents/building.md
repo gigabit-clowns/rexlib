@@ -251,7 +251,7 @@ lives in a `.cpp`. What only one machine has, such as `rexlib_ROOT`, the CUDA
 paths or a compiler cache, goes in a `CMakeUserPresets.json`, which git
 ignores.
 
-A CUDA toolkit of 12 or newer is required. Unless `CMAKE_CUDA_ARCHITECTURES`
+A CUDA toolkit of 12 or newer is required, with its cuFFT. Unless `CMAKE_CUDA_ARCHITECTURES`
 or the environment's `CUDAARCHS` names them, the architectures are CMake's
 `all-major`: the oldest of each major family the toolkit supports as SASS,
 plus the PTX of the newest. That is 50, 60, 70, 80, 90, 100 and 120 under

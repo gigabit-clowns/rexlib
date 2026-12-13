@@ -431,6 +431,36 @@ The measure is time per call on 64² and 16³ along their shifted axes,
 and GB/s on 4096², 256 × 128² along its last two axes and 256³, against
 the copy; the large arrays must not lose.
 
+## 16. Half precision, more axes and the scale pass in the CUDA Fourier transforms
+
+`fft` and `ifft` on CUDA run cuFFT through `skeletons/fourier/` (see
+[CUDA conventions](docs/agents/cuda-conventions.md)). Three things are left
+out, and are each worth a pull request once a caller needs them:
+
+**The scale pass.** A normalization other than the identity costs a pass
+of its own over the output, unless the output is staged, where it is
+fused into the copy out. On an RTX A500, timed from the host, a float32
+`ifft` of 1024 rows of 4096 points takes 1482 µs against the transform's
+747, and of 1024² 572 µs against 384; a transform of the same plan
+straight through cuFFT takes what `fft` takes, within noise. Two ways out:
+fuse the scale into the copy in when the input is staged, which costs
+nothing new; and cuFFT's callbacks for the rest, whose legacy form needs
+the static library and whose LTO form needs nvJitLink at run time and a
+driver that takes the toolkit's PTX, which driver 535 does not for 12.9.
+
+**More than three axes.** A transform along four or more named axes is
+unsupported. One along three of them and then along the rest, as two
+plans in stream order, is the decomposition the first package left out
+on purpose.
+
+**Half precision.** cuFFT transforms float16 through `cufftXt` for powers
+of two only and on sm_75 and newer; the CPU does not transform it at all.
+
+What it changes: `skeletons/fourier/` (the plan and the program) and
+`libraries/cufft/fft/`. The measure is time per call of `ifft` on 1024²,
+2048² and 1024 × 4096 along its rows, float32 and float64, against `fft`
+of the same array.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.

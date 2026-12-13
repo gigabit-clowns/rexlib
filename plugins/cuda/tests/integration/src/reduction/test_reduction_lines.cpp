@@ -83,9 +83,11 @@ TEST_CASE(
 	CHECK( by_row[0].count == 3 );
 	CHECK( by_row[0].magnitudes[0] == 3.0 );
 	CHECK( by_row[0].sums[0] == -1.0 );
+	CHECK( by_row[0].squares[0] == 5.0 );
 	CHECK( by_row[0].are_whole[0] );
 	CHECK( by_row[1].magnitudes[0] == 7.5 );
 	CHECK( by_row[1].sums[0] == 7.5 );
+	CHECK( by_row[1].squares[0] == 25.25 );
 	CHECK_FALSE( by_row[1].are_whole[0] );
 	CHECK( by_row[1].magnitudes[1] == 0.0 );
 
@@ -121,7 +123,9 @@ TEST_CASE(
 	CHECK( lines[0].magnitudes[0] == 4.0 );
 	CHECK( lines[0].sums[0] == -2.0 );
 	CHECK( lines[0].are_whole[0] );
+	CHECK( lines[0].squares[0] == 10.0 );
 	CHECK( lines[0].magnitudes[1] == 0.5 );
+	CHECK( lines[0].squares[1] == 0.25 );
 	CHECK_FALSE( lines[0].are_whole[1] );
 }
 

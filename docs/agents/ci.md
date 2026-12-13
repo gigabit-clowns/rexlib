@@ -48,7 +48,7 @@ commits both files.
 | Ubuntu 26.04 x86_64, gcc, coverage, valgrind and SonarCloud | The `coverage` preset with the Python binding, with warnings as errors and the dependencies installed by vcpkg: the suites under valgrind, then the binding's under pytest-cov, then the CUDA plugin built against the installed library with coverage and tested, then the coverage, which gcovr and pytest-cov report in the log, and SonarCloud's analysis of the library, the binding and the plugin |
 | Ubuntu 26.04 x86_64, clang, address and undefined behaviour sanitizers; thread sanitizer | The `sanitize` and `sanitize-thread` presets. These are the default build: the dependencies are built with rexlib from their submodules, and warnings do not fail it |
 | Ubuntu 22.04 x86_64, gcc, minimum versions | The oldest versions rexlib supports, together, in the one job without presets: CMake 3.18.0 and the gcc of the oldest supported image; Release with warnings as errors, and the suites. Then the library is installed, and the Python binding is built alone against that install, with the oldest Python it supports, and tested |
-| Ubuntu 24.04 x86_64, CUDA 12; Ubuntu 26.04 x86_64, CUDA 13; Ubuntu 24.04 aarch64, CUDA 13 | The CUDA plugin, built as a third party builds a plugin: against the library the install job made for its architecture, on a newer image and with another compiler, with warnings as errors, and tested. These jobs build no library of their own. The plugin's own dependencies are installed by vcpkg, but for CCCL, found in the checkout of its submodule. The toolkit's compiler and runtime come from NVIDIA's repository for the row's Ubuntu, pinned to the minor version. The CUDA 12 job builds the plugin with CMake 3.24.0, the oldest it supports. The runners have no GPU, so the tests that need one skip themselves |
+| Ubuntu 24.04 x86_64, CUDA 12; Ubuntu 26.04 x86_64, CUDA 13; Ubuntu 24.04 aarch64, CUDA 13 | The CUDA plugin, built as a third party builds a plugin: against the library the install job made for its architecture, on a newer image and with another compiler, with warnings as errors, and tested. These jobs build no library of their own. The plugin's own dependencies are installed by vcpkg, but for CCCL, found in the checkout of its submodule. The toolkit's compiler, runtime and cuFFT come from NVIDIA's repository for the row's Ubuntu, pinned to the minor version. The CUDA 12 job builds the plugin with CMake 3.24.0, the oldest it supports. The runners have no GPU, so the tests that need one skip themselves |
 | Ubuntu 26.04 x86_64, clang, CUDA 13, address and undefined behaviour sanitizers; thread sanitizer | The plugin's `sanitize` and `sanitize-thread` presets, against the library the x86_64 install job made: the plugin's default build, with its dependencies built from its own submodules, and its tests |
 | Source distribution | `uv build --sdist`, kept for the wheel jobs to build from |
 | Linux x86_64 and aarch64, macOS arm64, Windows x86_64 and arm64, wheels | cibuildwheel builds the `rexlib` wheels from the source distribution, as `pyproject.toml` sets it up: one per CPython before 3.12, one abi3 wheel for 3.12 and every later CPython, which abi3audit checks, and one per free-threaded CPython. Each is tested on every interpreter it serves: imported, then run through the Python suite but for the tests of the dummy plugins, which no wheel carries; the free-threaded 3.15 one, for which numpy publishes no wheel, by its import alone. The compiler cache carries the library from one interpreter's build to the next; on Linux, where the wheels are built in a container, the container runs the runner's ccache from `/host`. Each job then builds the install test's sample plugin as a wheel against the abi3 wheel, with Python 3.15 and without build isolation, and checks that the default catalog loads it |
@@ -280,12 +280,15 @@ Linux x86_64 and aarch64. Its package directory, `rexlib_cuda12/` or
 `rexlib_cuda13/`, is the install prefix, so the plugin lands in its
 `lib/rexlib-plugins/`, and the entry point `rexlib-cuda` in the group
 `rexlib.plugins` names it for the default catalog. `CMAKE_INSTALL_RPATH`
-reaches the CUDA runtime of NVIDIA's wheel three levels up, in
-`nvidia/cuda_runtime/lib` for 12 and `nvidia/cu13/lib` for 13, and auditwheel
-leaves both librexlib and libcudart out of the wheel.
+reaches the CUDA runtime and cuFFT of NVIDIA's wheels three levels up, in
+`nvidia/cuda_runtime/lib` and `nvidia/cufft/lib` for 12 and in
+`nvidia/cu13/lib`, which holds both, for 13, and auditwheel leaves librexlib,
+libcudart and libcufft out of the wheel. libcufft needs nothing but the C
+library and libgcc, so nothing of cuFFT's own dependencies, nvJitLink among
+them, has to be reached.
 
 cibuildwheel builds it once, with the newest CPython, in the manylinux image
-after installing NVIDIA's compiler and runtime from its RHEL 8 repository with
+after installing NVIDIA's compiler, runtime and cuFFT from its RHEL 8 repository with
 EPEL, whose mirrors fail, disabled, and without build isolation against the
 rexlib wheel of the same release, which `REXLIB_WHEELHOUSE` names. The runner's
 ccache serves it, with the settings `environment-pass` lets into the container.

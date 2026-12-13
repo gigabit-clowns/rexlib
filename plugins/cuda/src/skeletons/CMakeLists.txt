@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+add_subdirectory(fourier)
 add_subdirectory(lookup)
 add_subdirectory(reduce_map)
 add_subdirectory(reduction)
