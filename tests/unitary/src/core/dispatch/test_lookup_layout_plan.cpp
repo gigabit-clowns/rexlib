@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/skeletons/lookup/lookup_layout_plan.hpp>
+#include <rexlib/core/dispatch/lookup_layout_plan.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
@@ -27,12 +27,26 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {
 
 using offset_list_type = std::vector<std::ptrdiff_t>;
+using counter_list_type = std::vector<std::vector<std::size_t>>;
+
+std::vector<std::size_t> get_extents(const strided_layout &layout)
+{
+	std::vector<std::size_t> extents;
+	layout.get_extents(extents);
+	return extents;
+}
+
+std::vector<std::ptrdiff_t> get_strides(const strided_layout &layout)
+{
+	std::vector<std::ptrdiff_t> strides;
+	layout.get_strides(strides);
+	return strides;
+}
 
 operand_descriptor describe(
 	std::vector<std::size_t> extents,
@@ -85,7 +99,10 @@ std::vector<offset_list_type> list_offsets(const joint_layout &layout)
 }
 
 // A plan of lines of values along the middle axis of 5 x 3 x 2 positions.
-lookup_layout_plan plan_lines(const operand_descriptor &values)
+lookup_layout_plan plan_lines(
+	const operand_descriptor &values,
+	const counter_list_type &counters = counter_list_type()
+)
 {
 	const std::array<operand_descriptor, 1> outputs = {{
 		describe({ 5, 3, 2 })
@@ -105,7 +122,8 @@ lookup_layout_plan plan_lines(const operand_descriptor &values)
 		make_span(inputs),
 		rule.get_input_cores(),
 		rule.get_placement(),
-		make_span(walked)
+		make_span(walked),
+		make_span(counters)
 	);
 }
 
@@ -121,8 +139,8 @@ TEST_CASE(
 
 	const auto &values = plan.get_input_core(0);
 	REQUIRE( values.get_rank() == 1 );
-	CHECK( values.get_extent(0) == 7 );
-	CHECK( values.get_stride(0) == 2 );
+	CHECK( get_extents(values)[0] == 7 );
+	CHECK( get_strides(values)[0] == 2 );
 	CHECK( plan.get_input_core(1).get_rank() == 0 );
 
 	// The output, the values and the positions at the element (i, j, k).
@@ -153,8 +171,8 @@ TEST_CASE(
 
 	const auto &values = plan.get_input_core(0);
 	REQUIRE( values.get_rank() == 1 );
-	CHECK( values.get_extent(0) == 7 );
-	CHECK( values.get_stride(0) == 1 );
+	CHECK( get_extents(values)[0] == 7 );
+	CHECK( get_strides(values)[0] == 1 );
 
 	for (const auto &offsets : list_offsets(plan.get_layout()))
 	{
@@ -183,7 +201,7 @@ TEST_CASE(
 
 	const auto plan = plan_lines(values);
 
-	CHECK( plan.get_input_core(0).get_stride(0) == 4 );
+	CHECK( get_strides(plan.get_input_core(0))[0] == 4 );
 	for (const auto &offsets : list_offsets(plan.get_layout()))
 	{
 		const auto i = offsets[0] / 6;
@@ -221,8 +239,8 @@ TEST_CASE(
 	CHECK( plan.get_input_core(0).get_rank() == 0 );
 	const auto &coefficients = plan.get_input_core(1);
 	REQUIRE( coefficients.get_rank() == 1 );
-	CHECK( coefficients.get_extent(0) == 2 );
-	CHECK( coefficients.get_stride(0) == 1 );
+	CHECK( get_extents(coefficients)[0] == 2 );
+	CHECK( get_strides(coefficients)[0] == 1 );
 
 	const auto elements = list_offsets(plan.get_layout());
 	REQUIRE( elements.size() == 60 );
@@ -303,4 +321,97 @@ TEST_CASE(
 	);
 	// One axis does not reach the middle axis of the frame.
 	CHECK_THROWS_AS( plan_lines(describe({ 2 })), std::invalid_argument );
+}
+
+TEST_CASE(
+	"lookup_layout_plan should add a counter of the positions along the "
+	"axes it counts, after the inputs",
+	"[lookup_layout_plan]"
+)
+{
+	const counter_list_type counters = { { 1 }, { 0, 2 }, {} };
+
+	const auto plan = plan_lines(describe({ 5, 7, 2 }), counters);
+
+	// The output, the values, the positions, then the counters at the
+	// element (i, j, k): j, 2 i + k and zero.
+	const auto elements = list_offsets(plan.get_layout());
+	REQUIRE( plan.get_layout().get_number_of_operands() == 6 );
+	REQUIRE( elements.size() == 30 );
+	for (const auto &offsets : elements)
+	{
+		const auto i = offsets[0] / 6;
+		const auto j = (offsets[0] / 2) % 3;
+		const auto k = offsets[0] % 2;
+		CHECK( offsets[3] == j );
+		CHECK( offsets[4] == 2 * i + k );
+		CHECK( offsets[5] == 0 );
+	}
+}
+
+TEST_CASE(
+	"lookup_layout_plan should count positions in row-major order whatever "
+	"order the layout walks the axes in",
+	"[lookup_layout_plan]"
+)
+{
+	// The output runs backwards along its last axis and steps along the
+	// first one fastest.
+	const std::vector<std::size_t> extents = { 5, 3, 2 };
+	const std::vector<std::ptrdiff_t> strides = { 1, 10, -5 };
+	const std::array<operand_descriptor, 1> outputs = {{
+		operand_descriptor(
+			strided_layout::make_custom_layout(
+				make_span(extents),
+				make_span(strides),
+				5
+			),
+			numerical_type::float32,
+			nullptr
+		)
+	}};
+	const std::array<operand_descriptor, 2> inputs = {{
+		describe({ 5, 7, 2 }),
+		describe({ 5, 3, 2 }, numerical_type::int64)
+	}};
+	const auto &rule =
+		shape_rule_descriptor_of<ops::indexed_axis_shape_rule>::get();
+	const std::array<std::size_t, 1> walked = {{ 1 }};
+	const std::vector<std::size_t> axes = { 1 };
+	const counter_list_type counters = { { 0, 1, 2 } };
+
+	const lookup_layout_plan plan(
+		core_frame({ 5, 3, 2 }, make_span(axes)),
+		make_span(outputs),
+		make_span(inputs),
+		rule.get_input_cores(),
+		rule.get_placement(),
+		make_span(walked),
+		make_span(counters)
+	);
+
+	// The positions are contiguous, so the counter is their offset.
+	for (const auto &offsets : list_offsets(plan.get_layout()))
+	{
+		CHECK( offsets[3] == offsets[2] );
+	}
+}
+
+TEST_CASE(
+	"lookup_layout_plan should reject a counter of axes out of order, "
+	"repeated or outside the frame",
+	"[lookup_layout_plan]"
+)
+{
+	const auto values = describe({ 5, 7, 2 });
+
+	CHECK_THROWS_AS(
+		plan_lines(values, { { 2, 0 } }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		plan_lines(values, { { 1, 1 } }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS( plan_lines(values, { { 3 } }), std::out_of_range );
 }

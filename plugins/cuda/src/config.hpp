@@ -57,6 +57,14 @@
 	#define REXLIB_CUDA_MAX_KERNEL_RANK 16UL
 #endif
 
+/// Most axes of the core of an input that a kernel looks up. Three: the
+/// cores of the library's operations are lines, images and volumes, and
+/// every input of a lookup program carries its core to the kernel, which
+/// takes it by value.
+#ifndef REXLIB_CUDA_MAX_LOOKUP_CORE_RANK
+	#define REXLIB_CUDA_MAX_LOOKUP_CORE_RANK 3UL
+#endif
+
 /// Threads in each block of an elementwise launch. A guess: a multiple of the
 /// warp that leaves room for several blocks on each multiprocessor.
 #ifndef REXLIB_CUDA_BLOCK_SIZE

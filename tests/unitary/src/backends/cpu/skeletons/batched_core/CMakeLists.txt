@@ -11,5 +11,4 @@ target_sources(
 		test_core_reduce_map_kernel.cpp
 		test_core_reduce_map_kernel_factory.cpp
 		test_core_reduction_layout_plan.cpp
-		test_own_core.cpp
 )

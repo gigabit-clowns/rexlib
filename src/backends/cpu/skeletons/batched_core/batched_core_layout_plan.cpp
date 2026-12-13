@@ -3,7 +3,7 @@
 #include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
 #include <backends/cpu/loops/layouts/index_operands.hpp>
-#include <backends/cpu/skeletons/batched_core/own_core.hpp>
+#include <core/layout/own_core.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/counter_layout.hpp>
@@ -230,7 +230,7 @@ batched_core_layout_plan::batched_core_layout_plan(
 		}
 		else
 		{
-			operand_core own_core;
+			strided_layout own_core;
 			own_core_batches.push_back(
 				split_own_core(
 					m_frame,
@@ -245,11 +245,15 @@ batched_core_layout_plan::batched_core_layout_plan(
 				m_frame.align(own_core_batches.back(), false),
 				batch_builder
 			);
-			for (std::size_t axis = 0; axis < own_core.get_rank(); ++axis)
+			if (own_core.get_rank() > 3)
 			{
-				m_input_core_extents[i].push_back(own_core.get_extent(axis));
-				m_input_core_strides[i].push_back(own_core.get_stride(axis));
+				throw std::invalid_argument(
+					"batched_core_layout_plan: An input with a core of its "
+					"own has three axes in it at most."
+				);
 			}
+			own_core.get_extents(m_input_core_extents[i]);
+			own_core.get_strides(m_input_core_strides[i]);
 		}
 	}
 	add_core_index(

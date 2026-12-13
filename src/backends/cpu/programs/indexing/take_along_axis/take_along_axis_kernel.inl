@@ -4,7 +4,7 @@
 
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 
-#include <algorithm>
+#include <rexlib/backends/portable/programs/indexing/along_axis_position.hpp>
 
 namespace rexlib
 {
@@ -47,14 +47,11 @@ void take_along_axis_kernel::operator()(
 		std::get<2>(strides)
 	);
 
-	const std::int64_t first = 0;
-	const std::int64_t last = m_extent - 1;
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		const auto n = static_cast<std::ptrdiff_t>(i);
-		const std::int64_t position = positions[n];
-		const auto wrapped = position < 0 ? position + m_extent : position;
-		const auto taken = std::min(std::max(wrapped, first), last);
+		const auto taken =
+			portable::along_axis_position(positions[n], m_extent);
 		const T *line = &lines[n];
 		result[n] = line[static_cast<std::ptrdiff_t>(taken) * m_stride];
 	}

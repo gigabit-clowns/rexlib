@@ -12,5 +12,6 @@ target_sources(
 		joint_cursor.cpp
 		joint_layout.cpp
 		joint_layout_builder.cpp
+		own_core.cpp
 		strided_layout.cpp
 )

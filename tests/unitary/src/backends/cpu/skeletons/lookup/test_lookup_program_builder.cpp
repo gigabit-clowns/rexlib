@@ -7,11 +7,11 @@
 
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
-#include <backends/cpu/skeletons/lookup/lookup_layout_plan.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/lookup_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -87,7 +87,9 @@ struct element_reader_factory
 		const lookup_layout_plan &plan
 	) const
 	{
-		return element_reader(plan.get_input_core(0).get_stride(0));
+		std::vector<std::ptrdiff_t> strides;
+		plan.get_input_core(0).get_strides(strides);
+		return element_reader(strides[0]);
 	}
 };
 

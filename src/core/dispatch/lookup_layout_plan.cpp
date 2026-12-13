@@ -1,20 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/skeletons/lookup/lookup_layout_plan.hpp>
+#include <rexlib/core/dispatch/lookup_layout_plan.hpp>
 
-#include <backends/cpu/skeletons/batched_core/own_core.hpp>
+#include <core/layout/own_core.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/layout/counter_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
-#include <rexlib/core/layout/strided_layout.hpp>
 
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 lookup_layout_plan::lookup_layout_plan(
@@ -23,9 +21,13 @@ lookup_layout_plan::lookup_layout_plan(
 	span<const operand_descriptor> input_descriptors,
 	span<const core_dimensions_descriptor> input_cores,
 	core_placement placement,
-	span<const std::size_t> core_inputs
+	span<const std::size_t> core_inputs,
+	span<const std::vector<std::size_t>> counters
 )
-	: m_input_cores(input_descriptors.size())
+	: m_input_cores(
+		input_descriptors.size(),
+		strided_layout::make_contiguous_layout(span<const std::size_t>())
+	)
 {
 	if (output_descriptors.empty())
 	{
@@ -41,8 +43,9 @@ lookup_layout_plan::lookup_layout_plan(
 		);
 	}
 
+	const auto extents = frame.get_frame_extents();
 	joint_layout_builder builder;
-	builder.set_extents(frame.get_frame_extents());
+	builder.set_extents(extents);
 	for (const auto &descriptor : output_descriptors)
 	{
 		builder.add_operand(frame.align(descriptor.get_layout(), true));
@@ -73,6 +76,12 @@ lookup_layout_plan::lookup_layout_plan(
 			builder.add_operand(frame.align(batch, false));
 		}
 	}
+	for (const auto &counted_axes : counters)
+	{
+		builder.add_operand(
+			make_counter_layout(extents, make_span(counted_axes))
+		);
+	}
 	m_layout = builder.build();
 }
 
@@ -86,11 +95,10 @@ joint_layout lookup_layout_plan::release_layout() noexcept
 	return std::move(m_layout);
 }
 
-const operand_core&
+const strided_layout&
 lookup_layout_plan::get_input_core(std::size_t input) const noexcept
 {
 	return m_input_cores[input];
 }
 
-} // namespace cpu
 } // namespace rexlib
