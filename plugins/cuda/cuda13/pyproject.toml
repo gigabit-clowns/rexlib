@@ -34,7 +34,8 @@ rexlib-cuda = "rexlib_cuda13"
 
 # The package directory the entry point names is the install prefix, which
 # holds the plugin in its rexlib-plugins directory, for any Python 3. The
-# plugin's RPATH reaches the CUDA runtime of NVIDIA's wheel in site-packages.
+# plugin's RPATH reaches the CUDA runtime and cuFFT of NVIDIA's wheels in
+# site-packages.
 [tool.scikit-build]
 cmake.source-dir = ".."
 cmake.version = ">=3.24"
@@ -53,19 +54,20 @@ field = "version"
 input = "../VERSION"
 regex = "(?P<value>\\d+\\.\\d+\\.\\d+)"
 
-# The release of rexlib the plugin is part of, and the runtime of CUDA 13.
+# The release of rexlib the plugin is part of, and the runtime and cuFFT of
+# CUDA 13.
 [[tool.dynamic-metadata]]
 provider = "scikit_build_core.metadata.template"
 field = "dependencies"
-result = ["rexlib=={project[version]}", "cuda-toolkit[cudart]==13.*"]
+result = ["rexlib=={project[version]}", "cuda-toolkit[cudart,cufft]==13.*"]
 
 # One build, for the newest CPython, whose wheel serves every Python 3, in the
 # manylinux image with NVIDIA's compiler and runtime. It is built without
 # build isolation, with the build group of the repository's pyproject.toml,
 # against the rexlib wheel of the same release, which REXLIB_WHEELHOUSE
 # names, and tested by loading the plugin through the default catalog, which
-# needs no GPU. The repair leaves out librexlib and the CUDA runtime, which
-# come from their own wheels.
+# needs no GPU. The repair leaves out librexlib, the CUDA runtime and cuFFT,
+# which come from their own wheels.
 [tool.cibuildwheel]
 build = "cp314-manylinux_*"
 build-frontend = { name = "build", args = ["--no-isolation"] }
@@ -80,7 +82,7 @@ test-command = "python -c \"import rexlib; assert 'cuda' in rexlib.hardware.get_
 before-all = [
     "curl -fsSL --retry 3 --retry-delay 5 -o /etc/yum.repos.d/cuda.repo https://developer.download.nvidia.com/compute/cuda/repos/rhel8/$(uname -m | sed s/aarch64/sbsa/)/cuda-rhel8.repo",
     "dnf clean all",
-    "dnf install -y --disablerepo=epel cuda-nvcc-13-0 cuda-cudart-devel-13-0",
+    "dnf install -y --disablerepo=epel cuda-nvcc-13-0 cuda-cudart-devel-13-0 libcufft-devel-13-0",
 ]
 environment = { PATH = "/usr/local/cuda-13.0/bin:$PATH" }
 environment-pass = [
@@ -94,4 +96,4 @@ environment-pass = [
     "CCACHE_SLOPPINESS",
     "CCACHE_MAXSIZE",
 ]
-repair-wheel-command = "auditwheel repair -w {dest_dir} {wheel} --exclude 'librexlib.so*' --exclude 'libcudart.so*'"
+repair-wheel-command = "auditwheel repair -w {dest_dir} {wheel} --exclude 'librexlib.so*' --exclude 'libcudart.so*' --exclude 'libcufft.so*'"

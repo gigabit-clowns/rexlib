@@ -262,7 +262,8 @@ jobs:
           sudo dpkg -i cuda-keyring_1.1-1_all.deb
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            "cuda-nvcc-${CUDA/./-}" "cuda-cudart-dev-${CUDA/./-}"
+            "cuda-nvcc-${CUDA/./-}" "cuda-cudart-dev-${CUDA/./-}" \
+            "libcufft-dev-${CUDA/./-}"
 
       - name: Set up the compiler cache
         uses: hendrikmuhs/ccache-action@v1.2.26
@@ -704,7 +705,8 @@ jobs:
           sudo dpkg -i cuda-keyring_1.1-1_all.deb
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            "cuda-nvcc-${CUDA/./-}" "cuda-cudart-dev-${CUDA/./-}"
+            "cuda-nvcc-${CUDA/./-}" "cuda-cudart-dev-${CUDA/./-}" \
+            "libcufft-dev-${CUDA/./-}"
 
       - name: Fetch the installed library
         uses: actions/download-artifact@v8.0.2
@@ -795,7 +797,8 @@ jobs:
           sudo dpkg -i cuda-keyring_1.1-1_all.deb
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            "cuda-nvcc-${CUDA/./-}" "cuda-cudart-dev-${CUDA/./-}"
+            "cuda-nvcc-${CUDA/./-}" "cuda-cudart-dev-${CUDA/./-}" \
+            "libcufft-dev-${CUDA/./-}"
 
       - name: Fetch the installed library
         uses: actions/download-artifact@v8.0.2

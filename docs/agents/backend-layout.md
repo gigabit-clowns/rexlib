@@ -105,8 +105,9 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      elementwise/  lookup/  reduce_map/  reduction/  roll/
-                  scan/  top_selection/
+  skeletons/      elementwise/  fourier/  lookup/  reduce_map/  reduction/
+                  roll/  scan/  top_selection/
+  libraries/      cufft/fft/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
                   compare/  complex/  creation/  floating_point/  fourier/
                   indexing/  linalg/  logical/  power/  random/  reduction/

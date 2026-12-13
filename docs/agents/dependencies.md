@@ -111,6 +111,11 @@ with `find_package`. Turning on `REXLIB_CUDA_USE_SYSTEM_<DEP>` (`BOOST`,
 `cmake_dependent_option` declares those toggles, so that the global one forces
 the others on.
 
+Of the toolkit's libraries the plugin links the runtime and cuFFT
+(`CUDA::cufft`), which `fft` and `ifft` run through. NVIDIA's packages ship
+cuFFT apart from the compiler: `libcufft-dev` on Ubuntu and `libcufft-devel`
+on RHEL, of the toolkit's version.
+
 CCCL is the plugin's own although every toolkit carries one. The device's
 complex functions are those of its libcu++, and how close they come to the
 CPU's depends on its version: CUDA 12.9 carries CCCL 2.8, whose inverse
@@ -145,8 +150,8 @@ of its sources, each with a module of its own in
 `plugins/cuda/cmake/modules/` and added through `rexlib_cuda_add_dependency()`;
 found, the `find_package` call, with the oldest version that works.
 
-Each wheel's `pyproject.toml` requires `cuda-toolkit[cudart]` of its CUDA
-major, `==12.*` or `==13.*`, which NVIDIA's runtime wheels satisfy; the
+Each wheel's `pyproject.toml` requires `cuda-toolkit[cudart,cufft]` of its
+CUDA major, `==12.*` or `==13.*`, which NVIDIA's runtime and cuFFT wheels satisfy; the
 toolkit its build installs is pinned to a minor version, 12.9 or 13.0, in its
 `before-all`. 13.0, the first CUDA 13, asks the least of the driver and of the
 runtime wheel.

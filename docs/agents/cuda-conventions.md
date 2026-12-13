@@ -440,6 +440,53 @@ any number; what the extra launches cost is BACKLOG entry 15. Its
 differential case compares exactly, with a second check of the raw bytes
 of NaN payloads.
 
+A program that runs a library of the toolkit reaches it through an adaptor
+in `libraries/<library>/<family>/`, such as `libraries/cufft/fft/`: the only
+`.cpp` files that include the library's header. The skeleton takes the
+adaptor as a policy and the program's registration passes it in, so neither
+includes the library (see [backend layout](backend-layout.md)). What the
+library plans or builds once and reuses, such as a cuFFT plan, is kept in
+the `program_cache` the builder is handed, under a key that names the
+device's ordinal and everything the library planned for, looked up with
+`touch` and otherwise built and `store`d; with no cache the program owns its
+own. A program holds what it found by `shared_ptr`, so an eviction never
+destroys a resource a program still holds. A work area the library asks for
+is never allocated by it: the program asks for it as scratch, on the
+device, aligned to `REXLIB_CUDA_COALESCE_ALIGN_BYTES`, and hands it to the
+library at each launch. A resource that runs out of memory as it is built
+throws `std::bad_alloc`, and nothing trims the cache or retries. A resource
+of one device that queues share holds a mutex across everything it is told
+for one launch, such as cuFFT's stream and work area and the execution
+itself, and records an event after each execution; its destructor waits for
+those events before it destroys it, since a queue keeps the buffers of a
+command alive past `submit` but not its program. Calls into a library go
+through a macro of its own beside the adaptor, `REXLIB_CUFFT_CHECK` and
+`REXLIB_CUFFT_CHECK_NO_THROW`, which throw and write as the runtime's do,
+and `std::bad_alloc` where the library ran out of memory.
+
+A Fourier transform program is the builder of `skeletons/fourier/`,
+`fourier_program_builder<Op, Transform>`, where `Transform` is a
+`complex_fourier_transform<Fft, Direction>` and `Fft` the adaptor,
+`cufft_fft`, whose `supports` is the builder's support predicate. A
+transform along more than three axes is unsupported, as is half
+precision; nothing decomposes it. `fourier_plan` plans on the host: it drops
+the transformed axes of one element, orders the rest by the strides of the
+output, and finds each operand direct, when its strides along them nest as
+cuFFT's advanced layout takes them, or staged. The batch of the cuFFT plan
+is the largest coalesced batch axis with positive strides; the host walks
+the others, one execution per position. A staged input, a real one
+included, is copied into the output, or into dense scratch when the output
+is staged too, and transformed in place there; a staged output is written
+to dense scratch and copied into place. The scale the normalization asks
+for is a pass of its own, in place on the output or fused into the copy out
+of a staged one, multiplying each part by the factor in the part's type, as
+pocketfft does; what that pass costs, with the half precision and the
+axes left out, is BACKLOG entry 16. One plan serves `fft` and `ifft`, since
+cuFFT takes the direction when it executes. A transform along no axes, or along axes of one
+element only, is a copy. Its differential case bounds each element by the
+Euclidean norm of the line it is a transform of (see
+`tests/integration/src/fourier/fourier_tolerance.hpp`).
+
 A program is done when its differential case passes on a GPU: it agrees
 with the CPU over random values and over the layouts and the memories of the
 sweep (see [tests](tests.md#the-differential-harness)). The case goes in the
