@@ -252,6 +252,160 @@ kernel_layout make_pair_layout(
 	return kernel_layout(builder.build(), make_span(element_sizes));
 }
 
+/// Split the axes of more than one element into those transformed and the
+/// batch, both in the order of the axes.
+void split_axes(
+	const extents_type &extents,
+	span<const std::size_t> axes,
+	std::vector<std::size_t> &transformed,
+	std::vector<std::size_t> &batch
+)
+{
+	for (std::size_t axis = 0; axis < extents.size(); ++axis)
+	{
+		if (extents[axis] < 2)
+		{
+			continue;
+		}
+		const auto named =
+			std::find(axes.begin(), axes.end(), axis) != axes.end();
+		(named ? transformed : batch).push_back(axis);
+	}
+}
+
+/// The order of the transformed axes, outermost first, and the operands
+/// that can be transformed where they are in it.
+struct order_choice
+{
+	std::vector<std::size_t> order;
+	/// The strides the order follows, or null for row-major.
+	const strides_type *reference = nullptr;
+	bool output_direct = false;
+	bool input_direct = false;
+};
+
+/// The order of the transformed axes is the output's where the output can
+/// be transformed where it is, the input's where the input can, and
+/// row-major otherwise. A complex transform is separable, so the order
+/// changes nothing but where the elements are read. A real input is always
+/// staged.
+order_choice choose_order(
+	const std::vector<std::size_t> &transformed,
+	const extents_type &extents,
+	const strides_type &output_strides,
+	const strides_type &input_strides,
+	bool real_input
+)
+{
+	order_choice result;
+	result.order = order_by_stride(transformed, output_strides);
+	result.output_direct = nests(result.order, extents, output_strides);
+	if (result.output_direct)
+	{
+		result.reference = &output_strides;
+		result.input_direct =
+			!real_input && nests(result.order, extents, input_strides);
+		return result;
+	}
+
+	if (!real_input)
+	{
+		auto input_order = order_by_stride(transformed, input_strides);
+		if (nests(input_order, extents, input_strides))
+		{
+			result.order = std::move(input_order);
+			result.reference = &input_strides;
+			result.input_direct = true;
+			return result;
+		}
+	}
+
+	result.order = transformed;
+	return result;
+}
+
+/// The strides of a dense staging buffer: the transformed axes innermost,
+/// in their order, then the batch axes. @p count is set to its elements.
+strides_type make_dense_strides(
+	const std::vector<std::size_t> &order,
+	const std::vector<std::size_t> &batch_order,
+	const extents_type &extents,
+	std::size_t &count
+)
+{
+	strides_type result(extents.size(), 0);
+	std::ptrdiff_t next = 1;
+	for (auto it = order.rbegin(); it != order.rend(); ++it)
+	{
+		result[*it] = next;
+		next *= static_cast<std::ptrdiff_t>(extents[*it]);
+	}
+	for (auto it = batch_order.rbegin(); it != batch_order.rend(); ++it)
+	{
+		result[*it] = next;
+		next *= static_cast<std::ptrdiff_t>(extents[*it]);
+	}
+	count = static_cast<std::size_t>(next);
+	return result;
+}
+
+/// The library's batch: the coalesced group of the reference with most
+/// elements, among those with a positive stride.
+std::vector<std::size_t> choose_batch_group(
+	const std::vector<std::size_t> &batch_inner_first,
+	const extents_type &extents,
+	const strides_type &reference
+)
+{
+	std::vector<std::size_t> result;
+	for (const auto &group :
+		group_axes(batch_inner_first, extents, reference))
+	{
+		if (reference[group.front()] > 0 &&
+			count_elements(group, extents) > count_elements(result, extents))
+		{
+			result = group;
+		}
+	}
+	return result;
+}
+
+/// The batch axes the library's batch leaves to the host, innermost first.
+std::vector<std::size_t> list_host_axes(
+	const std::vector<std::size_t> &batch_inner_first,
+	const std::vector<std::size_t> &batch_group
+)
+{
+	std::vector<std::size_t> result;
+	for (const auto axis : batch_inner_first)
+	{
+		if (std::find(batch_group.begin(), batch_group.end(), axis) ==
+			batch_group.end())
+		{
+			result.push_back(axis);
+		}
+	}
+	return result;
+}
+
+/// The strides and the offset in bytes of each buffer a transform may read
+/// or write, indexed by @ref fourier_buffer.
+struct operand_sides
+{
+	std::array<const strides_type*, 3> strides;
+	std::array<std::int64_t, 3> offsets;
+
+	const strides_type& get_strides(fourier_buffer buffer) const noexcept
+	{
+		return *strides[static_cast<std::size_t>(buffer)];
+	}
+
+	std::int64_t get_offset(fourier_buffer buffer) const noexcept
+	{
+		return offsets[static_cast<std::size_t>(buffer)];
+	}
+};
+
 } // anonymous namespace
 
 fourier_plan::fourier_plan(
@@ -308,17 +462,7 @@ fourier_plan::fourier_plan(
 
 	std::vector<std::size_t> transformed;
 	std::vector<std::size_t> batch;
-	for (std::size_t axis = 0; axis < extents.size(); ++axis)
-	{
-		if (extents[axis] < 2)
-		{
-			continue;
-		}
-		const auto named =
-			std::find(axes.begin(), axes.end(), axis) != axes.end();
-		(named ? transformed : batch).push_back(axis);
-	}
-
+	split_axes(extents, axes, transformed, batch);
 	if (transformed.empty())
 	{
 		m_copy_in = make_pair_layout(
@@ -333,83 +477,42 @@ fourier_plan::fourier_plan(
 		return;
 	}
 
-	// The order of the transformed axes is the output's where the output
-	// can be transformed where it is, the input's where the input can, and
-	// row-major otherwise. A complex transform is separable, so the order
-	// changes nothing but where the elements are read.
 	const bool real_input = input_element_size != output_element_size;
-	auto order = order_by_stride(transformed, output_strides);
-	const bool output_direct = nests(order, extents, output_strides);
-	bool input_direct = false;
-	const strides_type *reference = nullptr;
-	if (output_direct)
-	{
-		reference = &output_strides;
-		input_direct = !real_input && nests(order, extents, input_strides);
-	}
-	else if (!real_input)
-	{
-		auto input_order = order_by_stride(transformed, input_strides);
-		if (nests(input_order, extents, input_strides))
-		{
-			order = std::move(input_order);
-			reference = &input_strides;
-			input_direct = true;
-		}
-	}
-	if (reference == nullptr)
-	{
-		order = transformed;
-	}
+	const auto choice = choose_order(
+		transformed,
+		extents,
+		output_strides,
+		input_strides,
+		real_input
+	);
+	const auto &order = choice.order;
 
 	// The batch axes, outermost first, in the order of the reference.
-	auto batch_order = reference != nullptr
-		? order_by_stride(batch, *reference)
+	const auto batch_order = choice.reference != nullptr
+		? order_by_stride(batch, *choice.reference)
 		: batch;
-
-	// A staging buffer: dense, transformed axes innermost.
-	strides_type dense(extents.size(), 0);
-	std::ptrdiff_t next_stride = 1;
-	for (auto it = order.rbegin(); it != order.rend(); ++it)
-	{
-		dense[*it] = next_stride;
-		next_stride *= static_cast<std::ptrdiff_t>(extents[*it]);
-	}
-	for (auto it = batch_order.rbegin(); it != batch_order.rend(); ++it)
-	{
-		dense[*it] = next_stride;
-		next_stride *= static_cast<std::ptrdiff_t>(extents[*it]);
-	}
+	std::size_t dense_count = 0;
+	const auto dense = make_dense_strides(
+		order,
+		batch_order,
+		extents,
+		dense_count
+	);
 	const auto &reference_strides =
-		reference != nullptr ? *reference : dense;
+		choice.reference != nullptr ? *choice.reference : dense;
 
-	// The library's batch: the coalesced group of the reference with most
-	// elements, among those with a positive stride.
 	const std::vector<std::size_t> batch_inner_first(
 		batch_order.rbegin(),
 		batch_order.rend()
 	);
-	std::vector<std::size_t> batch_group;
-	for (const auto &group :
-		group_axes(batch_inner_first, extents, reference_strides))
-	{
-		if (reference_strides[group.front()] > 0 &&
-			count_elements(group, extents) >
-				count_elements(batch_group, extents))
-		{
-			batch_group = group;
-		}
-	}
-	if (input_direct && !batch_group.empty() &&
-		!coalesces(batch_group, extents, input_strides))
-	{
-		input_direct = false;
-	}
+	const auto batch_group =
+		choose_batch_group(batch_inner_first, extents, reference_strides);
+	const bool input_direct = choice.input_direct &&
+		(batch_group.empty() ||
+			coalesces(batch_group, extents, input_strides));
 
 	// Where the transform reads and writes, and what is copied around it.
-	const auto scratch_bytes = static_cast<std::size_t>(next_stride) *
-		output_element_size;
-	m_destination = output_direct
+	m_destination = choice.output_direct
 		? fourier_buffer::output
 		: fourier_buffer::scratch;
 	if (input_direct)
@@ -420,27 +523,18 @@ fourier_plan::fourier_plan(
 	{
 		m_source = m_destination;
 		m_copy_in_destination = m_destination;
-		m_copy_in = output_direct
-			? make_pair_layout(
-				extents,
-				output_strides,
-				output_offset,
-				output_element_size,
-				input_strides,
-				input_offset,
-				input_element_size
-			)
-			: make_pair_layout(
-				extents,
-				dense,
-				0,
-				output_element_size,
-				input_strides,
-				input_offset,
-				input_element_size
-			);
+		const auto &staged = choice.output_direct ? output_strides : dense;
+		m_copy_in = make_pair_layout(
+			extents,
+			staged,
+			choice.output_direct ? output_offset : 0,
+			output_element_size,
+			input_strides,
+			input_offset,
+			input_element_size
+		);
 	}
-	if (!output_direct)
+	if (!choice.output_direct)
 	{
 		m_copy_out = make_pair_layout(
 			extents,
@@ -451,35 +545,21 @@ fourier_plan::fourier_plan(
 			0,
 			output_element_size
 		);
-		m_scratch_size = scratch_bytes;
+		m_scratch_size = dense_count * output_element_size;
 	}
 
-	const auto side_strides = [&](fourier_buffer buffer) -> const strides_type&
-	{
-		switch (buffer)
+	const operand_sides sides = {
+		{ &input_strides, &output_strides, &dense },
 		{
-		case fourier_buffer::input: return input_strides;
-		case fourier_buffer::output: return output_strides;
-		case fourier_buffer::scratch:
-		default: return dense;
-		}
+			static_cast<std::int64_t>(input_offset) *
+				static_cast<std::int64_t>(input_element_size),
+			static_cast<std::int64_t>(output_offset) *
+				static_cast<std::int64_t>(output_element_size),
+			0,
+		},
 	};
-	const auto side_offset = [&](fourier_buffer buffer) -> std::int64_t
-	{
-		switch (buffer)
-		{
-		case fourier_buffer::input:
-			return static_cast<std::int64_t>(input_offset) *
-				static_cast<std::int64_t>(input_element_size);
-		case fourier_buffer::output:
-			return static_cast<std::int64_t>(output_offset) *
-				static_cast<std::int64_t>(output_element_size);
-		case fourier_buffer::scratch:
-		default: return 0;
-		}
-	};
-	const auto &source_strides = side_strides(m_source);
-	const auto &destination_strides = side_strides(m_destination);
+	const auto &source_strides = sides.get_strides(m_source);
+	const auto &destination_strides = sides.get_strides(m_destination);
 
 	std::array<std::int64_t, 3> transform_extents = {{ 1, 1, 1 }};
 	for (std::size_t i = 0; i < order.size(); ++i)
@@ -496,16 +576,11 @@ fourier_plan::fourier_plan(
 
 	// Every other batch axis is walked by the host.
 	const auto element_size = static_cast<std::int64_t>(output_element_size);
-	m_source_offset = side_offset(m_source);
-	m_destination_offset = side_offset(m_destination);
+	m_source_offset = sides.get_offset(m_source);
+	m_destination_offset = sides.get_offset(m_destination);
 	m_launch_count = 1;
-	for (const auto axis : batch_inner_first)
+	for (const auto axis : list_host_axes(batch_inner_first, batch_group))
 	{
-		if (std::find(batch_group.begin(), batch_group.end(), axis) !=
-			batch_group.end())
-		{
-			continue;
-		}
 		m_host_extents.push_back(extents[axis]);
 		m_host_source_strides.push_back(source_strides[axis] * element_size);
 		m_host_destination_strides.push_back(
