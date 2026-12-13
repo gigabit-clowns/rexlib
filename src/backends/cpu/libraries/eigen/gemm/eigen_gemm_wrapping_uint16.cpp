@@ -2,14 +2,12 @@
 
 #include <backends/cpu/libraries/eigen/gemm/eigen_gemm_impl.hpp>
 
-#include <cstdint>
-
 namespace rexlib
 {
 namespace cpu
 {
 
-REXLIB_INSTANTIATE_EIGEN_GEMM(std::int64_t);
+REXLIB_INSTANTIATE_EIGEN_GEMM(wrapping_uint16);
 
 } // namespace cpu
 } // namespace rexlib

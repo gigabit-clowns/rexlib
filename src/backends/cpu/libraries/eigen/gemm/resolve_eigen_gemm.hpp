@@ -33,10 +33,10 @@ using eigen_gemm_function_type = void (*)(
  * compile time constant of the product, so a small product is unrolled.
  *
  * Defined and instantiated in the eigen_gemm_<type>.cpp translation units,
- * for the element types is_eigen_scalar admits. The header does not include
- * Eigen.
+ * for each scalar @ref eigen_gemm_scalar gives an element type
+ * is_eigen_scalar admits. The header does not include Eigen.
  *
- * @tparam T The element type of the three operands.
+ * @tparam T The scalar of the three operands, one eigen_gemm_scalar gives.
  * @param out_core The core of the output, of extents {m, n}.
  * @param left_core The core of the left operand, of extents {m, k}.
  * @param right_core The core of the right operand, of extents {k, n}.

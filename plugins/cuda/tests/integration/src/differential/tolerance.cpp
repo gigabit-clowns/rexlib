@@ -27,6 +27,7 @@ tolerance::tolerance(
 	, m_bound(bound)
 	, m_magnitude(magnitude)
 	, m_distances(std::move(distances))
+	, m_has_unspecified_special_values(false)
 {
 }
 
@@ -88,6 +89,25 @@ bool tolerance::is_within_distances() const noexcept
 	return m_kind == kind::distances;
 }
 
+tolerance tolerance::with_unspecified_special_values() const
+{
+	if (is_exact())
+	{
+		throw std::invalid_argument(
+			"tolerance::with_unspecified_special_values: Expected a bound."
+		);
+	}
+
+	auto result = *this;
+	result.m_has_unspecified_special_values = true;
+	return result;
+}
+
+bool tolerance::has_unspecified_special_values() const noexcept
+{
+	return m_has_unspecified_special_values;
+}
+
 std::uint64_t tolerance::get_ulps() const noexcept
 {
 	return m_bound;
@@ -112,24 +132,30 @@ std::vector<double> tolerance::measure_distances(
 
 std::string tolerance::describe() const
 {
+	std::ostringstream result;
 	switch (m_kind)
 	{
 	case kind::ulps:
-		return "within " + std::to_string(m_bound) + " ULP";
+		result << "within " << m_bound << " ULP";
+		break;
 	case kind::modulus:
-		return
-			"within " + std::to_string(m_bound) + " epsilons of the modulus";
+		result << "within " << m_bound << " epsilons of the modulus";
+		break;
 	case kind::magnitude:
-	{
-		std::ostringstream result;
 		result << "within " << m_bound << " epsilons of " << m_magnitude;
-		return result.str();
-	}
+		break;
 	case kind::distances:
-		return "within a distance per element";
+		result << "within a distance per element";
+		break;
 	default:
-		return "exact";
+		result << "exact";
+		break;
 	}
+	if (m_has_unspecified_special_values)
+	{
+		result << ", with the special values unspecified";
+	}
+	return result.str();
 }
 
 } // namespace cuda

@@ -8,11 +8,9 @@ target_sources(
 		eigen_gemm_float32.cpp
 		eigen_gemm_float64.cpp
 		eigen_gemm_int16.cpp
-		eigen_gemm_int32.cpp
-		eigen_gemm_int64.cpp
 		eigen_gemm_int8.cpp
-		eigen_gemm_uint16.cpp
 		eigen_gemm_uint32.cpp
 		eigen_gemm_uint64.cpp
 		eigen_gemm_uint8.cpp
+		eigen_gemm_wrapping_uint16.cpp
 )

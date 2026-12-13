@@ -138,3 +138,27 @@ TEST_CASE(
 		std::invalid_argument
 	);
 }
+
+TEST_CASE(
+	"tolerance should leave the special values of a bound unspecified on "
+	"request, and refuse to for an exact one",
+	"[tolerance][cpu]"
+)
+{
+	const auto bound =
+		tolerance::make_within_ulps(3).with_unspecified_special_values();
+
+	CHECK( bound.has_unspecified_special_values() );
+	CHECK( bound.get_ulps() == 3 );
+	CHECK(
+		bound.describe() == "within 3 ULP, with the special values unspecified"
+	);
+	CHECK_FALSE(
+		tolerance::make_within_ulps(3).has_unspecified_special_values()
+	);
+	CHECK_FALSE( tolerance().has_unspecified_special_values() );
+	CHECK_THROWS_AS(
+		tolerance().with_unspecified_special_values(),
+		std::invalid_argument
+	);
+}

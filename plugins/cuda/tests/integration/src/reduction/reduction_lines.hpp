@@ -194,6 +194,45 @@ std::vector<reduction_line> measure_cross_lines(
 );
 
 /**
+ * @brief Which operands of a matrix product are matrices.
+ */
+enum class matrix_product_form
+{
+	/// A stack of matrices by a stack of matrices, as `matmul`.
+	matrix_matrix,
+	/// A stack of matrices by a stack of vectors, as `matvec`.
+	matrix_vector,
+	/// A stack of conjugated vectors by a stack of matrices, as `vecmat`.
+	vector_matrix
+};
+
+/**
+ * @brief Measure the lines that a matrix product folds, for its bound.
+ *
+ * A line pairs a row of the left operand with a column of the right one,
+ * a vector being one row or one column, and holds its terms as
+ * @ref measure_vecdot_lines holds them, the left element conjugated for
+ * @ref matrix_product_form::vector_matrix only: for complex elements
+ * x = a+bi and y = c+di of `matmul` and `matvec`, a·c and −b·d for the real
+ * part and a·d and b·c for the imaginary part.
+ *
+ * @param left The left array, on the host.
+ * @param right The right array, on the host, of the type of @p left.
+ * @param form Which operands are matrices: their last two axes, or the last
+ * one of a vector, are the core and the axes before them a stack that
+ * broadcasts.
+ * @return std::vector<reduction_line> One line per element of the output,
+ * in row-major order.
+ * @throws std::invalid_argument If the arrays are not numerical, are of
+ * different types, have fewer axes than their cores or do not broadcast.
+ */
+std::vector<reduction_line> measure_matrix_product_lines(
+	const_array_ref left,
+	const_array_ref right,
+	matrix_product_form form
+);
+
+/**
  * @brief Measure the lines of an array that a reduction along some axes
  * folds, for the bound of a product.
  *

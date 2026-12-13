@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <backends/cpu/libraries/eigen/gemm/eigen_gemm_scalar.hpp>
 #include <backends/cpu/libraries/eigen/gemm/resolve_eigen_gemm.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/skeletons/matrix_product/matrix_product_conjugation.hpp>
@@ -15,7 +16,8 @@ namespace cpu
  * @brief The product of two matrices of given cores, computed by Eigen.
  *
  * How Eigen maps the operands is decided when the product is constructed,
- * so multiplying costs no further decision.
+ * so multiplying costs no further decision. Eigen computes in the scalar
+ * @ref eigen_gemm_scalar gives, so an integer product wraps to @p T.
  *
  * @tparam T The element type of the three operands. One that
  * is_eigen_scalar admits.
@@ -49,10 +51,13 @@ public:
 	void operator()(T *out, const T *left, const T *right) const;
 
 private:
+	/// The scalar Eigen computes in.
+	using scalar_type = typename eigen_gemm_scalar<T>::type;
+
 	operand_core m_out_core;
 	operand_core m_left_core;
 	operand_core m_right_core;
-	eigen_gemm_function_type<T> m_function;
+	eigen_gemm_function_type<scalar_type> m_function;
 };
 
 } // namespace cpu

@@ -145,11 +145,11 @@ TEST_CASE(
 {
 	const operand_core pair(1, {{ 2, 0 }}, {{ 1, 0 }});
 	const operand_core triple(1, {{ 3, 0 }}, {{ 1, 0 }});
-	const std::vector<std::int32_t> matrix = { 1, 2, 3, 4, 5, 6 };
+	const std::vector<std::uint32_t> matrix = { 1, 2, 3, 4, 5, 6 };
 
 	SECTION( "a 3 by 2 matrix by a column" )
 	{
-		const std::vector<std::int32_t> column = { 10, 20 };
+		const std::vector<std::uint32_t> column = { 10, 20 };
 
 		const auto out = multiply(
 			pad_as_column(triple),
@@ -159,12 +159,12 @@ TEST_CASE(
 			column
 		);
 
-		CHECK( out == std::vector<std::int32_t>{ 50, 110, 170 } );
+		CHECK( out == std::vector<std::uint32_t>{ 50, 110, 170 } );
 	}
 
 	SECTION( "a row by a 2 by 3 matrix" )
 	{
-		const std::vector<std::int32_t> row = { 1, 2 };
+		const std::vector<std::uint32_t> row = { 1, 2 };
 
 		const auto out = multiply(
 			pad_as_row(triple),
@@ -175,7 +175,7 @@ TEST_CASE(
 			matrix_product_conjugation::left
 		);
 
-		CHECK( out == std::vector<std::int32_t>{ 9, 12, 15 } );
+		CHECK( out == std::vector<std::uint32_t>{ 9, 12, 15 } );
 	}
 }
 

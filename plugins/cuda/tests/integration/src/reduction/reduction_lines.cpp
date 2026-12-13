@@ -301,6 +301,133 @@ void align_operand(
 	}
 }
 
+/// An operand of a contraction aligned to the rank of the space: where
+/// its elements are, and its extents and strides in elements.
+struct aligned_operand
+{
+	const unsigned char *base = nullptr;
+	std::ptrdiff_t offset = 0;
+	std::vector<std::size_t> extents;
+	std::vector<std::ptrdiff_t> strides;
+};
+
+/// Align an array on the host to a rank.
+aligned_operand align(const_array_ref operand, std::size_t rank)
+{
+	aligned_operand result;
+	result.base = static_cast<const unsigned char*>(get_host_data(operand));
+	result.offset = operand.get_descriptor().get_layout().get_offset();
+	align_operand(operand, rank, result.extents, result.strides);
+	return result;
+}
+
+/// Measure the lines of a contraction of two aligned operands along one
+/// axis, the first conjugated or not, as @ref measure_vecdot_lines
+/// describes.
+std::vector<reduction_line> measure_pair_lines(
+	numerical_type type,
+	const aligned_operand &left,
+	const aligned_operand &right,
+	std::size_t axis,
+	bool is_conjugated
+)
+{
+	const auto component_type = make_real(type);
+	const auto component_size = get_size(component_type);
+	const bool is_complex = get_size(type) != component_size;
+	const auto rank = left.extents.size();
+
+	// The broadcast extents, and the step in the output of a step along
+	// each axis: row-major over every axis but the contracted one.
+	std::vector<std::size_t> extents(rank, 1);
+	std::vector<std::size_t> output_steps(rank, 0);
+	std::size_t line_count = 1;
+	std::size_t element_count = 1;
+	for (std::size_t current = rank; current-- > 0;)
+	{
+		const auto l = left.extents[current];
+		const auto r = right.extents[current];
+		if (l != r && l != 1 && r != 1)
+		{
+			throw std::invalid_argument(
+				"measure_pair_lines: Expected operands that broadcast."
+			);
+		}
+		extents[current] = l == 1 ? r : l;
+		element_count *= extents[current];
+		if (current != axis)
+		{
+			output_steps[current] = line_count;
+			line_count *= extents[current];
+		}
+	}
+
+	std::vector<reduction_line> lines(line_count);
+	if (element_count == 0)
+	{
+		return lines;
+	}
+
+	const auto *const left_base = left.base;
+	const auto *const right_base = right.base;
+	const auto element_size = static_cast<std::ptrdiff_t>(get_size(type));
+	std::ptrdiff_t left_offset = left.offset;
+	std::ptrdiff_t right_offset = right.offset;
+	std::vector<std::size_t> index(rank, 0);
+	std::size_t line = 0;
+	for (std::size_t element = 0; element < element_count; ++element)
+	{
+		const auto *const x = left_base + left_offset * element_size;
+		const auto *const y = right_base + right_offset * element_size;
+		auto &current = lines[line];
+		++current.count;
+		const auto a = read_component(component_type, x);
+		const auto c = read_component(component_type, y);
+		if (!is_complex)
+		{
+			add_term(
+				current,
+				0,
+				a,
+				c,
+				false,
+				std::isfinite(a) && std::isfinite(c)
+			);
+		}
+		else
+		{
+			const auto b = read_component(component_type, x + component_size);
+			const auto d = read_component(component_type, y + component_size);
+			const bool are_finite = std::isfinite(a) && std::isfinite(b) &&
+				std::isfinite(c) && std::isfinite(d);
+			add_term(current, 0, a, c, false, are_finite);
+			add_term(current, 0, b, d, !is_conjugated, are_finite);
+			add_term(current, 1, a, d, false, are_finite);
+			add_term(current, 1, b, c, is_conjugated, are_finite);
+		}
+
+		// Step the index in row-major order.
+		for (std::size_t step = rank; step-- > 0;)
+		{
+			++index[step];
+			left_offset += left.strides[step];
+			right_offset += right.strides[step];
+			line += output_steps[step];
+			if (index[step] < extents[step])
+			{
+				break;
+			}
+			const auto back = static_cast<std::ptrdiff_t>(index[step]);
+			left_offset -= left.strides[step] * back;
+			right_offset -= right.strides[step] * back;
+			line -= output_steps[step] * index[step];
+			index[step] = 0;
+		}
+	}
+	return lines;
+}
+
+
 } // anonymous namespace
 
 std::vector<reduction_line> measure_reduction_lines(
@@ -476,9 +603,6 @@ std::vector<reduction_line> measure_vecdot_lines(
 			"measure_vecdot_lines: Expected arrays of one type."
 		);
 	}
-	const auto component_type = make_real(type);
-	const auto component_size = get_size(component_type);
-	const bool is_complex = get_size(type) != component_size;
 
 	const auto rank = std::max(
 		left.get_descriptor().get_layout().get_rank(),
@@ -490,105 +614,81 @@ std::vector<reduction_line> measure_vecdot_lines(
 			"measure_vecdot_lines: Expected an axis below the rank."
 		);
 	}
-	std::vector<std::size_t> left_extents;
-	std::vector<std::ptrdiff_t> left_strides;
-	std::vector<std::size_t> right_extents;
-	std::vector<std::ptrdiff_t> right_strides;
-	align_operand(left, rank, left_extents, left_strides);
-	align_operand(right, rank, right_extents, right_strides);
+	return measure_pair_lines(
+		type,
+		align(left, rank),
+		align(right, rank),
+		axis,
+		true
+	);
+}
 
-	// The broadcast extents, and the step in the output of a step along
-	// each axis: row-major over every axis but the contracted one.
-	std::vector<std::size_t> extents(rank, 1);
-	std::vector<std::size_t> output_steps(rank, 0);
-	std::size_t line_count = 1;
-	std::size_t element_count = 1;
-	for (std::size_t current = rank; current-- > 0;)
+std::vector<reduction_line> measure_matrix_product_lines(
+	const_array_ref left,
+	const_array_ref right,
+	matrix_product_form form
+)
+{
+	const auto type = left.get_descriptor().get_data_type();
+	require_numerical(type);
+	if (right.get_descriptor().get_data_type() != type)
 	{
-		const auto l = left_extents[current];
-		const auto r = right_extents[current];
-		if (l != r && l != 1 && r != 1)
-		{
-			throw std::invalid_argument(
-				"measure_vecdot_lines: Expected arrays that broadcast."
-			);
-		}
-		extents[current] = l == 1 ? r : l;
-		element_count *= extents[current];
-		if (current != axis)
-		{
-			output_steps[current] = line_count;
-			line_count *= extents[current];
-		}
+		throw std::invalid_argument(
+			"measure_matrix_product_lines: Expected arrays of one type."
+		);
+	}
+	const bool is_left_matrix = form != matrix_product_form::vector_matrix;
+	const bool is_right_matrix = form != matrix_product_form::matrix_vector;
+	const auto left_rank = left.get_descriptor().get_layout().get_rank();
+	const auto right_rank = right.get_descriptor().get_layout().get_rank();
+	if (left_rank < (is_left_matrix ? 2U : 1U) ||
+		right_rank < (is_right_matrix ? 2U : 1U))
+	{
+		throw std::invalid_argument(
+			"measure_matrix_product_lines: Expected operands of the rank of "
+			"their cores."
+		);
 	}
 
-	std::vector<reduction_line> lines(line_count);
-	if (element_count == 0)
+	// Each operand over (batch..., rows of the left, columns of the right,
+	// contracted), one element along the axes it does not have.
+	auto left_view = align(left, left_rank);
+	auto right_view = align(right, right_rank);
+	if (is_right_matrix)
 	{
-		return lines;
+		left_view.extents.insert(left_view.extents.end() - 1, 1);
+		left_view.strides.insert(left_view.strides.end() - 1, 0);
+		std::swap(
+			right_view.extents[right_rank - 1],
+			right_view.extents[right_rank - 2]
+		);
+		std::swap(
+			right_view.strides[right_rank - 1],
+			right_view.strides[right_rank - 2]
+		);
+	}
+	if (is_left_matrix)
+	{
+		const auto core = is_right_matrix ? 2 : 1;
+		right_view.extents.insert(right_view.extents.end() - core, 1);
+		right_view.strides.insert(right_view.strides.end() - core, 0);
 	}
 
-	const auto *const left_base =
-		static_cast<const unsigned char*>(get_host_data(left));
-	const auto *const right_base =
-		static_cast<const unsigned char*>(get_host_data(right));
-	const auto element_size = static_cast<std::ptrdiff_t>(get_size(type));
-	std::ptrdiff_t left_offset =
-		left.get_descriptor().get_layout().get_offset();
-	std::ptrdiff_t right_offset =
-		right.get_descriptor().get_layout().get_offset();
-	std::vector<std::size_t> index(rank, 0);
-	std::size_t line = 0;
-	for (std::size_t element = 0; element < element_count; ++element)
+	const auto rank =
+		std::max(left_view.extents.size(), right_view.extents.size());
+	for (auto *view : { &left_view, &right_view })
 	{
-		const auto *const x = left_base + left_offset * element_size;
-		const auto *const y = right_base + right_offset * element_size;
-		auto &current = lines[line];
-		++current.count;
-		const auto a = read_component(component_type, x);
-		const auto c = read_component(component_type, y);
-		if (!is_complex)
-		{
-			add_term(
-				current,
-				0,
-				a,
-				c,
-				false,
-				std::isfinite(a) && std::isfinite(c)
-			);
-		}
-		else
-		{
-			const auto b = read_component(component_type, x + component_size);
-			const auto d = read_component(component_type, y + component_size);
-			const bool are_finite = std::isfinite(a) && std::isfinite(b) &&
-				std::isfinite(c) && std::isfinite(d);
-			add_term(current, 0, a, c, false, are_finite);
-			add_term(current, 0, b, d, false, are_finite);
-			add_term(current, 1, a, d, false, are_finite);
-			add_term(current, 1, b, c, true, are_finite);
-		}
-
-		// Step the index in row-major order.
-		for (std::size_t step = rank; step-- > 0;)
-		{
-			++index[step];
-			left_offset += left_strides[step];
-			right_offset += right_strides[step];
-			line += output_steps[step];
-			if (index[step] < extents[step])
-			{
-				break;
-			}
-			const auto back = static_cast<std::ptrdiff_t>(index[step]);
-			left_offset -= left_strides[step] * back;
-			right_offset -= right_strides[step] * back;
-			line -= output_steps[step] * index[step];
-			index[step] = 0;
-		}
+		const auto lead = rank - view->extents.size();
+		view->extents.insert(view->extents.begin(), lead, 1);
+		view->strides.insert(view->strides.begin(), lead, 0);
 	}
-	return lines;
+	return measure_pair_lines(
+		type,
+		left_view,
+		right_view,
+		rank - 1,
+		form == matrix_product_form::vector_matrix
+	);
 }
 
 std::vector<reduction_line> measure_cross_lines(

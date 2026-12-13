@@ -25,7 +25,9 @@
 #include <vector>
 
 using namespace rexlib;
+using rexlib::cuda::matrix_product_form;
 using rexlib::cuda::measure_cross_lines;
+using rexlib::cuda::measure_matrix_product_lines;
 using rexlib::cuda::measure_reduction_lines;
 using rexlib::cuda::measure_vecdot_lines;
 
@@ -425,6 +427,133 @@ TEST_CASE(
 	CHECK( lines[0].sums[0] == 11.0 );
 	CHECK( lines[0].magnitudes[1] == 4.0 + 6.0 );
 	CHECK( lines[0].sums[1] == -2.0 );
+}
+
+TEST_CASE(
+	"measure_matrix_product_lines should pair each row of the left matrix "
+	"with each column of the right one",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const auto left = make_floats(
+		{ 2, 3 },
+		numerical_type::float32,
+		{ 1.0F, 2.0F, 3.0F, 4.0F, -5.0F, 6.0F },
+		context
+	);
+	const auto right = make_floats(
+		{ 3, 2 },
+		numerical_type::float32,
+		{ 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F },
+		context
+	);
+
+	const auto lines = measure_matrix_product_lines(
+		const_array_ref(left),
+		const_array_ref(right),
+		matrix_product_form::matrix_matrix
+	);
+
+	REQUIRE( lines.size() == 4 );
+	CHECK( lines[0].count == 3 );
+	CHECK( lines[0].sums[0] == 1.0 + 3.0 );
+	CHECK( lines[1].sums[0] == 2.0 + 3.0 );
+	CHECK( lines[2].sums[0] == 4.0 + 6.0 );
+	CHECK( lines[3].sums[0] == -5.0 + 6.0 );
+	CHECK( lines[3].magnitudes[0] == 5.0 + 6.0 );
+}
+
+TEST_CASE(
+	"measure_matrix_product_lines should broadcast the stacks of a matrix "
+	"and a vector",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	// Two 2 by 2 matrices, each by one vector.
+	const auto matrices = make_floats(
+		{ 2, 2, 2 },
+		numerical_type::float32,
+		{ 1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F },
+		context
+	);
+	const auto vector = make_floats(
+		{ 2 },
+		numerical_type::float32,
+		{ 1.0F, -1.0F },
+		context
+	);
+
+	const auto by_vector = measure_matrix_product_lines(
+		const_array_ref(matrices),
+		const_array_ref(vector),
+		matrix_product_form::matrix_vector
+	);
+	const auto by_matrix = measure_matrix_product_lines(
+		const_array_ref(vector),
+		const_array_ref(matrices),
+		matrix_product_form::vector_matrix
+	);
+
+	REQUIRE( by_vector.size() == 4 );
+	CHECK( by_vector[0].count == 2 );
+	CHECK( by_vector[0].sums[0] == 1.0 - 2.0 );
+	CHECK( by_vector[3].sums[0] == 7.0 - 8.0 );
+	REQUIRE( by_matrix.size() == 4 );
+	CHECK( by_matrix[0].sums[0] == 1.0 - 3.0 );
+	CHECK( by_matrix[3].sums[0] == 6.0 - 8.0 );
+}
+
+TEST_CASE(
+	"measure_matrix_product_lines should conjugate the vector of vecmat "
+	"alone",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	// (1 + 2i) and (3 + 4i).
+	const auto x = make_floats(
+		{ 1, 1 },
+		numerical_type::complex_float32,
+		{ 1.0F, 2.0F },
+		context
+	);
+	const auto y = make_floats(
+		{ 1, 1 },
+		numerical_type::complex_float32,
+		{ 3.0F, 4.0F },
+		context
+	);
+
+	// x·y = (3 - 8) + (4 + 6)i.
+	const auto plain = measure_matrix_product_lines(
+		const_array_ref(x),
+		const_array_ref(y),
+		matrix_product_form::matrix_matrix
+	);
+	// conj(x)·y = (3 + 8) + (4 - 6)i.
+	const auto conjugated = measure_matrix_product_lines(
+		const_array_ref(make_floats(
+			{ 1 },
+			numerical_type::complex_float32,
+			{ 1.0F, 2.0F },
+			context
+		)),
+		const_array_ref(y),
+		matrix_product_form::vector_matrix
+	);
+
+	REQUIRE( plain.size() == 1 );
+	CHECK( plain[0].sums[0] == -5.0 );
+	CHECK( plain[0].sums[1] == 10.0 );
+	CHECK( plain[0].magnitudes[0] == 11.0 );
+	REQUIRE( conjugated.size() == 1 );
+	CHECK( conjugated[0].sums[0] == 11.0 );
+	CHECK( conjugated[0].sums[1] == -2.0 );
 }
 
 TEST_CASE(

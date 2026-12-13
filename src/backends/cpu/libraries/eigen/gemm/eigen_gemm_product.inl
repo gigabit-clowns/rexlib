@@ -19,7 +19,12 @@ eigen_gemm_product<T>::eigen_gemm_product(
 	, m_left_core(left_core)
 	, m_right_core(right_core)
 	, m_function(
-		resolve_eigen_gemm<T>(out_core, left_core, right_core, conjugation)
+		resolve_eigen_gemm<scalar_type>(
+			out_core,
+			left_core,
+			right_core,
+			conjugation
+		)
 	)
 {
 }
@@ -32,7 +37,14 @@ void eigen_gemm_product<T>::operator()(
 	const T *right
 ) const
 {
-	m_function(out, left, right, m_out_core, m_left_core, m_right_core);
+	m_function(
+		reinterpret_cast<scalar_type*>(out),
+		reinterpret_cast<const scalar_type*>(left),
+		reinterpret_cast<const scalar_type*>(right),
+		m_out_core,
+		m_left_core,
+		m_right_core
+	);
 }
 
 } // namespace cpu

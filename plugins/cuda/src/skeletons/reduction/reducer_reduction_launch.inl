@@ -124,6 +124,7 @@ template <
 	typename Rule,
 	typename Reducer,
 	std::size_t Counters,
+	template <typename...> class Support,
 	std::size_t... Types
 >
 constexpr reduction_launch_table<Rule::input_count, Counters>
@@ -145,15 +146,26 @@ make_reducer_launch_table(std::index_sequence<Types...> /*types*/) noexcept
 							static_cast<numerical_type>(Types)
 						>::type
 					>
+				>::value &&
+				Support<
+					typename native_type_of<
+						static_cast<numerical_type>(Types)
+					>::type
 				>::value
 			>()
 		)...
 	}};
 }
 
-template <typename Op, typename Reducer, typename Indexing>
-const typename reducer_reduction_launchers<Op, Reducer, Indexing>::table_type&
-reducer_reduction_launchers<Op, Reducer, Indexing>::get() noexcept
+template <
+	typename Op,
+	typename Reducer,
+	typename Indexing,
+	template <typename...> class Support
+>
+const typename
+	reducer_reduction_launchers<Op, Reducer, Indexing, Support>::table_type&
+reducer_reduction_launchers<Op, Reducer, Indexing, Support>::get() noexcept
 {
 	static_assert(
 		Op::type_rule_type::pivot_count == 1,
@@ -163,7 +175,8 @@ reducer_reduction_launchers<Op, Reducer, Indexing>::get() noexcept
 	static constexpr table_type table = make_reducer_launch_table<
 		typename Op::type_rule_type,
 		Reducer,
-		Indexing::count
+		Indexing::count,
+		Support
 	>(
 		std::make_index_sequence<
 			static_cast<std::size_t>(numerical_type::count)

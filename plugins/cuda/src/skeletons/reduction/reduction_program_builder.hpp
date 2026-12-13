@@ -3,6 +3,7 @@
 #pragma once
 
 #include "reduction_plan.hpp"
+#include "reduction_space.hpp"
 
 #include "../../loops/element_index_tags.hpp"
 
@@ -29,9 +30,8 @@ namespace cuda
  * @brief Builds the programs of a reduction.
  *
  * Plans as the CPU does, with core's @ref reduction_layout_plan over the
- * axes and the keeping of dimensions the shape rule reads from the
- * operation, and then splits the layouts for the kernels and plans the
- * passes (@ref reduction_plan).
+ * space @p Space sees the operands in, and then splits the layouts for the
+ * kernels and plans the passes (@ref reduction_plan).
  *
  * An output that overlaps an input gives undefined results, as on the CPU.
  *
@@ -41,16 +41,26 @@ namespace cuda
  * a @ref reduction_launch_table with a launcher for every element type the
  * type rule of @p Op admits for its pivot, and its `indexing_type` says
  * which index its kernels are handed, which the builder plans the counters
- * of: @ref no_index_tag or @ref linear_index_tag.
+ * of: @ref no_index_tag or @ref linear_index_tag. Its member template
+ * `supports`, a predicate over the element type of the pivot, says which
+ * of those the builder accepts, the others being unsupported.
  * @ref reducer_reduction_launchers is the one of an operation that a
  * portable reducer computes.
+ * @tparam Space How the operands are seen over the space of the reduction:
+ * @ref named_reduction_space, over the axes the operation names, or
+ * @ref core_contraction_space, over the contracted axes of the cores.
  */
-template <typename Op, typename Launchers>
+template <
+	typename Op,
+	typename Launchers,
+	typename Space = named_reduction_space
+>
 class reduction_program_builder final
 	: public rule_program_builder<
-		reduction_program_builder<Op, Launchers>,
+		reduction_program_builder<Op, Launchers, Space>,
 		cuda_program_builder,
-		Op
+		Op,
+		Launchers::template supports
 	>
 {
 public:
@@ -61,6 +71,7 @@ public:
 	 *
 	 * For @ref linear_index_tag, the reduced layout holds after the inputs
 	 * the counter of every reduced axis (@ref make_reduction_counter).
+	 * @throws std::invalid_argument As @p Space does.
 	 *
 	 * @param operation The operation.
 	 * @param output_descriptors The descriptor of the output.

@@ -911,7 +911,8 @@ comparison_report compare_within(
 	numerical_type type,
 	const std::vector<T> &expected,
 	const std::vector<T> &actual,
-	const std::vector<double> &distances
+	const std::vector<double> &distances,
+	const tolerance &bound = make_within_distances()
 )
 {
 	const auto expected_bytes = to_bytes(expected);
@@ -919,7 +920,7 @@ comparison_report compare_within(
 	const auto positions = list_all(distances.size());
 	return comparison_report(
 		type,
-		make_within_distances(),
+		bound,
 		make_span(expected_bytes),
 		make_span(actual_bytes),
 		make_span(positions),
@@ -1052,4 +1053,77 @@ TEST_CASE(
 		),
 		std::invalid_argument
 	);
+}
+
+TEST_CASE(
+	"comparison_report should match zeros of either sign, and elements "
+	"that each have a part that is not finite, where the special values "
+	"are unspecified",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<float>::infinity();
+	const auto nan = std::numeric_limits<float>::quiet_NaN();
+	// Each element against the other: a zero part of either sign, two
+	// non-finite elements of different classes, a finite element against
+	// an infinite one, and a NaN beside a finite part against a finite
+	// element.
+	const std::vector<float> expected = {
+		0.0F, -0.0F, nan, nan, 1.0F, 2.0F, nan, 2.0F,
+	};
+	const std::vector<float> actual = {
+		-0.0F, 0.0F, infinity, -infinity, infinity, 2.0F, 1.0F, 2.0F,
+	};
+
+	const auto unspecified = compare_within(
+		numerical_type::complex_float32,
+		expected,
+		actual,
+		{ 0.0, 0.0, 0.0, 0.0 },
+		make_within_distances().with_unspecified_special_values()
+	);
+	const auto specified = compare_within(
+		numerical_type::complex_float32,
+		expected,
+		actual,
+		{ 0.0, 0.0, 0.0, 0.0 }
+	);
+
+	CHECK( unspecified.get_difference_count() == 2 );
+	CHECK( contains(unspecified.describe(), "view element 2: expected") );
+	CHECK( contains(unspecified.describe(), "view element 3: expected") );
+	CHECK( specified.get_difference_count() == 4 );
+}
+
+TEST_CASE(
+	"comparison_report should compare zeros of either sign alike under a "
+	"bound in units in the last place where the special values are "
+	"unspecified, and outside the view exactly",
+	"[comparison_report][cpu]"
+)
+{
+	const auto infinity = std::numeric_limits<double>::infinity();
+	const auto nan = std::numeric_limits<double>::quiet_NaN();
+	const std::vector<double> expected = { 1.0, nan, 0.0, nan };
+	const std::vector<double> actual = { 1.0, infinity, -0.0, infinity };
+	const auto bound =
+		tolerance::make_within_ulps(1).with_unspecified_special_values();
+
+	const auto in_view = compare_all(
+		numerical_type::float64,
+		bound,
+		expected,
+		actual
+	);
+	const auto outside = compare(
+		numerical_type::float64,
+		bound,
+		expected,
+		actual,
+		{ 0, 1 }
+	);
+
+	CHECK( in_view.agrees() );
+	CHECK( outside.get_difference_count() == 2 );
+	CHECK( contains(outside.describe(), "outside the view, base element 2") );
 }
