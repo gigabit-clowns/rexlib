@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
-
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -177,7 +176,7 @@ std::complex<double> reference_trilinear_sample(
  * @param volume_extent The extent N of the volume.
  */
 inline
-cpu::batched_core_layout_plan make_extraction_plan(
+batched_core_layout_plan make_extraction_plan(
 	std::size_t slice_extent,
 	std::size_t volume_extent
 )
@@ -216,14 +215,14 @@ cpu::batched_core_layout_plan make_extraction_plan(
 		describe(radial_extents, numerical_type::float64)
 	}};
 
-	return cpu::batched_core_layout_plan(
+	return batched_core_layout_plan(
 		core_frame(slice_extents, make_span(axes)),
 		make_span(outputs),
 		make_span(inputs),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
-		cpu::no_index_tag()
+		batched_core_indexing::none
 	);
 }
 

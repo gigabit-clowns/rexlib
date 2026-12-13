@@ -100,7 +100,7 @@ std::shared_ptr<program> lookup_program_builder<Op, Launchers>::make_program(
 		);
 	}
 
-	std::array<lookup_core, input_count> cores = {};
+	std::array<device_core, input_count> cores = {};
 	for (std::size_t input = 0; input < input_count; ++input)
 	{
 		cores[input] = plan.get_core(input);

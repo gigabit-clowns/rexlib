@@ -7,10 +7,10 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/skeletons/batched_core/core_reduce_map_kernel_factory.hpp> // editorconfig-checker-disable-line
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <rexlib/core/span.hpp>

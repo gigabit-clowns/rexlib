@@ -8,10 +8,10 @@
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
 
 #include <rexlib/backends/portable/programs/reduction/sum_reducer.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -129,7 +129,7 @@ TEST_CASE(
 		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 	const core_reduce_map_kernel_factory<sum_subtraction_factory> factory{};
 

@@ -5,11 +5,14 @@
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 
+#include <rexlib/backends/portable/programs/linalg/cross_functor.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
+#include <array>
 #include <cstddef>
 
 namespace rexlib
@@ -26,8 +29,9 @@ namespace
  *
  * The named axis always has extent three regardless of shape, so unlike
  * matmul/matvec/vecmat there is no size grid to dispatch: every instance
- * computes the three components directly. Every component is read before
- * any is written, and each is computed in the type load() widens it to.
+ * computes the three components directly, as portable::cross_functor does,
+ * in the type load() widens them to. Every component is read before any is
+ * written, so the result may be written over an input it carries.
  */
 template <typename T>
 class cross_core_kernel
@@ -52,15 +56,21 @@ public:
 		const T *right
 	) const noexcept
 	{
-		const auto l0 = load(left);
-		const auto l1 = load(left + m_left_stride);
-		const auto l2 = load(left + 2 * m_left_stride);
-		const auto r0 = load(right);
-		const auto r1 = load(right + m_right_stride);
-		const auto r2 = load(right + 2 * m_right_stride);
-		store(out, l1 * r2 - l2 * r1);
-		store(out + m_out_stride, l2 * r0 - l0 * r2);
-		store(out + 2 * m_out_stride, l0 * r1 - l1 * r0);
+		using compute_type = typename element_compute_type<T>::type;
+		const std::array<compute_type, 3> l = {{
+			load(left),
+			load(left + m_left_stride),
+			load(left + 2 * m_left_stride),
+		}};
+		const std::array<compute_type, 3> r = {{
+			load(right),
+			load(right + m_right_stride),
+			load(right + 2 * m_right_stride),
+		}};
+		const auto product = portable::cross_functor()(l, r);
+		store(out, product[0]);
+		store(out + m_out_stride, product[1]);
+		store(out + 2 * m_out_stride, product[2]);
 	}
 
 	// One multiplication per component and operand.
@@ -91,9 +101,9 @@ struct cross_kernel_factory
 	) const
 	{
 		return cross_core_kernel<Out>(
-			plan.get_output_core(0),
-			plan.get_input_core(0),
-			plan.get_input_core(1)
+			get_output_core(plan, 0),
+			get_input_core(plan, 0),
+			get_input_core(plan, 1)
 		);
 	}
 };

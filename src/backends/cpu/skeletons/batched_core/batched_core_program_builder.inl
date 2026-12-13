@@ -49,7 +49,7 @@ batched_core_program_builder<
 		rule.get_input_cores(),
 		rule.get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
-		CoreIndexing()
+		to_batched_core_indexing(CoreIndexing())
 	);
 }
 

@@ -5,8 +5,8 @@
 #include <backends/cpu/skeletons/batched_core/core_reduction_layout_plan.hpp>
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -70,7 +70,7 @@ batched_core_layout_plan make_keyed_plan()
 			.get_input_cores(),
 		core_placement::named,
 		make_span(core_images),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 }
 

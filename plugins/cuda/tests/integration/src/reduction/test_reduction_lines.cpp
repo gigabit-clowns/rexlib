@@ -25,6 +25,7 @@
 #include <vector>
 
 using namespace rexlib;
+using rexlib::cuda::measure_cross_lines;
 using rexlib::cuda::measure_reduction_lines;
 using rexlib::cuda::measure_vecdot_lines;
 
@@ -506,6 +507,56 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"measure_vecdot_lines should not count a product that underflows to "
+	"zero as whole",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	// The smallest subnormal squared underflows to 0 in double, and so does
+	// the residue an FMA leaves; 0 · 5 is whole and exact.
+	auto pairs = empty(
+		make_contiguous_array_descriptor(
+			make_span(std::vector<std::size_t>{ 2, 1 }),
+			numerical_type::float64
+		),
+		memory_resource_affinity::host,
+		fixture.get_cpu_context()
+	);
+	auto others = empty(
+		make_contiguous_array_descriptor(
+			make_span(std::vector<std::size_t>{ 2, 1 }),
+			numerical_type::float64
+		),
+		memory_resource_affinity::host,
+		fixture.get_cpu_context()
+	);
+	const double tiny = std::numeric_limits<double>::denorm_min();
+	const double pair_values[] = { tiny, 0.0 };
+	const double other_values[] = { tiny, 5.0 };
+	std::memcpy(
+		get_host_data(array_ref(pairs)),
+		pair_values,
+		sizeof(pair_values)
+	);
+	std::memcpy(
+		get_host_data(array_ref(others)),
+		other_values,
+		sizeof(other_values)
+	);
+
+	const auto lines = measure_vecdot_lines(
+		const_array_ref(pairs),
+		const_array_ref(others),
+		1
+	);
+
+	REQUIRE( lines.size() == 2 );
+	CHECK_FALSE( lines[0].are_whole[0] );
+	CHECK( lines[1].are_whole[0] );
+}
+
+TEST_CASE(
 	"measure_vecdot_lines should reject arrays it cannot contract",
 	"[reduction_lines][cpu]"
 )
@@ -661,6 +712,116 @@ TEST_CASE(
 				const cuda::reduction_line&,
 				const std::array<double, 2>&
 			) {}
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"measure_cross_lines should measure the two pairs of each component, "
+	"the second negated, broadcasting the other axes",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	// Two vectors against one: l = (1, 2, 3) and (0.5, -1, 2), r = (4, 5, 6).
+	const auto left = make_floats(
+		{ 2, 3 },
+		numerical_type::float32,
+		{ 1.0F, 2.0F, 3.0F, 0.5F, -1.0F, 2.0F },
+		context
+	);
+	const auto right = make_floats(
+		{ 3 },
+		numerical_type::float32,
+		{ 4.0F, 5.0F, 6.0F },
+		context
+	);
+
+	const auto lines =
+		measure_cross_lines(const_array_ref(left), const_array_ref(right), 1);
+
+	REQUIRE( lines.size() == 6 );
+	for (const auto &line : lines)
+	{
+		CHECK( line.count == 2 );
+	}
+	// Component 0 of the first: 2·6 − 3·5.
+	CHECK( lines[0].magnitudes[0] == 12.0 + 15.0 );
+	CHECK( lines[0].sums[0] == 12.0 - 15.0 );
+	CHECK( lines[0].are_whole[0] );
+	// Component 1 of the first: 3·4 − 1·6.
+	CHECK( lines[1].sums[0] == 12.0 - 6.0 );
+	// Component 2 of the first: 1·5 − 2·4.
+	CHECK( lines[2].sums[0] == 5.0 - 8.0 );
+	// Component 2 of the second: 0.5·5 − (−1)·4.
+	CHECK( lines[5].magnitudes[0] == 2.5 + 4.0 );
+	CHECK( lines[5].sums[0] == 2.5 + 4.0 );
+	CHECK_FALSE( lines[5].are_whole[0] );
+}
+
+TEST_CASE(
+	"measure_cross_lines should measure the four products of complex pairs, "
+	"none conjugated",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	// l = (0, 1 + 2i, 0) and r = (0, 0, 3 + 4i) along the first axis:
+	// component 0 is (1 + 2i)(3 + 4i) = (3 − 8) + (4 + 6)i, minus nothing.
+	const auto left = make_floats(
+		{ 3, 1 },
+		numerical_type::complex_float32,
+		{ 0.0F, 0.0F, 1.0F, 2.0F, 0.0F, 0.0F },
+		context
+	);
+	const auto right = make_floats(
+		{ 3, 1 },
+		numerical_type::complex_float32,
+		{ 0.0F, 0.0F, 0.0F, 0.0F, 3.0F, 4.0F },
+		context
+	);
+
+	const auto lines =
+		measure_cross_lines(const_array_ref(left), const_array_ref(right), 0);
+
+	REQUIRE( lines.size() == 3 );
+	CHECK( lines[0].magnitudes[0] == 3.0 + 8.0 );
+	CHECK( lines[0].sums[0] == -5.0 );
+	CHECK( lines[0].magnitudes[1] == 4.0 + 6.0 );
+	CHECK( lines[0].sums[1] == 10.0 );
+	// Component 1 is 0·0 − 0·(3 + 4i): every term is zero.
+	CHECK( lines[1].magnitudes[0] == 0.0 );
+	CHECK( lines[1].magnitudes[1] == 0.0 );
+}
+
+TEST_CASE(
+	"measure_cross_lines should refuse an axis without three components",
+	"[reduction_lines][cpu]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const auto vectors =
+		make_floats({ 2, 3 }, numerical_type::float32, {}, context);
+	const auto pairs =
+		make_floats({ 2, 2 }, numerical_type::float32, {}, context);
+
+	CHECK_THROWS_AS(
+		measure_cross_lines(
+			const_array_ref(vectors),
+			const_array_ref(pairs),
+			1
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		measure_cross_lines(
+			const_array_ref(vectors),
+			const_array_ref(vectors),
+			2
 		),
 		std::invalid_argument
 	);

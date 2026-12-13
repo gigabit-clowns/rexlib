@@ -247,7 +247,8 @@ void require_numerical(numerical_type type)
 /// Add a term of a contraction, the product of two factors, negated or
 /// not, to a part of its line. A term that is not finite counts only when
 /// its factors are, as an overflow, and one that double rounds is not a
-/// whole number, whatever it rounds to.
+/// whole number, whatever it rounds to: nor is a product of two nonzero
+/// factors that underflows to zero, whose residue underflows too.
 void add_term(
 	reduction_line &line,
 	std::size_t part,
@@ -268,7 +269,8 @@ void add_term(
 	}
 
 	add_component(line, part, is_negated ? -product : product);
-	if (std::fma(x, y, -product) != 0.0)
+	if (std::fma(x, y, -product) != 0.0 ||
+		(product == 0.0 && x != 0.0 && y != 0.0))
 	{
 		line.are_whole[part] = false;
 	}
@@ -583,6 +585,161 @@ std::vector<reduction_line> measure_vecdot_lines(
 			left_offset -= left_strides[step] * back;
 			right_offset -= right_strides[step] * back;
 			line -= output_steps[step] * index[step];
+			index[step] = 0;
+		}
+	}
+	return lines;
+}
+
+std::vector<reduction_line> measure_cross_lines(
+	const_array_ref left,
+	const_array_ref right,
+	std::size_t axis
+)
+{
+	const auto type = left.get_descriptor().get_data_type();
+	require_numerical(type);
+	if (right.get_descriptor().get_data_type() != type)
+	{
+		throw std::invalid_argument(
+			"measure_cross_lines: Expected arrays of one type."
+		);
+	}
+	const auto component_type = make_real(type);
+	const auto component_size = get_size(component_type);
+	const bool is_complex = get_size(type) != component_size;
+
+	const auto rank = std::max(
+		left.get_descriptor().get_layout().get_rank(),
+		right.get_descriptor().get_layout().get_rank()
+	);
+	if (axis >= rank)
+	{
+		throw std::invalid_argument(
+			"measure_cross_lines: Expected an axis below the rank."
+		);
+	}
+	std::vector<std::size_t> left_extents;
+	std::vector<std::ptrdiff_t> left_strides;
+	std::vector<std::size_t> right_extents;
+	std::vector<std::ptrdiff_t> right_strides;
+	align_operand(left, rank, left_extents, left_strides);
+	align_operand(right, rank, right_extents, right_strides);
+	if (left_extents[axis] != 3 || right_extents[axis] != 3)
+	{
+		throw std::invalid_argument(
+			"measure_cross_lines: Expected three components along the axis."
+		);
+	}
+
+	std::vector<std::size_t> extents(rank, 1);
+	std::size_t element_count = 1;
+	for (std::size_t current = 0; current < rank; ++current)
+	{
+		const auto l = left_extents[current];
+		const auto r = right_extents[current];
+		if (l != r && l != 1 && r != 1)
+		{
+			throw std::invalid_argument(
+				"measure_cross_lines: Expected arrays that broadcast."
+			);
+		}
+		extents[current] = l == 1 ? r : l;
+		element_count *= extents[current];
+	}
+
+	const auto *const left_base =
+		static_cast<const unsigned char*>(get_host_data(left));
+	const auto *const right_base =
+		static_cast<const unsigned char*>(get_host_data(right));
+	const auto element_size = static_cast<std::ptrdiff_t>(get_size(type));
+
+	// Add the pair x·y of a component, negated or not.
+	const auto add_pair = [&] (
+		reduction_line &line,
+		const unsigned char *x,
+		const unsigned char *y,
+		bool is_negated
+	)
+	{
+		++line.count;
+		const auto a = read_component(component_type, x);
+		const auto c = read_component(component_type, y);
+		if (!is_complex)
+		{
+			add_term(
+				line,
+				0,
+				a,
+				c,
+				is_negated,
+				std::isfinite(a) && std::isfinite(c)
+			);
+			return;
+		}
+		const auto b = read_component(component_type, x + component_size);
+		const auto d = read_component(component_type, y + component_size);
+		const bool are_finite = std::isfinite(a) && std::isfinite(b) &&
+			std::isfinite(c) && std::isfinite(d);
+		add_term(line, 0, a, c, is_negated, are_finite);
+		add_term(line, 0, b, d, !is_negated, are_finite);
+		add_term(line, 1, a, d, is_negated, are_finite);
+		add_term(line, 1, b, c, is_negated, are_finite);
+	};
+
+	std::vector<reduction_line> lines(element_count);
+	std::vector<std::size_t> index(rank, 0);
+	for (std::size_t element = 0; element < element_count; ++element)
+	{
+		// The first component of each vector of the element.
+		std::ptrdiff_t left_offset =
+			left.get_descriptor().get_layout().get_offset();
+		std::ptrdiff_t right_offset =
+			right.get_descriptor().get_layout().get_offset();
+		for (std::size_t current = 0; current < rank; ++current)
+		{
+			if (current != axis)
+			{
+				const auto i = static_cast<std::ptrdiff_t>(index[current]);
+				left_offset += left_strides[current] * i;
+				right_offset += right_strides[current] * i;
+			}
+		}
+		const auto component = [&] (
+			const unsigned char *base,
+			std::ptrdiff_t offset,
+			std::ptrdiff_t stride,
+			std::size_t k
+		)
+		{
+			return base + (offset + stride * static_cast<std::ptrdiff_t>(k)) *
+				element_size;
+		};
+
+		const auto i = index[axis];
+		const auto next = (i + 1) % 3;
+		const auto after = (i + 2) % 3;
+		auto &line = lines[element];
+		add_pair(
+			line,
+			component(left_base, left_offset, left_strides[axis], next),
+			component(right_base, right_offset, right_strides[axis], after),
+			false
+		);
+		add_pair(
+			line,
+			component(left_base, left_offset, left_strides[axis], after),
+			component(right_base, right_offset, right_strides[axis], next),
+			true
+		);
+
+		// Step the index in row-major order.
+		for (std::size_t step = rank; step-- > 0;)
+		{
+			if (++index[step] < extents[step])
+			{
+				break;
+			}
 			index[step] = 0;
 		}
 	}

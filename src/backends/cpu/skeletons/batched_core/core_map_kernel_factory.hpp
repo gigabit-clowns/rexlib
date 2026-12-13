@@ -3,9 +3,9 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/skeletons/batched_core/core_map_kernel.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/attributes.hpp>
 

@@ -3,8 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
-
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
@@ -24,12 +23,58 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {
 
 using offset_list_type = std::vector<std::ptrdiff_t>;
+
+/// The core of an operand, as the plan hands it over.
+struct plan_core
+{
+	std::vector<std::size_t> extents;
+	std::vector<std::ptrdiff_t> strides;
+
+	std::size_t get_rank() const noexcept
+	{
+		return extents.size();
+	}
+
+	std::size_t get_extent(std::size_t axis) const noexcept
+	{
+		return extents[axis];
+	}
+
+	std::ptrdiff_t get_stride(std::size_t axis) const noexcept
+	{
+		return strides[axis];
+	}
+};
+
+plan_core get_output_core(
+	const batched_core_layout_plan &plan,
+	std::size_t output
+)
+{
+	const auto strides = plan.get_output_core_strides(output);
+	return plan_core{
+		plan.get_frame().get_core_extents(),
+		std::vector<std::ptrdiff_t>(strides.begin(), strides.end())
+	};
+}
+
+plan_core get_input_core(
+	const batched_core_layout_plan &plan,
+	std::size_t input
+)
+{
+	const auto extents = plan.get_input_core_extents(input);
+	const auto strides = plan.get_input_core_strides(input);
+	return plan_core{
+		std::vector<std::size_t>(extents.begin(), extents.end()),
+		std::vector<std::ptrdiff_t>(strides.begin(), strides.end())
+	};
+}
 
 operand_descriptor make_operand_descriptor(
 	std::vector<std::size_t> extents,
@@ -153,21 +198,21 @@ TEST_CASE(
 		affine_cores(),
 		core_placement::trailing,
 		make_span(core_images),
-		linear_index_tag()
+		batched_core_indexing::linear
 	);
 
 	CHECK( plan.get_batch_count() == 2 );
 	CHECK( plan.get_core_count() == 40 );
 
 	// The images carry the core of the outputs.
-	const auto images = plan.get_input_core(0);
+	const auto images = get_input_core(plan, 0);
 	REQUIRE( images.get_rank() == 2 );
 	CHECK( images.get_extent(0) == 8 );
 	CHECK( images.get_extent(1) == 5 );
 	CHECK( images.get_stride(0) == 5 );
 	CHECK( images.get_stride(1) == 1 );
 
-	const auto coefficients = plan.get_input_core(1);
+	const auto coefficients = get_input_core(plan, 1);
 	REQUIRE( coefficients.get_rank() == 1 );
 	CHECK( coefficients.get_extent(0) == 2 );
 	CHECK( coefficients.get_stride(0) == 1 );
@@ -209,7 +254,7 @@ TEST_CASE(
 		affine_cores(),
 		core_placement::trailing,
 		make_span(core_images),
-		multidimensional_index_tag()
+		batched_core_indexing::per_core_axis
 	);
 
 	// The output and the inputs: no counter in the batch layout.
@@ -246,7 +291,7 @@ TEST_CASE(
 		cores,
 		core_placement::named,
 		make_span(mapped),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 
 	const auto batch = enumerate_offsets(plan.get_batch_layout());
@@ -290,7 +335,7 @@ TEST_CASE(
 			cores,
 			core_placement::named,
 			make_span(mapped),
-			no_index_tag()
+			batched_core_indexing::none
 		),
 		std::invalid_argument
 	);
@@ -302,7 +347,7 @@ TEST_CASE(
 			make_span(cores.data(), 1),
 			core_placement::named,
 			make_span(mapped),
-			no_index_tag()
+			batched_core_indexing::none
 		),
 		std::invalid_argument
 	);
@@ -314,7 +359,7 @@ TEST_CASE(
 			cores,
 			core_placement::named,
 			span<const std::size_t>(),
-			no_index_tag()
+			batched_core_indexing::none
 		),
 		std::invalid_argument
 	);
@@ -345,26 +390,26 @@ TEST_CASE(
 		cores,
 		core_placement::trailing,
 		span<const std::size_t>(),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 
 	CHECK( plan.get_batch_count() == 7 );
 
-	const auto output = plan.get_output_core(0);
+	const auto output = get_output_core(plan, 0);
 	REQUIRE( output.get_rank() == 2 );
 	CHECK( output.get_extent(0) == 2 );
 	CHECK( output.get_extent(1) == 4 );
 	CHECK( output.get_stride(0) == 4 );
 	CHECK( output.get_stride(1) == 1 );
 
-	const auto left = plan.get_input_core(0);
+	const auto left = get_input_core(plan, 0);
 	REQUIRE( left.get_rank() == 2 );
 	CHECK( left.get_extent(0) == 2 );
 	CHECK( left.get_extent(1) == 3 );
 	CHECK( left.get_stride(0) == 3 );
 	CHECK( left.get_stride(1) == 1 );
 
-	const auto right = plan.get_input_core(1);
+	const auto right = get_input_core(plan, 1);
 	REQUIRE( right.get_rank() == 2 );
 	CHECK( right.get_extent(0) == 3 );
 	CHECK( right.get_extent(1) == 4 );
@@ -404,18 +449,18 @@ TEST_CASE(
 		cores,
 		core_placement::named,
 		make_span(core_inputs),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 
 	CHECK( plan.get_batch_count() == 10 );
 	CHECK( plan.get_core_count() == 3 );
 
-	const auto output = plan.get_output_core(0);
+	const auto output = get_output_core(plan, 0);
 	REQUIRE( output.get_rank() == 1 );
 	CHECK( output.get_extent(0) == 3 );
 	CHECK( output.get_stride(0) == 2 );
 
-	const auto left = plan.get_input_core(0);
+	const auto left = get_input_core(plan, 0);
 	REQUIRE( left.get_rank() == 1 );
 	CHECK( left.get_extent(0) == 3 );
 	CHECK( left.get_stride(0) == 2 );
@@ -461,7 +506,7 @@ TEST_CASE(
 		cores,
 		core_placement::named,
 		make_span(core_images),
-		linear_index_tag()
+		batched_core_indexing::linear
 	);
 
 	// The batch layout holds output, value, key and counter, the core
@@ -519,18 +564,18 @@ TEST_CASE(
 		rule.get_input_cores(),
 		rule.get_placement(),
 		make_span(core_positions),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 
 	CHECK( plan.get_batch_count() == 10 );
 	CHECK( plan.get_core_count() == 3 );
 
-	const auto values = plan.get_input_core(0);
+	const auto values = get_input_core(plan, 0);
 	REQUIRE( values.get_rank() == 1 );
 	CHECK( values.get_extent(0) == 7 );
 	CHECK( values.get_stride(0) == 2 );
 
-	const auto positions = plan.get_input_core(1);
+	const auto positions = get_input_core(plan, 1);
 	REQUIRE( positions.get_rank() == 1 );
 	CHECK( positions.get_extent(0) == 3 );
 	CHECK( positions.get_stride(0) == 2 );
@@ -578,10 +623,10 @@ TEST_CASE(
 		rule.get_input_cores(),
 		rule.get_placement(),
 		make_span(core_positions),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 
-	const auto values = plan.get_input_core(0);
+	const auto values = get_input_core(plan, 0);
 	REQUIRE( values.get_rank() == 1 );
 	CHECK( values.get_extent(0) == 7 );
 	CHECK( values.get_stride(0) == 1 );
@@ -620,7 +665,7 @@ TEST_CASE(
 			rule.get_input_cores(),
 			rule.get_placement(),
 			make_span(core_positions),
-			no_index_tag()
+			batched_core_indexing::none
 		),
 		std::invalid_argument
 	);
@@ -649,7 +694,7 @@ TEST_CASE(
 				.get_input_cores(),
 			core_placement::trailing,
 			make_span(core_images),
-			no_index_tag()
+			batched_core_indexing::none
 		),
 		std::invalid_argument
 	);

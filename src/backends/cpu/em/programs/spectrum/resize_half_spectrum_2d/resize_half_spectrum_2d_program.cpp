@@ -5,9 +5,10 @@
 #include "resize_half_spectrum_2d_kernel.hpp"
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 namespace rexlib
@@ -29,8 +30,8 @@ struct resize_half_spectrum_2d_kernel_factory
 	) const
 	{
 		return resize_half_spectrum_2d_kernel<Element>(
-			plan.get_output_core(0),
-			plan.get_input_core(0)
+			get_output_core(plan, 0),
+			get_input_core(plan, 0)
 		);
 	}
 };

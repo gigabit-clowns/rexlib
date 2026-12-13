@@ -2,6 +2,8 @@
 
 #include "half_spectrum_radial_average_kernel_factory.hpp"
 
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
+
 namespace rexlib
 {
 namespace cpu
@@ -18,8 +20,8 @@ half_spectrum_radial_average_kernel_factory::operator()(
 ) const noexcept
 {
 	return half_spectrum_radial_average_kernel<T>(
-		plan.get_input_core(0),
-		plan.get_output_core(0).get_stride(0)
+		get_input_core(plan, 0),
+		get_output_core(plan, 0).get_stride(0)
 	);
 }
 
