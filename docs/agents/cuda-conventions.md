@@ -402,10 +402,10 @@ outputs from the cores of some of its inputs, is the builder of
 `skeletons/lookup/`, `lookup_program_builder<Op, Launchers>`. It plans
 with core's `lookup_layout_plan`, the CPU's too, and `lookup_plan` makes
 one `kernel_layout` over the outputs, the inputs and the indices, an input
-it looks up placed at the first element of its core, and a `lookup_core`
-for every input: the extents of its core and its strides in bytes, at most
-`REXLIB_CUDA_MAX_LOOKUP_CORE_RANK` axes, none for an input that carries
-the core of the outputs. A thread computes one element, as in an
+it looks up placed at the first element of its core, and a `device_core`
+(`loops/device_core.hpp`) for every input: the extents of its core and its
+strides in bytes, at most `REXLIB_CUDA_MAX_CORE_RANK` axes, none for an
+input that carries the core of the outputs. A thread computes one element, as in an
 elementwise program, in the order of memory of the outputs whatever the
 axis of a core, and the program is an `elementwise_program` whose launcher
 carries the cores. `Launchers` is as for an elementwise program, its
@@ -423,6 +423,29 @@ kernel; its launch table is its own, `take_along_axis_launchers`, and its
 differential case compares exactly, with a second check of the raw bytes
 at the extreme indices.
 
+A batched-core program, an operation that computes the core of its
+outputs from the cores of its inputs once per batch element, is the
+builder of `skeletons/batched_core/`,
+`batched_core_program_builder<Op, Launchers>`. It plans with core's
+`batched_core_layout_plan`, the CPU's too, without an index, and
+`batched_core_plan` makes one `kernel_layout` over the batch axes of the
+outputs and the inputs, each placed at the first element of its core, and
+a `device_core` for every operand, an input that carries the core of the
+outputs having the core axes of the frame. A thread computes one batch
+element, and the program is an `elementwise_program` over the batch
+elements whose launcher carries the cores; `Launchers` gives one
+`batched_core_launcher` per element type of the pivot, which takes the
+cores of the outputs and of the inputs after the inputs. A kernel reads
+the cores of its batch element before it writes any, so an output may be
+an input that carries the core of the outputs, exactly, as on the CPU,
+where a lookup kernel, which computes one element of an output, may not.
+`cross` is its first program: a thread reads both vectors, takes their
+product by `portable::cross_functor`, the CPU kernel's too, and writes
+the three components. Its differential case bounds each component as a
+contraction of two pairs, by `measure_vecdot_distance` (see
+`tests/integration/src/linalg/cross_tolerance.hpp`), and runs it with the
+result written over either input.
+
 A roll program, an operation that shifts its input cyclically along the
 axes it names, is the builder of `skeletons/roll/`,
 `roll_program_builder<Op, ShiftPolicy>`, with no kernel of its own. It
@@ -435,7 +458,7 @@ of its size. `ShiftPolicy` gives how far an axis moves:
 for `fftshift` and `ifftshift`, whose programs are registrations only. A
 gather in one launch would spare the launches of the smaller blocks, but
 needs kernels of its own, and on the lookup skeleton it would cap the
-shifted axes at `REXLIB_CUDA_MAX_LOOKUP_CORE_RANK`, where the blocks take
+shifted axes at `REXLIB_CUDA_MAX_CORE_RANK`, where the blocks take
 any number; what the extra launches cost is BACKLOG entry 15. Its
 differential case compares exactly, with a second check of the raw bytes
 of NaN payloads.

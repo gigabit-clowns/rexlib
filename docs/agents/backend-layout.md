@@ -105,8 +105,8 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      elementwise/  fourier/  lookup/  reduce_map/  reduction/
-                  roll/  scan/  top_selection/
+  skeletons/      batched_core/  elementwise/  fourier/  lookup/  reduce_map/
+                  reduction/  roll/  scan/  top_selection/
   libraries/      cufft/fft/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
                   compare/  complex/  creation/  floating_point/  fourier/
@@ -199,7 +199,8 @@ plugins/cuda/src/
   whatever its size. Over a type that files share they are not, and the
   kernel becomes a call per element. The kernel
   of `batched_core/` computes one batch element from the cores placed
-  there; one that maps the core, or reduces it and then maps it, takes part
+  there, as core's `batched_core_layout_plan` places them; one that maps
+  the core, or reduces it and then maps it, takes part
   wrapped in `core_map_kernel_factory` or `core_reduce_map_kernel_factory`.
   The kernel of `lookup/` is a run kernel over every element of the
   outputs, handed the start of the core of each input it looks up, as
@@ -470,6 +471,12 @@ backend that scans line by line asks for a minimum no slab reaches.
 the inputs looked up placed at the start of their cores, is there as
 well. It hands each such core over as a `strided_layout` and takes the
 counters a backend asks for, as `reduction_layout_plan` does.
+`batched_core_layout_plan`, the walk over the batch elements with every
+operand placed at the start of its core, is there as well. It hands each
+core over as its extents and strides, which the CPU makes an
+`operand_core` of, and adds the index a backend asks for,
+`batched_core_indexing`: none, the counter split between the batch and
+the core layouts, or the position along each core axis.
 `roll_layout_plan`, the `2^k` blocks a cyclic shift of `k` axes
 decomposes into, each a copy that does not wrap, is there too, with the
 `roll_axis_shift`s it takes. How far fftshift and ifftshift move an axis,
