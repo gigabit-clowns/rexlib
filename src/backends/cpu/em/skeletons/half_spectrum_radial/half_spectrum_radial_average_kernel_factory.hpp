@@ -3,8 +3,8 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_radial_average_kernel.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 namespace rexlib

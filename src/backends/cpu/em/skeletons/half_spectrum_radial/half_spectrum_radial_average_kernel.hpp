@@ -5,7 +5,8 @@
 #include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_frequencies.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 
 #include <cstddef>
 #include <cstdint>

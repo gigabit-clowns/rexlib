@@ -2,6 +2,8 @@
 
 #include "matrix_matrix_product.hpp"
 
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
+
 namespace rexlib
 {
 namespace cpu
@@ -22,9 +24,9 @@ matrix_matrix_product<Gemm>::operator()(
 		matrix_product_kernel<typename Gemm::template product_type<T>>;
 
 	return kernel_type(
-		plan.get_output_core(0),
-		plan.get_input_core(0),
-		plan.get_input_core(1),
+		get_output_core(plan, 0),
+		get_input_core(plan, 0),
+		get_input_core(plan, 1),
 		matrix_product_conjugation::none
 	);
 }

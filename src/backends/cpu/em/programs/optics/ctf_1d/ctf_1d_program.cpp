@@ -8,11 +8,12 @@
 #include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/skeletons/batched_core/core_map_kernel_factory.hpp>
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 #include <cstddef>
@@ -80,7 +81,7 @@ struct ctf_1d_kernel_factory
 				operation.get_pixel_size(),
 				operation.get_parameters().get_extent()
 			),
-			plan.get_input_core(0).get_stride(0)
+			get_input_core(plan, 0).get_stride(0)
 		);
 	}
 };

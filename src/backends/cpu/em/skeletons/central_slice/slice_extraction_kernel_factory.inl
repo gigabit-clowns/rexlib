@@ -2,6 +2,8 @@
 
 #include "slice_extraction_kernel_factory.hpp"
 
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
+
 namespace rexlib
 {
 namespace cpu
@@ -18,10 +20,10 @@ slice_extraction_kernel<T> slice_extraction_kernel_factory::operator()(
 {
 	return slice_extraction_kernel<T>(
 		operation.get_window(),
-		plan.get_output_core(0),
-		plan.get_input_core(0),
-		plan.get_input_core(1),
-		plan.get_input_core(2).get_stride(0)
+		get_output_core(plan, 0),
+		get_input_core(plan, 0),
+		get_input_core(plan, 1),
+		get_input_core(plan, 2).get_stride(0)
 	);
 }
 

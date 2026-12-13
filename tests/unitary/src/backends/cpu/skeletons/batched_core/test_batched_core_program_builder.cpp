@@ -3,16 +3,17 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -50,9 +51,9 @@ public:
 		const T *right
 	) const noexcept
 	{
-		const auto out_core = plan.get_output_core(0);
-		const auto left_core = plan.get_input_core(0);
-		const auto right_core = plan.get_input_core(1);
+		const auto out_core = get_output_core(plan, 0);
+		const auto left_core = get_input_core(plan, 0);
+		const auto right_core = get_input_core(plan, 1);
 		const auto rows = static_cast<std::ptrdiff_t>(left_core.get_extent(0));
 		const auto inner = static_cast<std::ptrdiff_t>(left_core.get_extent(1));
 		const auto columns =

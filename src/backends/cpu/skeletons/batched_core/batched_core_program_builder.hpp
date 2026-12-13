@@ -3,9 +3,10 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_indexing_tags.hpp>
 
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/meta/type_list.hpp>

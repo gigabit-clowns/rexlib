@@ -3,8 +3,8 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/span.hpp>
 

@@ -5,8 +5,8 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include <complex>

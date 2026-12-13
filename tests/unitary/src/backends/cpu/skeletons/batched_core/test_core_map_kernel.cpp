@@ -6,7 +6,7 @@
 #include <backends/cpu/skeletons/batched_core/core_map_kernel.hpp>
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/skeletons/batched_core/core_map_kernel_factory.hpp>
 
@@ -20,6 +20,7 @@
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/operation/operand_names.hpp>
 #include <rexlib/core/operation/operation.hpp>
@@ -177,7 +178,7 @@ struct affine_maker_factory
 		const batched_core_layout_plan &plan
 	) const
 	{
-		return affine_maker(plan.get_input_core(1).get_stride(0));
+		return affine_maker(get_input_core(plan, 1).get_stride(0));
 	}
 };
 

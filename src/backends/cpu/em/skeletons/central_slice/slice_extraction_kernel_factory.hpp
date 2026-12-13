@@ -3,8 +3,8 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/slice_extraction_kernel.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 #include <complex>

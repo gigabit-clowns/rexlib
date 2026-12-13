@@ -3,6 +3,6 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		batched_core_layout_plan.cpp
+		batched_core_operand_cores.cpp
 		core_reduction_layout_plan.cpp
 )

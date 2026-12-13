@@ -3,9 +3,9 @@
 #pragma once
 
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 #include <backends/cpu/skeletons/batched_core/core_reduction_layout_plan.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/platform/attributes.hpp>
 #include <rexlib/core/platform/constexpr.hpp>

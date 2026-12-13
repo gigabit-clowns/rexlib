@@ -7,9 +7,9 @@
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -125,7 +125,7 @@ TEST_CASE(
 			.get_input_cores(),
 		core_placement::trailing,
 		span<const std::size_t>(),
-		no_index_tag()
+		batched_core_indexing::none
 	);
 	const batched_core_loop_functor<
 		corner_product_kernel,
@@ -183,7 +183,7 @@ TEST_CASE(
 			.get_input_cores(),
 		core_placement::named,
 		make_span(core_inputs),
-		linear_index_tag()
+		batched_core_indexing::linear
 	);
 	const batched_core_loop_functor<
 		counter_kernel,

@@ -2,17 +2,14 @@
 
 #pragma once
 
-#include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
-
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/operation/shape_rule/core_dimensions_descriptor.hpp>
 #include <rexlib/core/operation/shape_rule/core_placement.hpp>
+#include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
-#include <type_traits>
 #include <vector>
 
 namespace rexlib
@@ -20,22 +17,19 @@ namespace rexlib
 
 class operand_descriptor;
 
-namespace cpu
-{
-
 /**
- * @brief The index a batch loop over a batched_core_layout_plan is handed
- * for an index within the core: the batch part of the counter for a linear
- * one, and none otherwise.
- *
- * @tparam CoreIndexing The index within the core.
+ * @brief The index a batched_core_layout_plan adds to its layouts for the
+ * walk of the core.
  */
-template <typename CoreIndexing>
-using batch_indexing_of = typename std::conditional<
-	std::is_same<CoreIndexing, linear_index_tag>::value,
-	linear_index_tag,
-	no_index_tag
->::type;
+enum class batched_core_indexing
+{
+	/// No index.
+	none,
+	/// The counter, split between the batch layout and the core layout.
+	linear,
+	/// The position along each core axis, in the core layout alone.
+	per_core_axis
+};
 
 /**
  * @brief The iteration of an operation over its batch elements, and the
@@ -57,8 +51,9 @@ using batch_indexing_of = typename std::conditional<
  * the row-major position of an element among the elements of the result
  * that share the values of every input with a core of its own. It is split
  * in two operands, one in the batch layout and one in the core layout, whose
- * offsets add up to it. A multidimensional one is the position of an
- * element within the core, an operand of the core layout alone.
+ * offsets add up to it. An index per core axis is the position of an
+ * element along that axis, an operand of the core layout alone, as
+ * @ref make_counter_layout counts it.
  */
 class batched_core_layout_plan
 {
@@ -66,8 +61,6 @@ public:
 	/**
 	 * @brief Plan the batch loop of an operation.
 	 *
-	 * @tparam CoreIndexing The index within the core: no_index_tag,
-	 * linear_index_tag or multidimensional_index_tag.
 	 * @param frame The axes of the outputs, split into their core and their
 	 * batch axes.
 	 * @param output_descriptors Descriptors of the outputs, each of the
@@ -81,13 +74,13 @@ public:
 	 * Every other input has a core of its own: as many trailing axes of it
 	 * as its core declares, or its axes on the core axes of the frame when
 	 * the cores are placed on named axes.
-	 * @param core_indexing Selects the index within the core.
+	 * @param indexing Selects the index within the core.
 	 * @throws std::invalid_argument When there is no output, when the cores
 	 * do not match the inputs, when an input with a core of its own leads it
 	 * with a run of axes, does not have its axes or has more than three, or
 	 * when an operand does not broadcast to the frame.
 	 */
-	template <typename CoreIndexing>
+	REXLIB_API
 	batched_core_layout_plan(
 		core_frame frame,
 		span<const operand_descriptor> output_descriptors,
@@ -95,7 +88,7 @@ public:
 		span<const core_dimensions_descriptor> input_cores,
 		core_placement placement,
 		span<const std::size_t> core_inputs,
-		CoreIndexing core_indexing
+		batched_core_indexing indexing
 	);
 	batched_core_layout_plan(const batched_core_layout_plan &other) = delete;
 	batched_core_layout_plan(batched_core_layout_plan &&other) noexcept =
@@ -112,6 +105,7 @@ public:
 	 *
 	 * @return const core_frame& The frame.
 	 */
+	REXLIB_API
 	const core_frame& get_frame() const noexcept;
 
 	/**
@@ -122,6 +116,7 @@ public:
 	 *
 	 * @return const joint_layout& The batch layout.
 	 */
+	REXLIB_API
 	const joint_layout& get_batch_layout() const noexcept;
 
 	/**
@@ -129,10 +124,12 @@ public:
 	 *
 	 * Its operands are the outputs, in order, followed by the inputs
 	 * carrying the core of the outputs, in order, followed by the core part
-	 * of the counter or the index operands of the core when there are any.
+	 * of the counter, or the index of each core axis, in order, when the
+	 * plan was asked for it.
 	 *
 	 * @return const joint_layout& The core layout.
 	 */
+	REXLIB_API
 	const joint_layout& get_core_layout() const noexcept;
 
 	/**
@@ -140,6 +137,7 @@ public:
 	 *
 	 * @return std::size_t The product of the batch extents.
 	 */
+	REXLIB_API
 	std::size_t get_batch_count() const noexcept;
 
 	/**
@@ -147,6 +145,7 @@ public:
 	 *
 	 * @return std::size_t The product of the core extents.
 	 */
+	REXLIB_API
 	std::size_t get_core_count() const noexcept;
 
 	/**
@@ -156,6 +155,7 @@ public:
 	 * @return span<const std::ptrdiff_t> One stride per core axis of the
 	 * frame, ascending.
 	 */
+	REXLIB_API
 	span<const std::ptrdiff_t> get_output_core_strides(
 		std::size_t output
 	) const noexcept;
@@ -168,6 +168,7 @@ public:
 	 * frame for an input carrying the core of the outputs, and of its own
 	 * core otherwise.
 	 */
+	REXLIB_API
 	span<const std::size_t> get_input_core_extents(
 		std::size_t input
 	) const noexcept;
@@ -178,26 +179,10 @@ public:
 	 * @param input The index of the input.
 	 * @return span<const std::ptrdiff_t> One stride per axis of its core.
 	 */
+	REXLIB_API
 	span<const std::ptrdiff_t> get_input_core_strides(
 		std::size_t input
 	) const noexcept;
-
-	/**
-	 * @brief Get the core of an output.
-	 *
-	 * @param output The index of the output. Its core has at most three
-	 * axes.
-	 * @return operand_core Its core.
-	 */
-	operand_core get_output_core(std::size_t output) const noexcept;
-
-	/**
-	 * @brief Get the core of an input.
-	 *
-	 * @param input The index of the input. Its core has at most three axes.
-	 * @return operand_core Its core.
-	 */
-	operand_core get_input_core(std::size_t input) const noexcept;
 
 private:
 	core_frame m_frame;
@@ -210,5 +195,4 @@ private:
 	std::size_t m_core_count;
 };
 
-} // namespace cpu
 } // namespace rexlib

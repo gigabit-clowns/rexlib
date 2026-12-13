@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 
-#include <backends/cpu/loops/layouts/index_operands.hpp>
 #include <core/layout/own_core.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -11,13 +10,12 @@
 #include <rexlib/core/layout/strided_layout.hpp>
 
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 namespace
@@ -123,23 +121,15 @@ std::vector<std::size_t> find_shared_axes(
 	return result;
 }
 
-void add_core_index(
-	const core_frame& /*frame*/,
-	span<const strided_layout> /*own_core_batches*/,
-	joint_layout_builder& /*batch_builder*/,
-	joint_layout_builder& /*core_builder*/,
-	no_index_tag
-) noexcept
-{
-	// No index to be added.
-}
-
-void add_core_index(
+/**
+ * @brief Add the counter of every axis but those shared by the inputs with
+ * a core of their own, split between the two layouts.
+ */
+void add_linear_index(
 	const core_frame &frame,
 	span<const strided_layout> own_core_batches,
 	joint_layout_builder &batch_builder,
-	joint_layout_builder &core_builder,
-	linear_index_tag
+	joint_layout_builder &core_builder
 )
 {
 	const auto shared_axes = find_shared_axes(frame, own_core_batches);
@@ -151,16 +141,22 @@ void add_core_index(
 	add_core_operand(frame, counter, core_builder);
 }
 
-void add_core_index(
+/**
+ * @brief Add the position along each core axis to the core layout.
+ */
+void add_per_core_axis_index(
 	const core_frame &frame,
-	span<const strided_layout> /*own_core_batches*/,
-	joint_layout_builder& /*batch_builder*/,
-	joint_layout_builder &core_builder,
-	multidimensional_index_tag indexing
+	joint_layout_builder &core_builder
 )
 {
 	const auto core_extents = frame.get_core_extents();
-	add_index_operands(core_builder, make_span(core_extents), indexing);
+	for (std::size_t axis = 0; axis < core_extents.size(); ++axis)
+	{
+		const std::array<std::size_t, 1> counted = { axis };
+		core_builder.add_operand(
+			make_counter_layout(make_span(core_extents), make_span(counted))
+		);
+	}
 }
 
 /**
@@ -178,7 +174,6 @@ std::vector<std::ptrdiff_t> select_core_strides(
 
 } // anonymous namespace
 
-template <typename CoreIndexing>
 batched_core_layout_plan::batched_core_layout_plan(
 	core_frame frame,
 	span<const operand_descriptor> output_descriptors,
@@ -186,7 +181,7 @@ batched_core_layout_plan::batched_core_layout_plan(
 	span<const core_dimensions_descriptor> input_cores,
 	core_placement placement,
 	span<const std::size_t> core_inputs,
-	CoreIndexing core_indexing
+	batched_core_indexing indexing
 )
 	: m_frame(std::move(frame))
 	, m_input_core_extents(input_descriptors.size())
@@ -256,13 +251,22 @@ batched_core_layout_plan::batched_core_layout_plan(
 			own_core.get_strides(m_input_core_strides[i]);
 		}
 	}
-	add_core_index(
-		m_frame,
-		make_span(own_core_batches),
-		batch_builder,
-		core_builder,
-		core_indexing
-	);
+	switch (indexing)
+	{
+	case batched_core_indexing::none:
+		break;
+	case batched_core_indexing::linear:
+		add_linear_index(
+			m_frame,
+			make_span(own_core_batches),
+			batch_builder,
+			core_builder
+		);
+		break;
+	case batched_core_indexing::per_core_axis:
+		add_per_core_axis_index(m_frame, core_builder);
+		break;
+	}
 
 	m_batch_layout = batch_builder.build();
 	m_core_layout = core_builder.build();
@@ -317,41 +321,4 @@ span<const std::ptrdiff_t> batched_core_layout_plan::get_input_core_strides(
 	return make_span(m_input_core_strides[input]);
 }
 
-operand_core
-batched_core_layout_plan::get_output_core(std::size_t output) const noexcept
-{
-	const auto extents = m_frame.get_core_extents();
-	return make_operand_core(
-		make_span(extents),
-		get_output_core_strides(output)
-	);
-}
-
-operand_core
-batched_core_layout_plan::get_input_core(std::size_t input) const noexcept
-{
-	return make_operand_core(
-		get_input_core_extents(input),
-		get_input_core_strides(input)
-	);
-}
-
-#define REXLIB_INSTANTIATE_BATCHED_CORE_LAYOUT_PLAN(indexing) \
-	template batched_core_layout_plan::batched_core_layout_plan( \
-		core_frame, \
-		span<const operand_descriptor>, \
-		span<const operand_descriptor>, \
-		span<const core_dimensions_descriptor>, \
-		core_placement, \
-		span<const std::size_t>, \
-		indexing \
-	)
-
-REXLIB_INSTANTIATE_BATCHED_CORE_LAYOUT_PLAN(no_index_tag);
-REXLIB_INSTANTIATE_BATCHED_CORE_LAYOUT_PLAN(linear_index_tag);
-REXLIB_INSTANTIATE_BATCHED_CORE_LAYOUT_PLAN(multidimensional_index_tag);
-
-#undef REXLIB_INSTANTIATE_BATCHED_CORE_LAYOUT_PLAN
-
-} // namespace cpu
 } // namespace rexlib

@@ -5,9 +5,10 @@
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 #include <cstddef>
@@ -91,9 +92,9 @@ struct cross_kernel_factory
 	) const
 	{
 		return cross_core_kernel<Out>(
-			plan.get_output_core(0),
-			plan.get_input_core(0),
-			plan.get_input_core(1)
+			get_output_core(plan, 0),
+			get_input_core(plan, 0),
+			get_input_core(plan, 1)
 		);
 	}
 };

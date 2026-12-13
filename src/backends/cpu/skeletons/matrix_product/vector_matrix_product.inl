@@ -3,6 +3,7 @@
 #include "vector_matrix_product.hpp"
 
 #include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 
 namespace rexlib
 {
@@ -24,9 +25,9 @@ vector_matrix_product<Gemm>::operator()(
 		matrix_product_kernel<typename Gemm::template product_type<T>>;
 
 	return kernel_type(
-		pad_as_row(plan.get_output_core(0)),
-		pad_as_row(plan.get_input_core(0)),
-		plan.get_input_core(1),
+		pad_as_row(get_output_core(plan, 0)),
+		pad_as_row(get_input_core(plan, 0)),
+		get_input_core(plan, 1),
 		matrix_product_conjugation::left
 	);
 }

@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/skeletons/batched_core/batched_core_layout_plan.hpp>
+#include <backends/cpu/skeletons/batched_core/batched_core_indexing_tags.hpp>
 
+#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -120,7 +121,7 @@ std::vector<std::size_t> unravel(
  * @param input_extents The extents of the input.
  */
 template <typename Op, typename CoreIndexing>
-cpu::batched_core_layout_plan make_core_plan(
+batched_core_layout_plan make_core_plan(
 	const std::vector<std::size_t> &output_extents,
 	const std::vector<std::size_t> &input_extents,
 	CoreIndexing core_indexing
@@ -147,14 +148,14 @@ cpu::batched_core_layout_plan make_core_plan(
 		)
 	}};
 
-	return cpu::batched_core_layout_plan(
+	return batched_core_layout_plan(
 		core_frame(output_extents, make_span(axes)),
 		make_span(outputs),
 		make_span(inputs),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_input_cores(),
 		shape_rule_descriptor_of<shape_rule_type>::get().get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
-		core_indexing
+		cpu::to_batched_core_indexing(core_indexing)
 	);
 }
 
