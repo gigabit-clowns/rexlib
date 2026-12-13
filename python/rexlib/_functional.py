@@ -4,7 +4,9 @@
 
 Wraps `rexlib._binding.functional`: same functions and parameter
 order, but `context` defaults to the active one (see
-`rexlib.get_active_execution_context`) instead of being required.
+`rexlib.get_active_execution_context`) instead of being required. The
+creation functions also take a shape and data type in place of a
+descriptor, and allocate on the device unless told otherwise.
 """
 
 from __future__ import annotations
@@ -14,7 +16,11 @@ from typing import Any
 
 from ._binding import functional as _raw
 from ._binding.layout import Slice
-from ._binding.ndarray import Array, ArrayDescriptor
+from ._binding.ndarray import (
+	Array,
+	ArrayDescriptor,
+	make_contiguous_array_descriptor,
+)
 from ._binding.numerical import NumericalType
 from ._binding.hardware import MemoryResourceAffinity
 from ._binding.dispatch import ExecutionContext
@@ -195,39 +201,142 @@ def to_host_copy(
 
 # -- creation -----------------------------------------------------------
 
+def _resolve_descriptor(
+	shape: ArrayDescriptor | int | Sequence[int],
+	data_type: NumericalType | None
+) -> ArrayDescriptor:
+	if isinstance(shape, ArrayDescriptor):
+		if data_type is not None:
+			raise TypeError(
+				"data_type cannot be given with an ArrayDescriptor, which "
+				"carries its own"
+			)
+		return shape
+	if data_type is None:
+		raise TypeError("data_type is required when a shape is given")
+	if not isinstance(data_type, NumericalType):
+		raise TypeError(
+			"data_type must be a NumericalType, not "
+			f"'{type(data_type).__name__}'"
+		)
+	extents = [shape] if isinstance(shape, int) else list(shape)
+	return make_contiguous_array_descriptor(extents, data_type)
+
 def empty(
-	descriptor: ArrayDescriptor, affinity: MemoryResourceAffinity,
+	shape: ArrayDescriptor | int | Sequence[int],
+	data_type: NumericalType | None = None,
+	*,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
-	"""Create an array with uninitialized contents."""
-	return _raw.empty(descriptor, affinity, _resolve_context(context), out)
+	"""Create an array with uninitialized contents.
+
+	Args:
+		shape: The extents of a contiguous array, as an int or a sequence
+			of ints, or the descriptor of the array.
+		data_type: Element type of the array. Required with a shape, and
+			not accepted with a descriptor.
+		affinity: Affinity of the memory resource the array is allocated
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The array.
+	"""
+	return _raw.empty(
+		_resolve_descriptor(shape, data_type), affinity,
+		_resolve_context(context), out
+	)
 
 def zeros(
-	descriptor: ArrayDescriptor, affinity: MemoryResourceAffinity,
+	shape: ArrayDescriptor | int | Sequence[int],
+	data_type: NumericalType | None = None,
+	*,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
-	"""Create an array filled with zeros."""
-	return _raw.zeros(descriptor, affinity, _resolve_context(context), out)
+	"""Create an array filled with zeros.
+
+	Args:
+		shape: The extents of a contiguous array, as an int or a sequence
+			of ints, or the descriptor of the array.
+		data_type: Element type of the array. Required with a shape, and
+			not accepted with a descriptor.
+		affinity: Affinity of the memory resource the array is allocated
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The array.
+	"""
+	return _raw.zeros(
+		_resolve_descriptor(shape, data_type), affinity,
+		_resolve_context(context), out
+	)
 
 def ones(
-	descriptor: ArrayDescriptor, affinity: MemoryResourceAffinity,
+	shape: ArrayDescriptor | int | Sequence[int],
+	data_type: NumericalType | None = None,
+	*,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
-	"""Create an array filled with ones."""
-	return _raw.ones(descriptor, affinity, _resolve_context(context), out)
+	"""Create an array filled with ones.
+
+	Args:
+		shape: The extents of a contiguous array, as an int or a sequence
+			of ints, or the descriptor of the array.
+		data_type: Element type of the array. Required with a shape, and
+			not accepted with a descriptor.
+		affinity: Affinity of the memory resource the array is allocated
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The array.
+	"""
+	return _raw.ones(
+		_resolve_descriptor(shape, data_type), affinity,
+		_resolve_context(context), out
+	)
 
 def full(
-	descriptor: ArrayDescriptor, affinity: MemoryResourceAffinity,
+	shape: ArrayDescriptor | int | Sequence[int],
 	fill_value: Any,
+	data_type: NumericalType | None = None,
+	*,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
-	"""Create an array filled with the given value."""
+	"""Create an array filled with the given value.
+
+	Args:
+		shape: The extents of a contiguous array, as an int or a sequence
+			of ints, or the descriptor of the array.
+		fill_value: Value of every element, converted to the element type.
+		data_type: Element type of the array. Required with a shape, and
+			not accepted with a descriptor.
+		affinity: Affinity of the memory resource the array is allocated
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The array.
+	"""
 	return _raw.full(
-		descriptor, affinity, fill_value,
+		_resolve_descriptor(shape, data_type), affinity, fill_value,
 		_resolve_context(context), out
 	)
 
@@ -237,7 +346,7 @@ def arange(
 	step: Any = None,
 	*,
 	data_type: NumericalType,
-	affinity: MemoryResourceAffinity,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
@@ -255,7 +364,8 @@ def arange(
 		data_type: Element type of the array, which the bounds are
 			converted to.
 		affinity: Affinity of the memory resource the array is allocated
-			in.
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
 		context: The execution context. Defaults to the active one.
 		out: An array to write the result into.
 
@@ -280,7 +390,7 @@ def linspace(  # noqa: PLR0913
 	endpoint: bool = True,
 	*,
 	data_type: NumericalType,
-	affinity: MemoryResourceAffinity,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
@@ -294,7 +404,8 @@ def linspace(  # noqa: PLR0913
 		data_type: Element type of the array, a floating point or complex
 			type, which the bounds are converted to.
 		affinity: Affinity of the memory resource the array is allocated
-			in.
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
 		context: The execution context. Defaults to the active one.
 		out: An array to write the result into.
 

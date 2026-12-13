@@ -9,16 +9,14 @@ def test_raises_without_context_and_without_active_device():
 		[2, 2], rexlib.NumericalType.float32
 	)
 	with pytest.raises(RuntimeError):
-		rexlib.zeros(descriptor, rexlib.hardware.MemoryResourceAffinity.host)
+		rexlib.zeros(descriptor)
 
 def test_uses_active_context_when_none_given():
 	descriptor = rexlib.make_contiguous_array_descriptor(
 		[2, 2], rexlib.NumericalType.float32
 	)
 	with rexlib.device('cpu'):
-		result = rexlib.zeros(
-			descriptor, rexlib.hardware.MemoryResourceAffinity.host
-		)
+		result = rexlib.zeros(descriptor)
 	assert isinstance(result, rexlib.Array)
 
 def test_explicit_context_still_works_outside_a_with_block():
@@ -35,9 +33,7 @@ def test_explicit_context_still_works_outside_a_with_block():
 	descriptor = rexlib.make_contiguous_array_descriptor(
 		[2, 2], rexlib.NumericalType.float32
 	)
-	result = rexlib.zeros(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, context
-	)
+	result = rexlib.zeros(descriptor, context=context)
 	assert isinstance(result, rexlib.Array)
 
 def test_explicit_context_overrides_active_context():
@@ -57,9 +53,5 @@ def test_explicit_context_overrides_active_context():
 		[2, 2], rexlib.NumericalType.float32
 	)
 	with rexlib.device('cpu'):
-		result = rexlib.zeros(
-			descriptor,
-			rexlib.hardware.MemoryResourceAffinity.host,
-			explicit_context
-		)
+		result = rexlib.zeros(descriptor, context=explicit_context)
 	assert isinstance(result, rexlib.Array)

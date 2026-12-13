@@ -14,8 +14,7 @@ from collections.abc import Sequence
 from .._binding.dispatch import ExecutionContext
 from .._binding.em import functional as _raw
 from .._binding.em.ops.parameters import CtfOptics, GriddingWindow
-from .._binding.hardware import MemoryResourceAffinity
-from .._binding.ndarray import Array, make_contiguous_array_descriptor
+from .._binding.ndarray import Array
 from .._functional import _resolve_context, ones, zeros
 
 # -- alignment ------------------------------------------------------------
@@ -452,22 +451,14 @@ def _resolve_shifts(
 ) -> Array:
 	if shifts is not None:
 		return shifts
-	return zeros(
-		make_contiguous_array_descriptor([2], like.data_type),
-		MemoryResourceAffinity.device,
-		context
-	)
+	return zeros([2], like.data_type, context=context)
 
 def _resolve_weights(
 	weights: Array | None, like: Array, context: ExecutionContext
 ) -> Array:
 	if weights is not None:
 		return weights
-	return ones(
-		make_contiguous_array_descriptor([], like.data_type),
-		MemoryResourceAffinity.device,
-		context
-	)
+	return ones([], like.data_type, context=context)
 
 def insert_slices(  # noqa: PLR0913, PLR0917
 	numerator: Array,

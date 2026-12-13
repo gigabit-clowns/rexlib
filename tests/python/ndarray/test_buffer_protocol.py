@@ -111,20 +111,18 @@ def test_numpy_does_not_wrap_an_array_it_cannot_view(__setup_context):
 		numpy.asarray(array)
 
 def __setup_empty(shape, data_type, context):
-	descriptor = rexlib.make_contiguous_array_descriptor(shape, data_type)
-	return rexlib.empty(descriptor, HOST, context)
+	return rexlib.empty(shape, data_type, affinity=HOST, context=context)
 
 def __setup_ones(shape, context):
-	descriptor = rexlib.make_contiguous_array_descriptor(
-		shape, rexlib.NumericalType.float32
+	return rexlib.ones(
+		shape, rexlib.NumericalType.float32, affinity=HOST, context=context
 	)
-	return rexlib.ones(descriptor, HOST, context)
 
 def __setup_full(shape, value, context):
-	descriptor = rexlib.make_contiguous_array_descriptor(
-		shape, rexlib.NumericalType.float32
+	return rexlib.full(
+		shape, value, rexlib.NumericalType.float32,
+		affinity=HOST, context=context
 	)
-	return rexlib.full(descriptor, HOST, value, context)
 
 @pytest.fixture
 def __setup_context():

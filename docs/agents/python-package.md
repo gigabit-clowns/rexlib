@@ -29,5 +29,13 @@ side where they are in `rexlib` itself and the array libraries they are used
 alongside. `dispatch` and `hardware` stay submodules: they are reached for
 when setting up, not when computing.
 
+A wrapper may take more than the binding where that saves the caller a
+step the binding cannot skip. The creation functions take a shape and a data
+type in place of an `ArrayDescriptor`, which they still accept, and their
+affinity defaults to `MemoryResourceAffinity.device`: that is host memory on
+the CPU, so the default allocates where the active device computes. Arguments
+after the data type are keyword-only, so that a positional one cannot land in
+the wrong parameter.
+
 ruff is the authority and runs in CI as `ruff check .`. Its configuration is
 `ruff.toml`; `D206` is disabled because the project indents with tabs.

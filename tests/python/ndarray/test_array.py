@@ -19,9 +19,7 @@ def test_carries_the_descriptor_it_was_made_with(__setup_context):
 	descriptor = rexlib.make_contiguous_array_descriptor(
 		[4, 6], rexlib.NumericalType.float32
 	)
-	array = rexlib.zeros(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, __setup_context
-	)
+	array = rexlib.zeros(descriptor, context=__setup_context)
 	assert array.descriptor == descriptor
 
 def test_len_is_the_leading_extent(__setup_context):
@@ -47,9 +45,7 @@ def __setup_array(shape, context):
 	descriptor = rexlib.make_contiguous_array_descriptor(
 		shape, rexlib.NumericalType.float32
 	)
-	return rexlib.zeros(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, context
-	)
+	return rexlib.zeros(descriptor, context=context)
 
 @pytest.fixture
 def __setup_context():

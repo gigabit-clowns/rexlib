@@ -39,11 +39,9 @@ def test_to_device_copy_returns_array(__setup_context):
 	assert isinstance(result, rexlib.Array)
 
 def __setup_array(context):
-	descriptor = rexlib.make_contiguous_array_descriptor(
-		[2, 3], rexlib.NumericalType.float32
-	)
 	return rexlib.ones(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, context
+		[2, 3], rexlib.NumericalType.float32,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host, context=context
 	)
 
 @pytest.fixture

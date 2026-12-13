@@ -104,9 +104,7 @@ def __setup_array(context):
 	descriptor = rexlib.make_contiguous_array_descriptor(
 		[2, 3], rexlib.NumericalType.float32
 	)
-	return rexlib.ones(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, context
-	)
+	return rexlib.ones(descriptor, context=context)
 
 @pytest.fixture
 def __setup_context():
