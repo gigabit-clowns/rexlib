@@ -86,10 +86,6 @@ def __setup_arrays():
 		[2, 2], rexlib.NumericalType.float32
 	)
 	with rexlib.device('cpu'):
-		x = rexlib.ones(
-			descriptor, rexlib.hardware.MemoryResourceAffinity.host
-		)
-		y = rexlib.ones(
-			descriptor, rexlib.hardware.MemoryResourceAffinity.host
-		)
+		x = rexlib.ones(descriptor)
+		y = rexlib.ones(descriptor)
 	return x, y

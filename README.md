@@ -29,15 +29,11 @@ carries its headers and CMake package too.
 ```python
 import rexlib
 
-descriptor = rexlib.make_contiguous_array_descriptor(
-    [2, 2], rexlib.NumericalType.float32
-)
-zeros = rexlib.zeros(descriptor, rexlib.hardware.MemoryResourceAffinity.host)
+with rexlib.device("cpu"):
+    on_cpu = rexlib.zeros((2, 2), rexlib.NumericalType.float32)
 
 with rexlib.device("cuda"):
-    on_gpu = rexlib.zeros(
-        descriptor, rexlib.hardware.MemoryResourceAffinity.device
-    )
+    on_gpu = rexlib.zeros((2, 2), rexlib.NumericalType.float32)
 ```
 
 The default catalog loads every installed plugin wheel on first use.

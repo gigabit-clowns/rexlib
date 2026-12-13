@@ -27,9 +27,7 @@ def test_context_usable_for_array_creation(__setup_context):
 	descriptor = rexlib.make_contiguous_array_descriptor(
 		[2, 2], rexlib.NumericalType.float32
 	)
-	array = rexlib.zeros(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, ctx
-	)
+	array = rexlib.zeros(descriptor, context=ctx)
 	assert isinstance(array, rexlib.Array)
 
 def test_with_dispatcher_returns_updated_copy(__setup_context):

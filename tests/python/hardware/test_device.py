@@ -91,9 +91,7 @@ def test_arrays_can_be_created_on_a_python_device(
 		[2, 2], rexlib.NumericalType.float32
 	)
 	with rexlib.device(session):
-		result = rexlib.zeros(
-			descriptor, rexlib.hardware.MemoryResourceAffinity.host
-		)
+		result = rexlib.zeros(descriptor)
 	assert isinstance(result, rexlib.Array)
 
 @pytest.fixture

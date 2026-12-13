@@ -348,11 +348,11 @@ def test_an_operation_reads_a_reversed_view(__setup_context):
 def test_the_storage_is_as_large_as_what_the_tensor_reaches(__setup_context):
 	source = numpy.zeros(6, dtype=numpy.float32)[::2]
 	fitting = rexlib.empty(
-		__setup_descriptor([5]), HOST, __setup_context,
+		__setup_descriptor([5]), affinity=HOST, context=__setup_context,
 		out=rexlib.from_dlpack(source)
 	)
 	larger = rexlib.empty(
-		__setup_descriptor([6]), HOST, __setup_context,
+		__setup_descriptor([6]), affinity=HOST, context=__setup_context,
 		out=rexlib.from_dlpack(source)
 	)
 	assert numpy.shares_memory(numpy.asarray(fitting), source)
@@ -458,7 +458,8 @@ def test_a_tensor_is_released_once_when_its_last_array_dies(__setup_context):
 	source = HandMade([1, 2, 3], [3])
 	first = rexlib.from_dlpack(source)
 	second = rexlib.empty(
-		__setup_descriptor([3]), HOST, __setup_context, out=first
+		__setup_descriptor([3]), affinity=HOST, context=__setup_context,
+		out=first
 	)
 	del first
 	gc.collect()
@@ -561,20 +562,18 @@ def __setup_descriptor(shape):
 	)
 
 def __setup_empty(shape, data_type, context):
-	descriptor = rexlib.make_contiguous_array_descriptor(shape, data_type)
-	return rexlib.empty(descriptor, HOST, context)
+	return rexlib.empty(shape, data_type, affinity=HOST, context=context)
 
 def __setup_ones(shape, context):
-	descriptor = rexlib.make_contiguous_array_descriptor(
-		shape, rexlib.NumericalType.float32
+	return rexlib.ones(
+		shape, rexlib.NumericalType.float32, affinity=HOST, context=context
 	)
-	return rexlib.ones(descriptor, HOST, context)
 
 def __setup_full(shape, value, context):
-	descriptor = rexlib.make_contiguous_array_descriptor(
-		shape, rexlib.NumericalType.float32
+	return rexlib.full(
+		shape, value, rexlib.NumericalType.float32,
+		affinity=HOST, context=context
 	)
-	return rexlib.full(descriptor, HOST, value, context)
 
 @pytest.fixture
 def __setup_context():

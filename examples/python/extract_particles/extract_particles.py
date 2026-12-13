@@ -402,11 +402,9 @@ def keep_in_flight(items: Iterable[T]) -> Iterator[T]:
 
 def allocate_patches(count: int, box_size: int) -> rexlib.Array:
 	"""Allocate the patches of a batch, with every pixel NaN."""
-	descriptor = rexlib.make_contiguous_array_descriptor(
-		[count, box_size, box_size], PATCH_DATA_TYPE
-	)
 	return rexlib.full(
-		descriptor, rexlib.hardware.MemoryResourceAffinity.host, math.nan
+		(count, box_size, box_size), math.nan, PATCH_DATA_TYPE,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host
 	)
 
 
