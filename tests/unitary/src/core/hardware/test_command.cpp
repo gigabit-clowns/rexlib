@@ -8,8 +8,12 @@
 #include "mock/mock_buffer.hpp"
 #include "mock/mock_command_timeline.hpp"
 #include "mock/mock_program.hpp"
+#include "same_contents.hpp"
+
+#include <core/ndarray/content_stamp_source.hpp>
 
 #include <memory>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -24,6 +28,7 @@ TEST_CASE(
 	CHECK( cmd.get_program() == nullptr );
 	CHECK( cmd.get_outputs().empty() );
 	CHECK( cmd.get_inputs().empty() );
+	CHECK( cmd.get_input_stamps().empty() );
 	CHECK( cmd.get_scratch().empty() );
 	CHECK( cmd.get_dependencies().empty() );
 }
@@ -253,4 +258,114 @@ TEST_CASE(
 	CHECK( moved.get_program() == prog );
 	REQUIRE( moved.get_outputs().size() == 1 );
 	CHECK( moved.get_outputs()[0] == buf );
+}
+
+TEST_CASE(
+	"command::bind_inputs gives each input the stamp of no known contents",
+	"[command][content_stamp]"
+)
+{
+	const content_stamp_source source(true);
+	const auto known = source.get();
+
+	command cmd;
+	cmd.bind_inputs({
+		std::make_shared<mock_buffer>(),
+		std::make_shared<mock_buffer>()
+	});
+
+	REQUIRE( cmd.get_input_stamps().size() == 2 );
+	CHECK_FALSE( same_contents(cmd.get_input_stamps()[0], known) );
+	CHECK_FALSE( same_contents(cmd.get_input_stamps()[1], known) );
+}
+
+TEST_CASE(
+	"command::bind_input_stamps holds the stamps and returns *this",
+	"[command][content_stamp]"
+)
+{
+	const content_stamp_source first(true);
+	const content_stamp_source second(true);
+	const std::vector<content_stamp> stamps = { first.get(), second.get() };
+
+	command cmd;
+	cmd.bind_inputs({
+		std::make_shared<mock_buffer>(),
+		std::make_shared<mock_buffer>()
+	});
+	command &returned = cmd.bind_input_stamps(make_span(stamps));
+
+	CHECK( &returned == &cmd );
+	REQUIRE( cmd.get_input_stamps().size() == 2 );
+	CHECK( same_contents(cmd.get_input_stamps()[0], first.get()) );
+	CHECK( same_contents(cmd.get_input_stamps()[1], second.get()) );
+	CHECK_FALSE( same_contents(cmd.get_input_stamps()[0], second.get()) );
+}
+
+TEST_CASE(
+	"command::bind_input_stamps throws unless there is a stamp for each "
+	"input",
+	"[command][content_stamp]"
+)
+{
+	const content_stamp_source source(true);
+	const std::vector<content_stamp> one = { source.get() };
+	const std::vector<content_stamp> three(3);
+
+	command cmd;
+	cmd.bind_inputs({
+		std::make_shared<mock_buffer>(),
+		std::make_shared<mock_buffer>()
+	});
+
+	CHECK_THROWS_AS(
+		cmd.bind_input_stamps(make_span(one)),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		cmd.bind_input_stamps(make_span(three)),
+		std::invalid_argument
+	);
+	CHECK( cmd.get_input_stamps().size() == 2 );
+}
+
+TEST_CASE(
+	"command::bind_inputs drops the stamps of the inputs bound before",
+	"[command][content_stamp]"
+)
+{
+	const content_stamp_source source(true);
+	const std::vector<content_stamp> stamps = { source.get() };
+
+	command cmd;
+	cmd.bind_inputs({ std::make_shared<mock_buffer>() })
+		.bind_input_stamps(make_span(stamps));
+	REQUIRE( same_contents(cmd.get_input_stamps()[0], source.get()) );
+
+	// Another buffer does not hold what the stamp stands for.
+	cmd.bind_inputs({ std::make_shared<mock_buffer>() });
+
+	REQUIRE( cmd.get_input_stamps().size() == 1 );
+	CHECK_FALSE( same_contents(cmd.get_input_stamps()[0], source.get()) );
+}
+
+TEST_CASE(
+	"command copy constructor copies the stamps of the inputs",
+	"[command][content_stamp]"
+)
+{
+	const content_stamp_source source(true);
+	const std::vector<content_stamp> stamps = { source.get() };
+
+	command original;
+	original.bind_inputs({ std::make_shared<mock_buffer>() })
+		.bind_input_stamps(make_span(stamps));
+
+	const command copy(original);
+
+	REQUIRE( copy.get_input_stamps().size() == 1 );
+	CHECK( same_contents(copy.get_input_stamps()[0], source.get()) );
+	CHECK(
+		copy.get_input_stamps().data() != original.get_input_stamps().data()
+	);
 }

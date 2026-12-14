@@ -125,6 +125,25 @@ void operand_descriptor::set_memory_resource(
 	m_memory_region = resource;
 }
 
+void operand_descriptor::set_content_stamp(content_stamp stamp) noexcept
+{
+	m_content_stamp = stamp;
+}
+
+bool operand_descriptor::has_contents_of(
+	const operand_descriptor &other
+) const noexcept
+{
+	// The stamp of no known contents matches none, itself included. Two
+	// arrays over one memory share its stamp, so the stamp alone does not
+	// tell them apart.
+	const auto stamp = m_content_stamp.m_value;
+	return
+		stamp != content_stamp().m_value &&
+		stamp == other.m_content_stamp.m_value &&
+		*this == other;
+}
+
 operand_descriptor
 operand_descriptor::from_array(const_array_ref a) noexcept
 {

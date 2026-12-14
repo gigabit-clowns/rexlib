@@ -8,6 +8,7 @@ target_sources(
 		test_eager_dispatcher.cpp
 		test_execute.cpp
 		test_execution_context.cpp
+		test_launch.cpp
 		test_lookup_layout_plan.cpp
 		test_operand_descriptor.cpp
 		test_output_core_frame.cpp

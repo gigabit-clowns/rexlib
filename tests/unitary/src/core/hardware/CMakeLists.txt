@@ -5,6 +5,7 @@ target_sources(
 	PRIVATE
 		test_command.cpp
 		test_command_token.cpp
+		test_content_stamp.cpp
 		test_device_context.cpp
 		test_device_index.cpp
 		test_device_service.cpp

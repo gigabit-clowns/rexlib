@@ -10,6 +10,7 @@
 #include <rexlib/core/ndarray/array_descriptor.hpp>
 
 #include "../hardware/mock/mock_buffer.hpp"
+#include "describe_contents.hpp"
 
 #include <memory>
 #include <type_traits>
@@ -120,4 +121,48 @@ TEST_CASE(
 		ref.get_access_hazard_tracker() ==
 		arr.get_access_hazard_tracker()
 	);
+}
+
+TEST_CASE(
+	"share_storage on a mutable array_ref should leave its contents unknown",
+	"[array_ref]"
+)
+{
+	const std::vector<std::size_t> extents = {20, 50};
+	array subject(
+		std::make_shared<const array_implementation>(
+			array_implementation::make_allocated(
+				std::make_shared<mock_buffer>(),
+				array_descriptor(
+					strided_layout::make_contiguous_layout(make_span(extents)),
+					numerical_type::int32
+				)
+			)
+		)
+	);
+	array_ref ref(subject);
+	const auto before = describe_contents(subject);
+	REQUIRE( describe_contents(subject).has_contents_of(before) );
+
+	SECTION( "kept when the storage is shared to be read" )
+	{
+		const array_ref &readable = ref;
+		const std::shared_ptr<const buffer> storage = readable.share_storage();
+
+		CHECK( storage != nullptr );
+		CHECK( describe_contents(subject).has_contents_of(before) );
+	}
+
+	SECTION( "lost when the storage is shared to be written" )
+	{
+		const std::shared_ptr<buffer> storage = ref.share_storage();
+
+		CHECK( storage != nullptr );
+		CHECK_FALSE( describe_contents(subject).has_contents_of(before) );
+		CHECK_FALSE(
+			describe_contents(subject).has_contents_of(
+				describe_contents(subject)
+			)
+		);
+	}
 }

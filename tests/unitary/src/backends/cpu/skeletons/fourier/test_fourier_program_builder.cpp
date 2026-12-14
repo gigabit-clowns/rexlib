@@ -88,9 +88,11 @@ void run(
 	const std::vector<std::shared_ptr<buffer>> scratches;
 
 	auto &executable = dynamic_cast<cpu_program&>(*program);
+	const std::vector<content_stamp> input_stamps(inputs.size());
 	executable.execute(
 		make_span(outputs),
 		make_span(inputs),
+		make_span(input_stamps),
 		make_span(scratches),
 		pool
 	);

@@ -185,9 +185,11 @@ TEST_CASE(
 			std::get<0>(_3) == scratch_ptr
 		);
 
+	const std::vector<content_stamp> input_stamps(inputs.size());
 	program->execute(
 		make_span(outputs),
 		make_span(inputs),
+		make_span(input_stamps),
 		make_span(scratch),
 		*get_serial_pool()
 	);
@@ -223,9 +225,11 @@ TEST_CASE(
 			std::get<0>(_2) == input_ptr
 		);
 
+	const std::vector<content_stamp> input_stamps(inputs.size());
 	program->execute(
 		make_span(outputs),
 		make_span(inputs),
+		make_span(input_stamps),
 		make_span(scratch),
 		*get_serial_pool()
 	);
@@ -250,10 +254,12 @@ TEST_CASE(
 	const std::vector<std::shared_ptr<const buffer>> inputs;
 	const std::vector<std::shared_ptr<buffer>> scratch;
 
+	const std::vector<content_stamp> input_stamps(inputs.size());
 	CHECK_THROWS_AS(
 		program->execute(
 			make_span(outputs),
 			make_span(inputs),
+			make_span(input_stamps),
 			make_span(scratch),
 			*get_serial_pool()
 		),
@@ -277,10 +283,12 @@ TEST_CASE(
 	const std::vector<std::shared_ptr<const buffer>> inputs;
 	const std::vector<std::shared_ptr<buffer>> scratch;
 
+	const std::vector<content_stamp> input_stamps(inputs.size());
 	CHECK_THROWS_AS(
 		program->execute(
 			make_span(outputs),
 			make_span(inputs),
+			make_span(input_stamps),
 			make_span(scratch),
 			*get_serial_pool()
 		),

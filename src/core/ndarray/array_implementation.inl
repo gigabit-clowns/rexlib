@@ -6,13 +6,31 @@ namespace rexlib
 {
 
 inline
+array_implementation::memory_record::memory_record(bool known_contents)
+	: m_contents(known_contents)
+{
+}
+
+inline
+access_hazard_tracker&
+array_implementation::memory_record::get_tracker() noexcept
+{
+	return m_tracker;
+}
+
+inline
+content_stamp_source&
+array_implementation::memory_record::get_contents() noexcept
+{
+	return m_contents;
+}
+
+inline
 array_implementation::array_implementation(
 	std::shared_ptr<buffer> storage,
 	array_descriptor descriptor
 )
-	: m_storage(std::move(storage))
-	, m_tracker(std::make_shared<access_hazard_tracker>())
-	, m_descriptor(std::move(descriptor))
+	: array_implementation(std::move(storage), std::move(descriptor), false)
 {
 }
 
@@ -22,9 +40,34 @@ array_implementation::array_implementation(
 	array_descriptor descriptor
 )
 	: m_storage(source.m_storage)
-	, m_tracker(source.m_tracker)
+	, m_record(source.m_record)
 	, m_descriptor(std::move(descriptor))
 {
+}
+
+inline
+array_implementation::array_implementation(
+	std::shared_ptr<buffer> storage,
+	array_descriptor descriptor,
+	bool known_contents
+)
+	: m_storage(std::move(storage))
+	, m_record(std::make_shared<memory_record>(known_contents))
+	, m_descriptor(std::move(descriptor))
+{
+}
+
+inline
+array_implementation array_implementation::make_allocated(
+	std::shared_ptr<buffer> storage,
+	array_descriptor descriptor
+)
+{
+	return array_implementation(
+		std::move(storage),
+		std::move(descriptor),
+		true
+	);
 }
 
 inline
@@ -50,7 +93,14 @@ inline
 access_hazard_tracker*
 array_implementation::get_access_hazard_tracker() const noexcept
 {
-	return m_tracker.get();
+	return m_record ? &m_record->get_tracker() : nullptr;
+}
+
+inline
+content_stamp_source*
+array_implementation::get_content_stamp_source() const noexcept
+{
+	return m_record ? &m_record->get_contents() : nullptr;
 }
 
 } // namespace rexlib

@@ -91,6 +91,10 @@ public:
 	/**
 	 * @brief Get a shared pointer to the storage of this array.
 	 *
+	 * The holder of the buffer can write it at any time, so from this call
+	 * on the contents of the memory are not known and no @ref content_stamp
+	 * is given for them. To read the buffer, ask through a const array.
+	 *
 	 * @return std::shared_ptr<buffer> The storage. nullptr if the
 	 * array is not initialized.
 	 */

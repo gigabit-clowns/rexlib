@@ -16,11 +16,12 @@ class mock_program final
 	: public cpu_program
 {
 public:
-	MAKE_CONST_MOCK4(
+	MAKE_CONST_MOCK5(
 		execute,
 		void(
 			span<const std::shared_ptr<buffer>> outputs,
 			span<const std::shared_ptr<const buffer>> inputs,
+			span<const content_stamp> input_stamps,
 			span<const std::shared_ptr<buffer>> scratch,
 			thread_pool &pool
 		),

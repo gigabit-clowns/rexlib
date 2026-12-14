@@ -16,6 +16,11 @@ class const_array_ref;
  * Blocks the calling thread until the commands that read or write the
  * memory of the array have finished.
  *
+ * Nothing says when the caller stops writing through the pointer, so from
+ * this call on the contents of the memory are not known and no
+ * @ref content_stamp is given for them. To read, ask through a
+ * @ref const_array_ref.
+ *
  * @param array The array to reach.
  * @return void* Its first byte of storage, never null.
  * @throws std::invalid_argument If @p array is not initialized.

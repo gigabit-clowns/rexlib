@@ -198,9 +198,11 @@ TEST_CASE(
 	const std::vector<std::shared_ptr<buffer>> scratch_operands;
 
 	auto &executable = dynamic_cast<cpu_program&>(*program);
+	const std::vector<content_stamp> input_stamps(input_operands.size());
 	executable.execute(
 		make_span(output_operands),
 		make_span(input_operands),
+		make_span(input_stamps),
 		make_span(scratch_operands),
 		*get_serial_pool()
 	);
@@ -249,9 +251,11 @@ TEST_CASE(
 	const std::vector<std::shared_ptr<buffer>> scratch_operands;
 
 	auto &executable = dynamic_cast<cpu_program&>(*program);
+	const std::vector<content_stamp> input_stamps(input_operands.size());
 	executable.execute(
 		make_span(output_operands),
 		make_span(input_operands),
+		make_span(input_stamps),
 		make_span(scratch_operands),
 		*get_serial_pool()
 	);
@@ -444,9 +448,11 @@ TEST_CASE(
 	const std::vector<std::shared_ptr<buffer>> scratch_operands;
 
 	auto &executable = dynamic_cast<cpu_program&>(*program);
+	const std::vector<content_stamp> input_stamps(input_operands.size());
 	executable.execute(
 		make_span(output_operands),
 		make_span(input_operands),
+		make_span(input_stamps),
 		make_span(scratch_operands),
 		*get_serial_pool()
 	);

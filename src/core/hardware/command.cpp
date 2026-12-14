@@ -2,6 +2,8 @@
 
 #include <rexlib/core/hardware/command.hpp>
 
+#include <algorithm>
+#include <stdexcept>
 #include <utility>
 
 namespace rexlib
@@ -32,11 +34,26 @@ command::bind_outputs(std::vector<std::shared_ptr<buffer>> outputs) noexcept
 }
 
 command&
-command::bind_inputs(
-	std::vector<std::shared_ptr<const buffer>> inputs
-) noexcept
+command::bind_inputs(std::vector<std::shared_ptr<const buffer>> inputs)
 {
+	// Made first: if it throws, the inputs bound before keep their stamps.
+	std::vector<content_stamp> stamps(inputs.size());
 	m_inputs = std::move(inputs);
+	m_input_stamps = std::move(stamps);
+	return *this;
+}
+
+command& command::bind_input_stamps(span<const content_stamp> stamps)
+{
+	if (stamps.size() != m_inputs.size())
+	{
+		throw std::invalid_argument(
+			"command::bind_input_stamps: Expected one stamp for each input "
+			"buffer."
+		);
+	}
+
+	std::copy(stamps.begin(), stamps.end(), m_input_stamps.begin());
 	return *this;
 }
 
@@ -67,6 +84,11 @@ span<const std::shared_ptr<buffer>> command::get_outputs() const noexcept
 span<const std::shared_ptr<const buffer>> command::get_inputs() const noexcept
 {
 	return make_span(m_inputs);
+}
+
+span<const content_stamp> command::get_input_stamps() const noexcept
+{
+	return make_span(m_input_stamps);
 }
 
 span<const std::shared_ptr<buffer>> command::get_scratch() const noexcept

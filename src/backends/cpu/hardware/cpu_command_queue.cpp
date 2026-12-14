@@ -48,6 +48,7 @@ command_token cpu_command_queue::submit(command cmd)
 	cpu_prog.execute(
 		cmd.get_outputs(),
 		cmd.get_inputs(),
+		cmd.get_input_stamps(),
 		cmd.get_scratch(),
 		*m_pool
 	);

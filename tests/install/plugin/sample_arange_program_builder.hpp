@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "sample_int32_support.hpp"
 #include "sample_program_builder.hpp"
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -16,19 +17,6 @@
 
 namespace sample
 {
-
-/**
- * @brief Support predicate of the sample backend: it computes in int32
- * alone.
- */
-template <typename... Types>
-struct sample_int32_support;
-
-template <typename T>
-struct sample_int32_support<T>
-	: std::is_same<T, std::int32_t>
-{
-};
 
 /**
  * @brief Builds the sample backend's program for arange into int32 on host

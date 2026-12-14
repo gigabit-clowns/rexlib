@@ -6,5 +6,6 @@ target_sources(
 		test_cpu_plugin.cpp
 )
 
+add_subdirectory(dispatch)
 add_subdirectory(em)
 add_subdirectory(functional)

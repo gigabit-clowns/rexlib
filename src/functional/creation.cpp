@@ -36,12 +36,15 @@ namespace
 {
 
 std::shared_ptr<buffer> reuse_array_storage(
-	array &donor,
+	const array &donor,
 	std::size_t target_size,
 	const memory_resource &target_resource
 )
 {
-	auto storage = donor.share_storage();
+	// Taken from the implementation: the storage stays with the array, where
+	// array::share_storage() would take it for handed out to be written.
+	const auto *implementation = donor.get_implementation();
+	auto storage = implementation ? implementation->share_storage() : nullptr;
 	if (!storage)
 	{
 		return nullptr;
@@ -92,7 +95,14 @@ array make_allocated_array(
 	command_token pending
 )
 {
-	array result(std::move(storage), std::move(descriptor));
+	array result(
+		std::make_shared<const array_implementation>(
+			array_implementation::make_allocated(
+				std::move(storage),
+				std::move(descriptor)
+			)
+		)
+	);
 	result.get_access_hazard_tracker()->add(std::move(pending), write_only);
 	return result;
 }

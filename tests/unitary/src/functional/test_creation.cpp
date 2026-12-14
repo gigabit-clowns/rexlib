@@ -10,6 +10,7 @@
 
 #include "fixtures/verb_dispatch_fixture.hpp"
 #include "../core/hardware/mock/mock_command_timeline.hpp"
+#include "../core/ndarray/describe_contents.hpp"
 
 using namespace rexlib;
 using namespace rexlib::ops;
@@ -272,6 +273,93 @@ TEST_CASE_METHOD(
 	CHECK( result.get_storage() == buffer.get() );
 	CHECK( out.get_storage() == buffer.get() );
 	CHECK( out.get_descriptor() == descriptor );
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"empty gives the array it allocates known contents",
+	"[array_creation]"
+)
+{
+	const auto descriptor = make_descriptor();
+	const auto size = compute_storage_requirement(descriptor);
+
+	ALLOW_CALL(*host_allocator, get_max_alignment())
+		.RETURN(std::size_t(256));
+	REQUIRE_CALL(
+		*host_allocator,
+		allocate(size, _, default_queue.get(), _)
+	)
+		.RETURN(std::make_shared<mock_buffer>());
+
+	const auto result = empty(
+		descriptor,
+		memory_resource_affinity::host,
+		context
+	);
+
+	CHECK(
+		describe_contents(result).has_contents_of(describe_contents(result))
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"empty keeps what is known of the contents of the storage it reuses",
+	"[array_creation]"
+)
+{
+	const auto descriptor = make_descriptor();
+	const auto size = compute_storage_requirement(descriptor);
+	const auto buffer = std::make_shared<mock_buffer>();
+
+	ALLOW_CALL(*buffer, get_memory_resource())
+		.LR_RETURN(host_resource);
+	ALLOW_CALL(*buffer, get_size())
+		.RETURN(size);
+	ALLOW_CALL(*host_allocator, get_memory_resource())
+		.LR_RETURN(host_resource);
+	ALLOW_CALL(*host_allocator, get_max_alignment())
+		.RETURN(std::size_t(256));
+	REQUIRE_CALL(
+		*host_allocator,
+		allocate(size, _, default_queue.get(), _)
+	)
+		.RETURN(buffer);
+
+	auto out = empty(descriptor, memory_resource_affinity::host, context);
+	const auto before = describe_contents(out);
+	REQUIRE( describe_contents(out).has_contents_of(before) );
+
+	SECTION( "under the same descriptor" )
+	{
+		const auto result = empty(
+			descriptor,
+			memory_resource_affinity::host,
+			context,
+			&out
+		);
+
+		CHECK( describe_contents(out).has_contents_of(before) );
+		CHECK( describe_contents(result).has_contents_of(before) );
+	}
+
+	SECTION( "under another descriptor" )
+	{
+		const auto other = make_descriptor({ 1 });
+		const auto result = empty(
+			other,
+			memory_resource_affinity::host,
+			context,
+			&out
+		);
+
+		// Another operand over the same memory, whose contents are known.
+		CHECK_FALSE( describe_contents(out).has_contents_of(before) );
+		CHECK(
+			describe_contents(result).has_contents_of(describe_contents(out))
+		);
+	}
 }
 
 TEST_CASE_METHOD(

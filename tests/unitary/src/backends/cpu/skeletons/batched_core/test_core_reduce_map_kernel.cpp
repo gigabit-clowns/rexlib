@@ -417,9 +417,11 @@ std::vector<double> run(
 	);
 	const std::vector<std::shared_ptr<buffer>> scratches;
 
+	const std::vector<content_stamp> input_stamps(inputs.size());
 	dynamic_cast<cpu_program&>(*program).execute(
 		make_span(outputs),
 		make_span(inputs),
+		make_span(input_stamps),
 		make_span(scratches),
 		pool
 	);

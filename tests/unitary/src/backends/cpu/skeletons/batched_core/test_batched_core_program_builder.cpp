@@ -204,9 +204,11 @@ TEST_CASE(
 		fill(right)
 	};
 	const std::vector<std::shared_ptr<buffer>> scratch_operands;
+	const std::vector<content_stamp> input_stamps(input_operands.size());
 	dynamic_cast<cpu_program&>(*program).execute(
 		make_span(output_operands),
 		make_span(input_operands),
+		make_span(input_stamps),
 		make_span(scratch_operands),
 		pool
 	);
