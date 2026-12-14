@@ -187,3 +187,12 @@
 #ifndef REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES
 	#define REXLIB_CUDA_TOP_SELECTION_MAX_SORT_BYTES (256UL << 20)
 #endif
+
+/// Most voxels along each axis that a gridding window of a slice extraction
+/// weighs: a Kaiser-Bessel window of half-width up to 4. A prepared volume
+/// holds one plane fewer than this below the frequency 0 along x, the same
+/// for every window, so that a volume prepared for one window serves any
+/// other.
+#ifndef REXLIB_CUDA_MAX_WINDOW_TAPS
+	#define REXLIB_CUDA_MAX_WINDOW_TAPS 8U
+#endif
