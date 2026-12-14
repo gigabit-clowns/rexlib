@@ -544,6 +544,40 @@ on the host, the CPU's too, kept in one device table per axis extent: the
 products are the CPU's, in double precision, with nothing to contract, so
 its differential case compares exactly.
 
+`extract_slices`, the builder of `em/skeletons/central_slice/`, runs in two
+stages, each its own code. First each volume of the batch, one per position
+`kernel_layout::get_packed_count` gives it, is written into its prepared
+form, a `volume_texture`: a 3D CUDA array of the voxels `g` of the full
+spectrum from `g_x = -7` to `N / 2` and from `-N / 2` to `N / 2` along `y`
+and `z`, each `V(g)` read by `portable::find_stored_voxel`, the CPU's three
+`x` ranges as a point rule, times its phase, the parts interleaved
+(`float2`, or `int4` read by `__hiloint2double` for complex128), written
+through a surface. Then a core map over the slices reads them by point
+fetches, the window in software from the portable windows, with the volume
+operand replaced by the table of the textures (`with_packed_operand`). The
+7 guard planes, `REXLIB_CUDA_MAX_WINDOW_TAPS - 1` for every window, hold
+the voxels of a sample that straddles `g_x = 0` as they are; only a sample
+whose voxels all lie below 0 is mirrored, read at `-g` and conjugated, and
+its voxel `-N / 2` of an even `N` is the plane `N / 2` at its own `(g_y,
+g_z)`. Border addressing makes a voxel beyond `N / 2` read 0, with no test.
+The map of a slice holds its frame (`portable::slice_frame`), its phase
+(`portable::half_spectrum_translation`) and where its texture and radial
+weights are; an element tests `portable::get_slice_shell` and its weight,
+and computes `K` as the CPU does, the row's base from a double product and
+the column's term by `__fmul_rn` and `__fadd_rn`: an `fma` moves `K` by an
+ulp, which the differential case catches. Against reading the operand in
+place, the prepared array is 1.5 to 3 times faster on the A500 (the spike
+of A7's WP5); a prepared copy in linear memory is 1.3 to 2 times slower,
+and hardware trilinear filtering would break the contract by its 2^-8
+weights. The arrays are kept by `prepared_volumes`, one per device in the
+program cache, which issues the fill and the read under one lock: the fill
+waits for the reads still running, and a read on another stream for the
+fill. Every launch fills for now; with the content stamps of the operands
+it is to fill only a volume that changed. Its differential case bounds
+each element by `(taps^3 + 8) eps |r| sum |kappa V|`, and in complex128
+also by what the CPU's phases lose by rounding their angle before reducing
+it (see `tests/integration/src/em/slice_extraction_tolerance.hpp`).
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread
