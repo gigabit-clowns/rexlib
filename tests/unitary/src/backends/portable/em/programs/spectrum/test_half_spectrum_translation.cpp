@@ -14,14 +14,16 @@
 #include <boost/math/constants/constants.hpp>
 
 using namespace rexlib::portable;
-using boost::math::long_double_constants::two_pi;
+using boost::math::double_constants::two_pi;
 using Catch::Matchers::WithinAbs;
 
 namespace
 {
 
-/// exp(-2 pi i (k_x s_x + k_y s_y) / n), reduced in long double.
-std::complex<long double> expected_factor(
+/// exp(-2 pi i (k_x s_x + k_y s_y) / n) in double precision, for shifts
+/// whose products by the frequencies and their sum are exact: the sum is
+/// reduced modulo n exactly, then divided by n once.
+std::complex<double> expected_factor(
 	std::int32_t k_x,
 	std::int32_t k_y,
 	std::size_t n,
@@ -29,10 +31,10 @@ std::complex<long double> expected_factor(
 	double s_y
 )
 {
-	auto turns =
-		-(static_cast<long double>(k_x) * s_x +
-			static_cast<long double>(k_y) * s_y) /
-		static_cast<long double>(n);
+	const auto extent = static_cast<double>(n);
+	const auto sum = static_cast<double>(k_x) * s_x +
+		static_cast<double>(k_y) * s_y;
+	auto turns = -std::fmod(sum, extent) / extent;
 	turns -= std::rint(turns);
 	return {std::cos(two_pi * turns), std::sin(two_pi * turns)};
 }
@@ -68,9 +70,11 @@ TEST_CASE(
 	"[half_spectrum_translation]"
 )
 {
-	check_factors<double>(9, 0.3, -2.75, 1e-15);
-	check_factors<double>(64, 13.125, 41.6, 1e-15);
-	check_factors<double>(255, -300.5, 1000.25, 1e-15);
+	// The bound of the factor's analysis, 8 pi + 4 units, and the
+	// reference's own roundings.
+	check_factors<double>(9, 0.296875, -2.75, 4e-15);
+	check_factors<double>(64, 13.125, 41.59375, 4e-15);
+	check_factors<double>(255, -300.5, 1000.25, 4e-15);
 }
 
 TEST_CASE(
@@ -79,8 +83,8 @@ TEST_CASE(
 	"[half_spectrum_translation]"
 )
 {
-	check_factors<float>(9, 0.3, -2.75, 1e-6);
-	check_factors<float>(128, 13.125, 41.6, 1e-6);
+	check_factors<float>(9, 0.296875, -2.75, 1e-6);
+	check_factors<float>(128, 13.125, 41.59375, 1e-6);
 	check_factors<float>(4096, -3000.5, 1000.25, 1e-6);
 }
 
@@ -90,7 +94,7 @@ TEST_CASE(
 )
 {
 	// k s / n reaches 1e8 turns: an unreduced phase would lose about 1e-8.
-	check_factors<double>(512, 4.0e8 + 0.375, -2.5e8 - 0.125, 1e-14);
+	check_factors<double>(512, 4.0e8 + 0.375, -2.5e8 - 0.125, 4e-15);
 	check_factors<float>(512, 4.0e8 + 0.375, -2.5e8 - 0.125, 1e-6);
 }
 
