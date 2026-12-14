@@ -678,7 +678,7 @@ TEST_CASE_METHOD(
 )
 {
 	const std::size_t thread_count = 4;
-	const std::size_t launch_count = 64;
+	static const std::size_t launch_count = 64;
 
 	const auto value = make_sequence(64).share_const();
 	const auto expected = doubles_of(read_elements(value));
