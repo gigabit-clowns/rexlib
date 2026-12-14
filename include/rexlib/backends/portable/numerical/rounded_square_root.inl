@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "rounded_square_root.hpp"
+#include "square_root_estimate.hpp"
 
-#include <cmath>
 #include <cstdint>
 
 namespace rexlib
@@ -17,9 +17,7 @@ T rounded_square_root(T value) noexcept
 	const auto target = static_cast<std::uint64_t>(value);
 
 	// The estimate is off by one at most, and the loops settle it.
-	auto root = static_cast<std::uint64_t>(
-		std::llround(std::sqrt(static_cast<double>(target)))
-	);
+	auto root = estimate_square_root(target);
 	while (root * (root + 1) < target)
 	{
 		++root;

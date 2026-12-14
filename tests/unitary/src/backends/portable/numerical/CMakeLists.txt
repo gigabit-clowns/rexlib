@@ -6,6 +6,7 @@ target_sources(
 		test_arithmetic.cpp
 		test_boolean_cast.cpp
 		test_floor_division.cpp
+		test_floor_square_root.cpp
 		test_integer_power.cpp
 		test_is_complex_value.cpp
 		test_ordering.cpp

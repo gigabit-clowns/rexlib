@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_frequencies.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+
+#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_frequencies.hpp> // editorconfig-checker-disable-line
 
 #include <cstddef>
 #include <tuple>
@@ -65,7 +66,7 @@ private:
 
 	const T *m_profile;
 	std::ptrdiff_t m_profile_stride;
-	half_spectrum_frequencies m_frequencies;
+	portable::half_spectrum_frequencies m_frequencies;
 };
 
 } // namespace cpu

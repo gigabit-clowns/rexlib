@@ -69,3 +69,58 @@ TEST_CASE(
 	CHECK( rounded_square_root(std::uint8_t(200)) == std::uint8_t(14) );
 	CHECK( rounded_square_root(std::int16_t(30000)) == std::int16_t(173) );
 }
+
+TEST_CASE(
+	"rounded_square_root should be exact for every integer below 2^24",
+	"[rounded_square_root]"
+)
+{
+	// The root changes after s (s + 1), so a walk keeps the reference.
+	std::uint64_t root = 0;
+	std::uint64_t mismatches = 0;
+	for (std::uint64_t value = 0; value < (std::uint64_t(1) << 24); ++value)
+	{
+		if (value > root * (root + 1))
+		{
+			++root;
+		}
+		mismatches += rounded_square_root(value) != root ? 1 : 0;
+	}
+
+	CHECK( mismatches == 0 );
+}
+
+TEST_CASE(
+	"rounded_square_root should be exact around every change below 2^34",
+	"[rounded_square_root]"
+)
+{
+	// Every root up to 2^17 crosses 2^32, where the estimate changes from
+	// single to double precision.
+	std::uint64_t mismatches = 0;
+	for (std::uint64_t root = 1; root <= (std::uint64_t(1) << 17); ++root)
+	{
+		const auto first = root * (root - 1) + 1;
+		const auto last = root * (root + 1);
+		mismatches += rounded_square_root(first) != root ? 1 : 0;
+		mismatches += rounded_square_root(first - 1) != root - 1 ? 1 : 0;
+		mismatches += rounded_square_root(last) != root ? 1 : 0;
+		mismatches += rounded_square_root(last + 1) != root + 1 ? 1 : 0;
+	}
+
+	CHECK( mismatches == 0 );
+}
+
+TEST_CASE(
+	"rounded_square_root should be exact on both sides of 2^32",
+	"[rounded_square_root]"
+)
+{
+	const auto boundary = std::uint64_t(1) << 32;
+	for (auto value = boundary - 3; value <= boundary + 3; ++value)
+	{
+		const auto root = rounded_square_root(value);
+		CHECK( root * (root - 1) < value );
+		CHECK( value <= root * (root + 1) );
+	}
+}
