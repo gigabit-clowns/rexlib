@@ -523,6 +523,25 @@ its wheel, and cases at the boundary of the regime. The measure is time
 per product at 128² to 2048² and over stacks of 64², float32 and
 float64, against the contraction and against cuBLAS called directly.
 
+## 19. `standardize_background` on CUDA
+
+`standardize_background` has no CUDA program. Its use is particle
+extraction, which is bound by reading and writing images, so a program on
+the device would save nothing there yet. It becomes worth it when the
+extracted particles stay on the device for what follows, or when
+extraction runs from data already there.
+
+The shape it would take: the background moments as a portable reducer,
+masked by the ball the operation excludes and so taking the position of
+each element (the reducer with an index of `argmin` and `argmax`), with
+the CPU's bits unchanged; two passes on the CUDA reduce-map skeleton
+(`softmax`'s), the second reading the statistics of the first on the
+device; then the map, which keeps a standardized value within the bounds
+or draws from the standard normal distribution with Philox by key and
+counter (`portable/random/`). What it changes: the reduce-map skeleton,
+which runs one pass today, and the CPU's moments kernel. The measure is
+time per image stack against a copy, and the draws compared exactly.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.
