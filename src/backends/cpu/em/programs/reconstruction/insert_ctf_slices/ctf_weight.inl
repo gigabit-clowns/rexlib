@@ -3,7 +3,7 @@
 #include "ctf_weight.hpp"
 
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_2d_run.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 namespace rexlib
 {
@@ -41,7 +41,7 @@ ctf_weight::parameters_type ctf_weight::make_parameters(
 	std::size_t extent
 ) noexcept
 {
-	return make_ctf_phase_coefficients(
+	return em::make_ctf_phase_coefficients(
 		operation.get_optics(),
 		operation.get_pixel_size(),
 		extent

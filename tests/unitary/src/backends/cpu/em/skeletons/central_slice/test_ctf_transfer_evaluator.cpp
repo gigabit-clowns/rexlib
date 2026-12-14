@@ -6,7 +6,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer_evaluator.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 

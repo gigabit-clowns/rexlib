@@ -153,6 +153,7 @@ target_link_libraries(
 	PUBLIC
 		Threads::Threads
 		spdlog::spdlog_header_only
+		Boost::headers # Math
 )
 
 # The sources, one CMakeLists per directory. They come after every component

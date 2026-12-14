@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <cmath>
 
@@ -8,11 +8,11 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace em
 {
 
 portable::ctf_phase_coefficients make_ctf_phase_coefficients(
-	const em::ctf_optics &optics,
+	const ctf_optics &optics,
 	double pixel_size,
 	std::size_t extent
 ) noexcept
@@ -35,5 +35,5 @@ portable::ctf_phase_coefficients make_ctf_phase_coefficients(
 	);
 }
 
-} // namespace cpu
+} // namespace em
 } // namespace rexlib

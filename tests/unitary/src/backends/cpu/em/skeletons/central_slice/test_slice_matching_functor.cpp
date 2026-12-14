@@ -5,7 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_functor.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>

@@ -463,6 +463,55 @@ contraction of two pairs, by `measure_vecdot_distance` (see
 `tests/integration/src/linalg/cross_tolerance.hpp`), and runs it with the
 result written over either input.
 
+A core-map program, an operation whose batch element computes each
+element of its output core from its position in the core and from a state
+made once per batch element, is the builder of `skeletons/core_map/`,
+`core_map_program_builder<Op, Launchers, Arguments>`, the CPU's
+`core_map_kernel_factory`. It plans as a batched-core program does, by
+`make_batched_core_layout_plan`, and `core_map_plan` adds a `core_walk`,
+the axes of the core of output 0 longer than one, innermost in memory
+first, whose position a thread decodes from a 32 bit index, and a
+`core_map_schedule`, which picks one of two regimes:
+
+- tiles, the default: a work item is `rows` batch elements by a span of
+  the core, at most `REXLIB_CUDA_CORE_MAP_ITEM_SIZE` elements, the whole
+  core for a small one; a block takes a contiguous range of items, builds
+  the maps of their batch elements in shared memory, a thread each, between
+  two barriers when the batch element changes, and spreads the elements of
+  the item over its threads;
+- batch inner, when a batch axis lies closer in memory than the innermost
+  core axis of output 0: a thread takes a batch element and a chunk of
+  `REXLIB_CUDA_CORE_MAP_CHUNK` core positions, the batch element fastest
+  across threads so that stores coalesce, and builds its own map.
+
+`Arguments` reads what the host derives from the operation, a tuple, and
+`Launchers` gives one binder per element type of the pivot, which takes
+those arguments and returns the launcher of its `CoreMap`, the device
+object made by `bind_core_map` from the arguments, the pointers and the
+cores. Its `make_map(offsets)` builds the map of the batch element whose
+operands start at those byte offsets, a trivially copyable and trivially
+destructible type, since shared memory holds it as raw storage, and its
+`operator()(map, position)` computes and stores one element. A position is
+32 bit, decoded by the `fast_divisor` of each step of the walk, a
+multiplication and a shift, and a map converts it to floating point from a
+32 bit integer: the A500 converts a 64 bit integer at its double precision
+rate, and a decode that divided per element held the first `ctf_2d` to
+20 GB/s. No output may
+overlap an input: another block may build the map of a batch element after
+a block wrote it. Nothing checks for it.
+
+The regime exists because a map costs more than a thread's share of the
+bandwidth: the A500 runs double precision at 1/64 of single, and a map of
+`ctf_2d` built per element, or per warp, reached 3.5 GB/s where a fill
+reaches 93, and the tiles 85 to 90. The A500 is a laptop part that caps
+its power under a long kernel that computes, which halves its clock but not
+that of its memory, so such a kernel is timed by its best and its median
+runs, not its mean. `ctf_1d` and `ctf_2d` are its first programs,
+in the plugin's `em/programs/optics/`, which take the coefficients the
+library's `make_ctf_phase_coefficients` derives, the CPU's too, and the
+portable point forms. Their differential case bounds each element by the
+terms of its phase (see `tests/integration/src/em/ctf_tolerance.hpp`).
+
 A roll program, an operation that shifts its input cyclically along the
 axes it names, is the builder of `skeletons/roll/`,
 `roll_program_builder<Op, ShiftPolicy>`, with no kernel of its own. It

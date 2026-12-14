@@ -4,7 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer_reader.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/layout/joint_layout.hpp>

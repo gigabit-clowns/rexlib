@@ -79,6 +79,21 @@
 	#define REXLIB_CUDA_BLOCKS_PER_MULTIPROCESSOR 8U
 #endif
 
+/// Elements of the cores a block of a core map takes at a time: a span of
+/// one core when it holds at least this many, otherwise as many whole cores
+/// as reach it, at most REXLIB_CUDA_BLOCK_SIZE. Measured on an RTX A500,
+/// float32: 2048 and 8192 gave ctf_2d over 1000 images of 256 at 90 and 89
+/// GB/s, and ctf_1d over 10^5 signals of 256 at 83 and 85.
+#ifndef REXLIB_CUDA_CORE_MAP_ITEM_SIZE
+	#define REXLIB_CUDA_CORE_MAP_ITEM_SIZE 2048U
+#endif
+
+/// Elements of a core a thread of a core map walks after building its map,
+/// when the batch lies closer in memory than the core. A guess.
+#ifndef REXLIB_CUDA_CORE_MAP_CHUNK
+	#define REXLIB_CUDA_CORE_MAP_CHUNK 64U
+#endif
+
 /// Elements each thread of a reduction folds in one work item, unless the
 /// reduction needs larger chunks to stay within
 /// @ref REXLIB_CUDA_REDUCTION_THREADS. A guess: enough to pay for the

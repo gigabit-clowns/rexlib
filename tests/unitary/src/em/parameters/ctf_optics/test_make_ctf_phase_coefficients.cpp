@@ -3,14 +3,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <cmath>
 
 #include <boost/math/constants/constants.hpp>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 using boost::math::double_constants::pi;
 using Catch::Matchers::WithinRel;
 
@@ -21,7 +20,7 @@ TEST_CASE(
 )
 {
 	const em::ctf_optics optics(300, 2.7, 0.07);
-	const auto coefficients = make_ctf_phase_coefficients(optics, 1.25, 200);
+	const auto coefficients = em::make_ctf_phase_coefficients(optics, 1.25, 200);
 
 	const auto wavelength = optics.get_wavelength();
 	const auto scale = 1.0 / (200 * 1.25);

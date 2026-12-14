@@ -4,7 +4,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d_run.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <cstddef>
 #include <vector>
