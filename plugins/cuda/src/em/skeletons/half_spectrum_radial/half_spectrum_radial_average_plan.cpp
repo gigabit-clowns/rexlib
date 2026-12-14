@@ -29,6 +29,13 @@ half_spectrum_radial_average_geometry make_geometry(
 	}
 
 	const auto extent = static_cast<std::uint64_t>(spectrum.get_extent(0));
+	if (extent == 0)
+	{
+		throw std::invalid_argument(
+			"half_spectrum_radial_average_plan: The half spectrum must be that "
+			"of a signal of at least one sample."
+		);
+	}
 	std::uint64_t row_count = 1;
 	for (std::size_t axis = 0; axis + 1 < rank; ++axis)
 	{

@@ -35,7 +35,7 @@ public:
 	 * elements are taken in groups.
 	 * @throws std::invalid_argument If the half spectrum has neither two
 	 * nor three axes, or if its core is not that of a signal of N samples
-	 * along each axis.
+	 * along each axis, N at least one.
 	 */
 	half_spectrum_radial_average_plan(
 		batched_core_plan plan,
