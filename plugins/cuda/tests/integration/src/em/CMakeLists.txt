@@ -10,6 +10,7 @@ target_sources(
 		test_optics.cpp
 		test_projection.cpp
 		test_reconstruction.cpp
+		test_slice_extraction_tolerance.cpp
 		test_spectrum.cpp
 		test_spectrum_tolerance.cpp
 )
