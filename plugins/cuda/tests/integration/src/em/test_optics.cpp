@@ -26,8 +26,6 @@
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/transfer.hpp>
 
-#include <boost/math/constants/constants.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -75,7 +73,7 @@ const std::vector<double> pixel_sizes = { 0.5, 1.06, 3.2 };
 /// angstroms, and the phase shift, in radians.
 std::vector<parameter_range> list_1d_ranges()
 {
-	const auto pi = boost::math::constants::pi<double>();
+	const double pi = 3.14159265358979323846;
 	return { { 0.0, 5.0e4 }, { 0.0, pi } };
 }
 
@@ -83,7 +81,7 @@ std::vector<parameter_range> list_1d_ranges()
 /// angle of the astigmatism and the phase shift.
 std::vector<parameter_range> list_2d_ranges()
 {
-	const auto pi = boost::math::constants::pi<double>();
+	const double pi = 3.14159265358979323846;
 	return { { 0.0, 5.0e4 }, { 0.0, 5.0e4 }, { -pi, pi }, { 0.0, pi } };
 }
 
