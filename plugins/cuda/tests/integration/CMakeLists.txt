@@ -7,6 +7,7 @@ target_link_libraries(
 	PRIVATE
 		rexlib::rexlib
 		Catch2::Catch2WithMain
+		Boost::headers # Math constants
 		# To check that what the plugin hands out really is what it says it is,
 		# which only the driver can answer.
 		CUDA::cudart
