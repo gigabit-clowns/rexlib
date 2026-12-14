@@ -498,7 +498,10 @@ multiplication and a shift, and a map converts it to floating point from a
 rate, and a decode that divided per element held the first `ctf_2d` to
 20 GB/s. No output may
 overlap an input: another block may build the map of a batch element after
-a block wrote it. Nothing checks for it.
+a block wrote it. The exception is an output that is an input element for
+element, when `make_map` does not read that input and each element reads
+it only at its own position, as `translate_half_spectrum_2d` does. Nothing
+checks for it.
 
 The regime exists because a map costs more than a thread's share of the
 bandwidth: the A500 runs double precision at 1/64 of single, and a map of
@@ -511,6 +514,18 @@ in the plugin's `em/programs/optics/`, which take the coefficients the
 library's `make_ctf_phase_coefficients` derives, the CPU's too, and the
 portable point forms. Their differential case bounds each element by the
 terms of its phase (see `tests/integration/src/em/ctf_tolerance.hpp`).
+`translate_half_spectrum_2d` and `resize_half_spectrum_2d`, in
+`em/programs/spectrum/`, read their input at the position as well: a map
+holds where the batch element's operands start, and the element reads the
+spectrum through the input's core. The translation's factor is
+`portable::half_spectrum_translation`, computed per element in the type of
+the shift from the shift reduced and split once per image in double
+precision, which keeps complex64 at the bandwidth of a copy where a double
+precision sine per element reaches a sixth of it; the CPU tabulates the
+same point form per axis in double precision. The resizing is a gather by
+`portable::get_resized_source_row`, exact. The translation's differential
+case bounds each element by its modulus (see
+`tests/integration/src/em/spectrum_tolerance.hpp`).
 
 A roll program, an operation that shifts its input cyclically along the
 axes it names, is the builder of `skeletons/roll/`,
