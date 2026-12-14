@@ -42,16 +42,15 @@ void content_stamp_source::renew() noexcept
 	// Exchanged rather than stored, so that a revocation that arrives in
 	// between is not undone.
 	const auto renewed = make_value();
-	while (
-		current != unknown_value &&
-		!m_value.compare_exchange_weak(
+	bool exchanged = false;
+	while (!exchanged && current != unknown_value)
+	{
+		exchanged = m_value.compare_exchange_weak(
 			current,
 			renewed,
 			std::memory_order_acq_rel,
 			std::memory_order_acquire
-		)
-	)
-	{
+		);
 	}
 }
 
