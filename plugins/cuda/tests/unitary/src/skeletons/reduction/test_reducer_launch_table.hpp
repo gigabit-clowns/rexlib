@@ -42,21 +42,27 @@ bool has_launcher(const reduction_launcher<Inputs, Counters> &launcher)
  *
  * @tparam Reducer The reducer.
  * @tparam Indexing The index the reducer is handed.
+ * @tparam Support The predicate of the launchers over the pivot.
  * @tparam Op The operation.
  * @param operation The operation, with parameters its signature accepts on
  * operands of @p extents.
  * @param extents The extents of every input, rank zero by default.
  * @return std::size_t The number of launchers.
  */
-template <typename Reducer, typename Indexing = no_index_tag, typename Op>
+template <
+	typename Reducer,
+	typename Indexing = no_index_tag,
+	template <typename...> class Support = rule_always_supported,
+	typename Op
+>
 std::size_t check_reducer_launch_table(
 	const Op &operation,
 	const std::vector<std::size_t> &extents = {}
 )
 {
-	return check_launch_table(
+	return check_launch_table<Support>(
 		operation,
-		reducer_reduction_launchers<Op, Reducer, Indexing>::get(),
+		reducer_reduction_launchers<Op, Reducer, Indexing, Support>::get(),
 		[] (numerical_type pivot)
 		{
 			return std::vector<numerical_type>(Op::input_operand_count, pivot);

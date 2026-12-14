@@ -23,6 +23,7 @@
  */
 
 #include <backends/cpu/libraries/eigen/gemm/dispatch_extent.hpp>
+#include <backends/cpu/libraries/eigen/gemm/eigen_gemm_scalar.hpp>
 #include <backends/cpu/libraries/eigen/gemm/resolve_eigen_gemm.hpp>
 #include <backends/cpu/loops/layouts/core_layout_kind.hpp>
 
@@ -30,7 +31,24 @@
 
 #include <complex>
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
+
+namespace Eigen
+{
+
+/// wrapping_uint16 as an unsigned integer of 16 bits.
+template <>
+struct NumTraits<rexlib::cpu::wrapping_uint16>
+	: GenericNumTraits<std::uint16_t>
+{
+	using Real = rexlib::cpu::wrapping_uint16;
+	using NonInteger = rexlib::cpu::wrapping_uint16;
+	using Nested = rexlib::cpu::wrapping_uint16;
+	using Literal = rexlib::cpu::wrapping_uint16;
+};
+
+} // namespace Eigen
 
 namespace rexlib
 {
@@ -523,6 +541,11 @@ eigen_gemm_function_type<T> resolve_eigen_gemm(
 	matrix_product_conjugation conjugation
 )
 {
+	static_assert(
+		std::is_same<typename eigen_gemm_scalar<T>::type, T>::value,
+		"Eigen computes a product in the scalar eigen_gemm_scalar gives."
+	);
+
 	return detail::resolve_gemm<T>(
 		left_core.get_extent(0),
 		left_core.get_extent(1),

@@ -464,6 +464,65 @@ What it changes: `skeletons/fourier/` (the plan and the program) and
 2048² and 1024 × 4096 along its rows, float32 and float64, against `fft`
 of the same array.
 
+## 17. Small cores and 32 bit indices in the CUDA matrix products
+
+`matmul`, `matvec` and `vecmat` on CUDA are contractions over the
+reduction skeleton (see [CUDA conventions](docs/agents/cuda-conventions.md)):
+right for every shape, but below a copy on stacks of small cores. On an
+RTX A500 with CUDA 12.9, over 10^6 cores of 2x2 to 4x4 matrices and 2D to
+4D vectors, contiguous, broadcast, transposed and with the stack
+innermost (32 cases a type), as a share of a copy's bandwidth, worst and
+median:
+
+| Type | Contraction (shipped) | Thread per output | Thread per stack element |
+|---|---|---|---|
+| float32 | 29 / 45 | 34 / 96 | 48 / 100 |
+| float64 | 34 / 77 | 34 / 98 | 58 / 100 |
+| complex64 | 35 / 81 | 35 / 101 | 31 / 97 |
+| int32 | 27 / 42 | 34 / 78 | 46 / 98 |
+
+The two kernels of the spike lose in different places: a thread per output
+element where the stack axis is innermost, a thread per stack element,
+holding its matrices in registers, on wide 3x3 and 4x4 products. The
+better of the two at each shape reaches 70 % (float32), 98 % (float64),
+96 % (complex64) and 61 % (int32) at worst. Either is a regime beside the
+contraction, chosen by the extents of the cores, never a replacement: a
+long contracted axis with few outputs runs 360 to 400 times slower in a
+thread per output than in the contraction, and a thread per stack element
+holds no large core.
+
+The thread per output reached those figures only with 32 bit indices and
+two divisions per element; with the 64 bit index arithmetic of the strided
+kernels it fell to 68 % at 4x4. A 32 bit path in `loops/strided_kernel`,
+taken where every offset of a launch fits, may pay for the elementwise
+programs too.
+
+What it changes: a kernel in `programs/linalg/`, the choice in the
+builder, and its own cases at the boundary of the extents. The measure is
+the table above with the shipped programs, against the copy.
+
+## 18. Large matrix products on CUDA through cuBLAS
+
+`matmul` on CUDA contracts each output element in a reduction over its
+row and column, which reads its operands from cache at every element and
+uses no tiles. That serves small cores, the use so far, but not large
+products. On an RTX A500 with CUDA 12.9, a single square product against
+`cublas<t>gemmStridedBatched`: from 256² up, cuBLAS is 17 to 25 times
+faster in float32 and 1.3 to 3 times in float64. On the small cores it
+reaches 3 to 29 % of a copy, below the contraction, and it takes neither
+integers, nor a broadcast inside a stack, nor a stack whose stride is not
+uniform.
+
+So it is a regime beside the contraction, for float32, float64 and the
+complex types where every core is large and each operand has a unit
+stride along one of its core axes and one stride over its stack, and
+when large products are needed. What it changes: `libraries/cublas/` (a
+handle per device and stream, as `libraries/cufft/` holds plans), the
+choice in the product's builder, the link to cuBLAS in the plugin and in
+its wheel, and cases at the boundary of the regime. The measure is time
+per product at 128² to 2048² and over stacks of 64², float32 and
+float64, against the contraction and against cuBLAS called directly.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.

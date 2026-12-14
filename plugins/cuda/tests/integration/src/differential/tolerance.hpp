@@ -31,7 +31,9 @@ namespace cuda
  * @ref make_within_distances). Under any bound two complex elements with a
  * NaN part beside an infinite one agree whatever the sign of the infinity:
  * C's Annex G counts such an element as an infinity whatever its other
- * part. Integers, booleans and characters always agree exactly.
+ * part. A bound may also leave the special values unspecified (see
+ * @ref with_unspecified_special_values). Integers, booleans and characters
+ * always agree exactly.
  */
 class tolerance
 {
@@ -136,6 +138,22 @@ public:
 	static tolerance make_within_distances(distance_function distances);
 
 	/**
+	 * @brief Make the same bound with the special values unspecified.
+	 *
+	 * Inside the view, a zero component agrees with a zero of either sign,
+	 * and two floating point elements that each have a part that is not
+	 * finite agree, whatever those parts are; everything else is compared
+	 * under the bound. This is the bound of an operation whose reference
+	 * gives these values by the path it takes, as Eigen's products give
+	 * the sign of a sum of zeros and the class of a complex product of an
+	 * infinity by the size and the strides of their operands.
+	 *
+	 * @return tolerance The tolerance.
+	 * @throws std::invalid_argument If the bound is exact.
+	 */
+	tolerance with_unspecified_special_values() const;
+
+	/**
 	 * @brief Check whether agreement is exact.
 	 *
 	 * @return true Bits are compared.
@@ -169,6 +187,15 @@ public:
 	 * @return false Otherwise.
 	 */
 	bool is_within_distances() const noexcept;
+
+	/**
+	 * @brief Check whether the special values are unspecified.
+	 *
+	 * @return true Zeros agree whatever their signs, and elements with a
+	 * part that is not finite agree with each other.
+	 * @return false Otherwise.
+	 */
+	bool has_unspecified_special_values() const noexcept;
 
 	/**
 	 * @brief Get the bound in units in the last place.
@@ -209,7 +236,8 @@ public:
 	/**
 	 * @brief Describe the tolerance, as "exact", "within 3 ULP",
 	 * "within 3 epsilons of the modulus", "within 3 epsilons of 2.5" or
-	 * "within a distance per element".
+	 * "within a distance per element", followed by ", with the special
+	 * values unspecified" where they are.
 	 *
 	 * @return std::string The description.
 	 */
@@ -229,6 +257,7 @@ private:
 	std::uint64_t m_bound;
 	double m_magnitude;
 	distance_function m_distances;
+	bool m_has_unspecified_special_values;
 
 	tolerance(
 		kind bound_kind,

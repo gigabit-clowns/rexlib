@@ -6,6 +6,8 @@
 
 #include "../../loops/element_index_tags.hpp"
 
+#include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
+
 namespace rexlib
 {
 namespace cuda
@@ -27,13 +29,25 @@ namespace cuda
  * @tparam Indexing The index the reducer is handed after the elements:
  * nothing for @ref no_index_tag, and the linear index of the element
  * within the reduced space for @ref linear_index_tag.
+ * @tparam Support Predicate instantiated as `Support<Pivot>` over an
+ * element type the type rule of @p Op admits for its pivot: whether this
+ * backend computes it. Every type by default.
  */
-template <typename Op, typename Reducer, typename Indexing = no_index_tag>
+template <
+	typename Op,
+	typename Reducer,
+	typename Indexing = no_index_tag,
+	template <typename...> class Support = rule_always_supported
+>
 struct reducer_reduction_launchers
 {
 	/// The index the reducer is handed, which the builder plans counters
 	/// for.
 	using indexing_type = Indexing;
+
+	/// Whether the launchers compute the element type of the pivot.
+	template <typename... Pivots>
+	using supports = Support<Pivots...>;
 
 	using table_type = reduction_launch_table<
 		Op::input_operand_count,
@@ -44,7 +58,8 @@ struct reducer_reduction_launchers
 	 * @brief Get the launchers.
 	 *
 	 * @return const table_type& One launcher for each element type the type
-	 * rule of @p Op admits for its pivot.
+	 * rule of @p Op admits for its pivot and @p Support accepts, null for
+	 * the others.
 	 */
 	static const table_type& get() noexcept;
 };

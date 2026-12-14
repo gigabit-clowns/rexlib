@@ -12,15 +12,28 @@
 #include "differential/placement_sweep.hpp"
 #include "differential/value_domain.hpp"
 #include "linalg/cross_tolerance.hpp"
+#include "reduction/matrix_product_tolerance.hpp"
+#include "reduction/reduction_lines.hpp"
 #include "reduction/vecdot_tolerance.hpp"
 #include "test_fixture.hpp"
 
+#include <rexlib/core/exceptions/unsupported_operation_error.hpp>
+#include <rexlib/core/hardware/memory_resource_affinity.hpp>
+#include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/ndarray/array_descriptor.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operand_specification.hpp>
+#include <rexlib/core/operation/operation.hpp>
 #include <rexlib/core/operation/operation_signature.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/functional/creation.hpp>
+#include <rexlib/functional/linalg.hpp>
+#include <rexlib/functional/transfer.hpp>
 #include <rexlib/ops/linalg/cross_operation.hpp>
+#include <rexlib/ops/linalg/matmul_operation.hpp>
+#include <rexlib/ops/linalg/matvec_operation.hpp>
 #include <rexlib/ops/linalg/vecdot_operation.hpp>
+#include <rexlib/ops/linalg/vecmat_operation.hpp>
 #include <rexlib/ops/parameters/axis_list.hpp>
 #include <rexlib/ops/parameters/axis_selection.hpp>
 
@@ -33,6 +46,7 @@
 using namespace rexlib;
 using rexlib::cuda::differential_case;
 using rexlib::cuda::differential_run;
+using rexlib::cuda::matrix_product_form;
 using rexlib::cuda::operand_placement;
 using rexlib::cuda::output_placement;
 using rexlib::cuda::placement_assignment;
@@ -247,6 +261,204 @@ void check_cross_products(
 		}
 
 		CHECK( compared > 0 );
+	}
+}
+
+/// A matrix product: which operands are matrices, and their extents.
+struct matrix_product
+{
+	matrix_product_form form;
+	shape_type left;
+	shape_type right;
+};
+
+/// A matrix product of large operands, in one layout.
+struct large_matrix_product
+{
+	matrix_product shapes;
+	placement_layout layout;
+};
+
+/// The forms of the three matrix products.
+const std::vector<matrix_product_form> matrix_product_forms = {
+	matrix_product_form::matrix_matrix,
+	matrix_product_form::matrix_vector,
+	matrix_product_form::vector_matrix,
+};
+
+/// The name of the operation of a form.
+const char* get_name(matrix_product_form form)
+{
+	switch (form)
+	{
+	case matrix_product_form::matrix_matrix:
+		return "matmul";
+	case matrix_product_form::matrix_vector:
+		return "matvec";
+	case matrix_product_form::vector_matrix:
+		return "vecmat";
+	}
+	return "";
+}
+
+/// The operation of a form.
+std::shared_ptr<const operation> make_matrix_product_operation(
+	matrix_product_form form
+)
+{
+	switch (form)
+	{
+	case matrix_product_form::matrix_matrix:
+		return std::make_shared<ops::matmul_operation>();
+	case matrix_product_form::matrix_vector:
+		return std::make_shared<ops::matvec_operation>();
+	case matrix_product_form::vector_matrix:
+		return std::make_shared<ops::vecmat_operation>();
+	}
+	return nullptr;
+}
+
+/// The types the signature of a matrix product takes, with each operand
+/// of its least rank.
+std::vector<numerical_type> list_matrix_product_types(
+	matrix_product_form form
+)
+{
+	const auto operation = make_matrix_product_operation(form);
+	const auto left = form == matrix_product_form::vector_matrix ?
+		shape_type{ 2 } :
+		shape_type{ 2, 2 };
+	const auto right = form == matrix_product_form::matrix_vector ?
+		shape_type{ 2 } :
+		shape_type{ 2, 2 };
+	std::vector<numerical_type> result;
+	for (std::size_t value = 0;
+		value < static_cast<std::size_t>(numerical_type::count); ++value)
+	{
+		const auto type = static_cast<numerical_type>(value);
+		std::vector<operand_specification> outputs(1);
+		std::vector<operand_specification> inputs = {
+			operand_specification(left, type),
+			operand_specification(right, type),
+		};
+		try
+		{
+			operation->get_signature().deduce(
+				operation->get_descriptor(),
+				make_span(outputs),
+				make_span(inputs)
+			);
+		}
+		catch (const std::invalid_argument&)
+		{
+			continue;
+		}
+		result.push_back(type);
+	}
+	return result;
+}
+
+/// Check whether a type is a half or a complex of halves.
+bool is_half(numerical_type type)
+{
+	return type == numerical_type::float16 ||
+		type == numerical_type::complex_float16;
+}
+
+/// The types both devices multiply: the signature's but the halves,
+/// which the CPU's products do not take.
+std::vector<numerical_type> list_multiplied_types(matrix_product_form form)
+{
+	std::vector<numerical_type> result;
+	for (const auto type : list_matrix_product_types(form))
+	{
+		if (!is_half(type))
+		{
+			result.push_back(type);
+		}
+	}
+	return result;
+}
+
+/// The case of a matrix product of a type.
+differential_case make_matrix_product_case(
+	numerical_type type,
+	const matrix_product &shapes,
+	const value_domain &domain
+)
+{
+	return differential_case(
+		make_matrix_product_operation(shapes.form),
+		{
+			operand_specification(shapes.left, type),
+			operand_specification(shapes.right, type),
+		},
+		{ domain, domain },
+		{ cuda::make_matrix_product_tolerance(type, shapes.form) }
+	);
+}
+
+/// A matrix product in which the notable values of each operand, laid out
+/// in row-major order, meet each other: with one term every value of the
+/// left meets every value of the right.
+matrix_product make_notable_product(
+	matrix_product_form form,
+	std::size_t count,
+	std::size_t terms
+)
+{
+	switch (form)
+	{
+	case matrix_product_form::matrix_matrix:
+		return { form, { count, terms }, { terms, count } };
+	case matrix_product_form::matrix_vector:
+		return { form, { count, 1, 1, terms }, { count, terms } };
+	case matrix_product_form::vector_matrix:
+		return { form, { count, 1, terms }, { count, terms, 1 } };
+	}
+	return { form, {}, {} };
+}
+
+/// Check that every matrix product agrees for every type both devices
+/// multiply, with the assignments a maker gives for each case; a domain
+/// maker gives the values of each type.
+template <typename MakeDomain, typename MakeAssignments>
+void check_matrix_products(
+	const differential_run &runner,
+	const std::vector<matrix_product> &products,
+	MakeDomain make_domain,
+	MakeAssignments make_assignments
+)
+{
+	std::uint64_t seed = 1;
+	for (const auto form : matrix_product_forms)
+	{
+		INFO( get_name(form) );
+		for (const auto type : list_multiplied_types(form))
+		{
+			INFO( to_string(type) );
+			const auto domain = make_domain(type);
+			std::size_t compared = 0;
+			for (const auto &shapes : products)
+			{
+				if (shapes.form != form)
+				{
+					continue;
+				}
+				const auto test =
+					make_matrix_product_case(type, shapes, domain);
+				const auto assignments = make_assignments(test);
+				compared += cuda::check_agreement(
+					runner,
+					test,
+					make_span(assignments),
+					seed
+				);
+				seed += assignments.size();
+			}
+
+			CHECK( compared > 0 );
+		}
 	}
 }
 
@@ -638,5 +850,351 @@ TEST_CASE(
 		seed += assignments.size();
 
 		CHECK( compared > 0 );
+	}
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat should take the arithmetic types but the "
+	"halves on both devices",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	for (const auto form : matrix_product_forms)
+	{
+		INFO( get_name(form) );
+		// The signature takes the fourteen arithmetic types.
+		CHECK( list_matrix_product_types(form).size() == 14 );
+		CHECK( list_multiplied_types(form).size() == 12 );
+	}
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat should agree with the CPU on every type, "
+	"small core, stack and broadcast, wherever their operands lie",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	constexpr auto mm = matrix_product_form::matrix_matrix;
+	constexpr auto mv = matrix_product_form::matrix_vector;
+	constexpr auto vm = matrix_product_form::vector_matrix;
+	const std::vector<matrix_product> products = {
+		// The small cores, alone and in stacks.
+		{ mm, { 2, 2 }, { 2, 2 } },
+		{ mm, { 3, 3 }, { 3, 3 } },
+		{ mm, { 2, 3 }, { 3, 3 } },
+		{ mm, { 7, 3, 4 }, { 7, 4, 4 } },
+		{ mm, { 7, 4, 4 }, { 7, 4, 4 } },
+		{ mv, { 2, 2 }, { 2 } },
+		{ mv, { 7, 2, 3 }, { 7, 3 } },
+		{ mv, { 7, 3, 4 }, { 7, 4 } },
+		{ mv, { 7, 4, 4 }, { 7, 4 } },
+		{ vm, { 2 }, { 2, 2 } },
+		{ vm, { 7, 3 }, { 7, 3, 3 } },
+		{ vm, { 7, 4 }, { 7, 4, 4 } },
+		// A core broadcast over a stack, on either side, and stacks
+		// broadcast in both directions.
+		{ mm, { 7, 3, 4 }, { 4, 4 } },
+		{ mm, { 3, 4 }, { 7, 4, 4 } },
+		{ mm, { 6, 1, 2, 3 }, { 1, 5, 3, 2 } },
+		{ mv, { 7, 4, 4 }, { 4 } },
+		{ mv, { 4, 4 }, { 7, 4 } },
+		{ mv, { 6, 1, 3, 2 }, { 5, 2 } },
+		{ vm, { 7, 4 }, { 4, 3 } },
+		{ vm, { 4 }, { 7, 4, 3 } },
+		{ vm, { 6, 1, 3 }, { 5, 3, 2 } },
+		// One term, one row and one column.
+		{ mm, { 5, 3, 1 }, { 5, 1, 4 } },
+		{ mm, { 1, 4 }, { 4, 3 } },
+		{ mm, { 4, 3 }, { 3, 1 } },
+		{ mv, { 5, 3, 1 }, { 5, 1 } },
+		{ mv, { 1, 4 }, { 4 } },
+		{ vm, { 5, 1 }, { 5, 1, 3 } },
+		{ vm, { 4 }, { 4, 1 } },
+		// Cores past the small sizes.
+		{ mm, { 17, 33 }, { 33, 9 } },
+		{ mv, { 9, 70 }, { 70 } },
+		{ vm, { 70 }, { 70, 9 } },
+	};
+	check_matrix_products(
+		runner,
+		products,
+		[] (numerical_type)
+		{
+			return value_domain();
+		},
+		[] (const differential_case &test)
+		{
+			return cuda::make_layout_sweep(test, make_span(device_memories));
+		}
+	);
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat should agree with the CPU over the bounds "
+	"of each type, where the integers wrap",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const std::vector<matrix_product> products = {
+		{ matrix_product_form::matrix_matrix, { 5, 3, 4 }, { 5, 4, 3 } },
+		{ matrix_product_form::matrix_vector, { 5, 3, 4 }, { 5, 4 } },
+		{ matrix_product_form::vector_matrix, { 5, 4 }, { 5, 4, 3 } },
+	};
+	check_matrix_products(
+		runner,
+		products,
+		[] (numerical_type type)
+		{
+			const auto category = get_category(type);
+			const auto is_inexact =
+				category == numerical_type_category::floating_point ||
+				category == numerical_type_category::complex;
+			return is_inexact ?
+				value_domain() :
+				value_domain::make_type_range(type);
+		},
+		[] (const differential_case &test)
+		{
+			return std::vector<placement_assignment>{
+				place_uniformly(test, placement_layout::contiguous),
+			};
+		}
+	);
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat should agree with the CPU without elements",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const std::vector<matrix_product> products = {
+		// No terms: zeros.
+		{ matrix_product_form::matrix_matrix, { 3, 0 }, { 0, 2 } },
+		{ matrix_product_form::matrix_vector, { 3, 0 }, { 0 } },
+		{ matrix_product_form::vector_matrix, { 0 }, { 0, 3 } },
+		// No output at all.
+		{ matrix_product_form::matrix_matrix, { 0, 2, 2 }, { 0, 2, 2 } },
+		{ matrix_product_form::matrix_matrix, { 0, 3 }, { 3, 2 } },
+		{ matrix_product_form::matrix_vector, { 0, 2, 2 }, { 2 } },
+		{ matrix_product_form::vector_matrix, { 3 }, { 3, 0 } },
+	};
+	check_matrix_products(
+		runner,
+		products,
+		[] (numerical_type)
+		{
+			return value_domain();
+		},
+		[] (const differential_case &test)
+		{
+			return std::vector<placement_assignment>{
+				place_uniformly(test, placement_layout::contiguous),
+				place_uniformly(test, placement_layout::strided),
+			};
+		}
+	);
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat should agree with the CPU on notable values",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto domain = value_domain::make_notable();
+	std::uint64_t seed = 1;
+	for (const auto form : matrix_product_forms)
+	{
+		INFO( get_name(form) );
+		for (const auto type : list_multiplied_types(form))
+		{
+			INFO( to_string(type) );
+			const auto count = cuda::count_notable_values(type, domain);
+			std::size_t compared = 0;
+			for (const std::size_t terms : { 1, 2, 3 })
+			{
+				INFO( terms << " terms" );
+				const auto shapes = make_notable_product(form, count, terms);
+				const auto test =
+					make_matrix_product_case(type, shapes, domain);
+				const std::vector<placement_assignment> assignments = {
+					place_uniformly(test, placement_layout::contiguous),
+				};
+				compared += cuda::check_agreement(
+					runner,
+					test,
+					make_span(assignments),
+					seed
+				);
+				seed += assignments.size();
+			}
+
+			CHECK( compared > 0 );
+		}
+	}
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat should agree with the CPU on large arrays",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	// Signs, whose products are signs, so that every fold is exact on both
+	// sides while a part stays within 2^24.
+	const auto domain = value_domain::make_signs();
+	const std::vector<numerical_type> types = {
+		numerical_type::int32,
+		numerical_type::float32,
+		numerical_type::float64,
+		numerical_type::complex_float32,
+	};
+	constexpr auto mm = matrix_product_form::matrix_matrix;
+	constexpr auto mv = matrix_product_form::matrix_vector;
+	constexpr auto vm = matrix_product_form::vector_matrix;
+	const std::size_t many = 1U << 18;
+	const std::size_t longest = 1U << 20;
+	const auto contiguous = placement_layout::contiguous;
+	const std::vector<large_matrix_product> products = {
+		// Many small cores.
+		{ { mm, { many, 4, 4 }, { many, 4, 4 } }, contiguous },
+		{ { mm, { many, 3, 4 }, { 4, 4 } }, placement_layout::transposed },
+		{ { mv, { many, 4, 4 }, { many, 4 } }, contiguous },
+		{ { vm, { many, 4 }, { 4, 4 } }, placement_layout::strided },
+		// Few outputs, each of a long line split across a merge.
+		{ { mv, { 4, longest }, { longest } }, contiguous },
+		{ { vm, { longest }, { longest, 4 } }, contiguous },
+		// A large square product.
+		{ { mm, { 256, 256 }, { 256, 256 } }, contiguous },
+	};
+
+	std::uint64_t seed = 1;
+	for (const auto type : types)
+	{
+		INFO( to_string(type) );
+		std::size_t compared = 0;
+		for (const auto &large : products)
+		{
+			INFO( get_name(large.shapes.form) );
+			const auto test =
+				make_matrix_product_case(type, large.shapes, domain);
+			const std::vector<placement_assignment> assignments = {
+				place_uniformly(test, large.layout),
+			};
+			compared += cuda::check_agreement(
+				runner,
+				test,
+				make_span(assignments),
+				seed
+			);
+			seed += assignments.size();
+		}
+
+		CHECK( compared == products.size() );
+	}
+}
+
+TEST_CASE(
+	"matmul, matvec and vecmat of halves should be unsupported on the "
+	"device",
+	"[cuda][linalg][matrix_product]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const auto &context = fixture.get_context();
+	for (const auto type :
+		{ numerical_type::float16, numerical_type::complex_float16 })
+	{
+		INFO( to_string(type) );
+		const shape_type matrix_extents = { 2, 2 };
+		const shape_type vector_extents = { 2 };
+		const auto matrix = to_device_copy(
+			empty(
+				make_contiguous_array_descriptor(
+					make_span(matrix_extents),
+					type
+				),
+				memory_resource_affinity::host,
+				context
+			),
+			context
+		);
+		const auto vector = to_device_copy(
+			empty(
+				make_contiguous_array_descriptor(
+					make_span(vector_extents),
+					type
+				),
+				memory_resource_affinity::host,
+				context
+			),
+			context
+		);
+
+		CHECK_THROWS_AS(
+			matmul(matrix, matrix, context),
+			unsupported_operation_error
+		);
+		CHECK_THROWS_AS(
+			matvec(matrix, vector, context),
+			unsupported_operation_error
+		);
+		CHECK_THROWS_AS(
+			vecmat(vector, matrix, context),
+			unsupported_operation_error
+		);
 	}
 }

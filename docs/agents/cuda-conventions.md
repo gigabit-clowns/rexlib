@@ -193,7 +193,7 @@ locked scratch by a host step. Copies between two devices are not
 supported, nor are operands that overlap other than exactly.
 
 A reduction program is the builder of `skeletons/reduction/`,
-`reduction_program_builder<Op, Launchers>`. It plans with core's
+`reduction_program_builder<Op, Launchers, Space>`. It plans with core's
 `reduction_layout_plan`, the CPU's too: a kept layout over the inputs and
 the output and a reduced layout over the inputs, each a `kernel_layout`.
 When `Launchers::indexing_type` is `linear_index_tag`, the reduced layout
@@ -266,6 +266,23 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 
 A reducer that is handed the index names `linear_index_tag` as the third
 argument of `reducer_reduction_launchers` in both files, as `argmin`'s do.
+
+A product that contracts the cores of its inputs is a reduction too: the
+third parameter of `reduction_program_builder`, `Space`, says how the
+builder lays the operation out. `named_reduction_space`, the default,
+reduces the axes the operation names. `core_contraction_space` reduces the
+core axes of the inputs that the output lacks, through core's
+`core_contraction`: each input becomes a view over every axis, the batch
+of the output, then its core and then the contracted axes, with a stride
+of 0 along the axes it lacks. So `matmul` reduces `left[..., i, 1, k]`
+against `right[..., 1, j, k]` along k, with `portable::dot_reducer`, as
+`matvec` does; `vecmat` conjugates its first operand with
+`portable::vecdot_reducer`. The last parameter of
+`reducer_reduction_launchers` is a predicate over the native type of the
+pivot, `rule_always_supported` by default: a type it rejects has no
+launcher, so the operation is unsupported for it, as
+`matrix_product_support` leaves out the halves, which the CPU's products
+do not take. The predicate goes in both files.
 
 A reduce-map program, an operation that reduces along its axes and then
 maps every element with the result, is the builder of

@@ -7,6 +7,7 @@ target_sources(
 		cumulative_sum_tolerance.cpp
 		fold_error.cpp
 		logsumexp_tolerance.cpp
+		matrix_product_tolerance.cpp
 		product_tolerance.cpp
 		reduction_lines.cpp
 		reduction_subject.cpp
@@ -14,6 +15,7 @@ target_sources(
 		sum_tolerance.cpp
 		test_cumulative_sum_tolerance.cpp
 		test_logsumexp_tolerance.cpp
+		test_matrix_product_tolerance.cpp
 		test_product_tolerance.cpp
 		test_reduction_lines.cpp
 		test_softmax_tolerance.cpp

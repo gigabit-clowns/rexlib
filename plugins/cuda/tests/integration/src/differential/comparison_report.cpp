@@ -423,12 +423,33 @@ element_comparison compare_within_distance(
 	return result;
 }
 
+/// A floating point element with every zero component made positive.
+std::array<unsigned char, 16> make_zeros_positive(
+	numerical_type type,
+	const unsigned char *element
+) noexcept
+{
+	const auto size = get_size(type);
+	const auto component_size = get_size(make_real(type));
+	const auto sign = get_sign_mask(component_size);
+	std::array<unsigned char, 16> result = {};
+	std::memcpy(result.data(), element, size);
+	for (std::size_t offset = 0; offset < size; offset += component_size)
+	{
+		if ((read_bits(element + offset, component_size) & ~sign) == 0)
+		{
+			std::memset(result.data() + offset, 0, component_size);
+		}
+	}
+	return result;
+}
+
 /// Compare two elements of the view under a bound. A bound relative to the
 /// modulus or to a magnitude takes finite floating point elements whole;
 /// with a part that is not finite, the element agrees as within 0 units in
 /// the last place. A bound on the distance of each element takes the
 /// distance of this one.
-element_comparison compare_in_view(
+element_comparison compare_specified_in_view(
 	numerical_type type,
 	const unsigned char *expected,
 	const unsigned char *actual,
@@ -471,6 +492,43 @@ element_comparison compare_in_view(
 		0.0,
 		is_floating(type) ? result.second : incomparable,
 	};
+}
+
+/// Compare two elements of the view under a bound. With the special values
+/// unspecified, two floating point elements that each have a part that is
+/// not finite agree, and zero components are compared as positive.
+element_comparison compare_in_view(
+	numerical_type type,
+	const unsigned char *expected,
+	const unsigned char *actual,
+	const tolerance &bound,
+	double distance
+)
+{
+	if (!bound.has_unspecified_special_values() || !is_floating(type))
+	{
+		return compare_specified_in_view(
+			type,
+			expected,
+			actual,
+			bound,
+			distance
+		);
+	}
+	if (!is_finite(type, expected) && !is_finite(type, actual))
+	{
+		return { true, false, 0.0, incomparable };
+	}
+
+	const auto positive_expected = make_zeros_positive(type, expected);
+	const auto positive_actual = make_zeros_positive(type, actual);
+	return compare_specified_in_view(
+		type,
+		positive_expected.data(),
+		positive_actual.data(),
+		bound,
+		distance
+	);
 }
 
 /// The unit a report words a relative distance in.

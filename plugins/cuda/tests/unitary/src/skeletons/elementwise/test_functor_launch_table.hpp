@@ -46,8 +46,10 @@ bool has_launcher(Launch *launch) noexcept
  * There must be an entry for an element type exactly when the operation
  * deduces its outputs for the operands that follow from the pivot of its
  * type rule taking that type, accepts the output that is the pivot with
- * that type, and the type dispatch of the rule takes them.
+ * that type, and the type dispatch of the rule takes them with @p Support.
  *
+ * @tparam Support The predicate of the backend over the pivot, every type
+ * by default.
  * @tparam Op The operation. Its type rule has one pivot.
  * @tparam Table The table: an array with one entry per element type, for
  * which @ref has_launcher tells whether it holds a launcher.
@@ -59,7 +61,12 @@ bool has_launcher(Launch *launch) noexcept
  * @param extents The extents of every input, rank zero by default.
  * @return std::size_t The number of entries.
  */
-template <typename Op, typename Table, typename InputTypes>
+template <
+	template <typename...> class Support = rule_always_supported,
+	typename Op,
+	typename Table,
+	typename InputTypes
+>
 std::size_t check_launch_table(
 	const Op &operation,
 	const Table &table,
@@ -117,7 +124,10 @@ std::size_t check_launch_table(
 				output_types.push_back(output.get_data_type());
 			}
 			is_taken =
-				rule_type_dispatch<typename Op::type_rule_type>::is_supported(
+				rule_type_dispatch<
+					typename Op::type_rule_type,
+					Support
+				>::is_supported(
 					make_span(output_types),
 					make_span(input_types)
 				);

@@ -339,8 +339,9 @@ all of it:
    derive from it, so that each operation keeps its reducer's name:
    `sum_reducer` and `product_reducer` derive from `arithmetic_reducer`
    over a policy `struct` in their own header, which supplies the
-   operation, `vecdot_reducer` from `arithmetic_reducer` over `sum`'s
-   policy with a `lift` of its own, which hides the inherited one,
+   operation, `vecdot_reducer` and `dot_reducer`, which does not
+   conjugate, from `arithmetic_reducer` over `sum`'s policy with a `lift`
+   of its own, which hides the inherited one,
    `amin_reducer` and `amax_reducer` from `extremum_reducer`
    over an `extremum`, and `argmin_reducer` and `argmax_reducer` from
    `extremum_location_reducer` over the same. A choice that decides a

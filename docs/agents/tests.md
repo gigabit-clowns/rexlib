@@ -457,6 +457,16 @@ such an element as an infinity whatever its other part, and for several
 functions it leaves that sign unspecified (`csinh(inf + inf i)` is
 `±inf + nan i`), so two conforming libraries differ in it.
 
+A bound may leave the special values unspecified
+(`tolerance::with_unspecified_special_values`): in the view, a zero agrees
+with a zero of either sign, and two floating point elements that each have
+a part that is not finite agree, whatever those parts are. It is for an
+operation whose reference gives them by the path it takes, and the case
+says which: the CPU's matrix products start a sum from zero or from its
+first term, and multiply complex elements as Annex G does or by the plain
+formula, by the size and the strides Eigen sees
+(`make_matrix_product_tolerance`).
+
 A bound per component cannot hold where a component cancels: the real part
 of a complex product is a difference of two products, and when they nearly
 cancel, two correct implementations share none of its digits. Such an
