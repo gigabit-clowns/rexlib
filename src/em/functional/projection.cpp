@@ -20,8 +20,31 @@ array extract_slices(
 	array *out
 )
 {
+	return extract_slices(
+		volume,
+		transforms,
+		radial_weights,
+		extent,
+		window,
+		weight_precision::exact,
+		context,
+		out
+	);
+}
+
+array extract_slices(
+	const_array_ref volume,
+	const_array_ref transforms,
+	const_array_ref radial_weights,
+	std::size_t extent,
+	const gridding_window &window,
+	weight_precision precision,
+	const execution_context &context,
+	array *out
+)
+{
 	return execute_ternary(
-		extract_slices_operation(extent, window),
+		extract_slices_operation(extent, window, precision),
 		volume,
 		transforms,
 		radial_weights,

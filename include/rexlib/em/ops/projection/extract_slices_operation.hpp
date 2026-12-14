@@ -6,6 +6,7 @@
 #include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/em/em_component.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 #include <rexlib/em/ops/projection/slice_extraction_rules.hpp>
 #include <rexlib/ops/parameters/signal_extent.hpp>
 
@@ -86,6 +87,15 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  * plain spectrum of a volume with its origin at C, and the slices are the
  * plain spectra of images with their origin at c.
  *
+ * @par Weight precision
+ * The operation names a weight_precision, exact by default. With coarse
+ * and the linear window, the weight of each of the 8 voxels around K may
+ * differ from kappa(g - K) by up to 2^-7, so an element may differ from
+ * the one above by up to |r| 2^-7 times the sum of |V(g)| over those
+ * voxels. Which weights are used is the backend's and the device's: such
+ * results need not agree between backends, devices or driver versions.
+ * Every other window, and exact, weigh each voxel by kappa(g - K).
+ *
  * @par Extracted frequencies
  * An element of the slice is 0 when insert_slices_operation would not
  * insert its frequency:
@@ -125,12 +135,14 @@ public:
 	 *
 	 * @param extent The number of pixels n along each axis of a slice.
 	 * @param window The window that weighs the voxels around a sample.
+	 * @param precision How exactly the window weighs them.
 	 *
 	 * @throws std::invalid_argument When @p extent is zero.
 	 */
 	extract_slices_operation(
 		std::size_t extent,
-		const gridding_window &window
+		const gridding_window &window,
+		weight_precision precision = weight_precision::exact
 	);
 
 	/**
@@ -140,8 +152,16 @@ public:
 	 */
 	const gridding_window& get_window() const noexcept;
 
+	/**
+	 * @brief Get how exactly the window weighs the voxels.
+	 *
+	 * @return weight_precision The precision.
+	 */
+	weight_precision get_weight_precision() const noexcept;
+
 private:
 	gridding_window m_window;
+	weight_precision m_weight_precision;
 };
 REXLIB_END_TEMPLATE_BASE
 

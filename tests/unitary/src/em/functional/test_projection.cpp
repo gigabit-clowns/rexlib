@@ -23,13 +23,14 @@ namespace
 
 /**
  * @brief Whether @p op is an extract_slices_operation carrying the given
- * extent and a window of the given profile and half-width.
+ * extent, a window of the given profile and half-width, and a precision.
  */
 bool has_parameters(
 	const operation &op,
 	std::size_t extent,
 	gridding_profile profile,
-	double half_width
+	double half_width,
+	weight_precision precision = weight_precision::exact
 )
 {
 	const auto *typed = dynamic_cast<const extract_slices_operation*>(&op);
@@ -37,7 +38,8 @@ bool has_parameters(
 		typed &&
 		typed->get_parameters().get_extent() == extent &&
 		typed->get_window().get_profile() == profile &&
-		typed->get_window().get_half_width() == half_width;
+		typed->get_window().get_half_width() == half_width &&
+		typed->get_weight_precision() == precision;
 }
 
 } // anonymous namespace
@@ -74,6 +76,43 @@ TEST_CASE_METHOD(
 		radial_weights,
 		64,
 		gridding_window::kaiser_bessel(2.0, 9.0),
+		context
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"extract_slices dispatches the weight precision it is given",
+	"[em_projection]"
+)
+{
+	std::array<std::shared_ptr<mock_buffer>, 3> storages;
+	const array volume = make_operand(
+		storages[0],
+		numerical_type::complex_float32
+	);
+	const array transforms = make_operand(storages[1]);
+	const array radial_weights = make_operand(storages[2]);
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH(
+			has_parameters(
+				_1,
+				32,
+				gridding_profile::triangle,
+				1.0,
+				weight_precision::coarse
+			)
+		)
+		.LR_WITH( in_session(_4) );
+
+	extract_slices(
+		volume,
+		transforms,
+		radial_weights,
+		32,
+		gridding_window::linear(),
+		weight_precision::coarse,
 		context
 	);
 }

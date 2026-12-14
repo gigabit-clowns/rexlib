@@ -13,7 +13,11 @@ from collections.abc import Sequence
 
 from .._binding.dispatch import ExecutionContext
 from .._binding.em import functional as _raw
-from .._binding.em.ops.parameters import CtfOptics, GriddingWindow
+from .._binding.em.ops.parameters import (
+	CtfOptics,
+	GriddingWindow,
+	WeightPrecision,
+)
 from .._binding.ndarray import Array
 from .._functional import _resolve_context, ones, zeros
 
@@ -390,14 +394,16 @@ def standardize_background_3d(
 
 # -- projection -----------------------------------------------------------
 
-def extract_slices(
+def extract_slices(  # noqa: PLR0913
 	volume: Array,
 	transforms: Array,
 	radial_weights: Array,
 	extent: int,
 	window: GriddingWindow,
 	context: ExecutionContext | None = None,
-	out: Array | None = None
+	out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
 ) -> Array:
 	"""Extract the spectra of projections from the spectrum of a volume.
 
@@ -428,18 +434,28 @@ def extract_slices(
 		window: The window weighing the voxels around a sample.
 		context: The execution context. Defaults to the active one.
 		out: An array to write the result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -7` of its weight where
+			the backend has a faster way to; the result may then differ
+			between backends and devices. Every other window is exact.
 
 	Returns:
 		The half spectra of the projections, of shape
 		`(..., n, n // 2 + 1)` after the batch axes of the arguments
 		broadcast.
 	"""
+	precision = (
+		weight_precision
+		if isinstance(weight_precision, WeightPrecision)
+		else WeightPrecision[weight_precision]
+	)
 	return _raw.extract_slices(
 		volume,
 		transforms,
 		radial_weights,
 		extent,
 		window,
+		precision,
 		_resolve_context(context),
 		out
 	)

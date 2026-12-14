@@ -7,4 +7,5 @@ target_sources(
 		test_ctf_optics.cpp
 		test_gridding_profile.cpp
 		test_gridding_window.cpp
+		test_weight_precision.cpp
 )

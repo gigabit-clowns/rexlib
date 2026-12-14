@@ -34,7 +34,7 @@ function name that names them. See #143.
 | `_binding.dispatch` | `python/src/core/dispatch/` | `ExecutionContext`, `Dispatcher`, `ProgramService` |
 | `_binding.ops.fourier` | `python/src/ops/fourier/` | `FourierNormalization`, the convention of the Fourier transforms |
 | `_binding.functional` | `python/src/functional/` | The operations, each taking an explicit context |
-| `_binding.em.ops.parameters` | `python/src/em/ops/parameters/` | The types the parameters of the operations of `rexlib::em` are made of: `GriddingProfile`, `GriddingWindow`, `CtfOptics` |
+| `_binding.em.ops.parameters` | `python/src/em/ops/parameters/` | The types the parameters of the operations of `rexlib::em` are made of: `GriddingProfile`, `GriddingWindow`, `CtfOptics`, `WeightPrecision` |
 | `_binding.em.functional` | `python/src/em/functional/` | The operations of `rexlib::em`, each taking an explicit context |
 
 A submodule is created by the `main.cpp` above it, which then hands it to the
