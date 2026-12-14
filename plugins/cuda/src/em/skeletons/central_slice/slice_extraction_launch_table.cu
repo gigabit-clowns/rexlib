@@ -20,6 +20,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 #include <cuda_runtime.h>
@@ -164,6 +165,59 @@ __device__ inline device_complex<T> gather(
 	return device_complex<T>(real, mirrored ? -imaginary : imaginary);
 }
 
+/**
+ * Reads a prepared volume of complex64 around K with the weights of the
+ * linear window that the hardware applies in one linear fetch, each
+ * within 2^-7 of its own on a device that passed coarse_weight_probe.
+ *
+ * A sample is mirrored as gather mirrors it. A mirrored sample of an even
+ * N with a voxel at g_x = -N / 2 reads that voxel unconjugated, which one
+ * fetch at -K cannot do, so it takes gather's loop.
+ */
+__device__ inline device_complex<float> coarse_gather(
+	cudaTextureObject_t point,
+	cudaTextureObject_t linear,
+	const portable::triangle_window &window,
+	const float (&K)[3],
+	std::int32_t extent
+) noexcept
+{
+	const auto half = extent / 2;
+	const auto first = window.get_first_voxel(K[0]);
+	const auto mirrored = first + 1 < 0;
+	if (mirrored && extent % 2 == 0 && (first == -half || first == -half - 1))
+	{
+		return gather<2>(point, window, K, extent);
+	}
+
+	// Each coordinate rounds once, by the sum, as coarse_weight_probe
+	// allows for: the texel of voxel g is centred on g + offset + 1/2.
+	const auto sign = mirrored ? -1.0F : 1.0F;
+	const auto x_offset =
+		static_cast<float>(volume_texture::guard_planes) + 0.5F;
+	const auto yz_offset = static_cast<float>(half) + 0.5F;
+	const auto value = tex3D<float2>(
+		linear,
+		__fadd_rn(sign * K[0], x_offset),
+		__fadd_rn(sign * K[1], yz_offset),
+		__fadd_rn(sign * K[2], yz_offset)
+	);
+	return device_complex<float>(value.x, mirrored ? -value.y : value.y);
+}
+
+/// complex128 has no linear texture: it weighs exactly.
+template <typename Window>
+__device__ inline device_complex<double> coarse_gather(
+	cudaTextureObject_t point,
+	cudaTextureObject_t /*linear*/,
+	const Window &window,
+	const double (&K)[3],
+	std::int32_t extent
+) noexcept
+{
+	return gather<2>(point, window, K, extent);
+}
+
 /// The window of a kind with a tap count, made from the arguments.
 template <typename T, em::gridding_profile Profile, std::int32_t Taps>
 struct window_of;
@@ -210,8 +264,13 @@ struct window_of<T, em::gridding_profile::kaiser_bessel, Taps>
 };
 
 /// Extracts each element of a slice from a prepared volume, with a window of
-/// a kind and a tap count.
-template <em::gridding_profile Profile, std::int32_t Taps>
+/// a kind and a tap count, and for the linear window coarse weights if
+/// asked.
+template <
+	em::gridding_profile Profile,
+	std::int32_t Taps,
+	bool Coarse = false
+>
 struct slice_extraction_core_map_of
 {
 	template <typename Storage>
@@ -227,6 +286,8 @@ struct slice_extraction_core_map_of
 		{
 			char *slice;
 			cudaTextureObject_t volume;
+			/// The linear texture of the volume, read with coarse weights.
+			cudaTextureObject_t linear;
 			const char *radial;
 			real_type x_step[3];
 			double y_step[3];
@@ -298,9 +359,11 @@ struct slice_extraction_core_map_of
 
 			map_type map;
 			map.slice = m_slice + offsets[0];
-			map.volume = *reinterpret_cast<const cudaTextureObject_t*>(
+			const auto *textures = reinterpret_cast<const cudaTextureObject_t*>(
 				m_textures + offsets[1]
 			);
+			map.volume = textures[0];
+			map.linear = Coarse ? textures[1] : cudaTextureObject_t();
 			map.radial = m_radial + offsets[3];
 			for (std::size_t axis = 0; axis < 3; ++axis)
 			{
@@ -399,7 +462,20 @@ struct slice_extraction_core_map_of
 					return complex_type(0, 0);
 				}
 			}
-			return gather<Taps>(map.volume, window, K, m_volume_extent);
+			if constexpr (Coarse)
+			{
+				return coarse_gather(
+					map.volume,
+					map.linear,
+					window,
+					K,
+					m_volume_extent
+				);
+			}
+			else
+			{
+				return gather<Taps>(map.volume, window, K, m_volume_extent);
+			}
 		}
 	};
 };
@@ -427,6 +503,28 @@ make_kaiser_bessel_tables(std::integer_sequence<std::int32_t, Taps...>)
 }
 
 } // anonymous namespace
+
+const slice_extraction_launchers::table_type&
+slice_extraction_launchers::get_coarse() noexcept
+{
+	static_assert(
+		std::is_same<
+			typename window_of<float, em::gridding_profile::triangle, 2>::type,
+			portable::triangle_window
+		>::value,
+		"The coarse kernels read with the triangle."
+	);
+	static constexpr table_type coarse = make_core_map_binder_table<
+		slice_extraction_rule,
+		slice_extraction_core_map_of<
+			em::gridding_profile::triangle,
+			2,
+			true
+		>::template type,
+		arguments_type
+	>();
+	return coarse;
+}
 
 const slice_extraction_launchers::table_type*
 slice_extraction_launchers::find(

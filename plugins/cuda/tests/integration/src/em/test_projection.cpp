@@ -100,7 +100,8 @@ differential_case make_extraction_case(
 	numerical_type type,
 	const extraction_shape &shape,
 	const em::gridding_window &window,
-	const extraction_domains &domains
+	const extraction_domains &domains,
+	em::weight_precision precision
 )
 {
 	const auto complex_type = type == numerical_type::float32
@@ -109,7 +110,11 @@ differential_case make_extraction_case(
 	const auto N = shape.volume_extent;
 	const auto n = shape.slice_extent;
 	return differential_case(
-		std::make_shared<em::extract_slices_operation>(n, window),
+		std::make_shared<em::extract_slices_operation>(
+			n,
+			window,
+			precision
+		),
 		{
 			operand_specification(
 				concatenate(shape.volume_batch, { N, N, N / 2 + 1 }),
@@ -125,7 +130,7 @@ differential_case make_extraction_case(
 			),
 		},
 		{ domains.volume, domains.transform, domains.radial },
-		{ cuda::make_slice_extraction_tolerance(n, window) }
+		{ cuda::make_slice_extraction_tolerance(n, window, precision) }
 	);
 }
 
@@ -137,7 +142,8 @@ void check_extractions(
 	const std::vector<extraction_shape> &shapes,
 	const std::vector<em::gridding_window> &tried_windows,
 	const extraction_domains &domains,
-	MakeAssignments make_assignments
+	MakeAssignments make_assignments,
+	em::weight_precision precision = em::weight_precision::exact
 )
 {
 	std::uint64_t seed = 1;
@@ -148,8 +154,13 @@ void check_extractions(
 		{
 			for (const auto &shape : shapes)
 			{
-				const auto test =
-					make_extraction_case(type, shape, window, domains);
+				const auto test = make_extraction_case(
+					type,
+					shape,
+					window,
+					domains,
+					precision
+				);
 				const auto assignments = make_assignments(test);
 				compared += cuda::check_agreement(
 					runner,
@@ -319,6 +330,45 @@ TEST_CASE(
 		every_tap_count,
 		usual_domains,
 		make_contiguous
+	);
+}
+
+TEST_CASE(
+	"extract_slices with coarse weights should agree with the CPU within "
+	"what they allow",
+	"[cuda][em][projection]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	// The linear window reads with the hardware's weights in complex64;
+	// every other window, and complex128, weigh exactly, within the exact
+	// bound. n = N and the small extents reach the voxel -N / 2 with
+	// mirrored samples, which take the exact loop.
+	check_extractions(
+		runner,
+		{
+			{ {}, { 4 }, {}, 32, 64 },
+			{ {}, { 4 }, {}, 33, 63 },
+			{ {}, { 4 }, {}, 32, 32 },
+			{ {}, { 4 }, {}, 33, 33 },
+			{ { 2, 1 }, { 3 }, {}, 8, 16 },
+			{ {}, { 8 }, {}, 4, 4 },
+			{ {}, { 8 }, {}, 4, 2 },
+			{ {}, { 8 }, {}, 5, 5 },
+		},
+		windows,
+		usual_domains,
+		make_contiguous,
+		em::weight_precision::coarse
 	);
 }
 

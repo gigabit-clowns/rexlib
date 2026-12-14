@@ -255,7 +255,8 @@ std::vector<double> measure_slice_extraction_distances(
 	const_array_ref transform,
 	const_array_ref radial,
 	std::size_t extent,
-	const em::gridding_window &window
+	const em::gridding_window &window,
+	em::weight_precision precision
 )
 {
 	const host_operand volumes(volume, 3);
@@ -298,6 +299,13 @@ std::vector<double> measure_slice_extraction_distances(
 
 	const window_weights weights(window);
 	const auto taps = weights.get_tap_count();
+	// complex128 has no linear texture on the device, which weighs it
+	// exactly: held to the exact bound.
+	const auto is_coarse = precision == em::weight_precision::coarse &&
+		window.get_profile() == em::gridding_profile::triangle &&
+		is_single;
+	// What coarse lets each weight differ by.
+	constexpr double coarse_weight_error = 1.0 / 128.0;
 	const auto factor = static_cast<double>(taps * taps * taps + 8);
 	const auto half = N / 2;
 	const auto centre = static_cast<double>(n / 2);
@@ -366,6 +374,7 @@ std::vector<double> measure_slice_extraction_distances(
 				}
 
 				double moduli = 0.0;
+				double magnitudes = 0.0;
 				double volume_phase = 0.0;
 				std::complex<double> sum = 0.0;
 				for (std::int32_t tz = 0; tz < taps; ++tz)
@@ -405,6 +414,7 @@ std::vector<double> measure_slice_extraction_distances(
 								];
 							const auto term = kappa * std::abs(value);
 							moduli += term;
+							magnitudes += std::abs(value);
 							sum += kappa * value *
 								get_volume_phase(g_x + g_y + g_z, N);
 							volume_phase += term * two_pi *
@@ -415,6 +425,10 @@ std::vector<double> measure_slice_extraction_distances(
 				}
 
 				auto distance = factor * epsilon * moduli;
+				if (is_coarse)
+				{
+					distance += coarse_weight_error * magnitudes;
+				}
 				if (!is_single)
 				{
 					const auto slice_phase = two_pi * (
@@ -445,18 +459,20 @@ std::vector<double> measure_slice_extraction_distances(
 
 tolerance make_slice_extraction_tolerance(
 	std::size_t extent,
-	const em::gridding_window &window
+	const em::gridding_window &window,
+	em::weight_precision precision
 )
 {
 	return tolerance::make_within_distances(
-		[extent, window] (span<const const_array_ref> inputs)
+		[extent, window, precision] (span<const const_array_ref> inputs)
 		{
 			return measure_slice_extraction_distances(
 				inputs[0],
 				inputs[1],
 				inputs[2],
 				extent,
-				window
+				window,
+				precision
 			);
 		}
 	).with_unspecified_special_values();

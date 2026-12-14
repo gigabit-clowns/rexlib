@@ -586,6 +586,23 @@ each element by `(taps^3 + 8) eps |r| sum |kappa V|`, and in complex128
 also by what the CPU's phases lose by rounding their angle before reducing
 it (see `tests/integration/src/em/slice_extraction_tolerance.hpp`).
 
+`weight_precision::coarse` with the linear window reads complex64 with one
+linear fetch a sample (`slice_extraction_launchers::get_coarse`), the
+hardware's weights in place of the triangle's, mirrored as the point
+fetches are; a mirrored sample of an even `N` that reaches `g_x = -N / 2`
+takes the exact loop. Every other window, and complex128, which has no
+linear texture, weigh exactly. The contract lets each weight differ by
+2^-7, and the Programming Guide's 8 bits of fraction are no bound on what
+a device does, so the builder takes the coarse kernels only for a device
+that `probe_coarse_weights` passed: a delta read through a
+`volume_texture` at 513 fractions a voxel along each axis in each of the
+8 cells around it, each weight against the exact one within 2^-7 less the
+2^-12 that offsetting the coordinates into the array may round. The answer
+is kept per device in the program cache. An RTX A500 fails it: its weights
+are multiples of 2^-8, off by up to 2.3 2^-8, and the 8 sum to 1 within
+3 2^-8. Its differential case adds 2^-7 |r| sum |V(g)| over the 8 voxels in
+complex64.
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread

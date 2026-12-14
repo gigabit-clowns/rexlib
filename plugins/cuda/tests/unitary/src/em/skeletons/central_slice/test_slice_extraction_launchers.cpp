@@ -20,18 +20,15 @@ namespace
 {
 
 /// The kernels of a window, checked against the types of an extraction.
-void check_window(const em::gridding_window &window, std::size_t tap_count)
+void check_table(
+	const em::gridding_window &window,
+	const cuda::slice_extraction_launchers::table_type &table
+)
 {
-	const auto *table = cuda::slice_extraction_launchers::find(
-		window.get_profile(),
-		tap_count
-	);
-	REQUIRE( table != nullptr );
-
 	// A volume of 8, three transforms, the radial weights of a slice of 4.
 	const auto count = cuda::check_launch_table_of_inputs(
 		em::extract_slices_operation(4, window),
-		*table,
+		table,
 		[] (numerical_type pivot)
 		{
 			const auto complex = pivot == numerical_type::float32
@@ -44,6 +41,17 @@ void check_window(const em::gridding_window &window, std::size_t tap_count)
 
 	// float32 and float64.
 	CHECK( count == 2 );
+}
+
+/// The kernels of a window and tap count.
+void check_window(const em::gridding_window &window, std::size_t tap_count)
+{
+	const auto *table = cuda::slice_extraction_launchers::find(
+		window.get_profile(),
+		tap_count
+	);
+	REQUIRE( table != nullptr );
+	check_table(window, *table);
 }
 
 } // anonymous namespace
@@ -74,6 +82,14 @@ TEST_CASE(
 				taps
 			);
 		}
+	}
+
+	SECTION( "the linear window with coarse weights" )
+	{
+		check_table(
+			em::gridding_window::linear(),
+			cuda::slice_extraction_launchers::get_coarse()
+		);
 	}
 
 	SECTION( "no kernels for a tap count a window does not have" )

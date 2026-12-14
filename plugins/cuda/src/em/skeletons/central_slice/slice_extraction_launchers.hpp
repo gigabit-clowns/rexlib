@@ -63,6 +63,18 @@ struct slice_extraction_launchers
 		em::gridding_profile profile,
 		std::size_t tap_count
 	) noexcept;
+
+	/**
+	 * @brief Get the kernels of the linear window with coarse weights.
+	 *
+	 * In complex64 each sample is one linear fetch, its weights the
+	 * hardware's: only for a device that passed coarse_weight_probe. In
+	 * complex128 they weigh exactly.
+	 *
+	 * @return const table_type& The kernels, by the element type of the
+	 * transforms.
+	 */
+	static const table_type& get_coarse() noexcept;
 };
 
 } // namespace cuda

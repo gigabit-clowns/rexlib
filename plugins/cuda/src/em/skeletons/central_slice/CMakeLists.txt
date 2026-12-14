@@ -3,6 +3,8 @@
 target_sources(
 	rexlib-cuda-objects
 	PRIVATE
+		coarse_weight_probe.cpp
+		coarse_weight_probe.cu
 		prepare_slice_volume.cu
 		prepared_volumes.cpp
 		slice_extraction_keys.cpp

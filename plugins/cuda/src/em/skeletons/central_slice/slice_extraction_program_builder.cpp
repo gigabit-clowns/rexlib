@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "slice_extraction_program_builder.hpp"
+#include "coarse_weight_probe.hpp"
 #include "prepare_slice_volume.hpp"
 #include "prepared_volumes.hpp"
 #include "slice_extraction_keys.hpp"
@@ -119,6 +120,23 @@ slice_extraction_arguments make_arguments(
 	return arguments;
 }
 
+/// Whether an extraction can read with the hardware's weights: it asks for
+/// coarse ones with the linear window in complex64, and the device passed
+/// the probe. Probes the device the first time, for a cache.
+bool can_use_coarse_weights(
+	const em::extract_slices_operation &operation,
+	numerical_type real_type,
+	program_cache *cache,
+	int ordinal
+)
+{
+	const auto profile = operation.get_window().get_profile();
+	return operation.get_weight_precision() == em::weight_precision::coarse &&
+		profile == em::gridding_profile::triangle &&
+		real_type == numerical_type::float32 &&
+		find_coarse_weight_probe(cache, ordinal)->passes;
+}
+
 /// The prepared volumes of a device: the cache's, or the program's own.
 std::shared_ptr<prepared_volumes> find_prepared_volumes(
 	program_cache *cache,
@@ -226,11 +244,21 @@ std::shared_ptr<program> slice_extraction_program_builder::make_program(
 	program_cache *cache
 ) const
 {
+	core_map_build_context context(plan, queue, cache);
+	const auto ordinal = context.get_ordinal();
+
 	const auto &window = operation.get_window();
-	const auto *table = slice_extraction_launchers::find(
-		window.get_profile(),
-		get_tap_count(window)
-	);
+	const auto *table = can_use_coarse_weights(
+		operation,
+		real_type,
+		cache,
+		ordinal
+	)
+		? &slice_extraction_launchers::get_coarse()
+		: slice_extraction_launchers::find(
+			window.get_profile(),
+			get_tap_count(window)
+		);
 	const auto binder = table != nullptr ? (*table)[type_index] : nullptr;
 	if (binder == nullptr)
 	{
@@ -240,9 +268,7 @@ std::shared_ptr<program> slice_extraction_program_builder::make_program(
 		);
 	}
 
-	core_map_build_context context(plan, queue, cache);
 	auto launcher = binder(make_arguments(window, real_type, context));
-	const auto ordinal = context.get_ordinal();
 
 	const auto volume_extent = static_cast<std::size_t>(
 		plan.get_batched_core_plan().get_input_core(0).get_extent(0)
