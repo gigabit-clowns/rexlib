@@ -226,9 +226,9 @@ TEST_CASE(
 	);
 
 	const auto alias = subject.share();
-	const auto read_only = subject.share_const();
+	const auto constant = subject.share_const();
 
 	const auto described = describe_contents(subject);
 	CHECK( describe_contents(alias).has_contents_of(described) );
-	CHECK( describe_contents(read_only).has_contents_of(described) );
+	CHECK( describe_contents(constant).has_contents_of(described) );
 }

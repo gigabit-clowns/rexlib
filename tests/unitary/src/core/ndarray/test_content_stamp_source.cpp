@@ -107,7 +107,7 @@ TEST_CASE(
 	"[content_stamp_source]"
 )
 {
-	for (std::size_t round = 0; round < 64; ++round)
+	for (std::size_t attempt = 0; attempt < 64; ++attempt)
 	{
 		content_stamp_source source(true);
 

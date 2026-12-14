@@ -358,10 +358,10 @@ TEST_CASE(
 	const auto operand =
 		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
 
-	auto copy = operand;
-	CHECK( copy.has_contents_of(operand) );
+	auto copied = operand;
+	CHECK( copied.has_contents_of(operand) );
 
-	const auto moved = std::move(copy);
+	const auto moved = std::move(copied);
 	CHECK( moved.has_contents_of(operand) );
 
 	operand_descriptor assigned;
