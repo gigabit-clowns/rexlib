@@ -101,7 +101,10 @@ TEST_CASE(
 				REQUIRE( voxel.present );
 				CHECK( voxel.x >= 0 );
 				CHECK( voxel.x <= half );
-				CHECK( wrapped(voxel.x, extent) == wrapped(sign * g_x, extent) );
+				CHECK(
+					wrapped(voxel.x, extent) ==
+					wrapped(sign * g_x, extent)
+				);
 				CHECK( voxel.y == wrapped(sign * g_y, extent) );
 				CHECK( voxel.z == wrapped(sign * g_z, extent) );
 				const auto folded = extent % 2 == 0 && g_x == -half;

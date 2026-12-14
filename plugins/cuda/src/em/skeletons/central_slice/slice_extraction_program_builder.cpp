@@ -45,7 +45,9 @@ std::size_t get_tap_count(const em::gridding_window &window)
 	case em::gridding_profile::kaiser_bessel:
 	default:
 		// As kaiser_bessel_table::get_tap_count.
-		return static_cast<std::size_t>(std::ceil(2.0 * window.get_half_width()));
+		return static_cast<std::size_t>(
+			std::ceil(2.0 * window.get_half_width())
+		);
 	}
 }
 

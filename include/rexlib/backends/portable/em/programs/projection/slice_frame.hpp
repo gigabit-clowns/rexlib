@@ -4,6 +4,8 @@
 
 #include "../../../annotations.hpp"
 
+#include <array>
+
 namespace rexlib
 {
 namespace portable
@@ -36,32 +38,32 @@ public:
 	 */
 	REXLIB_PORTABLE_FUNCTION
 	slice_frame(
-		const double (&x_row)[3],
-		const double (&y_row)[3],
+		const std::array<double, 3> &x_row,
+		const std::array<double, 3> &y_row,
 		double scale
 	) noexcept;
 
 	/**
 	 * @brief Get the step of the volume frequency per unit of k_x.
 	 *
-	 * @param axis The axis of the volume: 0 for x, 1 for y, 2 for z.
-	 * @return double The component of X along it.
+	 * @return const std::array<double, 3>& X, by axis of the volume: x, y,
+	 * z.
 	 */
 	REXLIB_PORTABLE_FUNCTION
-	double get_x_step(int axis) const noexcept;
+	const std::array<double, 3>& get_x_step() const noexcept;
 
 	/**
 	 * @brief Get the step of the volume frequency per unit of k_y.
 	 *
-	 * @param axis The axis of the volume: 0 for x, 1 for y, 2 for z.
-	 * @return double The component of Y along it.
+	 * @return const std::array<double, 3>& Y, by axis of the volume: x, y,
+	 * z.
 	 */
 	REXLIB_PORTABLE_FUNCTION
-	double get_y_step(int axis) const noexcept;
+	const std::array<double, 3>& get_y_step() const noexcept;
 
 private:
-	double m_x_step[3];
-	double m_y_step[3];
+	std::array<double, 3> m_x_step;
+	std::array<double, 3> m_y_step;
 };
 
 } // namespace portable

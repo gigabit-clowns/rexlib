@@ -15,6 +15,7 @@
 #include <rexlib/em/parameters/gridding_window/make_kaiser_bessel_table.hpp> // editorconfig-checker-disable-line
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <cstdint>
@@ -94,7 +95,9 @@ public:
 		const auto *element = m_base + offset * size;
 		if (m_type == numerical_type::float32)
 		{
-			return static_cast<double>(*reinterpret_cast<const float*>(element));
+			return static_cast<double>(
+				*reinterpret_cast<const float*>(element)
+			);
 		}
 		return *reinterpret_cast<const double*>(element);
 	}
@@ -106,7 +109,10 @@ public:
 		if (m_type == numerical_type::complex_float32)
 		{
 			const auto *parts = reinterpret_cast<const float*>(element);
-			return { static_cast<double>(parts[0]), static_cast<double>(parts[1]) };
+			return {
+				static_cast<double>(parts[0]),
+				static_cast<double>(parts[1])
+			};
 		}
 		const auto *parts = reinterpret_cast<const double*>(element);
 		return { parts[0], parts[1] };
@@ -307,14 +313,16 @@ std::vector<double> measure_slice_extraction_distances(
 		const auto radial_offset = radials.locate(batch);
 		const auto at = [&] (std::size_t row, std::size_t column)
 		{
+			const auto row_stride = transforms.get_core_stride(0);
+			const auto column_stride = transforms.get_core_stride(1);
 			return transforms.read_real(
 				transform_offset +
-				static_cast<std::ptrdiff_t>(row) * transforms.get_core_stride(0) +
-				static_cast<std::ptrdiff_t>(column) * transforms.get_core_stride(1)
+				static_cast<std::ptrdiff_t>(row) * row_stride +
+				static_cast<std::ptrdiff_t>(column) * column_stride
 			);
 		};
-		const double x_row[3] = { at(0, 0), at(0, 1), at(0, 2) };
-		const double y_row[3] = { at(1, 0), at(1, 1), at(1, 2) };
+		const std::array<double, 3> x_row = {{ at(0, 0), at(0, 1), at(0, 2) }};
+		const std::array<double, 3> y_row = {{ at(1, 0), at(1, 1), at(1, 2) }};
 		const portable::slice_frame frame(
 			x_row,
 			y_row,
@@ -338,19 +346,19 @@ std::vector<double> measure_slice_extraction_distances(
 					continue;
 				}
 
-				axis_weights placed[3];
-				for (int axis = 0; axis < 3; ++axis)
+				std::array<axis_weights, 3> placed;
+				for (std::size_t axis = 0; axis < 3; ++axis)
 				{
 					const auto coordinate = is_single
 						? compute_coordinate<float>(
-							frame.get_y_step(axis),
-							frame.get_x_step(axis),
+							frame.get_y_step()[axis],
+							frame.get_x_step()[axis],
 							k_x,
 							k_y
 						)
 						: compute_coordinate<double>(
-							frame.get_y_step(axis),
-							frame.get_x_step(axis),
+							frame.get_y_step()[axis],
+							frame.get_x_step()[axis],
 							k_x,
 							k_y
 						);
@@ -386,9 +394,15 @@ std::vector<double> measure_slice_extraction_distances(
 								value = std::conj(value);
 							}
 							const auto kappa =
-								placed[0].weights[static_cast<std::size_t>(tx)] *
-								placed[1].weights[static_cast<std::size_t>(ty)] *
-								placed[2].weights[static_cast<std::size_t>(tz)];
+								placed[0].weights[
+									static_cast<std::size_t>(tx)
+								] *
+								placed[1].weights[
+									static_cast<std::size_t>(ty)
+								] *
+								placed[2].weights[
+									static_cast<std::size_t>(tz)
+								];
 							const auto term = kappa * std::abs(value);
 							moduli += term;
 							sum += kappa * value *

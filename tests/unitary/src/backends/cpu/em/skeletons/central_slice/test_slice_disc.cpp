@@ -147,7 +147,11 @@ TEST_CASE(
 		const auto h = static_cast<std::ptrdiff_t>(n / 2 + 1);
 		// find_last_shell reads the n / 2 + 1 shells of a slice.
 		const auto highest = static_cast<std::ptrdiff_t>(n / 2);
-		for (std::ptrdiff_t last_shell = -1; last_shell <= highest; ++last_shell)
+		for (
+			std::ptrdiff_t last_shell = -1;
+			last_shell <= highest;
+			++last_shell
+		)
 		{
 			const slice_disc disc(n, last_shell);
 			for (std::size_t row = 0; row < n; ++row)

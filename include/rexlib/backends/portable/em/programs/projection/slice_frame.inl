@@ -9,25 +9,25 @@ namespace portable
 
 REXLIB_PORTABLE_FUNCTION inline
 slice_frame::slice_frame(
-	const double (&x_row)[3],
-	const double (&y_row)[3],
+	const std::array<double, 3> &x_row,
+	const std::array<double, 3> &y_row,
 	double scale
 ) noexcept
-	: m_x_step{ x_row[0] * scale, x_row[1] * scale, x_row[2] * scale }
-	, m_y_step{ y_row[0] * scale, y_row[1] * scale, y_row[2] * scale }
+	: m_x_step{{ x_row[0] * scale, x_row[1] * scale, x_row[2] * scale }}
+	, m_y_step{{ y_row[0] * scale, y_row[1] * scale, y_row[2] * scale }}
 {
 }
 
 REXLIB_PORTABLE_FUNCTION inline
-double slice_frame::get_x_step(int axis) const noexcept
+const std::array<double, 3>& slice_frame::get_x_step() const noexcept
 {
-	return m_x_step[axis];
+	return m_x_step;
 }
 
 REXLIB_PORTABLE_FUNCTION inline
-double slice_frame::get_y_step(int axis) const noexcept
+const std::array<double, 3>& slice_frame::get_y_step() const noexcept
 {
-	return m_y_step[axis];
+	return m_y_step;
 }
 
 } // namespace portable

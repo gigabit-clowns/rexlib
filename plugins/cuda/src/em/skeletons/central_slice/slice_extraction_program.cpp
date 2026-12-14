@@ -120,7 +120,8 @@ void slice_extraction_program::launch(
 					stream,
 					context.get_profile(),
 					surface,
-					volume + layout.compute_packed_offset(volume_operand, index),
+					volume +
+						layout.compute_packed_offset(volume_operand, index),
 					volume_core,
 					m_volume_type,
 					phases

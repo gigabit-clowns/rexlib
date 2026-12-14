@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <rexlib/backends/portable/em/programs/projection/slice_frame.hpp>
+
 #include <array>
 
 namespace rexlib
@@ -73,8 +75,7 @@ public:
 	volume_frequency get_span(double radius) const noexcept;
 
 private:
-	volume_frequency m_x_step;
-	volume_frequency m_y_step;
+	portable::slice_frame m_frame;
 };
 
 } // namespace cpu

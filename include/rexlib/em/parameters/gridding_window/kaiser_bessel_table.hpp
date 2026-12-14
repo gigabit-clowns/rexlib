@@ -76,6 +76,7 @@ public:
 	std::int32_t get_tap_count() const noexcept;
 
 private:
+	REXLIB_STD_MEMBER_INTERFACE
 	std::vector<double> m_values;
 	std::int32_t m_step_count;
 	double m_half_width;

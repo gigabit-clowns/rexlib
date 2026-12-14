@@ -203,8 +203,10 @@ void check_prepared(std::size_t extent, numerical_type type, Real tolerance)
 				);
 				CHECK(
 					std::abs(
-						std::complex<long double>(actual.real(), actual.imag()) -
-						expected
+						std::complex<long double>(
+							actual.real(),
+							actual.imag()
+						) - expected
 					) <= tolerance * std::abs(expected)
 				);
 			}

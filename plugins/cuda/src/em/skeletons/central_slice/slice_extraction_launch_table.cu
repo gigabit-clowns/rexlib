@@ -282,8 +282,12 @@ struct slice_extraction_core_map_of
 					)
 				);
 			};
-			const double x_row[3] = { at(0, 0), at(0, 1), at(0, 2) };
-			const double y_row[3] = { at(1, 0), at(1, 1), at(1, 2) };
+			const std::array<double, 3> x_row = {{
+				at(0, 0), at(0, 1), at(0, 2)
+			}};
+			const std::array<double, 3> y_row = {{
+				at(1, 0), at(1, 1), at(1, 2)
+			}};
 			const portable::slice_frame frame(
 				x_row,
 				y_row,
@@ -298,10 +302,11 @@ struct slice_extraction_core_map_of
 				m_textures + offsets[1]
 			);
 			map.radial = m_radial + offsets[3];
-			for (int axis = 0; axis < 3; ++axis)
+			for (std::size_t axis = 0; axis < 3; ++axis)
 			{
-				map.x_step[axis] = static_cast<real_type>(frame.get_x_step(axis));
-				map.y_step[axis] = frame.get_y_step(axis);
+				map.x_step[axis] =
+					static_cast<real_type>(frame.get_x_step()[axis]);
+				map.y_step[axis] = frame.get_y_step()[axis];
 			}
 			map.phase = portable::half_spectrum_translation<complex_type>(
 				static_cast<std::size_t>(m_slice_extent),
