@@ -428,10 +428,16 @@ all of it:
       form.
 
     Which point forms are here follows what kernels call, and it is not a
-    boundary. The windows of `gridding_window` have only run forms on the
-    CPU and stay there until a device program places samples one by one,
-    and a part moves between a backend and this tree whenever a program of
-    a second backend shows where it belongs.
+    boundary: a part moves between a backend and this tree whenever a
+    program of a second backend shows where it belongs. The windows of
+    `gridding_window` have their point forms here, ahead of the first
+    device program that places samples one by one (`extract_slices`): a
+    sample's first voxel and the weight of each of its voxels, which the
+    CPU's run forms (`place`) call. `kaiser_bessel_window` is a view over a
+    table that the host derives with Boost.Math's I0, the CPU's own until a
+    second backend derives it; a device reads it from a table kept per
+    device. The transform of a window is not here: it is evaluated on the
+    host only, into the factors of `correct_gridding_3d`.
 
 Each backend makes its kernel from a functor: on the CPU,
 `functor_elementwise_kernel` loads the inputs, calls it, with the linear
@@ -465,7 +471,11 @@ They stay in the CPU backend until a second backend implements a program
 that needs them, and moving them changes the plugin surface (see
 [plugins](plugins.md)). `make_ctf_phase_coefficients` is in
 `include/rexlib/em/parameters/ctf_optics/` for that reason, since CUDA's
-`ctf_1d` and `ctf_2d` derive the same coefficients.
+`ctf_1d` and `ctf_2d` derive the same coefficients, and
+`make_gridding_correction_factors` is in
+`include/rexlib/em/parameters/gridding_window/`, since CUDA's
+`correct_gridding_3d` multiplies by the same factors; the transform it
+evaluates is internal to the library.
 `reduction_layout_plan`, the kept and the reduced
 layouts of a reduction, is in `core/dispatch/` for that reason, and so is
 `reduce_map_layout_plan`, which holds the `reduction_layout_plan` of a

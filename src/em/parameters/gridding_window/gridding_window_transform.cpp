@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <backends/cpu/em/parameters/gridding_window/gridding_window_transform.hpp> // editorconfig-checker-disable-line
+#include <em/parameters/gridding_window/gridding_window_transform.hpp>
 
 #include <cmath>
 
@@ -11,7 +11,7 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace em
 {
 
 namespace
@@ -27,7 +27,7 @@ using overflow_policy = boost::math::policies::policy<
 } // anonymous namespace
 
 gridding_window_transform::gridding_window_transform(
-	const em::gridding_window &window
+	const gridding_window &window
 ) noexcept
 	: m_profile(window.get_profile())
 	, m_angular_width(
@@ -46,14 +46,14 @@ double gridding_window_transform::evaluate(double frequency) const noexcept
 
 	switch (m_profile)
 	{
-	case em::gridding_profile::box:
+	case gridding_profile::box:
 		return boost::math::sinc_pi(pi * frequency);
-	case em::gridding_profile::triangle:
+	case gridding_profile::triangle:
 	{
 		const auto sinc = boost::math::sinc_pi(pi * frequency);
 		return sinc * sinc;
 	}
-	case em::gridding_profile::kaiser_bessel:
+	case gridding_profile::kaiser_bessel:
 		break;
 	}
 
@@ -65,5 +65,5 @@ double gridding_window_transform::evaluate(double frequency) const noexcept
 	return value * m_normalization;
 }
 
-} // namespace cpu
+} // namespace em
 } // namespace rexlib

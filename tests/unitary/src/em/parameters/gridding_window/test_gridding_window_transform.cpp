@@ -4,7 +4,7 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <backends/cpu/em/parameters/gridding_window/gridding_window_transform.hpp> // editorconfig-checker-disable-line
+#include <em/parameters/gridding_window/gridding_window_transform.hpp>
 
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
@@ -15,7 +15,7 @@
 #include <boost/math/special_functions/bessel.hpp>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
+using namespace rexlib::em;
 using boost::math::double_constants::pi;
 using Catch::Matchers::WithinAbs;
 

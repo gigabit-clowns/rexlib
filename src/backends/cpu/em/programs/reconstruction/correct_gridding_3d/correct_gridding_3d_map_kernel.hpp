@@ -14,9 +14,9 @@ namespace cpu
 {
 
 /**
- * @brief Run kernel dividing a volume by a separable factor.
+ * @brief Run kernel multiplying a volume by a separable factor.
  *
- * The element at the index (i, j, k) is divided by (z[i] y[j]) x[k], in
+ * The element at the index (i, j, k) is multiplied by (z[i] y[j]) x[k], in
  * double, with that association whichever axis a run goes along.
  *
  * @tparam T The real type of the volume.
@@ -38,7 +38,7 @@ public:
 	) noexcept;
 
 	/**
-	 * @brief Divide a run of elements.
+	 * @brief Multiply a run of elements by their factors.
 	 *
 	 * @param pointers The first result element and the first volume element
 	 * of the run.

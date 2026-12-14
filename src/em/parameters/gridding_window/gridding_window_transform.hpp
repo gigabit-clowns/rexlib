@@ -7,7 +7,7 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace em
 {
 
 /**
@@ -31,7 +31,7 @@ public:
 	 * @param window The window.
 	 */
 	explicit gridding_window_transform(
-		const em::gridding_window &window
+		const gridding_window &window
 	) noexcept;
 
 	/**
@@ -43,11 +43,11 @@ public:
 	double evaluate(double frequency) const noexcept;
 
 private:
-	em::gridding_profile m_profile;
+	gridding_profile m_profile;
 	double m_angular_width;
 	double m_squared_shape;
 	double m_normalization;
 };
 
-} // namespace cpu
+} // namespace em
 } // namespace rexlib

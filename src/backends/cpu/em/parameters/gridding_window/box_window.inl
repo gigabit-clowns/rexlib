@@ -2,6 +2,8 @@
 
 #include "box_window.hpp"
 
+#include <rexlib/backends/portable/em/parameters/gridding_window/box_window.hpp> // editorconfig-checker-disable-line
+
 namespace rexlib
 {
 namespace cpu
@@ -23,13 +25,12 @@ void box_window::place(
 	std::size_t
 ) const noexcept
 {
-	// Truncating c + 1/2 or c - 1/2 rounds halves away from 0.
+	const portable::box_window window;
 	for (std::int32_t i = 0; i < count; ++i)
 	{
 		const auto c = coordinates[i];
-		const auto half = c < T(0) ? T(-0.5) : T(0.5);
-		first[i] = static_cast<std::int32_t>(c + half);
-		weights[i] = T(1);
+		first[i] = window.get_first_voxel(c);
+		weights[i] = window.get_weight(first[i], 0, c);
 	}
 }
 

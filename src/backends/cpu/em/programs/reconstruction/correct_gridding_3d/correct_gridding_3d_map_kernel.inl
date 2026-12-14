@@ -50,7 +50,7 @@ void correct_gridding_3d_map_kernel<T>::operator()(
 			const auto position = static_cast<std::ptrdiff_t>(i);
 			const auto value = static_cast<double>(load(&volume[position]));
 			const auto factor = leading * row[i];
-			store(&results[position], static_cast<T>(value / factor));
+			store(&results[position], static_cast<T>(value * factor));
 		}
 		return;
 	}
@@ -62,7 +62,7 @@ void correct_gridding_3d_map_kernel<T>::operator()(
 		const auto position = static_cast<std::ptrdiff_t>(i);
 		const auto value = static_cast<double>(load(&volume[position]));
 		const auto factor = (z[at[0]] * y[at[1]]) * x[at[2]];
-		store(&results[position], static_cast<T>(value / factor));
+		store(&results[position], static_cast<T>(value * factor));
 		if (inner < 3)
 		{
 			++at[inner];
