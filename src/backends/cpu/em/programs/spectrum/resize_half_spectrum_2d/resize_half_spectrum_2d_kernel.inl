@@ -4,7 +4,7 @@
 
 #include <backends/cpu/loops/parallel_grain.hpp>
 
-#include <algorithm>
+#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_resize.hpp> // editorconfig-checker-disable-line
 
 namespace rexlib
 {
@@ -21,7 +21,10 @@ resize_half_spectrum_2d_kernel<Element>::resize_half_spectrum_2d_kernel(
 	, m_spectrum_extent(spectrum_core.get_extent(0))
 	, m_column_count(resized_core.get_extent(1))
 	, m_copied_count(
-		std::min(resized_core.get_extent(1), spectrum_core.get_extent(1))
+		portable::get_resized_column_count(
+			m_resized_extent,
+			m_spectrum_extent
+		)
 	)
 	, m_resized_row_stride(resized_core.get_stride(0))
 	, m_resized_column_stride(resized_core.get_stride(1))
@@ -73,28 +76,23 @@ void resize_half_spectrum_2d_kernel<Element>::resize_rows(
 	const Element *spectrum
 ) const noexcept
 {
-	const auto first_negative_row = (m_resized_extent + 1) / 2;
+	const auto resized_extent = static_cast<std::ptrdiff_t>(m_resized_extent);
+	const auto spectrum_extent =
+		static_cast<std::ptrdiff_t>(m_spectrum_extent);
 	for (auto row = begin; row < end; ++row)
 	{
-		// The distance of the frequency of the row from 0.
-		const auto is_negative = row >= first_negative_row;
-		const auto distance = is_negative ? m_resized_extent - row : row;
-		const auto is_held = is_negative
-			? distance <= m_spectrum_extent / 2
-			: distance < (m_spectrum_extent + 1) / 2;
+		const auto source_row = portable::get_resized_source_row(
+			static_cast<std::ptrdiff_t>(row),
+			resized_extent,
+			spectrum_extent
+		);
+		const auto is_held = source_row >= 0;
 
 		Element *to =
 			resized + static_cast<std::ptrdiff_t>(row) * m_resized_row_stride;
 		if (is_held)
 		{
-			const auto source_row =
-				is_negative ? m_spectrum_extent - distance : distance;
-			copy_columns(
-				to,
-				spectrum +
-					static_cast<std::ptrdiff_t>(source_row) *
-					m_spectrum_row_stride
-			);
+			copy_columns(to, spectrum + source_row * m_spectrum_row_stride);
 		}
 		clear_columns(to, is_held ? m_copied_count : 0);
 	}

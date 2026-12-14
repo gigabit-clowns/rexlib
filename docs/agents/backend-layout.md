@@ -265,6 +265,8 @@ include/rexlib/backends/portable/
                           order: how a selection ranks two values; a
                           position rule: which element an index names
   em/parameters/<type>/   what a parameter type evaluates to at one point
+  em/programs/<category>/ what an EM operation computes at one position,
+                          or which element it reads there
 ```
 
 Everything is in `namespace rexlib::portable`, and these rules hold for
