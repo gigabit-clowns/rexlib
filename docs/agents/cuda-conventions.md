@@ -526,6 +526,11 @@ same point form per axis in double precision. The resizing is a gather by
 `portable::get_resized_source_row`, exact. The translation's differential
 case bounds each element by its modulus (see
 `tests/integration/src/em/spectrum_tolerance.hpp`).
+`radial_half_spectrum_2d` and `radial_half_spectrum_3d` gather too: an
+element reads the profile at its shell, `portable::rounded_square_root` of
+its squared radius in 64 bit integers, whose estimate goes through a
+single precision square root below `2^32`, so that no element converts a
+64 bit integer, and whose integer correction makes the shell the CPU's.
 
 A roll program, an operation that shifts its input cyclically along the
 axes it names, is the builder of `skeletons/roll/`,

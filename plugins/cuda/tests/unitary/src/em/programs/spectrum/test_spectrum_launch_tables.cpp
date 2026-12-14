@@ -4,10 +4,14 @@
 
 #include "../../../skeletons/elementwise/test_functor_launch_table.hpp"
 
+#include <em/programs/spectrum/radial_half_spectrum_2d_launchers.hpp>
+#include <em/programs/spectrum/radial_half_spectrum_3d_launchers.hpp>
 #include <em/programs/spectrum/resize_half_spectrum_2d_launchers.hpp>
 #include <em/programs/spectrum/translate_half_spectrum_2d_launchers.hpp>
 
 #include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 
@@ -60,4 +64,34 @@ TEST_CASE(
 
 	// The three complex types: elements are copied as they are stored.
 	CHECK( count == 3 );
+}
+
+TEST_CASE(
+	"the launchers of radial_half_spectrum_2d and radial_half_spectrum_3d "
+	"should be those of the types they take",
+	"[spectrum][launch_table]"
+)
+{
+	const auto same_type = [] (numerical_type pivot)
+	{
+		return std::vector<numerical_type>{ pivot };
+	};
+
+	// The profile of an image or a volume of 8 samples per axis.
+	CHECK(
+		cuda::check_launch_table(
+			em::radial_half_spectrum_2d_operation(8),
+			cuda::radial_half_spectrum_2d_launchers::get(),
+			same_type,
+			{ 5 }
+		) == 2
+	);
+	CHECK(
+		cuda::check_launch_table(
+			em::radial_half_spectrum_3d_operation(8),
+			cuda::radial_half_spectrum_3d_launchers::get(),
+			same_type,
+			{ 5 }
+		) == 2
+	);
 }

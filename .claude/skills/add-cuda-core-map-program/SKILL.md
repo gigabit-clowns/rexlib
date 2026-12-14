@@ -25,8 +25,10 @@ say which fails.
   the core and from the inputs of its batch element: a core map, whose
   factory's `make_map` reads those inputs once, or a batched-core kernel
   that gathers, as `resize_half_spectrum_2d`'s reads the row of its
-  spectrum at the frequency of each row of its result. The map may read an
-  input at the position, or at another position of the input's core.
+  spectrum at the frequency of each row of its result, or as
+  `radial_half_spectrum_2d`'s reads its profile at the shell of each
+  position. The map may read an input at the position, or at another
+  position of the input's core.
 - What the map computes at one position is portable code, in
   `include/rexlib/backends/portable/`, and the CPU calls it. What the host
   derives from the operation's parameters is in the library, not under

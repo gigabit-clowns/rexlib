@@ -18,7 +18,10 @@
 #include <rexlib/core/ndarray/host_access.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operand_specification.hpp>
+#include <rexlib/core/operation/operation.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 #include <rexlib/functional/creation.hpp>
@@ -332,6 +335,132 @@ const std::vector<resize_shape> swept_resizes = {
 	{ { 2, 1, 3, 2 }, 4, 6 },
 };
 
+/// The types of a radial operation.
+const std::vector<numerical_type> radial_types = {
+	numerical_type::float32,
+	numerical_type::float64,
+};
+
+/// A batch of half spectra of images or volumes, and their profiles.
+struct radial_shape
+{
+	/// The batch extents.
+	shape_type batch;
+	/// The number of samples N along each axis of the signal.
+	std::size_t extent;
+	/// The number of axes of the signal, 2 or 3.
+	std::size_t rank;
+};
+
+/// The case of a spreading of profiles over half spectra, which it copies
+/// as they are.
+differential_case make_radial_map_case(
+	numerical_type type,
+	const radial_shape &shape,
+	bool is_notable
+)
+{
+	auto profiles = shape.batch;
+	profiles.push_back(shape.extent / 2 + 1);
+	std::shared_ptr<const operation> op;
+	if (shape.rank == 2)
+	{
+		op = std::make_shared<em::radial_half_spectrum_2d_operation>(
+			shape.extent
+		);
+	}
+	else
+	{
+		op = std::make_shared<em::radial_half_spectrum_3d_operation>(
+			shape.extent
+		);
+	}
+	return differential_case(
+		std::move(op),
+		{ operand_specification(profiles, type) },
+		{ is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0) },
+		{ cuda::tolerance() }
+	);
+}
+
+/// Check that every case a maker gives agrees with the CPU for both types,
+/// with the assignments another maker gives.
+template <typename MakeCase, typename MakeAssignments>
+void check_radial(
+	const differential_run &runner,
+	const std::vector<radial_shape> &shapes,
+	MakeCase make_case,
+	MakeAssignments make_assignments
+)
+{
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto type : radial_types)
+	{
+		for (const auto &shape : shapes)
+		{
+			const auto test = make_case(type, shape);
+			const auto assignments = make_assignments(test);
+			compared += cuda::check_agreement(
+				runner,
+				test,
+				make_span(assignments),
+				seed
+			);
+			seed += assignments.size();
+		}
+	}
+	CHECK( compared > 0 );
+}
+
+/// Odd and even extents, one and two samples, batches of every rank the
+/// kernel walks, with one of more than three axes, for images and volumes.
+const std::vector<radial_shape> swept_radials = {
+	{ { 5 }, 1, 2 },
+	{ { 5 }, 2, 2 },
+	{ { 5 }, 3, 2 },
+	{ { 7 }, 64, 2 },
+	{ { 7 }, 65, 2 },
+	{ {}, 128, 2 },
+	{ { 3, 4 }, 6, 2 },
+	{ { 2, 3, 2 }, 5, 2 },
+	{ { 2, 1, 3, 2 }, 4, 2 },
+	{ { 3 }, 1, 3 },
+	{ { 3 }, 2, 3 },
+	{ { 3 }, 5, 3 },
+	{ { 2 }, 16, 3 },
+	{ { 2 }, 17, 3 },
+	{ {}, 32, 3 },
+	{ { 2, 3 }, 6, 3 },
+};
+
+/// Large spectra and batches.
+const std::vector<radial_shape> large_radials = {
+	{ {}, 2048, 2 },
+	{ { 3 }, 512, 2 },
+	{ {}, 128, 3 },
+	{ { 500 }, 32, 3 },
+	{ { 20000 }, 64, 2 },
+	{ { 64 }, 1024, 2 },
+	{ { 4000 }, 16, 3 },
+	{ { 60000 }, 8, 2 },
+};
+
+/// Empty batches.
+const std::vector<radial_shape> empty_radials = {
+	{ { 0 }, 8, 2 },
+	{ { 3, 0 }, 5, 2 },
+	{ { 0 }, 6, 3 },
+};
+
+/// Make the maker of the layout sweep over the memories of the device.
+std::vector<placement_assignment> make_device_sweep(
+	const differential_case &test
+)
+{
+	return cuda::make_layout_sweep(test, make_span(device_memories));
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -558,6 +687,64 @@ TEST_CASE(
 			{ { 60000 }, 8, 6 },
 			{ { 0 }, 8, 4 },
 			{ { 3, 0 }, 5, 9 },
+		},
+		make_contiguous
+	);
+}
+
+TEST_CASE(
+	"radial_half_spectrum_2d and radial_half_spectrum_3d should agree with "
+	"the CPU bit for bit wherever their operands lie",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	check_radial(
+		runner,
+		swept_radials,
+		[] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_map_case(type, shape, false);
+		},
+		make_device_sweep
+	);
+}
+
+TEST_CASE(
+	"radial_half_spectrum_2d and radial_half_spectrum_3d should agree with "
+	"the CPU bit for bit on large, empty and notable operands",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto make_case = [] (numerical_type type, const radial_shape &shape)
+	{
+		return make_radial_map_case(type, shape, false);
+	};
+	check_radial(runner, large_radials, make_case, make_contiguous);
+	check_radial(runner, empty_radials, make_case, make_contiguous);
+	check_radial(
+		runner,
+		{ { { 40 }, 8, 2 }, { { 40 }, 9, 2 }, { { 10 }, 7, 3 } },
+		[] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_map_case(type, shape, true);
 		},
 		make_contiguous
 	);
