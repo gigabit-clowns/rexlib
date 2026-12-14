@@ -6,6 +6,7 @@ target_sources(
 		test_cuda_plugin.cpp
 )
 add_subdirectory(dispatch)
+add_subdirectory(em)
 add_subdirectory(hardware)
 add_subdirectory(libraries)
 add_subdirectory(loops)

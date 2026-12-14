@@ -60,6 +60,7 @@ target_sources(
 		plugin_hook.cpp
 )
 add_subdirectory(dispatch)
+add_subdirectory(em)
 add_subdirectory(hardware)
 add_subdirectory(libraries)
 add_subdirectory(loops)

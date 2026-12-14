@@ -5,7 +5,7 @@
 
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <type_traits>
 #include <utility>

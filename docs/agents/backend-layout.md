@@ -105,13 +105,15 @@ plugins/cuda/src/
   hardware/
   dispatch/
   loops/
-  skeletons/      batched_core/  elementwise/  fourier/  lookup/  reduce_map/
-                  reduction/  roll/  scan/  top_selection/
+  skeletons/      batched_core/  core_map/  elementwise/  fourier/  lookup/
+                  reduce_map/  reduction/  roll/  scan/  top_selection/
   libraries/      cufft/fft/
   programs/       arithmetic/  assignment/copy/  assignment/fill/  bitwise/
                   compare/  complex/  creation/  floating_point/  fourier/
                   indexing/  linalg/  logical/  power/  random/  reduction/
                   rounding/  selection/  sorting/  trigonometric/
+  em/
+    programs/     optics/
 ```
 
 ## Rules
@@ -411,7 +413,9 @@ all of it:
     code holds the second:
     - What is derived from the catalog type, once and on the host: it may
       compute in double precision, use a dependency and allocate, as
-      `make_ctf_phase_coefficients` uses Boost.Math's pi. It is host code.
+      `make_ctf_phase_coefficients` uses Boost.Math's pi. It is host code,
+      in the library's `include/rexlib/em/parameters/<type>/` once a
+      second backend derives it too.
     - The point form, which gives the value at one point from a small
       state: `contrast_transfer_function_2d` at a frequency. Its state is
       trivially copyable and its constructor is portable too, since a
@@ -457,7 +461,10 @@ mirrored path under `tests/unitary/src/backends/portable/` (see
 on the host from a parameter type do not depend on the backend either.
 They stay in the CPU backend until a second backend implements a program
 that needs them, and moving them changes the plugin surface (see
-[plugins](plugins.md)). `reduction_layout_plan`, the kept and the reduced
+[plugins](plugins.md)). `make_ctf_phase_coefficients` is in
+`include/rexlib/em/parameters/ctf_optics/` for that reason, since CUDA's
+`ctf_1d` and `ctf_2d` derive the same coefficients.
+`reduction_layout_plan`, the kept and the reduced
 layouts of a reduction, is in `core/dispatch/` for that reason, and so is
 `reduce_map_layout_plan`, which holds the `reduction_layout_plan` of a
 reduction into statistics, one element per block, contiguous over the

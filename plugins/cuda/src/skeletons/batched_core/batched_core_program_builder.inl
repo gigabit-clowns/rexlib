@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "batched_core_program_builder.hpp"
+#include "make_batched_core_layout_plan.hpp"
 
 #include "../elementwise/elementwise_launcher_binder.hpp"
 #include "../elementwise/elementwise_program.hpp"
@@ -8,11 +9,7 @@
 #include "../../dispatch/pivot_type_index.hpp"
 
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
-#include <rexlib/core/dispatch/output_core_frame.hpp>
-#include <rexlib/core/meta/index_array.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
-#include <rexlib/core/operation/shape_rule/core_input_indices.hpp>
-#include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
 
 #include <array>
 #include <cstddef>
@@ -33,23 +30,11 @@ batched_core_plan batched_core_program_builder<Op, Launchers>::make_plan(
 	span<const operand_descriptor> input_descriptors
 ) const
 {
-	using shape_rule_type = typename Op::shape_rule_type;
-
-	const auto &rule = shape_rule_descriptor_of<shape_rule_type>::get();
-	const auto core_inputs = make_index_array(
-		typename core_input_indices<shape_rule_type>::type()
-	);
-
-	const batched_core_layout_plan plan(
-		make_output_core_frame(operation, output_descriptors),
+	const auto plan = make_batched_core_layout_plan(
+		operation,
 		output_descriptors,
-		input_descriptors,
-		rule.get_input_cores(),
-		rule.get_placement(),
-		make_span(core_inputs.data(), core_inputs.size()),
-		batched_core_indexing::none
+		input_descriptors
 	);
-
 	std::vector<std::size_t> output_element_sizes;
 	for (const auto &descriptor : output_descriptors)
 	{

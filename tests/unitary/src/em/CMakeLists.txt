@@ -2,3 +2,4 @@
 
 add_subdirectory(functional)
 add_subdirectory(ops)
+add_subdirectory(parameters)

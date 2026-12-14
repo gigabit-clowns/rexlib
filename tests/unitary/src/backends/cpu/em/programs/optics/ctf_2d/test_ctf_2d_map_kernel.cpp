@@ -6,7 +6,7 @@
 
 #include <backends/cpu/em/programs/optics/ctf_2d/ctf_2d_map_kernel.hpp>
 
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 
 #include <array>

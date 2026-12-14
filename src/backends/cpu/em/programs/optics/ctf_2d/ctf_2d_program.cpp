@@ -5,7 +5,7 @@
 #include "ctf_2d_map_kernel.hpp"
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
@@ -82,7 +82,7 @@ struct ctf_2d_kernel_factory
 	{
 		const auto extent = operation.get_parameters().get_extent();
 		return ctf_2d_kernel(
-			make_ctf_phase_coefficients(
+			em::make_ctf_phase_coefficients(
 				operation.get_optics(),
 				operation.get_pixel_size(),
 				extent
