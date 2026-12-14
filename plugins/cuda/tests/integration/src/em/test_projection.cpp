@@ -281,6 +281,48 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"extract_slices should agree with the CPU for each tap count of a "
+	"Kaiser-Bessel window",
+	"[cuda][em][projection]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	// Each tap count has kernels of its own: ceil(2 w) voxels, 1 to 8, the
+	// widest the plugin takes.
+	std::vector<em::gridding_window> every_tap_count;
+	for (std::size_t taps = 1; taps <= 8; ++taps)
+	{
+		every_tap_count.push_back(
+			em::gridding_window::kaiser_bessel(
+				static_cast<double>(taps) / 2.0,
+				2.0 * static_cast<double>(taps)
+			)
+		);
+	}
+
+	check_extractions(
+		runner,
+		{
+			{ {}, { 3 }, {}, 12, 24 },
+			{ {}, { 3 }, {}, 9, 9 },
+			{ {}, { 3 }, {}, 4, 4 },
+		},
+		every_tap_count,
+		usual_domains,
+		make_contiguous
+	);
+}
+
+TEST_CASE(
 	"extract_slices should agree with the CPU on radial weights of 0, "
 	"notable values and over an empty batch",
 	"[cuda][em][projection]"

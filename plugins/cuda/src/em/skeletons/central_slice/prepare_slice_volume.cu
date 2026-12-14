@@ -5,7 +5,7 @@
 
 #include "../../../hardware/device_profile.hpp"
 #include "../../../hardware/error.hpp"
-#include "../../../loops/launch_geometry.hpp"
+#include "../../../config.hpp"
 
 #include <rexlib/backends/portable/em/programs/projection/stored_voxel.hpp> // editorconfig-checker-disable-line
 
@@ -65,6 +65,7 @@ __device__ inline void write_element(
 	);
 }
 
+/// Writes one element of the prepared form a thread.
 template <typename Real>
 __global__ void prepare_slice_volume_kernel(
 	cudaSurfaceObject_t surface,
@@ -74,18 +75,13 @@ __global__ void prepare_slice_volume_kernel(
 	const double *phases,
 	std::uint32_t width,
 	std::uint32_t height,
-	std::uint64_t count
+	std::uint32_t count
 )
 {
 	const auto half = extent / 2;
 	const auto guard = static_cast<std::int32_t>(volume_texture::guard_planes);
-	const auto step = static_cast<std::uint64_t>(gridDim.x) * blockDim.x;
-	for (
-		auto index = static_cast<std::uint64_t>(blockIdx.x) * blockDim.x +
-			threadIdx.x;
-		index < count;
-		index += step
-	)
+	const auto index = blockIdx.x * blockDim.x + threadIdx.x;
+	if (index < count)
 	{
 		const auto x = static_cast<std::int32_t>(index % width);
 		const auto rest = index / width;
@@ -150,14 +146,38 @@ void launch(
 	const auto shape = volume_texture::get_shape(extent);
 	const auto count =
 		static_cast<std::uint64_t>(shape[0]) * shape[1] * shape[2];
-	const auto geometry = make_launch_geometry(count, profile);
-	if (geometry.grid_size == 0)
+	if (count >= (std::uint64_t(1) << 32))
+	{
+		throw std::invalid_argument(
+			"prepare_slice_volume: The prepared form has 2^32 elements or "
+			"more."
+		);
+	}
+	// A thread an element, every block issued at once: a grid that loops,
+	// sized by make_launch_geometry, asks for more blocks than a
+	// multiprocessor of sm_86 holds, and the last ones then run their share
+	// of the volume nearly alone, at a third of the bandwidth.
+	const std::uint64_t block_size = REXLIB_CUDA_BLOCK_SIZE;
+	const auto grid_size = (count + block_size - 1) / block_size;
+	if (grid_size == 0)
 	{
 		return;
 	}
+	if (grid_size > profile.get_max_grid_size())
+	{
+		throw std::invalid_argument(
+			"prepare_slice_volume: The prepared form needs more blocks than "
+			"the device takes in a grid."
+		);
+	}
 
 	prepare_slice_volume_kernel<Real>
-		<<<geometry.grid_size, geometry.block_size, 0, stream>>>(
+		<<<
+			static_cast<unsigned>(grid_size),
+			static_cast<unsigned>(block_size),
+			0,
+			stream
+		>>>(
 			surface,
 			static_cast<const char*>(volume),
 			core,
@@ -165,7 +185,7 @@ void launch(
 			phases,
 			static_cast<std::uint32_t>(shape[0]),
 			static_cast<std::uint32_t>(shape[1]),
-			count
+			static_cast<std::uint32_t>(count)
 		);
 	REXLIB_CUDA_CHECK( cudaGetLastError() );
 }

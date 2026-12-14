@@ -18,7 +18,9 @@
 #include <rexlib/em/ops/projection/extract_slices_operation.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 
 #include <cuda_runtime.h>
 
@@ -87,7 +89,7 @@ __device__ inline device_complex<double> fetch(
  * g_x = -N / 2 of an even N is the stored plane N / 2 at its own (g_y, g_z),
  * not conjugated.
  */
-template <typename T, typename Window>
+template <std::int32_t Taps, typename T, typename Window>
 __device__ inline device_complex<T> gather(
 	cudaTextureObject_t texture,
 	const Window &window,
@@ -95,13 +97,22 @@ __device__ inline device_complex<T> gather(
 	std::int32_t extent
 ) noexcept
 {
+	// The tap count is a constant, so that the weights of x and y stay in
+	// registers: indexed at run time they would go to the stack. Those of z
+	// are worked out in its loop.
+	constexpr auto taps = Taps;
 	const auto half = extent / 2;
-	const auto taps = static_cast<std::int32_t>(window.get_tap_count());
 	std::int32_t first[3];
-	T weights[3][max_taps];
+	T weights[2][taps];
+#pragma unroll
 	for (int axis = 0; axis < 3; ++axis)
 	{
 		first[axis] = window.get_first_voxel(K[axis]);
+	}
+#pragma unroll
+	for (int axis = 0; axis < 2; ++axis)
+	{
+#pragma unroll
 		for (std::int32_t tap = 0; tap < taps; ++tap)
 		{
 			weights[axis][tap] = window.get_weight(first[axis], tap, K[axis]);
@@ -115,13 +126,20 @@ __device__ inline device_complex<T> gather(
 	const auto centre = static_cast<float>(half);
 	T real(0);
 	T imaginary(0);
+	// Unrolled in full, a wide window takes so many registers that fewer
+	// threads run: z is unrolled only for the box and the triangle.
+	constexpr int z_unroll = taps <= 2 ? taps : 1;
+#pragma unroll (z_unroll)
 	for (std::int32_t tz = 0; tz < taps; ++tz)
 	{
 		const auto g_z = sign * (first[2] + tz);
+		const auto z_weight = window.get_weight(first[2], tz, K[2]);
+#pragma unroll
 		for (std::int32_t ty = 0; ty < taps; ++ty)
 		{
 			const auto g_y = sign * (first[1] + ty);
-			const auto row_weight = weights[2][tz] * weights[1][ty];
+			const auto row_weight = z_weight * weights[1][ty];
+#pragma unroll
 			for (std::int32_t tx = 0; tx < taps; ++tx)
 			{
 				const auto g_x = sign * (first[0] + tx);
@@ -146,12 +164,12 @@ __device__ inline device_complex<T> gather(
 	return device_complex<T>(real, mirrored ? -imaginary : imaginary);
 }
 
-/// The window of a kind, made from the arguments.
-template <typename T, em::gridding_profile Profile>
+/// The window of a kind with a tap count, made from the arguments.
+template <typename T, em::gridding_profile Profile, std::int32_t Taps>
 struct window_of;
 
 template <typename T>
-struct window_of<T, em::gridding_profile::box>
+struct window_of<T, em::gridding_profile::box, 1>
 {
 	using type = portable::box_window;
 
@@ -162,7 +180,7 @@ struct window_of<T, em::gridding_profile::box>
 };
 
 template <typename T>
-struct window_of<T, em::gridding_profile::triangle>
+struct window_of<T, em::gridding_profile::triangle, 2>
 {
 	using type = portable::triangle_window;
 
@@ -172,8 +190,8 @@ struct window_of<T, em::gridding_profile::triangle>
 	}
 };
 
-template <typename T>
-struct window_of<T, em::gridding_profile::kaiser_bessel>
+template <typename T, std::int32_t Taps>
+struct window_of<T, em::gridding_profile::kaiser_bessel, Taps>
 {
 	using type = portable::kaiser_bessel_window<T>;
 
@@ -186,13 +204,14 @@ struct window_of<T, em::gridding_profile::kaiser_bessel>
 			arguments.step_count,
 			static_cast<T>(arguments.scale),
 			static_cast<T>(arguments.half_width),
-			arguments.tap_count
+			Taps
 		);
 	}
 };
 
-/// Extracts each element of a slice from a prepared volume.
-template <em::gridding_profile Profile>
+/// Extracts each element of a slice from a prepared volume, with a window of
+/// a kind and a tap count.
+template <em::gridding_profile Profile, std::int32_t Taps>
 struct slice_extraction_core_map_of
 {
 	template <typename Storage>
@@ -201,7 +220,7 @@ struct slice_extraction_core_map_of
 	public:
 		using real_type = Storage;
 		using complex_type = device_complex<Storage>;
-		using window_type = typename window_of<Storage, Profile>::type;
+		using window_type = typename window_of<Storage, Profile, Taps>::type;
 
 		/// What a slice reads: its volume, its frame and its phase.
 		struct map_type
@@ -352,7 +371,8 @@ struct slice_extraction_core_map_of
 			std::int32_t k_y
 		) const noexcept
 		{
-			const auto window = window_of<real_type, Profile>::make(m_arguments);
+			const auto window =
+				window_of<real_type, Profile, Taps>::make(m_arguments);
 			// Beyond this a sample has no voxel within N / 2, which also
 			// keeps the voxel indices far from overflowing.
 			const auto reach = static_cast<real_type>(
@@ -374,58 +394,60 @@ struct slice_extraction_core_map_of
 					return complex_type(0, 0);
 				}
 			}
-			return gather(map.volume, window, K, m_volume_extent);
+			return gather<Taps>(map.volume, window, K, m_volume_extent);
 		}
 	};
 };
 
-template <typename Storage>
-using box_extraction =
-	typename slice_extraction_core_map_of<em::gridding_profile::box>::
-		template type<Storage>;
+using slice_extraction_rule = em::extract_slices_operation::type_rule_type;
 
-template <typename Storage>
-using triangle_extraction =
-	typename slice_extraction_core_map_of<em::gridding_profile::triangle>::
-		template type<Storage>;
+/// The kernels of a window of a kind and a tap count.
+template <em::gridding_profile Profile, std::int32_t Taps>
+constexpr slice_extraction_launchers::table_type make_table() noexcept
+{
+	return make_core_map_binder_table<
+		slice_extraction_rule,
+		slice_extraction_core_map_of<Profile, Taps>::template type,
+		slice_extraction_launchers::arguments_type
+	>();
+}
 
-template <typename Storage>
-using kaiser_bessel_extraction =
-	typename slice_extraction_core_map_of<
-		em::gridding_profile::kaiser_bessel
-	>::template type<Storage>;
+/// The kernels of the Kaiser-Bessel windows, by tap count from 1.
+template <std::int32_t... Taps>
+constexpr std::array<slice_extraction_launchers::table_type, sizeof...(Taps)>
+make_kaiser_bessel_tables(std::integer_sequence<std::int32_t, Taps...>)
+	noexcept
+{
+	return {{ make_table<em::gridding_profile::kaiser_bessel, Taps + 1>()... }};
+}
 
 } // anonymous namespace
 
-const slice_extraction_launchers::table_type&
-slice_extraction_launchers::get(em::gridding_profile profile) noexcept
+const slice_extraction_launchers::table_type*
+slice_extraction_launchers::find(
+	em::gridding_profile profile,
+	std::size_t tap_count
+) noexcept
 {
-	using rule = em::extract_slices_operation::type_rule_type;
-	static constexpr table_type box = make_core_map_binder_table<
-		rule,
-		box_extraction,
-		arguments_type
-	>();
-	static constexpr table_type triangle = make_core_map_binder_table<
-		rule,
-		triangle_extraction,
-		arguments_type
-	>();
-	static constexpr table_type kaiser_bessel = make_core_map_binder_table<
-		rule,
-		kaiser_bessel_extraction,
-		arguments_type
-	>();
+	static constexpr table_type box =
+		make_table<em::gridding_profile::box, 1>();
+	static constexpr table_type triangle =
+		make_table<em::gridding_profile::triangle, 2>();
+	static constexpr auto kaiser_bessel = make_kaiser_bessel_tables(
+		std::make_integer_sequence<std::int32_t, max_taps>()
+	);
 
 	switch (profile)
 	{
 	case em::gridding_profile::box:
-		return box;
+		return tap_count == 1 ? &box : nullptr;
 	case em::gridding_profile::triangle:
-		return triangle;
+		return tap_count == 2 ? &triangle : nullptr;
 	case em::gridding_profile::kaiser_bessel:
 	default:
-		return kaiser_bessel;
+		return tap_count >= 1 && tap_count <= kaiser_bessel.size()
+			? &kaiser_bessel[tap_count - 1]
+			: nullptr;
 	}
 }
 

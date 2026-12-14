@@ -565,7 +565,15 @@ The map of a slice holds its frame (`portable::slice_frame`), its phase
 weights are; an element tests `portable::get_slice_shell` and its weight,
 and computes `K` as the CPU does, the row's base from a double product and
 the column's term by `__fmul_rn` and `__fadd_rn`: an `fma` moves `K` by an
-ulp, which the differential case catches. Against reading the operand in
+ulp, which the differential case catches. Each tap count of a window has
+kernels of its own (`slice_extraction_launchers::find`), so that the
+weights of `x` and `y` stay in registers; those of `z` are worked out in
+its loop, which is unrolled only for one and two taps: unrolled in full, a
+window of 3 or 4 voxels took so many registers that it ran 1.1 to 1.6
+times slower. The fill is one thread an element, not a grid sized by
+`make_launch_geometry`: that one asks 8 blocks of 256 threads of each
+multiprocessor, an sm_86 holds 6, and the last 2 then run their share
+nearly alone, three times slower. Against reading the operand in
 place, the prepared array is 1.5 to 3 times faster on the A500 (the spike
 of A7's WP5); a prepared copy in linear memory is 1.3 to 2 times slower,
 and hardware trilinear filtering would break the contract by its 2^-8

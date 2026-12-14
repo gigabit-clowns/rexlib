@@ -79,7 +79,7 @@ slice_extraction_arguments make_arguments(
 	core_map_build_context &context
 )
 {
-	slice_extraction_arguments arguments{ nullptr, 0, 0.0, 0.0, 0 };
+	slice_extraction_arguments arguments{ nullptr, 0, 0.0, 0.0 };
 	if (window.get_profile() != em::gridding_profile::kaiser_bessel)
 	{
 		return arguments;
@@ -114,7 +114,6 @@ slice_extraction_arguments make_arguments(
 	arguments.step_count = table.get_step_count();
 	arguments.scale = table.get_scale();
 	arguments.half_width = table.get_half_width();
-	arguments.tap_count = table.get_tap_count();
 	return arguments;
 }
 
@@ -226,8 +225,11 @@ std::shared_ptr<program> slice_extraction_program_builder::make_program(
 ) const
 {
 	const auto &window = operation.get_window();
-	const auto binder =
-		slice_extraction_launchers::get(window.get_profile())[type_index];
+	const auto *table = slice_extraction_launchers::find(
+		window.get_profile(),
+		get_tap_count(window)
+	);
+	const auto binder = table != nullptr ? (*table)[type_index] : nullptr;
 	if (binder == nullptr)
 	{
 		throw std::logic_error(

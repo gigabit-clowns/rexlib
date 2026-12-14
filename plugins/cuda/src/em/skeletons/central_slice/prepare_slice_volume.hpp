@@ -37,6 +37,9 @@ class device_profile;
  * @param phases For an odd N, the N factors exp(2 pi i m / N) of
  * @ref make_slice_volume_phases, on the device; unused for an even N.
  *
+ * @throws std::invalid_argument If the prepared form has 2^32 elements or
+ * more, or more blocks of a thread an element than a grid of the device
+ * takes.
  * @throws error If the kernel could not be issued.
  */
 void prepare_slice_volume(
