@@ -20,6 +20,8 @@
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/operation/operation.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
@@ -352,6 +354,18 @@ struct radial_shape
 	std::size_t rank;
 };
 
+/// The core of the half spectrum of a shape after its batch.
+shape_type make_half_spectrum_shape(const radial_shape &shape)
+{
+	auto result = shape.batch;
+	for (std::size_t axis = 0; axis + 1 < shape.rank; ++axis)
+	{
+		result.push_back(shape.extent);
+	}
+	result.push_back(shape.extent / 2 + 1);
+	return result;
+}
+
 /// The case of a spreading of profiles over half spectra, which it copies
 /// as they are.
 differential_case make_radial_map_case(
@@ -378,6 +392,32 @@ differential_case make_radial_map_case(
 	return differential_case(
 		std::move(op),
 		{ operand_specification(profiles, type) },
+		{ is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0) },
+		{ cuda::tolerance() }
+	);
+}
+
+/// The case of a radial average of half spectra. The device adds the
+/// elements of each shell in the CPU's order and rounds as it does, so the
+/// averages agree bit for bit.
+differential_case make_radial_average_case(
+	numerical_type type,
+	const radial_shape &shape,
+	bool is_notable
+)
+{
+	std::shared_ptr<const operation> op;
+	if (shape.rank == 2)
+	{
+		op = std::make_shared<em::half_spectrum_radial_average_2d_operation>();
+	}
+	else
+	{
+		op = std::make_shared<em::half_spectrum_radial_average_3d_operation>();
+	}
+	return differential_case(
+		std::move(op),
+		{ operand_specification(make_half_spectrum_shape(shape), type) },
 		{ is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0) },
 		{ cuda::tolerance() }
 	);
@@ -434,7 +474,10 @@ const std::vector<radial_shape> swept_radials = {
 	{ { 2, 3 }, 6, 3 },
 };
 
-/// Large spectra and batches.
+/// Large spectra and batches. The 20000 images of 64, of 8 slabs of 33
+/// shells, take the average's scratch past
+/// `REXLIB_CUDA_HALF_SPECTRUM_RADIAL_SCRATCH_BYTES` and are taken in two
+/// groups.
 const std::vector<radial_shape> large_radials = {
 	{ {}, 2048, 2 },
 	{ { 3 }, 512, 2 },
@@ -745,6 +788,72 @@ TEST_CASE(
 		[] (numerical_type type, const radial_shape &shape)
 		{
 			return make_radial_map_case(type, shape, true);
+		},
+		make_contiguous
+	);
+}
+
+TEST_CASE(
+	"half_spectrum_radial_average_2d and half_spectrum_radial_average_3d "
+	"should agree with the CPU bit for bit wherever their operands lie",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	check_radial(
+		runner,
+		swept_radials,
+		[] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_average_case(type, shape, false);
+		},
+		make_device_sweep
+	);
+}
+
+TEST_CASE(
+	"half_spectrum_radial_average_2d and half_spectrum_radial_average_3d "
+	"should agree with the CPU bit for bit on large, empty and notable "
+	"operands",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto make_case = [] (numerical_type type, const radial_shape &shape)
+	{
+		return make_radial_average_case(type, shape, false);
+	};
+	check_radial(runner, large_radials, make_case, make_contiguous);
+	check_radial(runner, empty_radials, make_case, make_contiguous);
+	// The infinities and the largest values of float64 overflow the sums;
+	// both sides round the product and the sum apart.
+	check_radial(
+		runner,
+		{
+			{ { 40 }, 8, 2 },
+			{ { 40 }, 9, 2 },
+			{ { 10 }, 7, 3 },
+			{ { 4000 }, 8, 2 },
+		},
+		[] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_average_case(type, shape, true);
 		},
 		make_contiguous
 	);

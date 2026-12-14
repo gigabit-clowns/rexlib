@@ -110,6 +110,15 @@
 	#define REXLIB_CUDA_REDUCTION_THREADS (1U << 17)
 #endif
 
+/// Bytes of device scratch past which a radial average of half spectra
+/// takes its batch elements in groups
+/// (`em/skeletons/half_spectrum_radial/`): 16 bytes per batch element, slab
+/// and shell. A guess: 31 volumes of 512 at a time, and far less than
+/// the 4 GB of the smallest card.
+#ifndef REXLIB_CUDA_HALF_SPECTRUM_RADIAL_SCRATCH_BYTES
+	#define REXLIB_CUDA_HALF_SPECTRUM_RADIAL_SCRATCH_BYTES (64UL << 20)
+#endif
+
 /// Elements of a line at most for which one warp selects the line whole,
 /// sorting it in registers, at most 256: the warp sorts 32, 64, 128 or 256
 /// slots, the fewest that hold the line. A guess: a line this short gives

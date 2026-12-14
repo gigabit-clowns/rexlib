@@ -532,6 +532,33 @@ its squared radius in 64 bit integers, whose estimate goes through a
 single precision square root below `2^32`, so that no element converts a
 64 bit integer, and whose integer correction makes the shell the CPU's.
 
+The radial averages `half_spectrum_radial_average_2d` and
+`half_spectrum_radial_average_3d` are the builder of
+`em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread
+owns a shell and walks it in the CPU's order, the rows of each slab of
+`portable::half_spectrum_slabs`, the columns of each row that
+`portable::half_spectrum_frequencies::get_shell_columns` gives in closed
+form, adding in double precision from `+0.0` and folding the slabs left to
+right. A float32 element adds by `fma`, exact since the product by the
+multiplicity is, and a float64 element by `__dmul_rn` and `__dadd_rn`, as
+the CPU does unfused; a CPU compiled with contraction may fuse the latter,
+which the x86 hosts the differential case runs on do not. A thread takes a
+batch element, a slab and a shell, shells fastest, so that the lanes of a
+warp read neighbouring columns of the same rows, and writes its sum and
+count to scratch; a second launch folds the slabs of each shell in order.
+The work is shared out by the shape alone, `B·K·S` threads for `B` batch
+elements of `K` slabs and `S` shells, in groups of batch elements whose
+scratch stays under `REXLIB_CUDA_HALF_SPECTRUM_RADIAL_SCRATCH_BYTES`.
+Atomics would lose determinism, a sort would multiply the traffic, and a
+reduction over elements read in order, segmented by shell, would lose the
+CPU's order and hold a shell array per warp in shared memory, which grows
+with the extent. A thread finds the columns of its shell in each row it
+reaches, which costs two integer square roots for each row it crosses,
+more than one for each element of an image: the A500 averages float32 at
+15 to 30 % of a fill's bandwidth, float64 at 30 to 60 %. A thread that
+took a batch element whole, the batch fastest, read each sector for one
+element of one image and reached a fifteenth.
+
 A roll program, an operation that shifts its input cyclically along the
 axes it names, is the builder of `skeletons/roll/`,
 `roll_program_builder<Op, ShiftPolicy>`, with no kernel of its own. It
