@@ -68,6 +68,16 @@ public:
 	 */
 	void wait() const;
 
+	/**
+	 * @brief Make the work issued next on a stream wait for every recorded
+	 * use, without blocking the host.
+	 *
+	 * @param stream The stream.
+	 *
+	 * @throws error If the stream could not be made to wait.
+	 */
+	void wait_on(cudaStream_t stream) const;
+
 private:
 	int m_ordinal;
 	/// One event after each use that may still run.

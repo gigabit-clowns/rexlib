@@ -121,6 +121,69 @@ kernel_layout kernel_layout::with_dense_operand(
 	return result;
 }
 
+std::size_t kernel_layout::get_packed_count(
+	std::size_t operand
+) const noexcept
+{
+	if (get_element_count() == 0)
+	{
+		return 0;
+	}
+
+	std::size_t count = 1;
+	for (std::size_t axis = 0; axis < m_extents.size(); ++axis)
+	{
+		if (get_stride(operand, axis) != 0)
+		{
+			count *= m_extents[axis];
+		}
+	}
+
+	return count;
+}
+
+std::int64_t kernel_layout::compute_packed_offset(
+	std::size_t operand,
+	std::size_t index
+) const noexcept
+{
+	auto offset = m_offsets[operand];
+	for (std::size_t axis = 0; axis < m_extents.size(); ++axis)
+	{
+		const auto stride = get_stride(operand, axis);
+		if (stride != 0)
+		{
+			const auto position = index % m_extents[axis];
+			index /= m_extents[axis];
+			offset += static_cast<std::int64_t>(position) * stride;
+		}
+	}
+
+	return offset;
+}
+
+kernel_layout kernel_layout::with_packed_operand(
+	std::size_t operand,
+	std::size_t element_size
+) const
+{
+	kernel_layout result = *this;
+	result.m_offsets[operand] = 0;
+
+	auto stride = static_cast<std::int64_t>(element_size);
+	for (std::size_t axis = 0; axis < m_extents.size(); ++axis)
+	{
+		auto &packed = result.m_strides[operand * m_extents.size() + axis];
+		if (packed != 0)
+		{
+			packed = stride;
+			stride *= static_cast<std::int64_t>(m_extents[axis]);
+		}
+	}
+
+	return result;
+}
+
 std::size_t kernel_layout::get_launch_count() const noexcept
 {
 	return m_launch_count;
