@@ -9,11 +9,15 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
+#include <vector>
 
 namespace rexlib
 {
 namespace cuda
 {
+
+class device_table;
 
 /**
  * @brief Computes every position of the core of its outputs, at every
@@ -21,7 +25,8 @@ namespace cuda
  *
  * One launch walks the innermost batch axes, and the host walks the
  * others, one launch per position. It needs no scratch. Without a batch
- * element or a position it launches nothing.
+ * element or a position it launches nothing. It holds the device tables
+ * its kernel reads, and records each launch's use of them.
  *
  * @tparam Outputs Number of outputs.
  * @tparam Inputs Number of inputs.
@@ -40,8 +45,14 @@ public:
 	 * @param launcher The launcher of the kernel, for the element types of
 	 * the operands, carrying what its kernel takes of the operation. Not
 	 * empty.
+	 * @param tables The tables its kernel reads, on the device of the queue
+	 * the program is submitted to.
 	 */
-	core_map_program(core_map_plan plan, launcher_type launcher);
+	core_map_program(
+		core_map_plan plan,
+		launcher_type launcher,
+		std::vector<std::shared_ptr<const device_table>> tables
+	);
 
 	void launch(
 		span<const std::shared_ptr<buffer>> output_operands,
@@ -53,6 +64,7 @@ public:
 private:
 	core_map_plan m_plan;
 	launcher_type m_launcher;
+	std::vector<std::shared_ptr<const device_table>> m_tables;
 	std::array<device_core, Outputs> m_output_cores;
 	std::array<device_core, Inputs> m_input_cores;
 };

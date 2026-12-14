@@ -56,8 +56,9 @@ whose other axes broadcast, the matrix products `matmul`, `matvec` and
 memories. Of the EM operations, it runs the contrast transfer functions
 `ctf_1d` and `ctf_2d`, `translate_half_spectrum_2d` and
 `resize_half_spectrum_2d`, `radial_half_spectrum_2d` and
-`radial_half_spectrum_3d`, and `half_spectrum_radial_average_2d` and
-`half_spectrum_radial_average_3d`.
+`radial_half_spectrum_3d`, `half_spectrum_radial_average_2d` and
+`half_spectrum_radial_average_3d`, and the gridding correction
+`correct_gridding_3d`.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every

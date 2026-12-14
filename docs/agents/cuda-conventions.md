@@ -484,7 +484,13 @@ first, whose position a thread decodes from a 32 bit index, and a
   `REXLIB_CUDA_CORE_MAP_CHUNK` core positions, the batch element fastest
   across threads so that stores coalesce, and builds its own map.
 
-`Arguments` reads what the host derives from the operation, a tuple, and
+`Arguments` derives what the kernel takes, a tuple, from the operation and
+a `core_map_build_context`: the plan, with the cores, the device and the
+program cache. What the host derives that the kernel's parameters cannot
+carry goes to the device as a `device_table` (`hardware/`), found or made
+by `find_device_table` (`dispatch/`) under a key that names the device, and
+handed to the kernel as the pointer `context.hold` returns; the program
+holds the tables and records each launch's read of them. `Arguments` and
 `Launchers` gives one binder per element type of the pivot, which takes
 those arguments and returns the launcher of its `CoreMap`, the device
 object made by `bind_core_map` from the arguments, the pointers and the
@@ -500,8 +506,8 @@ rate, and a decode that divided per element held the first `ctf_2d` to
 overlap an input: another block may build the map of a batch element after
 a block wrote it. The exception is an output that is an input element for
 element, when `make_map` does not read that input and each element reads
-it only at its own position, as `translate_half_spectrum_2d` does. Nothing
-checks for it.
+it only at its own position, as `translate_half_spectrum_2d` and
+`correct_gridding_3d` do. Nothing checks for it.
 
 The regime exists because a map costs more than a thread's share of the
 bandwidth: the A500 runs double precision at 1/64 of single, and a map of
@@ -531,6 +537,12 @@ element reads the profile at its shell, `portable::rounded_square_root` of
 its squared radius in 64 bit integers, whose estimate goes through a
 single precision square root below `2^32`, so that no element converts a
 64 bit integer, and whose integer correction makes the shell the CPU's.
+`correct_gridding_3d`, in `em/programs/reconstruction/`, multiplies each
+element by the factors of its three axes, the reciprocals of the window's
+transform, which the library's `make_gridding_correction_factors` derives
+on the host, the CPU's too, kept in one device table per axis extent: the
+products are the CPU's, in double precision, with nothing to contract, so
+its differential case compares exactly.
 
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
@@ -590,12 +602,22 @@ destroys a resource a program still holds. A work area the library asks for
 is never allocated by it: the program asks for it as scratch, on the
 device, aligned to `REXLIB_CUDA_COALESCE_ALIGN_BYTES`, and hands it to the
 library at each launch. A resource that runs out of memory as it is built
-throws `std::bad_alloc`, and nothing trims the cache or retries. A resource
+throws `std::bad_alloc`, and nothing trims the cache or retries. The same
+holds for a `device_table`, values derived on the host, such as the factors
+of an axis or a window's table, copied once into memory of the device when
+the program is built and only read after: the copy goes through a stream of
+its own, waited for before the table is stored, so a launch never waits
+and a table from the cache is complete on every stream. A resource
 of one device that queues share holds a mutex across everything it is told
 for one launch, such as cuFFT's stream and work area and the execution
-itself, and records an event after each execution; its destructor waits for
-those events before it destroys it, since a queue keeps the buffers of a
-command alive past `submit` but not its program. Calls into a library go
+itself, and records an event after each use, through
+`stream_use_events`: the event is reserved before the use is issued, so
+that what may fail fails before it, and recorded after it, on failure too
+when part of it was issued. Its destructor waits for those events before
+it destroys it, since a queue keeps the buffers of a command alive past
+`submit` but not its program. A resource evicted from the cache is
+destroyed inside the `store` that evicts it, so that `store` waits for its
+uses, and freeing its memory synchronizes the device. Calls into a library go
 through a macro of its own beside the adaptor, `REXLIB_CUFFT_CHECK` and
 `REXLIB_CUFFT_CHECK_NO_THROW`, which throw and write as the runtime's do,
 and `std::bad_alloc` where the library ran out of memory.

@@ -7,6 +7,7 @@ target_sources(
 		spectrum_tolerance.cpp
 		test_ctf_tolerance.cpp
 		test_optics.cpp
+		test_reconstruction.cpp
 		test_spectrum.cpp
 		test_spectrum_tolerance.cpp
 )

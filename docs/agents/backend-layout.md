@@ -113,7 +113,7 @@ plugins/cuda/src/
                   indexing/  linalg/  logical/  power/  random/  reduction/
                   rounding/  selection/  sorting/  trigonometric/
   em/
-    programs/     optics/
+    programs/     optics/  reconstruction/
 ```
 
 ## Rules

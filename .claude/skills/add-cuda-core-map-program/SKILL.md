@@ -41,8 +41,9 @@ say which fails.
 - No output overlaps an input, except an output that is an input element
   for element when `make_map` does not read that input and an element
   reads it only at its own position, as `translate_half_spectrum_2d`
-  multiplies its spectrum. Then the differential test also runs it in
-  place, through `make_in_place_assignments`.
+  multiplies its spectrum and `correct_gridding_3d` its volume. Then the
+  differential test also runs it in place, through
+  `make_in_place_assignments`.
 - The type rule has one pivot, which an operand supplies.
 
 ## The files of one operation
@@ -56,9 +57,16 @@ for an EM operation and `src/programs/<category>/` otherwise:
    type, its constructor taking the arguments, the pointers and the cores,
    `make_map` and `operator()`, and the table built by
    `make_core_map_binder_table<TypeRule, CoreMap, Arguments>()`.
-3. `<op>_program.cpp`: the class that reads the arguments from the
-   operation and the registration of
-   `core_map_program_builder<Op, <op>_launchers, <op>_arguments>`.
+3. `<op>_program.cpp`: the class that derives the arguments, called with
+   the operation and a `core_map_build_context`, and the registration of
+   `core_map_program_builder<Op, <op>_launchers, <op>_arguments>`. Values
+   the host derives that do not fit in the kernel's parameters, such as a
+   table per axis, go to the device as a `device_table`: the class gets one
+   from `find_device_table` with a key of its own that names the device
+   (`context.get_ordinal()`) and everything the values depend on, normalized
+   so that keys that compare equal hash alike, and hands the kernel the
+   pointer `context.hold` returns. `correct_gridding_3d_program.cpp` is the
+   one to copy from; its key goes beside it, with a unit test.
 4. All three files in the directory's `CMakeLists.txt`, in alphabetical
    order.
 5. A case in the launch table test of the category, under the mirrored

@@ -2,15 +2,14 @@
 
 #pragma once
 
+#include "../../../hardware/stream_use_events.hpp"
 #include "../../../skeletons/fourier/fourier_transform_geometry.hpp"
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/ops/fourier/fourier_normalization.hpp>
 
 #include <cstddef>
-#include <memory>
 #include <mutex>
-#include <vector>
 
 #include <cuda_runtime_api.h>
 
@@ -18,8 +17,6 @@ namespace rexlib
 {
 namespace cuda
 {
-
-class event;
 
 /**
  * @brief A cuFFT plan of transforms on one device, which streams share:
@@ -104,10 +101,9 @@ private:
 	bool m_double_precision;
 	std::size_t m_work_size;
 	mutable std::mutex m_mutex;
-	/// One event after each batch of transforms that may still run.
-	mutable std::vector<std::unique_ptr<event>> m_pending;
-	/// Events whose transforms are done, kept for reuse.
-	mutable std::vector<std::unique_ptr<event>> m_idle;
+	/// One event after each batch of transforms that may still run, under
+	/// the lock.
+	mutable stream_use_events m_uses;
 };
 
 } // namespace cuda

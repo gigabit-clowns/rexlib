@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "core_map_program_builder.hpp"
+#include "core_map_build_context.hpp"
 #include "core_map_program.hpp"
 
 #include "../batched_core/make_batched_core_layout_plan.hpp"
@@ -94,8 +95,8 @@ core_map_program_builder<Op, Launchers, Arguments>::make_program(
 	core_map_plan &plan,
 	type_list<Outs...> /*output_element_types*/,
 	type_list<Ins...> /*input_element_types*/,
-	command_queue& /*queue*/,
-	program_cache* /*cache*/
+	command_queue &queue,
+	program_cache *cache
 ) const
 {
 	const auto binder = Launchers::get()[
@@ -113,9 +114,11 @@ core_map_program_builder<Op, Launchers, Arguments>::make_program(
 		);
 	}
 
+	core_map_build_context context(plan, queue, cache);
+	auto launcher = binder(Arguments()(operation, context));
 	return std::make_shared<
 		core_map_program<sizeof...(Outs), sizeof...(Ins)>
-	>(std::move(plan), binder(Arguments()(operation)));
+	>(std::move(plan), std::move(launcher), context.take_tables());
 }
 
 } // namespace cuda
