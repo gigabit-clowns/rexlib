@@ -4,9 +4,11 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
+#include <rexlib/backends/portable/em/programs/projection/slice_shell.hpp> // editorconfig-checker-disable-line
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 
 using namespace rexlib::cpu;
@@ -130,5 +132,43 @@ TEST_CASE(
 	for (std::size_t row = 0; row < n; ++row)
 	{
 		CHECK( disc.get_column_count(row) == 0 );
+	}
+}
+
+TEST_CASE(
+	"slice_disc should hold the frequencies to which get_slice_shell gives "
+	"a shell up to the last one, for every last shell the radial weights "
+	"of a slice can have",
+	"[slice_disc]"
+)
+{
+	for (std::size_t n = 1; n <= 66; ++n)
+	{
+		const auto h = static_cast<std::ptrdiff_t>(n / 2 + 1);
+		// find_last_shell reads the n / 2 + 1 shells of a slice.
+		const auto highest = static_cast<std::ptrdiff_t>(n / 2);
+		for (std::ptrdiff_t last_shell = -1; last_shell <= highest; ++last_shell)
+		{
+			const slice_disc disc(n, last_shell);
+			for (std::size_t row = 0; row < n; ++row)
+			{
+				const auto k_y = disc.get_frequency(row);
+				const auto count = disc.get_column_count(row);
+				for (std::ptrdiff_t k_x = 0; k_x < h; ++k_x)
+				{
+					const auto shell = rexlib::portable::get_slice_shell(
+						static_cast<std::int32_t>(n),
+						static_cast<std::int32_t>(k_x),
+						static_cast<std::int32_t>(k_y)
+					);
+					const auto held = shell >= 0 && shell <= last_shell;
+					INFO(
+						"n " << n << " last shell " << last_shell <<
+						" k " << k_x << " " << k_y
+					);
+					REQUIRE( (k_x < count) == held );
+				}
+			}
+		}
 	}
 }

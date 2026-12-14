@@ -169,8 +169,8 @@ there touches plugins:
   `reduce_map_layout_plan`, those of a reduction into statistics followed
   by a map, and `scan_layout_plan`, those of a scan along one axis;
 - what is derived on the host from an EM parameter type, in
-  `include/rexlib/em/parameters/`: `make_ctf_phase_coefficients` and
-  `make_gridding_correction_factors`;
+  `include/rexlib/em/parameters/`: `make_ctf_phase_coefficients`,
+  `make_gridding_correction_factors` and `make_kaiser_bessel_table`;
 - `plugin`, `REXLIB_DEFINE_PLUGIN` and `plugin_compatibility`;
 - the service catalog: `service_catalog`, `device_service` and
   `program_service`;

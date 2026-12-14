@@ -19,7 +19,8 @@ using volume_frequency = std::array<double, 3>;
  *
  * A slice frequency (k_x, k_y) lands on K = k_x X + k_y Y, where X and Y
  * are the first two rows of the transform of the slice scaled by the ratio
- * of the extents of the volume and the slice.
+ * of the extents of the volume and the slice. The steps are those of
+ * portable::slice_frame; the mapping and the span are the CPU's own.
  */
 class slice_frame
 {

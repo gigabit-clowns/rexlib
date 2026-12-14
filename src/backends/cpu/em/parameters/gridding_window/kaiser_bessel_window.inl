@@ -2,11 +2,10 @@
 
 #include "kaiser_bessel_window.hpp"
 
-#include "make_kaiser_bessel_table.hpp"
+#include <rexlib/em/parameters/gridding_window/make_kaiser_bessel_table.hpp> // editorconfig-checker-disable-line
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 
 namespace rexlib
 {
@@ -20,13 +19,10 @@ kaiser_bessel_window<T>::kaiser_bessel_window(
 	double shape
 )
 	: m_half_width(static_cast<T>(half_width))
-	, m_tap_count(static_cast<std::size_t>(std::ceil(2.0 * half_width)))
 {
-	const auto table =
-		make_kaiser_bessel_table(half_width, shape, samples_per_voxel);
-	m_scale = static_cast<T>(
-		static_cast<double>(table.get_step_count()) / half_width
-	);
+	const auto table = em::make_kaiser_bessel_table(half_width, shape);
+	m_tap_count = static_cast<std::size_t>(table.get_tap_count());
+	m_scale = static_cast<T>(table.get_scale());
 	m_step_count = table.get_step_count();
 	m_table.resize(table.get_values().size());
 	std::transform(
