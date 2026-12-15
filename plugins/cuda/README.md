@@ -94,8 +94,9 @@ the device, as `hypot` of that value is in double precision.
 A contrast transfer function agrees within the rounding errors of the terms
 of its phase, whichever the device fuses, and those of the sines. An
 extracted slice agrees within the rounding errors of the weighted sum of
-the voxels around each sample, which it adds in another order, and a zero
-may differ in sign.
+the voxels around each sample, which it adds in another order, and of
+its phase, which it evaluates in one factor where the CPU takes one per
+axis; a zero may differ in sign.
 
 The complex functions of the device are those of the CCCL the plugin is
 built with, its own whatever the toolkit, so they compute the same under

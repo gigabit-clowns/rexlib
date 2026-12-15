@@ -292,7 +292,15 @@ std::vector<double> measure_slice_extraction_distances(
 		is_single;
 	// What coarse lets each weight differ by.
 	constexpr double coarse_weight_error = 1.0 / 64.0;
-	const auto factor = static_cast<double>(taps * taps * taps + 8);
+	// The factors of the slice's translation evaluated in T, each within
+	// 5 eps of exp(2 pi i k.s / n) (4.8 measured over shifts of up to 300
+	// and extents of up to 512): the device's, of both axes, and in
+	// complex128 the CPU's, one per axis, which complex64 evaluates in
+	// double.
+	constexpr double translation_factor_error = 5.0;
+	const auto translation_factors = is_single ? 1.0 : 3.0;
+	const auto factor = static_cast<double>(taps * taps * taps + 8) +
+		translation_factors * translation_factor_error;
 
 	std::vector<double> result;
 	result.reserve(batch_count * static_cast<std::size_t>(n * h));

@@ -22,11 +22,13 @@ namespace cuda
  *
  * An element is a sum of taps^3 terms kappa(g - K) V(g), times a phase and
  * the radial weight r, with K the same bits on both sides. Its distance is
- * (taps^3 + 8) eps |r| sum |kappa(g - K)| |V(g)|, eps the machine epsilon
- * of the type: the rounding of the sum, of the weights (a device evaluates
- * a Kaiser-Bessel weight within two roundings of the CPU) and of the
- * phases. It is 0 where both write 0: outside the slice's disc and where r
- * is 0.
+ * (taps^3 + 8 + 5 f) eps |r| sum |kappa(g - K)| |V(g)|, eps the machine
+ * epsilon of the type: the rounding of the sum, of the weights (a device
+ * evaluates a Kaiser-Bessel weight within two roundings of the CPU) and of
+ * the products, and 5 eps for each of the f factors of the slice's
+ * translation evaluated in the type, 1 in complex64 (the device's) and 3
+ * in complex128 (the device's and the CPU's two). It is 0 where both write
+ * 0: outside the slice's disc and where r is 0.
  *
  * With coarse weights and the linear window it adds, in complex64, what
  * the contract lets them differ by, 2^-6 |r| sum |V(g)|. complex128 has no

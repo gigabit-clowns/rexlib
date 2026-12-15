@@ -130,8 +130,9 @@ TEST_CASE(
 	REQUIRE( distances.size() == 12 );
 
 	const double epsilon = std::numeric_limits<float>::epsilon();
-	// One tap: (1 + 8) eps |r| |V|, r = 2 on the shell 0.
-	CHECK( distances[element_of(0, 0)] == Catch::Approx(18.0 * epsilon) );
+	// One tap and the device's translation factor: (1 + 8 + 5) eps |r| |V|,
+	// r = 2 on the shell 0.
+	CHECK( distances[element_of(0, 0)] == Catch::Approx(28.0 * epsilon) );
 	// The shell 1 weighs 0.
 	CHECK( distances[element_of(1, 0)] == 0.0 );
 	CHECK( distances[element_of(0, 1)] == 0.0 );
