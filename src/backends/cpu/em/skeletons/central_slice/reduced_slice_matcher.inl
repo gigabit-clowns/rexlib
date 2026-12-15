@@ -12,11 +12,13 @@ inline
 reduced_slice_matcher<T, Transfer, Statistic>::reduced_slice_matcher(
 	const slice_matching_layout_plan &plan,
 	const slice_extractor<T> &extractor,
+	const prepared_slice_volume_set<T> &volumes,
 	const slice_disc &disc,
 	const table_type &table
 )
 	: m_plan(&plan)
 	, m_extractor(&extractor)
+	, m_volumes(&volumes)
 	, m_disc(disc)
 	, m_matcher(plan, table)
 	, m_image_count(plan.get_image_layout().compute_element_count())
@@ -80,8 +82,7 @@ bool reduced_slice_matcher<T, Transfer, Statistic>::extract(
 	m_extractor->extract(
 		inner,
 		m_slice.data(),
-		std::get<Statistic::volume_index>(inputs) +
-			m_offsets[Statistic::volume_index],
+		m_volumes->find(m_offsets[Statistic::volume_index]),
 		std::get<Statistic::transform_index>(inputs) +
 			m_offsets[Statistic::transform_index],
 		&unit_weight,

@@ -14,6 +14,8 @@ target_sources(
 		test_frequency_interval.cpp
 		test_insertion_chunk.cpp
 		test_make_slice_state.cpp
+		test_prepared_slice_volume.cpp
+		test_prepared_slice_volumes.cpp
 		test_reduced_slice_matcher.cpp
 		test_row_extraction_kernel.cpp
 		test_row_insertion_kernel.cpp
@@ -24,6 +26,7 @@ target_sources(
 		test_slice_correlation_kernel.cpp
 		test_slice_disc.cpp
 		test_slice_entry.cpp
+		test_slice_extraction_functor.cpp
 		test_slice_extraction_kernel.cpp
 		test_slice_extraction_kernel_factory.cpp
 		test_slice_extractor.cpp

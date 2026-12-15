@@ -2,6 +2,7 @@
 
 #include "slice_matching_program_builder.hpp"
 
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/hardware/functor_program.hpp>
 
@@ -18,7 +19,7 @@ namespace cpu
 
 template <typename Op, typename Transfer, typename Statistic>
 inline
-slice_matching_layout_plan
+prepared_volume_plan<slice_matching_layout_plan>
 slice_matching_program_builder<Op, Transfer, Statistic>::make_plan(
 	const Op&,
 	span<const operand_descriptor> output_descriptors,
@@ -39,15 +40,18 @@ slice_matching_program_builder<Op, Transfer, Statistic>::make_plan(
 		Statistic::shift_index,
 		Statistic::mark_index
 	}};
-	return slice_matching_layout_plan(
-		output_descriptors,
-		input_descriptors,
-		make_span(core_ranks),
-		Statistic::image_index,
-		Statistic::volume_index,
-		Statistic::transform_index,
-		make_span(shift_inputs)
-	);
+	return {
+		slice_matching_layout_plan(
+			output_descriptors,
+			input_descriptors,
+			make_span(core_ranks),
+			Statistic::image_index,
+			Statistic::volume_index,
+			Statistic::transform_index,
+			make_span(shift_inputs)
+		),
+		input_descriptors[Statistic::volume_index]
+	};
 }
 
 template <typename Op, typename Transfer, typename Statistic>
@@ -55,19 +59,21 @@ template <typename... Outs, typename... Ins>
 std::shared_ptr<program>
 slice_matching_program_builder<Op, Transfer, Statistic>::make_program(
 	const Op &operation,
-	slice_matching_layout_plan &plan,
+	prepared_volume_plan<slice_matching_layout_plan> &plan,
 	type_list<Outs...> output_element_types,
 	type_list<Ins...> input_element_types,
 	command_queue& /*queue*/,
-	program_cache* /*cache*/
+	program_cache *cache
 ) const
 {
 	using real_type = typename type_list_element<0, type_list<Outs...>>::type;
 	const auto parameters =
-		Transfer::make_parameters(operation, plan.get_slice_extent());
+		Transfer::make_parameters(operation, plan.layout.get_slice_extent());
 	return make_functor_program(
 		slice_matching_functor<real_type, Transfer, Statistic>(
-			std::move(plan),
+			std::move(plan.layout),
+			std::move(plan.volume),
+			find_prepared_slice_volumes<real_type>(cache),
 			operation.get_window(),
 			parameters,
 			slice_matching_tuning()

@@ -542,66 +542,6 @@ counter (`portable/random/`). What it changes: the reduce-map skeleton,
 which runs one pass today, and the CPU's moments kernel. The measure is
 time per image stack against a copy, and the draws compared exactly.
 
-## 20. A prepared volume in the CPU's `extract_slices`
-
-The CPU extracts slices from the volume operand where it lies: for every
-voxel a sample touches it folds the frequency into the stored half,
-mirrors and conjugates the voxels below x = 0, treats the Nyquist plane
-of an even extent apart, clips the window at the edges and multiplies the
-volume's phase (a sign, or three table factors for an odd extent). On 16
-threads that is 39, 32, 42 and 80 ns per sample at 256 / 512 for the box,
-linear and Kaiser-Bessel 1.5 and 2 windows. The CUDA program (A7's WP5)
-does that work once instead: it prepares the volume into a centred form
-with its phase folded in and guard planes below x = 0, and keeps it, by
-the volume's content stamp, until a command writes the volume. In WP5's
-spike, half of the device's gain over reading the operand in place came
-from that preparation alone, measured on a prepared copy in plain memory,
-and half from locality.
-
-The CPU may gain the same. What it would take: a prepared form in host
-memory (the CUDA form's centring and phase; the portable
-`find_stored_voxel` already says which stored element a voxel is), a
-gather over it that replaces the run of `row_extraction_kernel`, and the
-form kept in the program cache under the volume's stamp, as CUDA's
-`prepared_volumes` keeps its own. The CUDA form has guard planes below
-x = 0 only and leaves the other faces to the texture's border; a host
-form has no border, so a gather without clips needs zero planes on every
-face, taps - 1 of them. The stamp does not reach the programs yet: both
-the extraction's and the matching's are functor programs, and
-`functor_program` drops the stamps its command gives. The cost is a
-second volume in memory, 0.55 to 0.6 GB at N = 512 in complex64 by the
-window's taps, held until the cache evicts it, and one pass over the
-volume whenever it changes.
-
-For the linear window, RELION's CPU projector (`complex3D` in
-`src/acc/cpu/cpu_kernels/cpu_utils.h`) shows what such a form allows. Its
-map is centred along y and z, starts at x = 0, has its phase folded in
-(`CenterFFTbySign`) and is cropped to the largest radius, so the 8 voxels
-of a sample are one base offset plus 1, the row and the plane, with no
-wrap, fold, phase or clip per voxel. It mirrors a sample whole when
-x < 0, which is right only for the spectrum of a real volume; the guard
-planes of the CUDA form keep that exact for any array. It weighs by 7
-nested linear interpolations, a + (b - a) f along x, then y, then z,
-with the loop over samples vectorised (`omp declare simd`). That costs
-about what the CPU's separable sum already does (each row's two voxels
-by their x weights, then the row by w_y w_z), so the gain to look for is
-the layout's: one straight-line gather of 8 fixed offsets where the CPU
-now calls three clipped row sums per row, each with its fold and phase.
-The spike times the gather on the prepared form both ways, as RELION's
-lerps and as the separable sum, and keeps the faster.
-
-It starts as a spike: the current kernel against one that reads the
-prepared form, for the four windows at 256 / 512 and 128 / 256 in both
-types, with the preparation timed apart and stated as a number of slices'
-worth of extraction. The CPU's bits may change: the results must agree
-with the contract within the rounding bound the CUDA differential tests
-already hold the device to. `match_ctf_slices` and
-`correlate_ctf_slices` extract their references through the same
-`slice_extractor`, so the change is theirs too: they read the prepared
-form, their bits change within the same bound, their tests move to it,
-and the spike measures them end to end beside `extract_slices`. One
-gather serves the three; the current one does not stay for the matching.
-
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.

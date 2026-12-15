@@ -19,6 +19,7 @@ inline
 slice_matching_task<T, Transfer, Statistic>::slice_matching_task(
 	const slice_matching_layout_plan &plan,
 	const slice_extractor<T> &extractor,
+	const prepared_slice_volume_set<T> &volumes,
 	const slice_disc &disc,
 	const table_type &table,
 	const slice_matching_tuning &tuning,
@@ -60,7 +61,7 @@ slice_matching_task<T, Transfer, Statistic>::slice_matching_task(
 	m_matchers.reserve(matcher_count);
 	for (std::size_t i = 0; i < matcher_count; ++i)
 	{
-		m_matchers.emplace_back(plan, extractor, disc, table);
+		m_matchers.emplace_back(plan, extractor, volumes, disc, table);
 	}
 
 	if (m_reduced_count > 1)

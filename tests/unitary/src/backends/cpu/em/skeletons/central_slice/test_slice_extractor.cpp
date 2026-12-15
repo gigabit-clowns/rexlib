@@ -93,10 +93,13 @@ std::vector<complex_type> extract_slice(
 )
 {
 	std::vector<complex_type> result(n * (n / 2 + 1), complex_type(-7, -7));
-	make_extractor(n, 2 * n).extract(
+	const auto extractor = make_extractor(n, 2 * n);
+	const auto volume =
+		make_prepared_volume(values, 2 * n, extractor.get_guard());
+	extractor.extract(
 		loop_schedule(),
 		result.data(),
-		values.data(),
+		volume,
 		skewed_transform.data(),
 		weights,
 		weight_stride,
@@ -117,6 +120,54 @@ TEST_CASE(
 
 	CHECK( extractor.get_slice_cost() == 8 * 5 * 8 );
 	CHECK( extractor.get_row_count() == 8 );
+}
+
+TEST_CASE(
+	"slice_extractor should ask for the taps of the window and the reach of "
+	"the disc beyond half the volume as guard planes",
+	"[slice_extractor]"
+)
+{
+	CHECK( make_extractor(8, 16).get_guard() == 2 + 1 );
+	CHECK( make_extractor(8, 17).get_guard() == 2 + 2 );
+	CHECK( make_extractor(8, 8).get_guard() == 2 + 1 );
+	CHECK( make_extractor(16, 8).get_guard() == 2 + 1 );
+}
+
+TEST_CASE(
+	"slice_extractor should extract the same slice from a form with no "
+	"guard planes, reading each voxel",
+	"[slice_extractor]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 7, 8);
+	const auto h = n / 2 + 1;
+	const auto values = make_half_spectrum(2 * n, 13);
+	const std::vector<double> weights(h, 1.0);
+	const auto extractor = make_extractor(n, 2 * n);
+
+	std::vector<complex_type> guarded(n * h);
+	std::vector<complex_type> bare(n * h);
+	const auto read = [&] (std::size_t guard, std::vector<complex_type> &out)
+	{
+		extractor.extract(
+			loop_schedule(),
+			out.data(),
+			make_prepared_volume(values, 2 * n, guard),
+			skewed_transform.data(),
+			weights.data(),
+			1,
+			slice_disc(n, static_cast<std::ptrdiff_t>(h) - 1)
+		);
+	};
+	read(extractor.get_guard(), guarded);
+	read(0, bare);
+
+	for (std::size_t i = 0; i < guarded.size(); ++i)
+	{
+		INFO( "element " << i );
+		CHECK( std::abs(guarded[i] - bare[i]) <= 1e-12 );
+	}
 }
 
 TEST_CASE(
@@ -142,10 +193,9 @@ TEST_CASE(
 	);
 	std::vector<complex_type> expected(n * h, complex_type(-7, -7));
 	kernel(
-		make_extraction_plan(n, 2 * n),
 		loop_schedule(),
 		expected.data(),
-		values.data(),
+		make_prepared_volume(values, 2 * n, kernel.get_guard()),
 		skewed_transform.data(),
 		weights.data()
 	);

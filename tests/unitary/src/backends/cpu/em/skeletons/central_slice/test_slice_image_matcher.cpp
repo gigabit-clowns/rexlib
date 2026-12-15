@@ -91,8 +91,12 @@ public:
 		extractor.extract(
 			loop_schedule(),
 			m_slice.data(),
-			data.get_volumes().data() +
-				m_offsets[slice_score_statistic::volume_index],
+			prepare_matched_volume(
+				data.get_volumes().data() +
+					m_offsets[slice_score_statistic::volume_index],
+				data.get_volume_extent(),
+				extractor
+			),
 			data.get_transforms().data() +
 				m_offsets[slice_score_statistic::transform_index],
 			&unit_weight,

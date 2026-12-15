@@ -118,10 +118,9 @@ std::vector<complex_type> extract(
 	);
 	std::vector<complex_type> slice(n * (n / 2 + 1), complex_type(-7, -7));
 	kernel(
-		make_extraction_plan(n, volume_extent),
 		loop_schedule(),
 		slice.data(),
-		volume.data(),
+		make_prepared_volume(volume, volume_extent, kernel.get_guard()),
 		transform.data(),
 		radial_weights.data()
 	);
@@ -422,9 +421,9 @@ TEST_CASE(
 	}};
 	const std::vector<double> radial_weights = { 1.0, 0.5, 2.0, 0.25 };
 
-	// The volume and the radial weights hold every other element of their
-	// arrays. The transform is stored by columns, and the slice by
-	// columns too.
+	// The volume, read through its prepared form, and the radial weights
+	// hold every other element of their arrays. The transform is stored by
+	// columns, and the slice by columns too.
 	std::vector<complex_type> wide_volume(8 * volume.size());
 	for (std::size_t z = 0; z < volume_extent; ++z)
 	for (std::size_t y = 0; y < volume_extent; ++y)
@@ -464,12 +463,21 @@ TEST_CASE(
 		operand_core(2, {{ 3, 4, 1 }}, {{ 1, 3, 0 }}),
 		2
 	);
+	prepared_slice_volume<double> prepared(volume_extent, kernel.get_guard());
+	prepared.fill(
+		wide_volume.data(),
+		{{
+			2 * static_cast<std::ptrdiff_t>(2 * volume_extent) * volume_row,
+			2 * volume_row,
+			2
+		}},
+		loop_schedule()
+	);
 	std::vector<complex_type> transposed_slice(n * h);
 	kernel(
-		make_extraction_plan(n, volume_extent),
 		loop_schedule(),
 		transposed_slice.data(),
-		wide_volume.data(),
+		prepared,
 		transposed_transform.data(),
 		wide_radial.data()
 	);

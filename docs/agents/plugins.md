@@ -247,6 +247,9 @@ says only whether the input holds what it held (see
 `sample_copy_program_builder.cpp`, `sample_copy_program.cpp`,
 `sample_command_queue.cpp` and `sample_packed_input.hpp` of the sample
 plugin are the template.
+In the library, the CPU keeps the prepared forms of the volumes of the
+central slices that way (`prepared_slice_volumes`): a `functor_program`
+hands the stamps to a functor whose call takes them after its scratch.
 
 ## Writing a plugin
 

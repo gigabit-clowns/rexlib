@@ -7,6 +7,7 @@
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
+#include <backends/cpu/em/skeletons/central_slice/prepared_volume_plan.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -38,7 +39,7 @@ class slice_matching_program_builder final
 public:
 	slice_matching_program_builder() noexcept = default;
 
-	slice_matching_layout_plan make_plan(
+	prepared_volume_plan<slice_matching_layout_plan> make_plan(
 		const Op &operation,
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors
@@ -54,13 +55,14 @@ public:
 	 * @param output_element_types Element types of the outputs.
 	 * @param input_element_types Element types of the inputs.
 	 * @param queue The queue the program is built for. Not read.
-	 * @param cache The program cache. Not read.
+	 * @param cache The program cache holding the prepared volumes, or null
+	 * for prepared volumes of the program's own.
 	 * @return std::shared_ptr<program> The program.
 	 */
 	template <typename... Outs, typename... Ins>
 	std::shared_ptr<program> make_program(
 		const Op &operation,
-		slice_matching_layout_plan &plan,
+		prepared_volume_plan<slice_matching_layout_plan> &plan,
 		type_list<Outs...> output_element_types,
 		type_list<Ins...> input_element_types,
 		command_queue &queue,

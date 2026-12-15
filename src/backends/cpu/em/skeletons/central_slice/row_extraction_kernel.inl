@@ -11,28 +11,23 @@ namespace rexlib
 namespace cpu
 {
 
-template <typename T, typename Window, typename VolumePhase>
+template <typename T, typename Window>
 inline
-row_extraction_kernel<T, Window, VolumePhase>::row_extraction_kernel(
+row_extraction_kernel<T, Window>::row_extraction_kernel(
 	const Window &window,
-	const VolumePhase &phase,
-	std::size_t volume_extent,
-	const operand_core &volume_core,
-	const complex_type *volume
+	const prepared_slice_volume<T> &volume
 )
 	: m_window(&window)
-	, m_phase(&phase)
-	, m_extent(static_cast<std::ptrdiff_t>(volume_extent))
-	, m_half_extent(static_cast<std::ptrdiff_t>(volume_extent / 2))
-	, m_lowest_mirrored(
-		volume_extent % 2 == 0 ? 1 - m_half_extent : -m_half_extent
+	, m_volume(&volume)
+	, m_taps(static_cast<std::ptrdiff_t>(window.get_tap_count()))
+	, m_half_extent(static_cast<std::ptrdiff_t>(volume.get_extent() / 2))
+	, m_reach(
+		static_cast<std::ptrdiff_t>(
+			volume.get_extent() / 2 + volume.get_guard()
+		)
 	)
-	, m_volume_strides({{
-		volume_core.get_stride(0),
-		volume_core.get_stride(1),
-		volume_core.get_stride(2)
-	}})
-	, m_volume(volume)
+	, m_is_guarded(volume.get_guard() + 1 >= window.get_tap_count())
+	, m_is_even(volume.get_extent() % 2 == 0)
 {
 	for (auto &weights : m_window_weights)
 	{
@@ -40,9 +35,9 @@ row_extraction_kernel<T, Window, VolumePhase>::row_extraction_kernel(
 	}
 }
 
-template <typename T, typename Window, typename VolumePhase>
+template <typename T, typename Window>
 inline
-void row_extraction_kernel<T, Window, VolumePhase>::extract(
+void row_extraction_kernel<T, Window>::extract(
 	const extraction_row<T> &row,
 	std::ptrdiff_t begin,
 	std::ptrdiff_t end
@@ -93,6 +88,7 @@ void row_extraction_kernel<T, Window, VolumePhase>::extract(
 			radial_weights.data()
 		);
 
+		const auto covered = covers(first_voxels, count);
 		for (std::int32_t i = 0; i < count; ++i)
 		{
 			const auto sample = static_cast<std::size_t>(i);
@@ -105,12 +101,14 @@ void row_extraction_kernel<T, Window, VolumePhase>::extract(
 				continue;
 			}
 
-			const auto value = gather(
-				i,
+			const voxel_type first_voxel = {{
 				first_voxels[0][sample],
 				first_voxels[1][sample],
 				first_voxels[2][sample]
-			);
+			}};
+			const auto value = covered
+				? gather_covered(i, first_voxel)
+				: gather(i, first_voxel);
 			const auto x_phase = x_phases[k_x];
 			const auto phase_real =
 				x_phase.real() * y_phase.real() -
@@ -132,146 +130,206 @@ void row_extraction_kernel<T, Window, VolumePhase>::extract(
 	}
 }
 
-template <typename T, typename Window, typename VolumePhase>
+template <typename T, typename Window>
 inline
-typename row_extraction_kernel<T, Window, VolumePhase>::complex_type
-row_extraction_kernel<T, Window, VolumePhase>::gather(
-	std::ptrdiff_t sample,
-	std::ptrdiff_t first_x,
-	std::ptrdiff_t first_y,
-	std::ptrdiff_t first_z
+bool row_extraction_kernel<T, Window>::covers(
+	const std::array<index_array_type, 3> &first_voxels,
+	std::int32_t count
 ) const noexcept
 {
-	const auto taps = static_cast<std::ptrdiff_t>(m_window->get_tap_count());
-	const auto stored_x =
-		tap_range::clip(first_x, taps, 0, m_half_extent);
-	const auto folded_x = tap_range::clip(
-		first_x, taps, -m_half_extent, m_lowest_mirrored - 1
-	);
-	const auto conjugate_x =
-		tap_range::clip(first_x, taps, m_lowest_mirrored, -1);
-	const auto taps_y =
-		tap_range::clip(first_y, taps, -m_half_extent, m_half_extent);
-	const auto taps_z =
-		tap_range::clip(first_z, taps, -m_half_extent, m_half_extent);
-	const auto *windows_y = m_window_weights[1].data();
-	const auto *windows_z = m_window_weights[2].data();
-	const auto stride = static_cast<std::ptrdiff_t>(chunk_size);
-
-	T stored_real(0);
-	T stored_imaginary(0);
-	T conjugate_real(0);
-	T conjugate_imaginary(0);
-	for (auto tz = taps_z.get_begin(); tz < taps_z.get_end(); ++tz)
+	// The first voxel is monotone along the run, so the boxes of its ends
+	// bound every box of it. The cube |g| <= reach holds a box and its
+	// mirror, and with taps - 1 guard planes a box that reaches x >= 0 lies
+	// above x = -guard.
+	const auto last = static_cast<std::size_t>(count - 1);
+	bool result = m_is_guarded;
+	for (const auto &axis : first_voxels)
 	{
-		const auto z = first_z + tz;
-		const auto window_z = windows_z[tz * stride + sample];
-		for (auto ty = taps_y.get_begin(); ty < taps_y.get_end(); ++ty)
+		const auto lowest = std::min<std::ptrdiff_t>(axis[0], axis[last]);
+		const auto highest = std::max<std::ptrdiff_t>(axis[0], axis[last]);
+		result &= (lowest >= -m_reach) & (highest + m_taps - 1 <= m_reach);
+	}
+	return result;
+}
+
+template <typename T, typename Window>
+inline
+typename row_extraction_kernel<T, Window>::complex_type
+row_extraction_kernel<T, Window>::gather_covered(
+	std::ptrdiff_t sample,
+	const voxel_type &first
+) const noexcept
+{
+	const auto last = m_taps - 1;
+	if (first[0] + last >= 0)
+	{
+		return gather_in_place(sample, first, 1, -1);
+	}
+	const auto folds = m_is_even &&
+		first[0] <= -m_half_extent && -m_half_extent <= first[0] + last;
+	return gather_in_place(
+		sample,
+		first,
+		-1,
+		folds ? -m_half_extent - first[0] : -1
+	);
+}
+
+template <typename T, typename Window>
+inline
+typename row_extraction_kernel<T, Window>::complex_type
+row_extraction_kernel<T, Window>::gather(
+	std::ptrdiff_t sample,
+	const voxel_type &first
+) const noexcept
+{
+	const auto last = m_taps - 1;
+	if (first[0] + last >= 0)
+	{
+		return m_volume->contains(first, m_taps)
+			? gather_in_place(sample, first, 1, -1)
+			: gather_each(sample, first);
+	}
+
+	const voxel_type mirrored = {{
+		-(first[0] + last),
+		-(first[1] + last),
+		-(first[2] + last)
+	}};
+	return m_volume->contains(mirrored, m_taps)
+		? gather_covered(sample, first)
+		: gather_each(sample, first);
+}
+
+template <typename T, typename Window>
+inline
+typename row_extraction_kernel<T, Window>::complex_type
+row_extraction_kernel<T, Window>::gather_in_place(
+	std::ptrdiff_t sample,
+	const voxel_type &first,
+	std::ptrdiff_t direction,
+	std::ptrdiff_t folded_tap
+) const noexcept
+{
+	const auto stride = static_cast<std::ptrdiff_t>(chunk_size);
+	const auto *windows_x = m_window_weights[0].data() + sample;
+	const auto *windows_y = m_window_weights[1].data() + sample;
+	const auto *windows_z = m_window_weights[2].data() + sample;
+	const auto *origin = m_volume->get_origin();
+	const auto row_stride = m_volume->get_row_stride();
+	const auto plane_stride = m_volume->get_plane_stride();
+	const auto row_step = direction * row_stride;
+	const auto plane_step = direction * plane_stride;
+	const auto *corner = origin + direction * (
+		first[2] * plane_stride + first[1] * row_stride + first[0]
+	);
+
+	T real(0);
+	T imaginary(0);
+	for (std::ptrdiff_t tz = 0; tz < m_taps; ++tz)
+	{
+		const auto *plane = corner + tz * plane_step;
+		const auto window_z = windows_z[tz * stride];
+		for (std::ptrdiff_t ty = 0; ty < m_taps; ++ty)
 		{
-			const auto y = first_y + ty;
-			const auto window = window_z * windows_y[ty * stride + sample];
-			add_row(
-				y, z, first_x, 1, stored_x, sample, window,
-				stored_real, stored_imaginary
-			);
-			add_row(
-				y, z, first_x, -1, folded_x, sample, window,
-				stored_real, stored_imaginary
-			);
-			add_row(
-				-y, -z, first_x, -1, conjugate_x, sample, window,
-				conjugate_real, conjugate_imaginary
-			);
+			const auto *voxels = plane + ty * row_step;
+			const auto window = window_z * windows_y[ty * stride];
+			T row_real(0);
+			T row_imaginary(0);
+			for (std::ptrdiff_t tx = 0; tx < m_taps; ++tx)
+			{
+				const auto weight = windows_x[tx * stride];
+				const auto &voxel = voxels[direction * tx];
+				row_real += weight * voxel.real();
+				row_imaginary += weight * voxel.imag();
+			}
+			if (folded_tap >= 0)
+			{
+				// The tap read the plane N / 2 at (-g_y, -g_z), to be
+				// conjugated; it reads the plane at (g_y, g_z) as it is.
+				const auto weight = windows_x[folded_tap * stride];
+				const auto &read = voxels[direction * folded_tap];
+				const auto &stored = origin[
+					(first[2] + tz) * plane_stride +
+					(first[1] + ty) * row_stride +
+					m_half_extent
+				];
+				row_real += weight * (stored.real() - read.real());
+				row_imaginary += weight * (-stored.imag() - read.imag());
+			}
+			real += window * row_real;
+			imaginary += window * row_imaginary;
 		}
 	}
 
-	return complex_type(
-		stored_real + conjugate_real,
-		stored_imaginary - conjugate_imaginary
-	);
+	return complex_type(real, direction < 0 ? -imaginary : imaginary);
 }
 
-template <typename T, typename Window, typename VolumePhase>
+template <typename T, typename Window>
 inline
-void row_extraction_kernel<T, Window, VolumePhase>::add_row(
-	std::ptrdiff_t y,
-	std::ptrdiff_t z,
-	std::ptrdiff_t first_x,
-	std::ptrdiff_t direction,
-	const tap_range &taps,
+typename row_extraction_kernel<T, Window>::complex_type
+row_extraction_kernel<T, Window>::gather_each(
 	std::ptrdiff_t sample,
-	T window,
-	T &real,
-	T &imaginary
+	const voxel_type &first
 ) const noexcept
 {
-	if (taps.is_empty())
-	{
-		return;
-	}
-
-	const auto stored_y = get_stored(y);
-	const auto stored_z = get_stored(z);
-	const auto *row = m_volume +
-		stored_z * m_volume_strides[0] +
-		stored_y * m_volume_strides[1];
-	const auto x_stride = m_volume_strides[2];
-	const auto *windows_x = m_window_weights[0].data();
 	const auto stride = static_cast<std::ptrdiff_t>(chunk_size);
+	const auto *windows_x = m_window_weights[0].data() + sample;
+	const auto *windows_y = m_window_weights[1].data() + sample;
+	const auto *windows_z = m_window_weights[2].data() + sample;
 
-	T row_real(0);
-	T row_imaginary(0);
-	for (auto tx = taps.get_begin(); tx < taps.get_end(); ++tx)
+	T real(0);
+	T imaginary(0);
+	for (std::ptrdiff_t tz = 0; tz < m_taps; ++tz)
 	{
-		const auto x = direction * (first_x + tx);
-		const auto &voxel = row[x * x_stride];
-		const factor_type factor =
-			windows_x[tx * stride + sample] * m_phase->get_x_factor(x);
-		add_conjugated(
-			factor, voxel.real(), voxel.imag(), row_real, row_imaginary
-		);
+		const auto window_z = windows_z[tz * stride];
+		for (std::ptrdiff_t ty = 0; ty < m_taps; ++ty)
+		{
+			const auto window = window_z * windows_y[ty * stride];
+			T row_real(0);
+			T row_imaginary(0);
+			for (std::ptrdiff_t tx = 0; tx < m_taps; ++tx)
+			{
+				const auto weight = windows_x[tx * stride];
+				const auto voxel = read({{
+					first[0] + tx, first[1] + ty, first[2] + tz
+				}});
+				row_real += weight * voxel.real();
+				row_imaginary += weight * voxel.imag();
+			}
+			real += window * row_real;
+			imaginary += window * row_imaginary;
+		}
 	}
-
-	const factor_type factor =
-		window * m_phase->get_row_factor(stored_y, stored_z);
-	add_conjugated(factor, row_real, row_imaginary, real, imaginary);
+	return complex_type(real, imaginary);
 }
 
-template <typename T, typename Window, typename VolumePhase>
+template <typename T, typename Window>
 inline
-std::ptrdiff_t row_extraction_kernel<T, Window, VolumePhase>::get_stored(
-	std::ptrdiff_t frequency
-) const noexcept
+typename row_extraction_kernel<T, Window>::complex_type
+row_extraction_kernel<T, Window>::read(const voxel_type &voxel) const noexcept
 {
-	return frequency < 0 ? frequency + m_extent : frequency;
-}
+	const auto *origin = m_volume->get_origin();
+	const auto row_stride = m_volume->get_row_stride();
+	const auto plane_stride = m_volume->get_plane_stride();
+	const auto at = [&] (const voxel_type &g)
+	{
+		return origin[g[2] * plane_stride + g[1] * row_stride + g[0]];
+	};
 
-template <typename T, typename Window, typename VolumePhase>
-inline
-void row_extraction_kernel<T, Window, VolumePhase>::add_conjugated(
-	T factor,
-	T value_real,
-	T value_imaginary,
-	T &real,
-	T &imaginary
-) noexcept
-{
-	real += factor * value_real;
-	imaginary += factor * value_imaginary;
-}
-
-template <typename T, typename Window, typename VolumePhase>
-inline
-void row_extraction_kernel<T, Window, VolumePhase>::add_conjugated(
-	const complex_type &factor,
-	T value_real,
-	T value_imaginary,
-	T &real,
-	T &imaginary
-) noexcept
-{
-	real += factor.real() * value_real + factor.imag() * value_imaginary;
-	imaginary += factor.real() * value_imaginary - factor.imag() * value_real;
+	if (m_volume->contains(voxel, 1))
+	{
+		return at(voxel);
+	}
+	if (m_is_even && voxel[0] == -m_half_extent)
+	{
+		const voxel_type stored = {{ m_half_extent, voxel[1], voxel[2] }};
+		return m_volume->contains(stored, 1) ? at(stored) : complex_type();
+	}
+	const voxel_type opposite = {{ -voxel[0], -voxel[1], -voxel[2] }};
+	return m_volume->contains(opposite, 1)
+		? std::conj(at(opposite))
+		: complex_type();
 }
 
 } // namespace cpu

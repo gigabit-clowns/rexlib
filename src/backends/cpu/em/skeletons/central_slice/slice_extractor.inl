@@ -26,7 +26,6 @@ slice_extractor<T>::slice_extractor(
 	const operand_core &transform_core
 )
 	: m_window(window)
-	, m_phase(make_phase(volume_core.get_extent(0)))
 	, m_slice_core(slice_core)
 	, m_volume_core(volume_core)
 	, m_transform_core(transform_core)
@@ -46,7 +45,7 @@ inline
 void slice_extractor<T>::extract(
 	const loop_schedule &inner,
 	complex_type *slice,
-	const complex_type *volume,
+	const prepared_slice_volume<T> &volume,
 	const T *transform,
 	const T *radial_weights,
 	std::ptrdiff_t radial_stride,
@@ -56,6 +55,7 @@ void slice_extractor<T>::extract(
 	const auto n = m_slice_core.get_extent(0);
 	const auto h = m_slice_core.get_extent(1);
 	REXLIB_ASSERT(disc.get_extent() == n);
+	REXLIB_ASSERT(volume.get_extent() == m_volume_core.get_extent(0));
 
 	const auto row_stride = m_transform_core.get_stride(0);
 	const auto column_stride = m_transform_core.get_stride(1);
@@ -82,26 +82,33 @@ void slice_extractor<T>::extract(
 	m_window.visit(
 		[&] (const auto &window)
 		{
-			boost::variant2::visit(
-				[&] (const auto &phase)
-				{
-					this->extract_rows(
-						window,
-						phase,
-						inner,
-						slice,
-						volume,
-						frame,
-						phases.data(),
-						radial_weights,
-						radial_stride,
-						disc
-					);
-				},
-				m_phase
+			this->extract_rows(
+				window,
+				inner,
+				slice,
+				volume,
+				frame,
+				phases.data(),
+				radial_weights,
+				radial_stride,
+				disc
 			);
 		}
 	);
+}
+
+template <typename T>
+inline
+std::size_t slice_extractor<T>::get_guard() const noexcept
+{
+	const auto taps = m_window.visit(
+		[] (const auto &evaluator)
+		{
+			return evaluator.get_tap_count();
+		}
+	);
+	const auto reach = 2 * m_slice_core.get_extent(0);
+	return taps + (m_volume_core.get_extent(0) + reach - 1) / reach;
 }
 
 template <typename T>
@@ -119,27 +126,13 @@ std::size_t slice_extractor<T>::get_row_count() const noexcept
 }
 
 template <typename T>
-inline
-typename slice_extractor<T>::phase_type
-slice_extractor<T>::make_phase(std::size_t volume_extent)
-{
-	if (volume_extent % 2 == 0)
-	{
-		return alternating_sign<T>();
-	}
-
-	return tabulated_phase<T>(volume_extent);
-}
-
-template <typename T>
-template <typename Window, typename VolumePhase>
+template <typename Window>
 inline
 void slice_extractor<T>::extract_rows(
 	const Window &window,
-	const VolumePhase &phase,
 	const loop_schedule &inner,
 	complex_type *slice,
-	const complex_type *volume,
+	const prepared_slice_volume<T> &volume,
 	const slice_frame &frame,
 	const complex_type *phases,
 	const T *radial_weights,
@@ -156,13 +149,7 @@ void slice_extractor<T>::extract_rows(
 		n,
 		[&] (std::size_t begin, std::size_t end)
 		{
-			row_extraction_kernel<T, Window, VolumePhase> kernel(
-				window,
-				phase,
-				m_volume_core.get_extent(0),
-				m_volume_core,
-				volume
-			);
+			row_extraction_kernel<T, Window> kernel(window, volume);
 
 			for (auto index = begin; index < end; ++index)
 			{

@@ -96,6 +96,56 @@ inline const T* get_typed_host_ptr(
 	return static_cast<const T*>(ptr);
 }
 
+/// Calls a functor that takes the input stamps with them.
+template <typename F, typename O, typename I, typename S>
+inline auto invoke_functor(
+	const F &functor,
+	O &&outputs,
+	I &&inputs,
+	S &&scratches,
+	span<const content_stamp> input_stamps,
+	thread_pool &pool,
+	int /*preferred*/
+) -> decltype(
+	functor(
+		std::forward<O>(outputs),
+		std::forward<I>(inputs),
+		std::forward<S>(scratches),
+		input_stamps,
+		pool
+	),
+	void()
+)
+{
+	functor(
+		std::forward<O>(outputs),
+		std::forward<I>(inputs),
+		std::forward<S>(scratches),
+		input_stamps,
+		pool
+	);
+}
+
+/// Calls any other functor without them.
+template <typename F, typename O, typename I, typename S>
+inline void invoke_functor(
+	const F &functor,
+	O &&outputs,
+	I &&inputs,
+	S &&scratches,
+	span<const content_stamp> /*input_stamps*/,
+	thread_pool &pool,
+	long /*fallback*/
+)
+{
+	functor(
+		std::forward<O>(outputs),
+		std::forward<I>(inputs),
+		std::forward<S>(scratches),
+		pool
+	);
+}
+
 } // namespace detail
 
 
@@ -125,7 +175,7 @@ template <typename F, typename Outputs, typename Inputs, typename Scratches>
 inline void functor_program<F, Outputs, Inputs, Scratches>::execute(
 	span<const std::shared_ptr<buffer>> output_operands,
 	span<const std::shared_ptr<const buffer>> input_operands,
-	span<const content_stamp> /*input_stamps*/,
+	span<const content_stamp> input_stamps,
 	span<const std::shared_ptr<buffer>> scratch_operands,
 	thread_pool &pool
 ) const
@@ -133,6 +183,7 @@ inline void functor_program<F, Outputs, Inputs, Scratches>::execute(
 	execute_wrapper(
 		output_operands,
 		input_operands,
+		input_stamps,
 		scratch_operands,
 		pool,
 		std::make_index_sequence<type_list_size<output_types>::value>(),
@@ -161,6 +212,7 @@ template <
 inline void functor_program<F, Outputs, Inputs, Scratches>::execute_wrapper(
 	span<const std::shared_ptr<buffer>> output_operands,
 	span<const std::shared_ptr<const buffer>> input_operands,
+	span<const content_stamp> input_stamps,
 	span<const std::shared_ptr<buffer>> scratch_operands,
 	thread_pool &pool,
 	std::index_sequence<OutputIs...>,
@@ -184,7 +236,8 @@ inline void functor_program<F, Outputs, Inputs, Scratches>::execute_wrapper(
 		"scratch"
 	);
 
-	m_function(
+	detail::invoke_functor(
+		m_function,
 		std::make_tuple(
 			detail::get_typed_host_ptr<
 				typename type_list_element<OutputIs, output_types>::type
@@ -200,7 +253,9 @@ inline void functor_program<F, Outputs, Inputs, Scratches>::execute_wrapper(
 				typename type_list_element<ScratchIs, scratch_types>::type
 			>(*scratch_operands[ScratchIs], "scratch", ScratchIs)...
 		),
-		pool
+		input_stamps,
+		pool,
+		0
 	);
 }
 

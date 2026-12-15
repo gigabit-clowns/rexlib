@@ -3,6 +3,7 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volume_set.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_image_matcher.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
@@ -47,18 +48,21 @@ public:
 	/**
 	 * @brief Construct the matcher of a thread.
 	 *
-	 * The plan, the extractor and the table are read for as long as the
-	 * matcher is used.
+	 * The plan, the extractor, the volumes and the table are read for as
+	 * long as the matcher is used.
 	 *
 	 * @param plan The plan of the operands.
 	 * @param extractor The extractor of the slices, into n contiguous rows
 	 * of n / 2 + 1 samples.
+	 * @param volumes The prepared forms of the volumes, with the guard
+	 * planes of the extractor or more.
 	 * @param disc The samples of a slice the call reads.
 	 * @param table The transfer images of the call.
 	 */
 	reduced_slice_matcher(
 		const slice_matching_layout_plan &plan,
 		const slice_extractor<T> &extractor,
+		const prepared_slice_volume_set<T> &volumes,
 		const slice_disc &disc,
 		const table_type &table
 	);
@@ -144,6 +148,7 @@ private:
 
 	const slice_matching_layout_plan *m_plan;
 	const slice_extractor<T> *m_extractor;
+	const prepared_slice_volume_set<T> *m_volumes;
 	slice_disc m_disc;
 	slice_image_matcher<T, Transfer, Statistic> m_matcher;
 	std::size_t m_image_count;

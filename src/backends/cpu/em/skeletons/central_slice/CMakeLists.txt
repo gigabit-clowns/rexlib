@@ -4,6 +4,7 @@ target_sources(
 	rexlib-cpu-obj
 	PRIVATE
 		accumulation_frame.cpp
+		prepared_slice_volumes.cpp
 		row_interval.cpp
 		slice_disc.cpp
 		slice_entry.cpp
