@@ -578,20 +578,20 @@ planes of the CUDA form keep that exact for any array. It weighs by 7
 nested linear interpolations, a + (b - a) f along x, then y, then z,
 with the loop over samples vectorised (`omp declare simd`). That costs
 about what the CPU's separable sum already does (each row's two voxels
-by their x weights, then the row by w_y w_z), and rounds differently, so
-the gain to look for is the layout's: one straight-line gather of 8
-fixed offsets where the CPU now calls three clipped row sums per row,
-each with its fold and phase. The spike times the gather on the
-prepared form both ways, as RELION's lerps and as the separable sum,
-and keeps the lerps only if they win.
+by their x weights, then the row by w_y w_z), so the gain to look for is
+the layout's: one straight-line gather of 8 fixed offsets where the CPU
+now calls three clipped row sums per row, each with its fold and phase.
+The spike times the gather on the prepared form both ways, as RELION's
+lerps and as the separable sum, and keeps the faster.
 
 It starts as a spike: the current kernel against one that reads the
 prepared form, for the four windows at 256 / 512 and 128 / 256 in both
 types, with the preparation timed apart and stated as a number of slices'
-worth of extraction. The results must stay the CPU's bits, or within the
-bound the CUDA differential tests hold the device to, and
-`match_ctf_slices` and `correlate_ctf_slices`, which read a reference
-volume the same way, are measured too.
+worth of extraction. The CPU's bits may change: the results must agree
+with the contract within the rounding bound the CUDA differential tests
+already hold the device to. `match_ctf_slices` and
+`correlate_ctf_slices`, which read a reference volume the same way, are
+measured too.
 
 ## Not shaped yet
 
