@@ -145,9 +145,9 @@ pattern recurs:
   `power`, the hyperbolic and the inverse functions;
 - `logsumexp` and `softmax`: one and two `exp` per element of a table of
   scores;
-- the phases of a shift, `fill_axis_phase`: a `cos` and a `sin` per
-  sample of a table, for every shift of a matching, an insertion and a
-  translation;
+- the phases of a shift: a `cos` and a `sin` per sample of a table,
+  through `fill_axis_phase` for every shift of a matching and an
+  insertion, and `portable::half_spectrum_translation` for a translation;
 - the CTF: `evaluate_sine_run` splits its loop so that the phase is
   vectorized around a `sin` per sample;
 - the normal random numbers: a `log`, a `cos` and a `sin` per pair.

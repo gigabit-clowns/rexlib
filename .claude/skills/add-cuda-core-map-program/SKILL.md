@@ -13,16 +13,20 @@ element and computes one element of the output from its position. Read
 paragraph),
 [backend-layout](../../../docs/agents/backend-layout.md) and the differential
 harness in [tests](../../../docs/agents/tests.md) first; `ctf_2d` is the
-program to copy from.
+program to copy from, and `translate_half_spectrum_2d` for one that reads
+an input at its position.
 
 ## Before writing
 
 Each of these holds, or the operation is not one for this skill: stop and
 say which fails.
 
-- The CPU program is a core map: its factory's `make_map` reads the inputs
-  of a batch element and its map computes an element of output 0 from the
-  element's position in the core alone.
+- The CPU program computes each element of output 0 from its position in
+  the core and from the inputs of its batch element: a core map, whose
+  factory's `make_map` reads those inputs once, or a batched-core kernel
+  that gathers, as `resize_half_spectrum_2d`'s reads the row of its
+  spectrum at the frequency of each row of its result. The map may read an
+  input at the position, or at another position of the input's core.
 - What the map computes at one position is portable code, in
   `include/rexlib/backends/portable/`, and the CPU calls it. What the host
   derives from the operation's parameters is in the library, not under
@@ -31,8 +35,12 @@ say which fails.
 - The map is trivially copyable and trivially destructible, and
   `REXLIB_CUDA_BLOCK_SIZE` of them fit in 48 KB of shared memory.
 - The core of output 0 has at most three axes and fewer than 2^32
-  elements; there is one output and one input, as the binder table takes.
-- No output overlaps an input.
+  elements; there is one output, and any number of inputs.
+- No output overlaps an input, except an output that is an input element
+  for element when `make_map` does not read that input and an element
+  reads it only at its own position, as `translate_half_spectrum_2d`
+  multiplies its spectrum. Then the differential test also runs it in
+  place, through `make_in_place_assignments`.
 - The type rule has one pivot, which an operand supplies.
 
 ## The files of one operation
@@ -53,8 +61,9 @@ for an EM operation and `src/programs/<category>/` otherwise:
    order.
 5. A case in the launch table test of the category, under the mirrored
    path of `tests/unitary/src/`, that calls `check_launch_table` with the
-   operation and the table and checks the count against the types the rule
-   admits, worked out from the rule.
+   operation and the table, or `check_launch_table_of_inputs` when its
+   inputs differ in extents, and checks the count against the types the
+   rule admits, worked out from the rule.
 6. A differential test under the mirrored path of
    `tests/integration/src/`, as `em/test_optics.cpp`: the layout sweep over
    odd and even cores and batches of every rank, one of four axes, an empty

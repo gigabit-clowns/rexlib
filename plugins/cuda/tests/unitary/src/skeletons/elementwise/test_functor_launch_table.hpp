@@ -58,7 +58,8 @@ bool has_launcher(Launch *launch) noexcept
  * @param operation The operation.
  * @param table The table.
  * @param make_input_types Gives the types of the inputs.
- * @param extents The extents of every input, rank zero by default.
+ * @param input_extents The extents of each input, in the order of the
+ * inputs.
  * @return std::size_t The number of entries.
  */
 template <
@@ -67,11 +68,11 @@ template <
 	typename Table,
 	typename InputTypes
 >
-std::size_t check_launch_table(
+std::size_t check_launch_table_of_inputs(
 	const Op &operation,
 	const Table &table,
 	InputTypes make_input_types,
-	const std::vector<std::size_t> &extents = {}
+	const std::vector<std::vector<std::size_t>> &input_extents
 )
 {
 	using pivot_type = typename type_list_element<
@@ -88,9 +89,9 @@ std::size_t check_launch_table(
 		const std::vector<numerical_type> input_types = make_input_types(pivot);
 		std::vector<operand_specification> outputs(Op::output_operand_count);
 		std::vector<operand_specification> inputs;
-		for (const auto input_type : input_types)
+		for (std::size_t input = 0; input < input_types.size(); ++input)
 		{
-			inputs.emplace_back(extents, input_type);
+			inputs.emplace_back(input_extents.at(input), input_types[input]);
 		}
 		bool is_taken = true;
 		try
@@ -138,6 +139,40 @@ std::size_t check_launch_table(
 	}
 
 	return count;
+}
+
+/**
+ * @brief Check that the entries of a launch table are those of the element
+ * types its operation takes, every input of the same extents.
+ *
+ * As @ref check_launch_table_of_inputs.
+ *
+ * @param operation The operation.
+ * @param table The table.
+ * @param make_input_types Gives the types of the inputs.
+ * @param extents The extents of every input, rank zero by default.
+ * @return std::size_t The number of entries.
+ */
+template <
+	template <typename...> class Support = rule_always_supported,
+	typename Op,
+	typename Table,
+	typename InputTypes
+>
+std::size_t check_launch_table(
+	const Op &operation,
+	const Table &table,
+	InputTypes make_input_types,
+	const std::vector<std::size_t> &extents = {}
+)
+{
+	const auto input_count = make_input_types(numerical_type::float32).size();
+	return check_launch_table_of_inputs<Support>(
+		operation,
+		table,
+		make_input_types,
+		std::vector<std::vector<std::size_t>>(input_count, extents)
+	);
 }
 
 /**
