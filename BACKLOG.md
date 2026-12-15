@@ -559,13 +559,19 @@ from that preparation alone, measured on a prepared copy in plain memory,
 and half from locality.
 
 The CPU may gain the same. What it would take: a prepared form in host
-memory (the CUDA form's centring, phase and guard planes; the portable
+memory (the CUDA form's centring and phase; the portable
 `find_stored_voxel` already says which stored element a voxel is), a
 gather over it that replaces the run of `row_extraction_kernel`, and the
 form kept in the program cache under the volume's stamp, as CUDA's
-`prepared_volumes` keeps its own. The cost is a second volume in memory,
-about 0.5 GB at N = 512 in complex64, and one pass over the volume
-whenever it changes.
+`prepared_volumes` keeps its own. The CUDA form has guard planes below
+x = 0 only and leaves the other faces to the texture's border; a host
+form has no border, so a gather without clips needs zero planes on every
+face, taps - 1 of them. The stamp does not reach the programs yet: both
+the extraction's and the matching's are functor programs, and
+`functor_program` drops the stamps its command gives. The cost is a
+second volume in memory, 0.55 to 0.6 GB at N = 512 in complex64 by the
+window's taps, held until the cache evicts it, and one pass over the
+volume whenever it changes.
 
 For the linear window, RELION's CPU projector (`complex3D` in
 `src/acc/cpu/cpu_kernels/cpu_utils.h`) shows what such a form allows. Its
@@ -590,8 +596,11 @@ types, with the preparation timed apart and stated as a number of slices'
 worth of extraction. The CPU's bits may change: the results must agree
 with the contract within the rounding bound the CUDA differential tests
 already hold the device to. `match_ctf_slices` and
-`correlate_ctf_slices`, which read a reference volume the same way, are
-measured too.
+`correlate_ctf_slices` extract their references through the same
+`slice_extractor`, so the change is theirs too: they read the prepared
+form, their bits change within the same bound, their tests move to it,
+and the spike measures them end to end beside `extract_slices`. One
+gather serves the three; the current one does not stay for the matching.
 
 ## Not shaped yet
 
