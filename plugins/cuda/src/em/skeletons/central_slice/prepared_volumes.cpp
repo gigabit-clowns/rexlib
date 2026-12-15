@@ -22,7 +22,11 @@ namespace
 {
 
 /// The fills of every prepared_volumes of the process.
-std::atomic<std::size_t> total_fill_count(0);
+std::atomic<std::size_t>& get_total_fills() noexcept
+{
+	static std::atomic<std::size_t> fills(0);
+	return fills;
+}
 
 } // anonymous namespace
 
@@ -64,7 +68,7 @@ std::size_t prepared_volumes::get_fill_count() const
 
 std::size_t prepared_volumes::get_total_fill_count() noexcept
 {
-	return total_fill_count.load();
+	return get_total_fills().load();
 }
 
 void prepared_volumes::check_device() const
@@ -156,7 +160,7 @@ void prepared_volumes::end_fill(cudaStream_t stream)
 		m_filled = std::make_unique<event>(m_ordinal);
 	}
 	++m_fill_count;
-	++total_fill_count;
+	++get_total_fills();
 	REXLIB_CUDA_CHECK( cudaEventRecord(m_filled->get_handle(), stream) );
 }
 
