@@ -118,6 +118,7 @@ private:
 	std::ptrdiff_t m_guard;
 	std::ptrdiff_t m_width;
 	std::ptrdiff_t m_height;
+	// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 	std::unique_ptr<T[]> m_data;
 
 	void fill_row(

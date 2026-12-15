@@ -50,9 +50,8 @@ bool prepared_slice_volumes_key::equals(
 	const program_cache_key &other
 ) const noexcept
 {
-	// The cache compares only keys of the same type.
-	return m_type ==
-		static_cast<const prepared_slice_volumes_key&>(other).m_type;
+	const auto *key = dynamic_cast<const prepared_slice_volumes_key*>(&other);
+	return key != nullptr && key->m_type == m_type;
 }
 
 } // namespace cpu

@@ -190,9 +190,9 @@ bool prepared_slice_volume<T>::contains(
 	const auto last_y = first[1] + size - 1;
 	const auto last_z = first[2] + size - 1;
 	return
-		(first[0] >= -m_guard) & (last_x <= highest) &
-		(first[1] >= -highest) & (last_y <= highest) &
-		(first[2] >= -highest) & (last_z <= highest);
+		first[0] >= -m_guard && last_x <= highest &&
+		first[1] >= -highest && last_y <= highest &&
+		first[2] >= -highest && last_z <= highest;
 }
 
 } // namespace cpu

@@ -147,7 +147,8 @@ bool row_extraction_kernel<T, Window>::covers(
 	{
 		const auto lowest = std::min<std::ptrdiff_t>(axis[0], axis[last]);
 		const auto highest = std::max<std::ptrdiff_t>(axis[0], axis[last]);
-		result &= (lowest >= -m_reach) & (highest + m_taps - 1 <= m_reach);
+		result = result &&
+			lowest >= -m_reach && highest + m_taps - 1 <= m_reach;
 	}
 	return result;
 }
