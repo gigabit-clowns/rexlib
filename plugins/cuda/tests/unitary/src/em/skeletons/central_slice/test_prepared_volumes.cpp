@@ -42,6 +42,92 @@ std::vector<cudaTextureObject_t> copy_textures(
 	return result;
 }
 
+/// A stream that does not synchronize with the legacy default stream.
+class test_stream
+{
+public:
+	test_stream()
+	{
+		REXLIB_CUDA_CHECK(
+			cudaStreamCreateWithFlags(&m_stream, cudaStreamNonBlocking)
+		);
+	}
+
+	~test_stream()
+	{
+		cudaStreamDestroy(m_stream);
+	}
+
+	test_stream(const test_stream&) = delete;
+	test_stream &operator=(const test_stream&) = delete;
+
+	cudaStream_t get() const noexcept
+	{
+		return m_stream;
+	}
+
+private:
+	cudaStream_t m_stream = nullptr;
+};
+
+/// An event that records its time.
+class timing_event
+{
+public:
+	timing_event()
+	{
+		REXLIB_CUDA_CHECK( cudaEventCreate(&m_event) );
+	}
+
+	~timing_event()
+	{
+		cudaEventDestroy(m_event);
+	}
+
+	timing_event(const timing_event&) = delete;
+	timing_event &operator=(const timing_event&) = delete;
+
+	cudaEvent_t get() const noexcept
+	{
+		return m_event;
+	}
+
+private:
+	cudaEvent_t m_event = nullptr;
+};
+
+/// Device memory to keep a stream busy with.
+class busy_buffer
+{
+public:
+	explicit busy_buffer(std::size_t size)
+		: m_size(size)
+	{
+		REXLIB_CUDA_CHECK( cudaMalloc(&m_data, size) );
+	}
+
+	~busy_buffer()
+	{
+		cudaFree(m_data);
+	}
+
+	busy_buffer(const busy_buffer&) = delete;
+	busy_buffer &operator=(const busy_buffer&) = delete;
+
+	/// Issue writes over the whole buffer, some milliseconds of them.
+	void keep_busy(cudaStream_t stream, int count) const
+	{
+		for (int i = 0; i < count; ++i)
+		{
+			REXLIB_CUDA_CHECK( cudaMemsetAsync(m_data, i, m_size, stream) );
+		}
+	}
+
+private:
+	void *m_data = nullptr;
+	std::size_t m_size;
+};
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -227,4 +313,58 @@ TEST_CASE(
 	CHECK( first.equals(same) );
 	CHECK( first.hash() == same.hash() );
 	CHECK_FALSE( first.equals(other) );
+}
+
+TEST_CASE(
+	"prepared_volumes should fill on a stream only after the reads issued "
+	"on another",
+	"[prepared_volumes]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	cuda::prepared_volumes volumes(0);
+	const test_stream first;
+	const test_stream second;
+	const busy_buffer buffer(std::size_t(64) << 20);
+	const timing_event read_end;
+	const timing_event fill_start;
+
+	// A read that keeps its stream busy for some milliseconds.
+	volumes.read(
+		two_volumes,
+		first.get(),
+		[] (std::size_t, cudaSurfaceObject_t) {},
+		[&] (const cudaTextureObject_t*)
+		{
+			buffer.keep_busy(first.get(), 32);
+			REXLIB_CUDA_CHECK( cudaEventRecord(read_end.get(), first.get()) );
+		}
+	);
+	// A fill on an idle stream, which rewrites what that read reads.
+	volumes.read(
+		two_volumes,
+		second.get(),
+		[&] (std::size_t volume, cudaSurfaceObject_t)
+		{
+			if (volume == 0)
+			{
+				REXLIB_CUDA_CHECK(
+					cudaEventRecord(fill_start.get(), second.get())
+				);
+			}
+		},
+		[] (const cudaTextureObject_t*) {}
+	);
+	REXLIB_CUDA_CHECK( cudaStreamSynchronize(first.get()) );
+	REXLIB_CUDA_CHECK( cudaStreamSynchronize(second.get()) );
+
+	float milliseconds = 0.0F;
+	REXLIB_CUDA_CHECK(
+		cudaEventElapsedTime(&milliseconds, read_end.get(), fill_start.get())
+	);
+	CHECK( milliseconds >= 0.0F );
 }
