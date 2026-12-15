@@ -89,6 +89,17 @@ public:
 	 * builds. Implementations are free to ignore it.
 	 * @return std::shared_ptr<program> The executable program suited
 	 * for the requested operation and operand descriptors.
+	 *
+	 * @par Keeping what is made of an input
+	 * A program that transforms an input before it uses it may keep the
+	 * result, in @p cache or in itself, beside the descriptor of the input
+	 * it was made from, and skip the transformation while
+	 * @ref operand_descriptor::has_contents_of says that the input of a
+	 * launch holds the same contents. What an input holds is known at each
+	 * launch and not here: the descriptors of a build carry no stamp, and
+	 * the program reads the stamp of each launch from its command
+	 * (@ref command::get_input_stamps). So it does not matter whether the
+	 * program is built for one launch or once for many.
 	 */
 	virtual
 	std::shared_ptr<program> build(

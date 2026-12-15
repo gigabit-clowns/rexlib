@@ -144,9 +144,11 @@ std::vector<float> compute_shares(
 	const std::vector<std::shared_ptr<const buffer>> input_operands {
 		input
 	};
+	const std::vector<content_stamp> input_stamps(input_operands.size());
 	program.execute(
 		make_span(output_operands),
 		make_span(input_operands),
+		make_span(input_stamps),
 		make_span(scratch_operands),
 		pool
 	);

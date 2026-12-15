@@ -2,18 +2,18 @@
 
 #include "eager_dispatcher.hpp"
 
+#include "launch.hpp"
+
 #include <rexlib/core/binary/bit.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
 #include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/command.hpp>
 #include <rexlib/core/hardware/command_queue.hpp>
 #include <rexlib/core/hardware/device_context.hpp>
 #include <rexlib/core/hardware/device_properties.hpp>
 #include <rexlib/core/hardware/device_session.hpp>
 #include <rexlib/core/hardware/memory_allocator.hpp>
 #include <rexlib/core/hardware/program.hpp>
-#include <rexlib/core/hardware/program_scratch_requirement.hpp>
 #include <rexlib/core/ndarray/access_hazard_tracker.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
@@ -23,6 +23,7 @@
 #include <core/logger.hpp>
 #include <core/config.hpp>
 #include <core/hardware/memory_allocator_table.hpp>
+#include <core/ndarray/array_implementation.hpp>
 
 #include <algorithm>
 #include <sstream>
@@ -123,7 +124,7 @@ resolve_output_descriptors(
 	return result;
 }
 
-std::vector<std::shared_ptr<buffer>> resolve_output_storage(
+void resolve_output_storage(
 	span<array> output_operands,
 	span<const array_descriptor> descriptors,
 	const device_context &device_context,
@@ -132,9 +133,6 @@ std::vector<std::shared_ptr<buffer>> resolve_output_storage(
 {
 	const auto n = output_operands.size();
 	REXLIB_ASSERT(n == descriptors.size());
-
-	std::vector<std::shared_ptr<buffer>> result;
-	result.reserve(n);
 
 	const auto &session = device_context.get_device_session();
 	const auto &allocator = device_context.get_allocator(
@@ -150,8 +148,7 @@ std::vector<std::shared_ptr<buffer>> resolve_output_storage(
 		auto &output_operand = output_operands[i];
 		const auto &descriptor = descriptors[i];
 
-		auto storage = output_operand.share_storage();
-		if (!storage)
+		if (!output_operand.get_storage())
 		{
 			const auto size = compute_storage_requirement(descriptor);
 			const auto alignment = std::min(
@@ -159,32 +156,32 @@ std::vector<std::shared_ptr<buffer>> resolve_output_storage(
 				bit_ceil(size)
 			);
 			command_token pending;
-			storage = allocator->allocate(size, alignment, &queue, pending);
-			output_operand = array(storage, descriptor); // Store in output.
+			auto storage =
+				allocator->allocate(size, alignment, &queue, pending);
+			REXLIB_ASSERT(storage);
+			output_operand = array( // Store in output.
+				std::make_shared<const array_implementation>(
+					array_implementation::make_allocated(
+						std::move(storage),
+						descriptor
+					)
+				)
+			);
 			output_operand.get_access_hazard_tracker()->add(
 				std::move(pending),
 				write_only
 			);
 		}
 
-		REXLIB_ASSERT(storage);
 		REXLIB_ASSERT(output_operand.get_descriptor() == descriptor);
-		result.push_back(std::move(storage));
 	}
-
-	return result;
 }
 
-std::vector<std::shared_ptr<const buffer>> extract_input_storage(
-	span<const const_array_ref> operands
-)
+void validate_input_storage(span<const const_array_ref> operands)
 {
-	std::vector<std::shared_ptr<const buffer>> result(operands.size());
-
 	for (std::size_t i = 0; i < operands.size(); ++i)
 	{
-		result[i] = operands[i].share_storage();
-		if (!result[i])
+		if (!operands[i].get_storage())
 		{
 			std::ostringstream oss;
 			oss << "eager_dispatcher::dispatch: Input operand at "
@@ -193,27 +190,26 @@ std::vector<std::shared_ptr<const buffer>> extract_input_storage(
 			throw std::invalid_argument(oss.str());
 		}
 	}
-
-	return result;
 }
 
-template <typename Ptr, std::size_t N>
+template <typename Operand, std::size_t N>
 boost::container::small_vector<operand_descriptor, N>
 make_operand_descriptors(
 	boost::container::small_vector<array_descriptor, N> &&descriptors,
-	span<Ptr> storages
+	span<Operand> operands
 )
 {
 	const auto n = descriptors.size();
-	REXLIB_ASSERT(n == storages.size());
+	REXLIB_ASSERT(n == operands.size());
 
 	boost::container::small_vector<operand_descriptor, N> result(n);
 	for (std::size_t i = 0; i < n; ++i)
 	{
-		REXLIB_ASSERT(storages[i]);
+		const auto *storage = operands[i].get_storage();
+		REXLIB_ASSERT(storage);
 		result[i] = operand_descriptor(
 			std::move(descriptors[i]), // Steal descriptors
-			&storages[i]->get_memory_resource()
+			&storage->get_memory_resource()
 		);
 	}
 
@@ -239,76 +235,6 @@ void validate_arity(
 		oss << "Expected " << expected.get_input_count()
 			<< " input(s), but " << user.get_input_count() << " provided.";
 		throw std::invalid_argument(oss.str());
-	}
-}
-
-std::vector<std::shared_ptr<buffer>> allocate_scratch(
-	span<const program_scratch_requirement> requirements,
-	const device_context &device_context,
-	command_queue &queue,
-	std::vector<command_token> &dependencies
-)
-{
-	std::vector<std::shared_ptr<buffer>> result(requirements.size());
-
-	for (std::size_t i = 0; i < requirements.size(); ++i)
-	{
-		const auto &requirement = requirements[i];
-		const auto size = requirement.get_size();
-		const auto alignment = requirement.get_alignment();
-		const auto affinity = requirement.get_affinity();
-		const auto &allocator = device_context.get_allocator(affinity);
-
-		command_token pending;
-		result[i] = allocator->allocate(size, alignment, &queue, pending);
-		if (!pending.is_empty())
-		{
-			dependencies.push_back(std::move(pending));
-		}
-	}
-
-	return result;
-}
-
-std::vector<command_token> collect_dependencies(
-	span<const array> output_operands,
-	span<const const_array_ref> input_operands
-)
-{
-	std::vector<command_token> result;
-
-	for (const auto &input_operand : input_operands)
-	{
-		const auto *tracker = input_operand.get_access_hazard_tracker();
-		REXLIB_ASSERT(tracker);
-		tracker->collect(read_only, result);
-	}
-
-	for (const auto &output_operand : output_operands)
-	{
-		const auto *tracker = output_operand.get_access_hazard_tracker();
-		REXLIB_ASSERT(tracker);
-		tracker->collect(read_write, result);
-	}
-
-	return result;
-}
-
-void track_accesses(
-	const command_token &token,
-	span<const array> output_operands,
-	span<const const_array_ref> input_operands
-)
-{
-	for (const auto &input_operand : input_operands)
-	{
-		input_operand.get_access_hazard_tracker()->add(token, read_only);
-	}
-
-	// Recorded last: an operand that is also an input ends up written.
-	for (const auto &output_operand : output_operands)
-	{
-		output_operand.get_access_hazard_tracker()->add(token, write_only);
 	}
 }
 
@@ -402,22 +328,21 @@ void eager_dispatcher::dispatch(
 		);
 	}
 
-	auto input_storages = extract_input_storage(input_operands);
-
-	auto output_storages = resolve_output_storage(
+	validate_input_storage(input_operands);
+	resolve_output_storage(
 		output_operands,
 		make_span(output_descriptors.data(), n_outputs),
 		device_context,
 		*queue
 	);
 
-	auto output_operand_descriptors = make_operand_descriptors(
+	const auto output_operand_descriptors = make_operand_descriptors(
 		std::move(output_descriptors), // No longer needed.
-		make_span(output_storages.data(), n_outputs)
+		span<const array>(output_operands)
 	);
-	auto input_operand_descriptors = make_operand_descriptors(
+	const auto input_operand_descriptors = make_operand_descriptors(
 		std::move(input_descriptors),  // No longer needed.
-		make_span(input_storages.data(), n_inputs)
+		input_operands
 	);
 
 	REXLIB_ASSERT(m_program_service);
@@ -430,22 +355,7 @@ void eager_dispatcher::dispatch(
 	);
 	REXLIB_ASSERT(prog);
 
-	auto dependencies = collect_dependencies(output_operands, input_operands);
-	auto scratch = allocate_scratch(
-		prog->get_scratch_requirements(),
-		device_context,
-		*queue,
-		dependencies
-	);
-
-	command cmd(std::move(prog));
-	cmd.bind_outputs(std::move(output_storages))
-		.bind_inputs(std::move(input_storages))
-		.bind_scratch(std::move(scratch))
-		.bind_dependencies(std::move(dependencies));
-
-	const auto token = queue->submit(std::move(cmd));
-	track_accesses(token, output_operands, input_operands);
+	launch(std::move(prog), output_operands, input_operands, device_context);
 }
 
 // Declared in dispatcher.hpp.

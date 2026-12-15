@@ -39,6 +39,8 @@
 #include "../hardware/mock/mock_command_timeline.hpp"
 #include "../hardware/mock/mock_buffer.hpp"
 #include "../hardware/mock/mock_program.hpp"
+#include "../hardware/same_contents.hpp"
+#include "../ndarray/describe_contents.hpp"
 
 #include <trompeloeil.hpp>
 
@@ -292,6 +294,119 @@ protected:
 		);
 	}
 
+	// Let @ref op be dispatched any number of times as a unary operation
+	// that keeps the shape and the data type of its input. Every dispatch
+	// records the descriptor the builder is given for the input and the
+	// stamp the command gives it, allocates the output it is not given, and
+	// submits a command that completes at once.
+	void allow_unary_dispatches(shape_type shape, numerical_type type)
+	{
+		expectations.push_back(
+			NAMED_ALLOW_CALL(op, get_descriptor())
+				.LR_RETURN(mock_descriptor())
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(op, get_signature())
+				.LR_RETURN(signature)
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(signature, get_arity())
+				.RETURN(operation_arity(1, 1))
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(
+				signature,
+				deduce(
+					ANY(const operation_descriptor&),
+					ANY(span<operand_specification>),
+					ANY(span<const operand_specification>)
+				)
+			)
+				.SIDE_EFFECT(_2[0] = operand_specification(shape, type))
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(
+				signature,
+				accept(
+					ANY(const operation_descriptor&),
+					ANY(span<const operand_specification>),
+					ANY(span<const operand_specification>)
+				)
+			)
+		);
+
+		auto builder = std::make_unique<mock_program_builder>();
+		expectations.push_back(
+			NAMED_ALLOW_CALL(*builder, get_operation_id())
+				.RETURN(operation_id::of<mock_operation>())
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(
+				*builder,
+				get_suitability(
+					ANY(const operation&),
+					ANY(span<const operand_descriptor>),
+					ANY(span<const operand_descriptor>),
+					ANY(command_queue&)
+				)
+			)
+				.RETURN(backend_priority::normal)
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(
+				*builder,
+				build(
+					ANY(const operation&),
+					ANY(span<const operand_descriptor>),
+					ANY(span<const operand_descriptor>),
+					ANY(command_queue&),
+					ANY(program_cache*)
+				)
+			)
+				.LR_SIDE_EFFECT(built_inputs.push_back(_3[0]))
+				.LR_RETURN(program)
+		);
+		REQUIRE( programs->register_builder(std::move(builder)) );
+
+		expectations.push_back(
+			NAMED_ALLOW_CALL(*program, get_scratch_requirements())
+				.RETURN(span<const program_scratch_requirement>())
+		);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(
+				*device_allocator,
+				allocate(
+					ANY(std::size_t),
+					ANY(std::size_t),
+					ANY(command_queue*),
+					ANY(command_token&)
+				)
+			)
+				.LR_RETURN(make_buffer())
+		);
+
+		auto &queue = static_cast<mock_command_queue&>(*default_queue);
+		expectations.push_back(
+			NAMED_ALLOW_CALL(queue, submit(ANY(command)))
+				.LR_SIDE_EFFECT(
+					input_stamps.push_back(_1.get_input_stamps()[0])
+				)
+				.RETURN(command_token())
+		);
+	}
+
+	// Dispatch @ref op on an input, into an output if one is given.
+	array dispatch_unary(const_array_ref input, array output = array())
+	{
+		eager_dispatcher->dispatch(
+			op,
+			make_span(&output, 1),
+			make_span(&input, 1),
+			context
+		);
+		return output;
+	}
+
 	std::shared_ptr<mock_device> device;
 	std::shared_ptr<memory_allocator> host_allocator;
 	std::shared_ptr<mock_memory_allocator> device_allocator;
@@ -306,6 +421,12 @@ protected:
 
 	mock_operation op;
 	mock_operation_signature signature;
+
+	// What the builder was told of the input, and the stamp the command
+	// gave it, in every dispatch allowed by allow_unary_dispatches, oldest
+	// first.
+	std::vector<operand_descriptor> built_inputs;
+	std::vector<content_stamp> input_stamps;
 
 	// Keep mock buffers alive, and hold the named expectations so that they are
 	// torn down (unlinked from their mocks) before the mocks they reference.
@@ -945,6 +1066,223 @@ TEST_CASE_METHOD(
 			read_only
 		) == output_expected
 	);
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch gives known contents to the output it "
+	"allocates, and to no output over supplied storage",
+	"[eager_dispatcher]"
+)
+{
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+	allow_unary_dispatches(shape, type);
+	const auto seed = make_input_with_storage(shape, type);
+
+	const auto allocated = dispatch_unary(seed);
+	CHECK(
+		describe_contents(allocated).has_contents_of(
+			describe_contents(allocated)
+		)
+	);
+
+	const auto supplied = dispatch_unary(
+		seed,
+		array(make_buffer(), make_descriptor(shape, type))
+	);
+	CHECK_FALSE(
+		describe_contents(supplied).has_contents_of(
+			describe_contents(supplied)
+		)
+	);
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch tells the command whether an input holds "
+	"what it held in an earlier dispatch",
+	"[eager_dispatcher]"
+)
+{
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+	allow_unary_dispatches(shape, type);
+	const auto seed = make_input_with_storage(shape, type);
+	auto subject = dispatch_unary(seed);
+	input_stamps.clear();
+
+	SECTION( "the same while nothing writes it" )
+	{
+		dispatch_unary(subject);
+		dispatch_unary(subject);
+		dispatch_unary(subject.share_const());
+
+		REQUIRE( input_stamps.size() == 3 );
+		CHECK( same_contents(input_stamps[1], input_stamps[0]) );
+		CHECK( same_contents(input_stamps[2], input_stamps[0]) );
+	}
+
+	SECTION( "something else once a dispatch has written it" )
+	{
+		dispatch_unary(subject);
+		dispatch_unary(seed, subject.share());
+		dispatch_unary(subject);
+		dispatch_unary(subject);
+
+		REQUIRE( input_stamps.size() == 4 );
+		CHECK_FALSE(
+			same_contents(input_stamps[2], input_stamps[0])
+		);
+		CHECK( same_contents(input_stamps[3], input_stamps[2]) );
+	}
+
+	SECTION( "what it held before a dispatch that reads and writes it" )
+	{
+		dispatch_unary(subject);
+		dispatch_unary(subject, subject.share());
+		dispatch_unary(subject);
+
+		REQUIRE( input_stamps.size() == 3 );
+		CHECK( same_contents(input_stamps[1], input_stamps[0]) );
+		CHECK_FALSE(
+			same_contents(input_stamps[2], input_stamps[1])
+		);
+	}
+
+	SECTION( "nothing known when its storage was supplied" )
+	{
+		dispatch_unary(seed);
+		dispatch_unary(seed);
+
+		REQUIRE( input_stamps.size() == 2 );
+		CHECK_FALSE(
+			same_contents(input_stamps[1], input_stamps[0])
+		);
+	}
+
+	SECTION( "nothing known once its storage was handed out" )
+	{
+		dispatch_unary(subject);
+		const auto handed_out = subject.share_storage();
+		dispatch_unary(subject);
+
+		REQUIRE( input_stamps.size() == 2 );
+		CHECK_FALSE(
+			same_contents(input_stamps[1], input_stamps[0])
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch builds from descriptors that say nothing of "
+	"the contents of the inputs",
+	"[eager_dispatcher]"
+)
+{
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+	allow_unary_dispatches(shape, type);
+	const auto seed = make_input_with_storage(shape, type);
+	const auto subject = dispatch_unary(seed);
+	built_inputs.clear();
+	input_stamps.clear();
+
+	// The contents are known, and reach the command only: a program is
+	// built for a layout and launched on contents.
+	dispatch_unary(subject);
+	dispatch_unary(subject);
+
+	REQUIRE( built_inputs.size() == 2 );
+	REQUIRE( input_stamps.size() == 2 );
+	CHECK( same_contents(input_stamps[1], input_stamps[0]) );
+	CHECK( built_inputs[1] == built_inputs[0] );
+	CHECK_FALSE( built_inputs[1].has_contents_of(built_inputs[0]) );
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch renews the contents of an output before it "
+	"submits the command and once the command is recorded",
+	"[eager_dispatcher]"
+)
+{
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+	allow_unary_dispatches(shape, type);
+	const auto seed = make_input_with_storage(shape, type);
+	auto subject = dispatch_unary(seed);
+
+	// What a dispatch on another thread would read while the command is
+	// submitted and not yet in the tracker.
+	const auto before = describe_contents(subject);
+	operand_descriptor during;
+	auto &queue = static_cast<mock_command_queue&>(*default_queue);
+	REQUIRE_CALL(queue, submit(ANY(command)))
+		.LR_SIDE_EFFECT(during = describe_contents(subject))
+		.RETURN(command_token());
+
+	dispatch_unary(seed, subject.share());
+	const auto after = describe_contents(subject);
+
+	CHECK( during.has_contents_of(during) );
+	CHECK_FALSE( during.has_contents_of(before) );
+	CHECK( after.has_contents_of(after) );
+	CHECK_FALSE( after.has_contents_of(during) );
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch renews the contents of the outputs of a "
+	"command that fails when it is submitted",
+	"[eager_dispatcher]"
+)
+{
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+	allow_unary_dispatches(shape, type);
+	const auto seed = make_input_with_storage(shape, type);
+	auto subject = dispatch_unary(seed);
+
+	const auto before = describe_contents(subject);
+	auto &queue = static_cast<mock_command_queue&>(*default_queue);
+	REQUIRE_CALL(queue, submit(ANY(command)))
+		.THROW(std::runtime_error("The command failed midway."));
+
+	CHECK_THROWS_AS(
+		dispatch_unary(seed, subject.share()),
+		std::runtime_error
+	);
+
+	const auto after = describe_contents(subject);
+	CHECK( after.has_contents_of(after) );
+	CHECK_FALSE( after.has_contents_of(before) );
+}
+
+TEST_CASE_METHOD(
+	eager_dispatcher_fixture,
+	"eager_dispatcher dispatch keeps the contents of the outputs when it "
+	"submits no command",
+	"[eager_dispatcher]"
+)
+{
+	const shape_type shape{4};
+	const auto type = numerical_type::float32;
+	allow_unary_dispatches(shape, type);
+	const auto seed = make_input_with_storage(shape, type);
+	auto subject = dispatch_unary(seed);
+
+	const auto before = describe_contents(subject);
+	REQUIRE_CALL(*program, get_scratch_requirements())
+		.THROW(std::runtime_error("The program can not be launched."));
+
+	CHECK_THROWS_AS(
+		dispatch_unary(seed, subject.share()),
+		std::runtime_error
+	);
+
+	CHECK( describe_contents(subject).has_contents_of(before) );
 }
 
 TEST_CASE(

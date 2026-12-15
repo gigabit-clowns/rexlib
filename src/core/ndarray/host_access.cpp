@@ -9,6 +9,8 @@
 #include <rexlib/core/ndarray/array_ref.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 
+#include "array_implementation.hpp"
+
 #include <stdexcept>
 
 namespace rexlib
@@ -57,6 +59,9 @@ void* get_host_data(array_ref array)
 	check_data(data);
 
 	array.get_access_hazard_tracker()->wait(read_write);
+
+	// Nothing says when the caller stops writing through the pointer.
+	array.get_implementation()->get_content_stamp_source()->revoke();
 	return data;
 }
 

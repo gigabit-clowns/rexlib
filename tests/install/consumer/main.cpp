@@ -10,6 +10,8 @@
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/library_version.hpp>
 #include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/core/ndarray/const_array_ref.hpp>
+#include <rexlib/core/ndarray/host_access.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/plugin.hpp>
 #include <rexlib/core/plugin_manager.hpp>
@@ -21,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <initializer_list>
 #include <iostream>
 #include <string>
 
@@ -28,7 +31,9 @@
 // library. Then counts to five on the CPU, which takes the library, its
 // services and its CPU backend, and on the device of the sample plugin,
 // which takes that plugin, installed beside the library, and the program it
-// registers.
+// registers. Then copies an array on that device, rewrites it and copies it
+// again, which takes the plugin's program that keeps what it makes of its
+// input, and the library telling it when the input has changed.
 
 namespace
 {
@@ -104,6 +109,69 @@ bool count_to_five(
 	return true;
 }
 
+bool holds_sequence(rexlib::const_array_ref values, std::int32_t first)
+{
+	const auto *elements =
+		static_cast<const std::int32_t*>(rexlib::get_host_data(values));
+	for (std::int32_t i = 0; i < 5; ++i)
+	{
+		if (elements[i] != first + i)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool copy_before_and_after_a_write(
+	rexlib::service_catalog &catalog,
+	const std::string &backend
+)
+{
+	const auto devices = catalog.get_service<rexlib::device_service>();
+	const auto programs = catalog.get_service<rexlib::program_service>();
+	const rexlib::execution_context context(
+		rexlib::device_context(
+			devices->create_device_session(rexlib::device_index(backend, 0))
+		),
+		rexlib::make_eager_dispatcher(programs)
+	);
+
+	auto source = rexlib::arange(
+		5,
+		rexlib::numerical_type::int32,
+		rexlib::memory_resource_affinity::host,
+		context
+	);
+	for (std::int32_t first : {0, 10, 20})
+	{
+		static_cast<void>(
+			rexlib::arange(
+				first,
+				first + 5,
+				rexlib::numerical_type::int32,
+				rexlib::memory_resource_affinity::host,
+				context,
+				&source
+			)
+		);
+
+		// The second copy finds what the first made of the source.
+		for (int i = 0; i < 2; ++i)
+		{
+			const auto result = rexlib::copy(source, context);
+			if (!holds_sequence(result, first))
+			{
+				std::cerr << "copy did not follow its source on " << backend
+					<< ".\n";
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
 int run()
 {
 	if (!check_version())
@@ -121,6 +189,11 @@ int run()
 	rexlib::register_all_plugins_at(plugins, catalog);
 
 	if (!count_to_five(catalog, "cpu") || !count_to_five(catalog, "sample"))
+	{
+		return 1;
+	}
+
+	if (!copy_before_and_after_a_write(catalog, "sample"))
 	{
 		return 1;
 	}

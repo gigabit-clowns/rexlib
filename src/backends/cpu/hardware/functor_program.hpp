@@ -127,6 +127,7 @@ public:
 	void execute(
 		span<const std::shared_ptr<buffer>> output_operands,
 		span<const std::shared_ptr<const buffer>> input_operands,
+		span<const content_stamp> input_stamps,
 		span<const std::shared_ptr<buffer>> scratch_operands,
 		thread_pool &pool
 	) const override;

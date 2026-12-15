@@ -28,7 +28,12 @@ rexlib::command_token sample_command_queue::submit(rexlib::command cmd)
 		dependency.wait();
 	}
 
-	program->execute(cmd.get_outputs(), cmd.get_inputs(), cmd.get_scratch());
+	program->execute(
+		cmd.get_outputs(),
+		cmd.get_inputs(),
+		cmd.get_input_stamps(),
+		cmd.get_scratch()
+	);
 
 	return rexlib::command_token();
 }

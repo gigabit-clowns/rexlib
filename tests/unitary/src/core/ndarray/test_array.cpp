@@ -7,6 +7,7 @@
 #include <rexlib/core/ndarray/array_descriptor.hpp>
 
 #include "../hardware/mock/mock_buffer.hpp"
+#include "describe_contents.hpp"
 
 #include <memory>
 #include <vector>
@@ -141,4 +142,93 @@ TEST_CASE(
 		first.get_access_hazard_tracker() !=
 		second.get_access_hazard_tracker()
 	);
+}
+
+TEST_CASE(
+	"share_storage on a mutable array should leave its contents unknown",
+	"[array]"
+)
+{
+	const std::vector<std::size_t> extents = {20, 50};
+	array subject(
+		std::make_shared<const array_implementation>(
+			array_implementation::make_allocated(
+				std::make_shared<mock_buffer>(),
+				array_descriptor(
+					strided_layout::make_contiguous_layout(make_span(extents)),
+					numerical_type::int32
+				)
+			)
+		)
+	);
+	const auto before = describe_contents(subject);
+	REQUIRE( describe_contents(subject).has_contents_of(before) );
+
+	SECTION( "kept when the storage is shared to be read" )
+	{
+		const array &readable = subject;
+		const std::shared_ptr<const buffer> storage = readable.share_storage();
+
+		CHECK( storage != nullptr );
+		CHECK( describe_contents(subject).has_contents_of(before) );
+	}
+
+	SECTION( "lost when the storage is shared to be written" )
+	{
+		const std::shared_ptr<buffer> storage = subject.share_storage();
+
+		CHECK( storage != nullptr );
+		CHECK_FALSE( describe_contents(subject).has_contents_of(before) );
+		CHECK_FALSE(
+			describe_contents(subject).has_contents_of(
+				describe_contents(subject)
+			)
+		);
+	}
+}
+
+TEST_CASE(
+	"An array constructed over supplied storage should have no known "
+	"contents",
+	"[array]"
+)
+{
+	const std::vector<std::size_t> extents = {20, 50};
+	array subject(
+		std::make_shared<mock_buffer>(),
+		array_descriptor(
+			strided_layout::make_contiguous_layout(make_span(extents)),
+			numerical_type::int32
+		)
+	);
+
+	CHECK_FALSE(
+		describe_contents(subject).has_contents_of(describe_contents(subject))
+	);
+}
+
+TEST_CASE(
+	"An array should share its contents with its aliases",
+	"[array]"
+)
+{
+	const std::vector<std::size_t> extents = {20, 50};
+	array subject(
+		std::make_shared<const array_implementation>(
+			array_implementation::make_allocated(
+				std::make_shared<mock_buffer>(),
+				array_descriptor(
+					strided_layout::make_contiguous_layout(make_span(extents)),
+					numerical_type::int32
+				)
+			)
+		)
+	);
+
+	const auto alias = subject.share();
+	const auto constant = subject.share_const();
+
+	const auto described = describe_contents(subject);
+	CHECK( describe_contents(alias).has_contents_of(described) );
+	CHECK( describe_contents(constant).has_contents_of(described) );
 }

@@ -8,12 +8,15 @@
 #include <rexlib/core/hardware/command.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <core/ndarray/content_stamp_source.hpp>
+
 #include "mock/serial_pool.hpp"
 #include "mock/mock_program.hpp"
 #include "../../../core/hardware/mock/mock_buffer.hpp"
 #include "../../../core/hardware/mock/mock_program.hpp"
 #include "../../../core/hardware/mock/mock_command_queue.hpp"
 #include "../../../core/hardware/mock/mock_command_timeline.hpp"
+#include "../../../core/hardware/same_contents.hpp"
 
 #include <algorithm>
 #include <memory>
@@ -113,14 +116,58 @@ TEST_CASE(
 			trompeloeil::_,
 			trompeloeil::_,
 			trompeloeil::_,
+			trompeloeil::_,
 			trompeloeil::_
 		)
 	)
 		.LR_WITH(holds(_1, outputs))
 		.LR_WITH(holds(_2, inputs))
-		.LR_WITH(holds(_3, scratch));
+		.LR_WITH(_3.size() == inputs.size())
+		.LR_WITH(holds(_4, scratch));
 
 	CHECK_NOTHROW( queue.submit(cmd) );
+}
+
+TEST_CASE(
+	"cpu_command_queue::submit gives the program the stamps of the inputs",
+	"[cpu_command_queue]"
+)
+{
+	cpu_command_queue queue(get_serial_pool());
+
+	const auto prog = std::make_shared<cpu::mock_program>();
+	const std::vector<std::shared_ptr<const buffer>> inputs = {
+		std::make_shared<mock_buffer>(),
+		std::make_shared<mock_buffer>()
+	};
+	const content_stamp_source source(true);
+	const std::vector<content_stamp> stamps = {
+		content_stamp(),
+		source.get()
+	};
+
+	command cmd(prog);
+	cmd.bind_inputs(inputs)
+		.bind_input_stamps(make_span(stamps));
+
+	std::vector<content_stamp> given;
+	REQUIRE_CALL(
+		*prog,
+		execute(
+			trompeloeil::_,
+			trompeloeil::_,
+			trompeloeil::_,
+			trompeloeil::_,
+			trompeloeil::_
+		)
+	)
+		.LR_SIDE_EFFECT(given.assign(_3.begin(), _3.end()));
+
+	queue.submit(cmd);
+
+	REQUIRE( given.size() == 2 );
+	CHECK_FALSE( same_contents(given[0], stamps[1]) );
+	CHECK( same_contents(given[1], stamps[1]) );
 }
 
 TEST_CASE(
@@ -136,6 +183,7 @@ TEST_CASE(
 	REQUIRE_CALL(
 		*prog,
 		execute(
+			trompeloeil::_,
 			trompeloeil::_,
 			trompeloeil::_,
 			trompeloeil::_,
@@ -175,6 +223,7 @@ TEST_CASE(
 	REQUIRE_CALL(
 		*prog,
 		execute(
+			trompeloeil::_,
 			trompeloeil::_,
 			trompeloeil::_,
 			trompeloeil::_,

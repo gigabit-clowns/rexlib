@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <rexlib/core/hardware/content_stamp.hpp>
 #include <rexlib/core/hardware/program.hpp>
 #include <rexlib/core/span.hpp>
 
@@ -37,12 +38,16 @@ public:
 	 *
 	 * @param outputs Output buffers. Neither may be null.
 	 * @param inputs Input buffers. Neither may be null.
+	 * @param input_stamps What is known of the contents of each input
+	 * buffer, as the command gives it: one stamp for each of them, in their
+	 * order. Of use to a program that keeps what it makes of an input.
 	 * @param scratch Workspace buffers. Neither may be null.
 	 * @param pool The threads the program may spread itself over.
 	 */
 	virtual void execute(
 		span<const std::shared_ptr<buffer>> outputs,
 		span<const std::shared_ptr<const buffer>> inputs,
+		span<const content_stamp> input_stamps,
 		span<const std::shared_ptr<buffer>> scratch,
 		thread_pool &pool
 	) const = 0;

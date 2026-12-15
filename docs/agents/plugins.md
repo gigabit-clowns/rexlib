@@ -97,9 +97,13 @@ told. That is the one discovery route in Python; C++ has the search path,
 `tests/install/plugin` is a plugin built as a third party builds one, against
 the installed rexlib and with nothing but the installed CMake package. It adds
 a device backend named `sample`, over host memory, with its own queue and
-program type, and a program for `arange` into int32 that only that queue
-accepts, so the install consumer, counting on that device, runs the plugin's
-program or fails. Its `pyproject.toml` builds it as the wheel
+program type, and programs for `arange` and `copy` in int32 that only that
+queue accepts, so the install consumer, counting and copying on that device,
+runs the plugin's programs or fails. Its copy program keeps what it makes of
+its input (see
+[below](#keeping-what-a-program-makes-of-an-input)), and the plugin's own
+test, `test_sample_copy.cpp`, built from the same objects as the plugin,
+counts how often it makes it. Its `pyproject.toml` builds it as the wheel
 `rexlib-sample`, with `rexlib_sample/` as its prefix and an entry point, and
 `test_wheel.py` checks that the default catalog loads it. It is the template
 for a new backend plugin.
@@ -136,7 +140,8 @@ operation the device cannot build a program for skips, so a plugin with few
 programs passes with the cases it has; `--unsupported fail` makes those fail
 instead, for a plugin meant to run everything. Catch2 exits with 4 when every
 case skipped, which CTest reports as a skip. The sample plugin runs the suite
-this way: its `arange` cases into int32 pass and the rest skip.
+this way: the cases its `arange` and `copy` in int32 are enough for pass and
+the rest skip.
 
 ## The backend surface
 
@@ -148,7 +153,11 @@ there touches plugins:
   `program` and the tokens and timelines of commands;
 - `program_builder`, with `program_builder_registry` and
   `program_builder_registration`, and the operations and operand descriptors
-  a builder reads;
+  a builder reads, with the `program_cache` a builder keeps its resources
+  in;
+- what a command says of the contents of its inputs,
+  `command::get_input_stamps`, with `operand_descriptor::set_content_stamp`
+  and `has_contents_of` to ask it;
 - `rule_program_builder`, the base for the builder of an operation declared
   by rules, with `rule_type_dispatch` and the core frame helpers of
   `core/layout/`, `core/dispatch/` and `core/operation/shape_rule/`;
@@ -192,6 +201,51 @@ form beside the old, each plugin moves to it in a pull request of its own, and
 a last one removes the old form, `main` valid at every step. An operation is
 one pull request: its declaration, its CPU program, its functional API, its
 binding and their tests; another backend adds its program when it is ready.
+
+## Keeping what a program makes of an input
+
+A program may transform an input before it uses it: copy it into memory of
+its own, in the layout its kernels want. When the operation is launched many
+times on an input that does not change, the transformation is made once.
+What is kept, and whether anything is, is the backend's business: rexlib
+says only whether the input holds what it held (see
+[arrays and commands](arrays-and-commands.md#what-an-array-holds)).
+
+- The command says what each input holds: `get_input_stamps` gives one
+  stamp for each input buffer, always, and the stamp of no known contents
+  where nothing is known. The queue of the backend hands them to its
+  programs in its own way, as `cpu_program::execute` takes them.
+- The program, when it is launched, copies the descriptor of the input it
+  was built with, sets the stamp of this launch on the copy, and asks
+  `has_contents_of` of it against the descriptor kept beside the transformed
+  input. It transforms only on a no. It clears the kept descriptor before it
+  transforms and sets it to the stamped copy after, so that a launch that
+  fails leaves nothing standing for an input it does not match.
+- So a program works the same built for one launch, as the eager dispatcher
+  builds it, or once for many, as a pipeline does. Nothing about the
+  contents is known at build: the descriptors a builder is given carry no
+  stamp.
+- What is kept lives where the backend wants: in the program, or in the
+  `program_cache` the builder is given, under a key that names the device,
+  when several programs are to share it. A backend bounds what it keeps by
+  that key, one per device for instance: the cache bounds entries, not
+  bytes, and what is kept stays after the array it came from is gone, until
+  it is replaced, evicted or its owner is destroyed.
+- What is kept is shared by the commands that use it, and the trackers of
+  the arrays know nothing of it. The backend orders them itself: a command
+  that reads it waits for the one that fills it, on whatever queue, and one
+  that fills it for every reader still running.
+- Scratch is requested before the launch decides, so the staging a
+  transformation needs is requested at every launch or kept with the
+  result.
+- The contents of an array are known only while the library alone writes
+  it. A test that wants a hit makes its operands with operations, as
+  `arange` or an earlier output, and reads them through a const array: an
+  array filled through `get_host_data` never gives one.
+
+`sample_copy_program_builder.cpp`, `sample_copy_program.cpp`,
+`sample_command_queue.cpp` and `sample_packed_input.hpp` of the sample
+plugin are the template.
 
 ## Writing a plugin
 

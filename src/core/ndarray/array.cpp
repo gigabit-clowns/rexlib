@@ -59,10 +59,14 @@ const buffer* array::get_storage() const noexcept
 
 std::shared_ptr<buffer> array::share_storage() noexcept
 {
-	return
-		m_implementation ?
-		m_implementation->share_storage() :
-		nullptr;
+	if (!m_implementation)
+	{
+		return nullptr;
+	}
+
+	// Whoever holds the buffer can write it at any time from now on.
+	m_implementation->get_content_stamp_source()->revoke();
+	return m_implementation->share_storage();
 }
 
 std::shared_ptr<const buffer> array::share_storage() const noexcept

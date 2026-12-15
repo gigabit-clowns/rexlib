@@ -23,6 +23,7 @@ sample_arange_program::sample_arange_program(
 void sample_arange_program::execute(
 	rexlib::span<const std::shared_ptr<rexlib::buffer>> outputs,
 	rexlib::span<const std::shared_ptr<const rexlib::buffer>> /*inputs*/,
+	rexlib::span<const rexlib::content_stamp> /*input_stamps*/,
 	rexlib::span<const std::shared_ptr<rexlib::buffer>> /*scratch*/
 ) const
 {

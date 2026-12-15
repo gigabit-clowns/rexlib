@@ -656,9 +656,11 @@ public:
 	) const
 	{
 		const std::vector<std::shared_ptr<buffer>> scratches;
+		const std::vector<content_stamp> input_stamps(m_inputs.size());
 		program.execute(
 			make_span(m_outputs),
 			make_span(m_inputs),
+			make_span(input_stamps),
 			make_span(scratches),
 			pool
 		);

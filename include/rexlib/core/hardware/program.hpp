@@ -22,6 +22,9 @@ namespace rexlib
  *
  * Each concrete program instance is bound to the device it was created for
  * and may only be submitted to queues belonging to that device.
+ *
+ * A program writes its outputs and its scratch, never an input: whoever
+ * launches it takes the contents of the inputs for unchanged.
  */
 class REXLIB_API program
 {

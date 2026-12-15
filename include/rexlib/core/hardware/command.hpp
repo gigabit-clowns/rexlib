@@ -4,6 +4,7 @@
 
 #include "buffer.hpp"
 #include "command_token.hpp"
+#include "content_stamp.hpp"
 #include "program.hpp"
 
 #include <rexlib/core/platform/dynamic_shared_object.h>
@@ -76,14 +77,37 @@ public:
 	/**
 	 * @brief Bind the input buffers for this command.
 	 *
-	 * Replaces the input buffers bound before.
+	 * Replaces the input buffers bound before, and the stamps bound to
+	 * them: nothing is known of the contents of the new ones until
+	 * @ref bind_input_stamps says so.
 	 *
 	 * @param inputs The input buffer handles. May be empty.
 	 * @return Reference to @c *this to allow method chaining.
 	 */
 	REXLIB_API
 	command&
-	bind_inputs(std::vector<std::shared_ptr<const buffer>> inputs) noexcept;
+	bind_inputs(std::vector<std::shared_ptr<const buffer>> inputs);
+
+	/**
+	 * @brief Bind what is known of the contents of the input buffers.
+	 *
+	 * A stamp stands for what its buffer holds when the command runs, so it
+	 * is taken when the command is being prepared, before the commands it
+	 * has to run after are collected. A program may use it to keep what it
+	 * makes of an input from one command to the next.
+	 *
+	 * Replaces the stamps bound before.
+	 *
+	 * @param stamps One stamp for each input buffer, in their order.
+	 * @return Reference to @c *this to allow method chaining.
+	 *
+	 * @throws std::invalid_argument If there are not as many stamps as
+	 * input buffers.
+	 *
+	 * @see operand_descriptor::has_contents_of
+	 */
+	REXLIB_API
+	command& bind_input_stamps(span<const content_stamp> stamps);
 
 	/**
 	 * @brief Bind the scratch buffers for this command.
@@ -144,6 +168,17 @@ public:
 	span<const std::shared_ptr<const buffer>> get_inputs() const noexcept;
 
 	/**
+	 * @brief Get what is known of the contents of the input buffers.
+	 *
+	 * @return Span with one stamp for each input buffer, in their order.
+	 * Those of inputs that were given none stand for no known contents.
+	 * Valid until the inputs or the stamps are bound again or the command
+	 * is destroyed.
+	 */
+	REXLIB_API
+	span<const content_stamp> get_input_stamps() const noexcept;
+
+	/**
 	 * @brief Get the bound scratch buffers.
 	 *
 	 * @return Span over the scratch buffer handles this command holds; empty
@@ -167,6 +202,7 @@ private:
 	std::shared_ptr<const program> m_program;
 	std::vector<std::shared_ptr<buffer>> m_outputs;
 	std::vector<std::shared_ptr<const buffer>> m_inputs;
+	std::vector<content_stamp> m_input_stamps;
 	std::vector<std::shared_ptr<buffer>> m_scratch;
 	std::vector<command_token> m_dependencies;
 };

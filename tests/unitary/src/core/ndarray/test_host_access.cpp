@@ -7,6 +7,7 @@
 #include "../hardware/mock/mock_buffer.hpp"
 #include "../hardware/mock/mock_command_timeline.hpp"
 #include "../hardware/mock/mock_memory_resource.hpp"
+#include "describe_contents.hpp"
 
 #include <rexlib/core/exceptions/unsupported_capability_error.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -35,6 +36,24 @@ array make_array(std::shared_ptr<buffer> storage)
 		array_descriptor(
 			strided_layout::make_contiguous_layout(make_span(extents)),
 			numerical_type::float32
+		)
+	);
+}
+
+// An array as the library allocates one: nobody else can write its memory.
+array make_allocated_array(std::shared_ptr<buffer> storage)
+{
+	const std::vector<std::size_t> extents = {2, 2};
+
+	return array(
+		std::make_shared<const array_implementation>(
+			array_implementation::make_allocated(
+				std::move(storage),
+				array_descriptor(
+					strided_layout::make_contiguous_layout(make_span(extents)),
+					numerical_type::float32
+				)
+			)
 		)
 	);
 }
@@ -217,4 +236,57 @@ TEST_CASE(
 			unsupported_capability_error
 		);
 	}
+}
+
+TEST_CASE_METHOD(
+	host_array_fixture,
+	"get_host_data leaves the contents of an array unknown only when it "
+	"hands the memory out to be written",
+	"[host_access]"
+)
+{
+	subject = make_allocated_array(storage);
+	const auto before = describe_contents(subject);
+	REQUIRE( describe_contents(subject).has_contents_of(before) );
+
+	SECTION( "to read it" )
+	{
+		get_host_data(const_array_ref(subject));
+
+		CHECK( describe_contents(subject).has_contents_of(before) );
+	}
+
+	SECTION( "to write it" )
+	{
+		get_host_data(array_ref(subject));
+
+		CHECK_FALSE( describe_contents(subject).has_contents_of(before) );
+		CHECK_FALSE(
+			describe_contents(subject).has_contents_of(
+				describe_contents(subject)
+			)
+		);
+	}
+}
+
+TEST_CASE(
+	"get_host_data keeps the contents of an array it refuses to hand out",
+	"[host_access]"
+)
+{
+	mock_memory_resource resource;
+	const auto storage = std::make_shared<mock_buffer>();
+	ALLOW_CALL(resource, get_kind())
+		.RETURN(memory_resource_kind::device_local);
+	ALLOW_CALL(*storage, get_memory_resource())
+		.LR_RETURN(std::ref(resource));
+
+	auto subject = make_allocated_array(storage);
+	const auto before = describe_contents(subject);
+
+	CHECK_THROWS_AS(
+		get_host_data(array_ref(subject)),
+		unsupported_capability_error
+	);
+	CHECK( describe_contents(subject).has_contents_of(before) );
 }

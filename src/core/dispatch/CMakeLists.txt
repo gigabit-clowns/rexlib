@@ -8,6 +8,7 @@ target_sources(
 		eager_dispatcher.cpp
 		execute.cpp
 		execution_context.cpp
+		launch.cpp
 		batched_core_layout_plan.cpp
 		lookup_layout_plan.cpp
 		operand_descriptor.cpp

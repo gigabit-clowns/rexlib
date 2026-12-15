@@ -11,7 +11,12 @@
 
 #include "../hardware/mock/mock_buffer.hpp"
 
+#include <core/ndarray/array_implementation.hpp>
+#include <core/ndarray/content_stamp_source.hpp>
+
+#include <cstddef>
 #include <memory>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -192,4 +197,201 @@ TEST_CASE(
 	const auto operand2 = operand_descriptor::from_array(view);
 	CHECK( operand2.get_array_descriptor() == descriptor );
 	CHECK( operand2.get_memory_resource() == &resource );
+}
+
+namespace
+{
+
+operand_descriptor make_stamped_operand(
+	const std::vector<std::size_t> &extents,
+	numerical_type data_type,
+	content_stamp stamp
+)
+{
+	operand_descriptor result(
+		strided_layout::make_contiguous_layout(make_span(extents)),
+		data_type,
+		&get_host_memory_resource()
+	);
+	result.set_content_stamp(stamp);
+	return result;
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+	"has_contents_of in operand_descriptor should be false without a stamp "
+	"of known contents",
+	"[operand_descriptor]"
+)
+{
+	const content_stamp_source source(true);
+	const auto stamped =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+	const auto unknown =
+		make_stamped_operand({20, 30}, numerical_type::float32, {});
+	const operand_descriptor never_stamped(
+		stamped.get_array_descriptor(),
+		stamped.get_memory_resource()
+	);
+
+	CHECK_FALSE( unknown.has_contents_of(unknown) );
+	CHECK_FALSE( unknown.has_contents_of(stamped) );
+	CHECK_FALSE( stamped.has_contents_of(unknown) );
+	CHECK_FALSE( never_stamped.has_contents_of(never_stamped) );
+	CHECK_FALSE( stamped.has_contents_of(never_stamped) );
+	CHECK_FALSE( operand_descriptor().has_contents_of(operand_descriptor()) );
+}
+
+TEST_CASE(
+	"has_contents_of in operand_descriptor should be true for the same "
+	"operand with the same stamp",
+	"[operand_descriptor]"
+)
+{
+	const content_stamp_source source(true);
+	const auto first =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+	const auto second =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+
+	CHECK( first.has_contents_of(first) );
+	CHECK( first.has_contents_of(second) );
+	CHECK( second.has_contents_of(first) );
+}
+
+TEST_CASE(
+	"has_contents_of in operand_descriptor should be false once the "
+	"contents are renewed",
+	"[operand_descriptor]"
+)
+{
+	content_stamp_source source(true);
+	const auto before =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+
+	source.renew();
+	const auto after =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+
+	CHECK_FALSE( after.has_contents_of(before) );
+	CHECK_FALSE( before.has_contents_of(after) );
+}
+
+TEST_CASE(
+	"has_contents_of in operand_descriptor should be false for another "
+	"operand over the same memory",
+	"[operand_descriptor]"
+)
+{
+	const content_stamp_source source(true);
+	const auto stamp = source.get();
+	const auto operand =
+		make_stamped_operand({20, 30}, numerical_type::float32, stamp);
+
+	SECTION( "with another layout" )
+	{
+		const auto other =
+			make_stamped_operand({30, 20}, numerical_type::float32, stamp);
+		CHECK_FALSE( other.has_contents_of(operand) );
+	}
+
+	SECTION( "with another offset" )
+	{
+		const std::vector<std::size_t> extents = {20, 30};
+		const std::vector<std::ptrdiff_t> strides = {30, 1};
+		operand_descriptor other(
+			strided_layout::make_custom_layout(
+				make_span(extents),
+				make_span(strides),
+				600
+			),
+			numerical_type::float32,
+			&get_host_memory_resource()
+		);
+		other.set_content_stamp(stamp);
+		CHECK_FALSE( other.has_contents_of(operand) );
+	}
+
+	SECTION( "with another data type" )
+	{
+		const auto other =
+			make_stamped_operand({20, 30}, numerical_type::int32, stamp);
+		CHECK_FALSE( other.has_contents_of(operand) );
+	}
+
+	SECTION( "with another memory resource" )
+	{
+		auto other = operand;
+		other.set_memory_resource(nullptr);
+		CHECK_FALSE( other.has_contents_of(operand) );
+	}
+}
+
+TEST_CASE(
+	"Equality and hash of operand_descriptor should ignore the content "
+	"stamp",
+	"[operand_descriptor]"
+)
+{
+	content_stamp_source source(true);
+	const auto first =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+	source.renew();
+	const auto second =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+	const auto unknown =
+		make_stamped_operand({20, 30}, numerical_type::float32, {});
+
+	CHECK( first == second );
+	CHECK( first == unknown );
+	CHECK( first.hash() == second.hash() );
+	CHECK( first.hash() == unknown.hash() );
+}
+
+TEST_CASE(
+	"Copying or moving an operand_descriptor should carry its content stamp",
+	"[operand_descriptor]"
+)
+{
+	const content_stamp_source source(true);
+	const auto operand =
+		make_stamped_operand({20, 30}, numerical_type::float32, source.get());
+
+	auto copied = operand;
+	CHECK( copied.has_contents_of(operand) );
+
+	const auto moved = std::move(copied);
+	CHECK( moved.has_contents_of(operand) );
+
+	operand_descriptor assigned;
+	assigned = operand;
+	CHECK( assigned.has_contents_of(operand) );
+}
+
+TEST_CASE(
+	"from_array in operand_descriptor should give no known contents",
+	"[operand_descriptor]"
+)
+{
+	const std::vector<std::size_t> extents = {20, 30};
+	auto &resource = get_host_memory_resource();
+	const auto storage = std::make_shared<mock_buffer>();
+	ALLOW_CALL(std::as_const(*storage), get_memory_resource())
+		.LR_RETURN(resource);
+
+	const array source(
+		std::make_shared<const array_implementation>(
+			array_implementation::make_allocated(
+				storage,
+				array_descriptor(
+					strided_layout::make_contiguous_layout(make_span(extents)),
+					numerical_type::float32
+				)
+			)
+		)
+	);
+
+	const auto operand = operand_descriptor::from_array(source);
+	CHECK_FALSE( operand.has_contents_of(operand) );
 }
