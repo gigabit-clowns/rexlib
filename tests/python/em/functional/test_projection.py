@@ -218,12 +218,16 @@ def test_extract_slices_coarse_stays_within_its_bound(__setup_context):
 
 def test_extract_slices_rejects_an_unknown_weight_precision(__setup_context):
 	n = 4
-	volume = numpy.ones((n, n, n // 2 + 1), dtype=numpy.complex128)
+	volume = rexlib.from_dlpack(
+		numpy.ones((n, n, n // 2 + 1), dtype=numpy.complex128)
+	)
+	transforms = rexlib.from_dlpack(IDENTITY.copy())
+	radial_weights = rexlib.from_dlpack(numpy.ones(n // 2 + 1))
 	with pytest.raises(KeyError):
 		rexlib.em.extract_slices(
-			rexlib.from_dlpack(volume),
-			rexlib.from_dlpack(IDENTITY.copy()),
-			rexlib.from_dlpack(numpy.ones(n // 2 + 1)),
+			volume,
+			transforms,
+			radial_weights,
 			n,
 			rexlib.em.GriddingWindow.linear(),
 			__setup_context,

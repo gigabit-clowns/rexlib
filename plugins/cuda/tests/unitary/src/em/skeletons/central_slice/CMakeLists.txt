@@ -6,6 +6,7 @@ target_sources(
 		test_coarse_weight_probe.cpp
 		test_prepare_slice_volume.cpp
 		test_prepared_volumes.cpp
+		test_slice_extraction_keys.cpp
 		test_slice_extraction_launchers.cpp
 		test_volume_texture.cpp
 )
