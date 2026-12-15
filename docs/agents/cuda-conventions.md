@@ -608,6 +608,48 @@ are multiples of 2^-8, off by up to 2.3 2^-8, and the 8 sum to 1 within
 3 2^-8. Its differential case adds 2^-6 |r| sum |V(g)| over the 8 voxels in
 complex64.
 
+`insert_slices`, the builder `slice_insertion_program_builder<Op,
+SampleWeight, PrepareLaunchers>` of `em/skeletons/central_slice/`, runs in
+runs of slices, each a prepare stage and a gather. The prepare stage writes
+each entry of the run, a slice of an accumulator pair, into scratch: its
+samples summed over its images and shifts, `v = sum w r a X P` and
+`d = sum w r b`, in the CPU's order, images then shifts, the translation
+`P` of each shift built once per block into shared memory from `c + t + s`
+summed in double precision; the row bases `(T)(k_y y_step)` from a double
+product, as the CPU rounds them; the shells an image inserts (a shift
+weight that is not 0 and a radial weight that is not), which are the
+CPU's sample set with `get_slice_shell`; and the slice's geometry
+(`slice_insertion_geometry`), which marks a frame that is not finite
+inactive, as the CPU's `clip_row` does. The gather is a block per tile of
+8^3 stored voxels and accumulator pair, 256 threads of 2 voxels: it culls
+the run's entries against its tile, 256 at a time, keeps the hits in
+their order by a ballot, and for each hit sums the slice's terms at each
+voxel and its aliases (`portable::find_voxel_aliases`) from 0 by
+`gather_slice_voxel`, then adds them times the volume's phase to a
+register that started at the accumulator, or at the output after the
+first run, and stores once. `gather_slice_voxel` bounds the candidate
+samples of a voxel by the frame's pseudo-inverse, widened by the rounding
+of `K` in the real type, and lets the window decide: `K` is the CPU's,
+`__fadd_rn(base, __fmul_rn(k_x, x_step))`, so both sides add the same
+terms, those of weight 0 included, which a NaN sample shows. A sample of
+the column `k_x = 0` adds only to the voxels the accumulators store, as on
+the CPU: its terms at `g_x < 0` are the conjugates its mirror in the
+column adds. Each voxel adds its slices in order whatever the runs, so two
+launches give the same bits, and so does a batch cut along its slice or
+accumulator axes into calls made in order; a cut along its images or
+shifts does not, on the CPU either, since those are summed first. The
+runs hold as many slices of each pair as
+`REXLIB_CUDA_SLICE_INSERTION_SCRATCH_BYTES` takes, and at least one. The
+gathers are kept by window kind, real type and parity of `N`
+(`slice_insertion_gather_launchers::find`), shared by the insertions; an
+insertion adds its prepare stages, one per real type, and its sample
+weight, the policy that names its inputs and gives a sample's weights per
+image (`em/programs/reconstruction/unit_sample_weight.hpp`). Its
+differential case bounds each element by `(2 Q + 64) eps (|A| + sum kappa
+|w r| |X|)` over its `Q` terms, whatever order adds them (see
+`tests/integration/src/em/slice_insertion_tolerance.hpp`), on x86 hosts,
+where the CPU's `K` is not contracted.
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread

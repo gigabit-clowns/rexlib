@@ -119,6 +119,16 @@
 	#define REXLIB_CUDA_HALF_SPECTRUM_RADIAL_SCRATCH_BYTES (64UL << 20)
 #endif
 
+/// Bytes of device scratch past which an insertion of slices takes its
+/// slices in runs (`em/skeletons/central_slice/`): per accumulator pair and
+/// slice, the prepared slice (three reals an element), its row bases, its
+/// inserted shells and its geometry. A guess: 400 slices of 128 in
+/// complex64 at a time. A run holds at least one slice of each accumulator
+/// pair, so with many pairs it takes more than this.
+#ifndef REXLIB_CUDA_SLICE_INSERTION_SCRATCH_BYTES
+	#define REXLIB_CUDA_SLICE_INSERTION_SCRATCH_BYTES (256UL << 20)
+#endif
+
 /// Elements of a line at most for which one warp selects the line whole,
 /// sorting it in registers, at most 256: the warp sorts 32, 64, 128 or 256
 /// slots, the fewest that hold the line. A guess: a line this short gives
