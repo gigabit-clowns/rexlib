@@ -98,11 +98,12 @@ void launch_core_maps(
 		{
 			record_uses();
 		}
-		catch (...)
+		catch (const std::exception &exception)
 		{
 			REXLIB_CUDA_LOG_ERROR(
 				"launch_core_maps: The reads of a failed launch could not be "
-				"recorded."
+				"recorded: {}",
+				exception.what()
 			);
 		}
 		throw;

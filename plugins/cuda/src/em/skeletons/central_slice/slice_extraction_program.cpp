@@ -11,8 +11,10 @@
 #include "../../../logger.hpp"
 #include "../../../skeletons/core_map/launch_core_maps.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <utility>
 #include <vector>
 
@@ -109,7 +111,7 @@ void slice_extraction_program::launch(
 
 	// The fill reads the phases, also when it fails before the core map.
 	auto phase_use = m_phases != nullptr ? m_phases->reserve_use() : nullptr;
-	const auto record_phase_use = [&]
+	const auto record_phase_use = [this, &phase_use, stream]
 	{
 		if (phase_use != nullptr)
 		{
@@ -122,7 +124,10 @@ void slice_extraction_program::launch(
 		m_volumes->read(
 			source,
 			stream,
-			[&] (std::size_t index, cudaSurfaceObject_t surface)
+			[&context, &source, &volume_core, stream, volume, phases] (
+				std::size_t index,
+				cudaSurfaceObject_t surface
+			)
 			{
 				prepare_slice_volume(
 					stream,
@@ -134,7 +139,9 @@ void slice_extraction_program::launch(
 					phases
 				);
 			},
-			[&] (const cudaTextureObject_t *textures)
+			[this, &outputs, &context, transform, radial] (
+				const cudaTextureObject_t *textures
+			)
 			{
 				const std::array<const void*, 3> inputs = {{
 					textures,
@@ -161,11 +168,12 @@ void slice_extraction_program::launch(
 		{
 			record_phase_use();
 		}
-		catch (...)
+		catch (const std::exception &exception)
 		{
 			REXLIB_CUDA_LOG_ERROR(
 				"slice_extraction_program::launch: The reads of a failed "
-				"fill could not be recorded."
+				"fill could not be recorded: {}",
+				exception.what()
 			);
 		}
 		throw;
