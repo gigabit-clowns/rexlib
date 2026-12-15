@@ -69,7 +69,8 @@ struct unfused_placement
  * term when the slice holds its frequency and inserts its shell. The
  * window's own get_first_voxel decides the taps, so the terms are those
  * the CPU's scatter adds to g, weights of 0 included. The geometry bounds
- * the candidates and admits more than those.
+ * the candidates and admits more than those: a voxel that
+ * slice_meets_voxel rejects has none.
  *
  * The terms are added in the order of k_y, then of k_x, onto what the
  * three sums hold.

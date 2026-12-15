@@ -177,5 +177,25 @@ bool slice_meets_box(
 	return magnitude <= limit;
 }
 
+template <typename T>
+REXLIB_PORTABLE_FUNCTION inline
+bool slice_meets_voxel(
+	const slice_insertion_geometry<T> &geometry,
+	std::int32_t g_x,
+	std::int32_t g_y,
+	std::int32_t g_z
+) noexcept
+{
+	if (geometry.rank != 2)
+	{
+		return true;
+	}
+	const auto center = geometry.normal[0] * static_cast<T>(g_x) +
+		geometry.normal[1] * static_cast<T>(g_y) +
+		geometry.normal[2] * static_cast<T>(g_z);
+	const auto magnitude = center < T(0) ? -center : center;
+	return magnitude <= geometry.normal_limit + geometry.slack * magnitude;
+}
+
 } // namespace cuda
 } // namespace rexlib

@@ -19,7 +19,10 @@ std::int32_t wrap_frequency(std::int32_t g, std::int32_t extent) noexcept
 /**
  * @brief Write the frequencies of an index along y or z: i, i - N, or both.
  *
- * @return std::int32_t How many it wrote.
+ * Both entries are written, by selects, so that a kernel keeps them in
+ * registers: an entry indexed by a count would go to its stack.
+ *
+ * @return std::int32_t How many of them are frequencies of the index.
  */
 REXLIB_PORTABLE_FUNCTION inline
 std::int32_t unwrap_index(
@@ -29,16 +32,11 @@ std::int32_t unwrap_index(
 ) noexcept
 {
 	const auto half = extent / 2;
-	std::int32_t count = 0;
-	if (index <= half)
-	{
-		frequencies[count++] = index;
-	}
-	if (index >= extent - half)
-	{
-		frequencies[count++] = index - extent;
-	}
-	return count;
+	const bool low = index <= half;
+	const bool high = index >= extent - half;
+	frequencies[0] = low ? index : index - extent;
+	frequencies[1] = index - extent;
+	return static_cast<std::int32_t>(low) + static_cast<std::int32_t>(high);
 }
 
 } // namespace detail
@@ -93,12 +91,8 @@ voxel_aliases find_voxel_aliases(
 {
 	voxel_aliases result{};
 	result.x[0] = x;
-	result.x_count = 1;
-	if (extent % 2 == 0 && x == extent / 2)
-	{
-		result.x[1] = -x;
-		result.x_count = 2;
-	}
+	result.x[1] = -x;
+	result.x_count = extent % 2 == 0 && x == extent / 2 ? 2 : 1;
 	result.y_count = detail::unwrap_index(y, extent, result.y);
 	result.z_count = detail::unwrap_index(z, extent, result.z);
 	return result;

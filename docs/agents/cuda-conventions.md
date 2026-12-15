@@ -650,6 +650,29 @@ differential case bounds each element by `(2 Q + 64) eps (|A| + sum kappa
 `tests/integration/src/em/slice_insertion_tolerance.hpp`), on x86 hosts,
 where the CPU's `K` is not contracted.
 
+The gather is register-bound: ptxas gives it 128 registers a thread, and
+what passes them goes to the stack. Its loops over a thread's voxels, the
+cull's boxes and a voxel's aliases are unrolled to their fixed bounds of
+2, with the run-time counts as tests: rolled, their arrays lived on the
+stack, and the gather ran 1.7 to 4.4 times slower on the A500 (the box
+window the most). A count never indexes an array the hot loop reads:
+`find_voxel_aliases` writes both entries of each axis by selects, which
+took 4 to 19 % off. A voxel tests the plane alone (`slice_meets_voxel`)
+before its candidates, 8 to 10 % faster; the cull's box test there, with
+the disc's bounds, spilled and made a batch of one slice twice as slow. A
+thread reads its voxels at the tile's first hit, and a tile that no slice
+of a run meets neither reads nor writes when its voxels start where they
+are stored (after the first run, and in place, which the block finds from
+the pointers and strides, as the CPU does): one slice into a volume of
+256 is 3 times faster, at 4 % for large batches. Building the
+translations once per block and image costs the prepare stage little
+with many shifts (0.1 ns an element, image and shift, as the spike), but
+with one image and one shift its blocks wait on one thread's chain of
+double operations, and it is 5 % of the call. The A500 of the laptop
+runs under a 20 W cap, so its clocks, and every time, move with the load
+before a run: compare variants back to back, and against the spike after
+the same warm-up.
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread

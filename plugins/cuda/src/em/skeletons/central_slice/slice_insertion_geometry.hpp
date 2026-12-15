@@ -113,6 +113,26 @@ bool slice_meets_box(
 	const std::int32_t *high
 ) noexcept;
 
+/**
+ * @brief Tell whether a slice may reach a voxel of the full spectrum by
+ * the plane alone: slice_meets_box's test of a box of one voxel without
+ * the bounds of the disc, which costs a kernel fewer registers.
+ *
+ * @param geometry The geometry of the slice.
+ * @param g_x The voxel's frequency along x.
+ * @param g_y The voxel's frequency along y.
+ * @param g_z The voxel's frequency along z.
+ * @return bool False only when no sample of the slice reaches the voxel.
+ */
+template <typename T>
+REXLIB_PORTABLE_FUNCTION
+bool slice_meets_voxel(
+	const slice_insertion_geometry<T> &geometry,
+	std::int32_t g_x,
+	std::int32_t g_y,
+	std::int32_t g_z
+) noexcept;
+
 } // namespace cuda
 } // namespace rexlib
 

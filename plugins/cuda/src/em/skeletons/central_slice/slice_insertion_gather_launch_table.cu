@@ -137,6 +137,19 @@ __device__ inline void turn(double fraction, double &real, double &imaginary)
 }
 
 /**
+ * @brief Whether two cores of a volume step alike along its three axes.
+ */
+__device__ inline bool same_strides(
+	const device_core &left,
+	const device_core &right
+) noexcept
+{
+	return left.get_stride(0) == right.get_stride(0) &&
+		left.get_stride(1) == right.get_stride(1) &&
+		left.get_stride(2) == right.get_stride(2);
+}
+
+/**
  * @brief Gather the prepared slices of a run into a tile of the stored
  * half of each accumulator, a block per (tile, accumulator pair).
  *
@@ -146,6 +159,9 @@ __device__ inline void turn(double fraction, double &real, double &imaginary)
  * their order. For each hit, a thread sums the slice's terms at each of
  * its voxels and their aliases from 0, and adds them times the volume's
  * phase. So every voxel adds its slices in order, whatever the runs.
+ * A thread reads its voxels at the tile's first hit; a tile that no
+ * slice meets neither reads nor writes when its voxels start from where
+ * they are stored, which is the case after the first run and in place.
  */
 template <typename T, em::gridding_profile Profile, bool Even>
 __global__ void __launch_bounds__(insertion_block_size)
@@ -193,19 +209,22 @@ gather_tiles_kernel(
 	);
 	const auto first_entry = run_kept * run.slice_count;
 
-	// The voxels of the thread and where they start from.
-	const char *numerator_in = from_accumulators
-		? operands.inputs[0] + kept_row[0]
-		: operands.outputs[0] + kept_row[input_count];
-	const char *denominator_in = from_accumulators
-		? operands.inputs[1] + kept_row[1]
-		: operands.outputs[1] + kept_row[input_count + 1];
-	const auto &numerator_in_core = from_accumulators
-		? operands.input_cores[0]
-		: operands.output_cores[0];
-	const auto &denominator_in_core = from_accumulators
-		? operands.input_cores[1]
-		: operands.output_cores[1];
+	// Where the voxels start from: the accumulators, or the outputs after
+	// the first run.
+	const auto source = [&](int output)
+	{
+		return from_accumulators
+			? operands.inputs[output] + kept_row[output]
+			: operands.outputs[output] + kept_row[input_count + output];
+	};
+	const auto source_core = [&](int output) -> const device_core&
+	{
+		return from_accumulators
+			? operands.input_cores[output]
+			: operands.output_cores[output];
+	};
+
+	// The voxels of the thread.
 	std::int32_t x[voxels_per_thread];
 	std::int32_t y[voxels_per_thread];
 	std::int32_t z[voxels_per_thread];
@@ -215,6 +234,7 @@ gather_tiles_kernel(
 	T denominator[voxels_per_thread];
 	T phase_real[voxels_per_thread];
 	T phase_imaginary[voxels_per_thread];
+#pragma unroll
 	for (int j = 0; j < voxels_per_thread; ++j)
 	{
 		const auto voxel = static_cast<std::int32_t>(threadIdx.x) +
@@ -226,23 +246,6 @@ gather_tiles_kernel(
 		real[j] = T(0);
 		imaginary[j] = T(0);
 		denominator[j] = T(0);
-		if (present[j])
-		{
-			const auto *numerator = reinterpret_cast<const T*>(
-				numerator_in +
-				z[j] * numerator_in_core.get_stride(0) +
-				y[j] * numerator_in_core.get_stride(1) +
-				x[j] * numerator_in_core.get_stride(2)
-			);
-			real[j] = numerator[0];
-			imaginary[j] = numerator[1];
-			denominator[j] = *reinterpret_cast<const T*>(
-				denominator_in +
-				z[j] * denominator_in_core.get_stride(0) +
-				y[j] * denominator_in_core.get_stride(1) +
-				x[j] * denominator_in_core.get_stride(2)
-			);
-		}
 		// exp(-2 pi i g . C / N), C = N / 2 along every axis.
 		const auto sum = static_cast<std::int64_t>(x[j]) + y[j] + z[j];
 		if (Even)
@@ -261,12 +264,47 @@ gather_tiles_kernel(
 		}
 	}
 
+	// The voxels are read at the first hit. A tile that no slice meets
+	// reads and writes nothing when it would write back what it read.
+	bool loaded = false;
+	const auto load = [&]()
+	{
+		const char *numerator_in = source(0);
+		const char *denominator_in = source(1);
+		const auto &numerator_in_core = source_core(0);
+		const auto &denominator_in_core = source_core(1);
+#pragma unroll
+		for (int j = 0; j < voxels_per_thread; ++j)
+		{
+			if (!present[j])
+			{
+				continue;
+			}
+			const auto *numerator = reinterpret_cast<const T*>(
+				numerator_in +
+				z[j] * numerator_in_core.get_stride(0) +
+				y[j] * numerator_in_core.get_stride(1) +
+				x[j] * numerator_in_core.get_stride(2)
+			);
+			real[j] = numerator[0];
+			imaginary[j] = numerator[1];
+			denominator[j] = *reinterpret_cast<const T*>(
+				denominator_in +
+				z[j] * denominator_in_core.get_stride(0) +
+				y[j] * denominator_in_core.get_stride(1) +
+				x[j] * denominator_in_core.get_stride(2)
+			);
+		}
+		loaded = true;
+	};
+
 	// The frequencies the tile holds, along each axis.
 	std::int32_t low[3][2];
 	std::int32_t high[3][2];
 	const std::int32_t origins[3] = { origin_x, origin_y, origin_z };
 	const std::int32_t ends[3] = { stored_x, extent, extent };
 	int counts[3];
+#pragma unroll
 	for (int d = 0; d < 3; ++d)
 	{
 		const auto last = origins[d] + insertion_tile_edge - 1 < ends[d] - 1
@@ -287,12 +325,23 @@ gather_tiles_kernel(
 		if (slice < run.slice_count)
 		{
 			const auto &geometry = geometries[first_entry + slice];
-			for (int a = 0; a < counts[0] && !hit; ++a)
+			// Unrolled, so that the intervals stay in registers.
+#pragma unroll
+			for (int a = 0; a < 2; ++a)
 			{
-				for (int b = 0; b < counts[1] && !hit; ++b)
+#pragma unroll
+				for (int b = 0; b < 2; ++b)
 				{
-					for (int c = 0; c < counts[2] && !hit; ++c)
+#pragma unroll
+					for (int c = 0; c < 2; ++c)
 					{
+						if (
+							hit || a >= counts[0] || b >= counts[1] ||
+							c >= counts[2]
+						)
+						{
+							continue;
+						}
 						const std::int32_t box_low[3] = {
 							low[0][a], low[1][b], low[2][c]
 						};
@@ -325,6 +374,10 @@ gather_tiles_kernel(
 		}
 		__syncthreads();
 
+		if (total > 0 && !loaded)
+		{
+			load();
+		}
 		for (std::int32_t i = 0; i < total; ++i)
 		{
 			const auto entry = first_entry + first + hits[i];
@@ -341,6 +394,7 @@ gather_tiles_kernel(
 				) + entry * layout.shell_stride,
 				operands.slice_extent
 			};
+#pragma unroll
 			for (int j = 0; j < voxels_per_thread; ++j)
 			{
 				if (!present[j])
@@ -352,12 +406,25 @@ gather_tiles_kernel(
 				T sum_real = T(0);
 				T sum_imaginary = T(0);
 				T sum_denominator = T(0);
-				for (int a = 0; a < aliases.z_count; ++a)
+				// Unrolled to the 2 frequencies an axis may have, so that
+				// the aliases stay in registers.
+#pragma unroll
+				for (int a = 0; a < 2; ++a)
 				{
-					for (int b = 0; b < aliases.y_count; ++b)
+#pragma unroll
+					for (int b = 0; b < 2; ++b)
 					{
-						for (int c = 0; c < aliases.x_count; ++c)
+#pragma unroll
+						for (int c = 0; c < 2; ++c)
 						{
+							if (
+								a >= aliases.z_count ||
+								b >= aliases.y_count ||
+								c >= aliases.x_count
+							)
+							{
+								continue;
+							}
 							gather_slice_voxel(
 								geometry,
 								view,
@@ -387,6 +454,20 @@ gather_tiles_kernel(
 	char *denominator_out = operands.outputs[1] + kept_row[input_count + 1];
 	const auto &numerator_core = operands.output_cores[0];
 	const auto &denominator_core = operands.output_cores[1];
+	if (!loaded)
+	{
+		if (
+			source(0) == numerator_out &&
+			source(1) == denominator_out &&
+			same_strides(source_core(0), numerator_core) &&
+			same_strides(source_core(1), denominator_core)
+		)
+		{
+			return;
+		}
+		load();
+	}
+#pragma unroll
 	for (int j = 0; j < voxels_per_thread; ++j)
 	{
 		if (!present[j])

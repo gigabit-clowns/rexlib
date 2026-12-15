@@ -88,6 +88,12 @@ void gather_slice_voxel(
 	T &denominator
 ) noexcept
 {
+	// Most voxels of a tile lie off the plane of a slice that crosses it.
+	if (!slice_meets_voxel(geometry, g_x, g_y, g_z))
+	{
+		return;
+	}
+
 	const auto n = slice.extent;
 	const auto h = n / 2 + 1;
 	const auto limit = n / 2;
