@@ -2,6 +2,9 @@
 
 #pragma once
 
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volume.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
+
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/core_frame.hpp>
@@ -166,6 +169,29 @@ std::complex<double> reference_trilinear_sample(
 		}
 	}
 	return sum;
+}
+
+/**
+ * @brief The prepared form of a contiguous half spectrum of a volume of
+ * @p extent samples along each axis.
+ *
+ * @param guard The number of guard planes of the form.
+ */
+inline
+cpu::prepared_slice_volume<double> make_prepared_volume(
+	const std::vector<std::complex<double>> &volume,
+	std::size_t extent,
+	std::size_t guard
+)
+{
+	const auto h = static_cast<std::ptrdiff_t>(extent / 2 + 1);
+	cpu::prepared_slice_volume<double> result(extent, guard);
+	result.fill(
+		volume.data(),
+		{{ static_cast<std::ptrdiff_t>(extent) * h, h, 1 }},
+		cpu::loop_schedule()
+	);
+	return result;
 }
 
 /**

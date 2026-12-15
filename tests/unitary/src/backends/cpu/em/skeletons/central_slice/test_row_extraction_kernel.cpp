@@ -6,14 +6,11 @@
 #include <backends/cpu/em/skeletons/central_slice/row_extraction_kernel.hpp>
 
 #include <backends/cpu/em/parameters/gridding_window/triangle_window.hpp>
-#include <backends/cpu/em/skeletons/central_slice/alternating_sign.hpp>
-#include <backends/cpu/em/skeletons/central_slice/tabulated_phase.hpp>
 
 #include "fixtures/slice_extraction_cases.hpp"
 
 #include <complex>
 #include <cstddef>
-#include <limits>
 #include <vector>
 
 using namespace rexlib;
@@ -24,33 +21,14 @@ using Catch::Matchers::WithinAbs;
 namespace
 {
 
-using kernel_type = row_extraction_kernel<
-	double,
-	triangle_window,
-	alternating_sign<double>
->;
+using kernel_type = row_extraction_kernel<double, triangle_window>;
 using complex_type = std::complex<double>;
 
 const std::size_t cube_extent = 8;
 const std::size_t cube_half = cube_extent / 2 + 1;
 
-/**
- * @brief The contiguous core of the half spectrum of a volume of @p n
- * samples along each axis.
- */
-operand_core make_volume_core(std::size_t n)
-{
-	const auto h = n / 2 + 1;
-	return operand_core(
-		3,
-		{{ n, n, h }},
-		{{
-			static_cast<std::ptrdiff_t>(n * h),
-			static_cast<std::ptrdiff_t>(h),
-			1
-		}}
-	);
-}
+/// Enough guard planes for every sample of the cases to read in place.
+const std::size_t wide_guard = 3;
 
 std::size_t index(std::size_t z, std::size_t y, std::size_t x)
 {
@@ -59,18 +37,18 @@ std::size_t index(std::size_t z, std::size_t y, std::size_t x)
 
 /**
  * @brief Extract one sample, of the frequency 0 of a slice, at a frequency
- * of the volume, with a radial weight and phases of 1.
+ * of the volume, with a radial weight and phases of 1, from a form with
+ * @p guard guard planes.
  */
 complex_type extract_at(
 	const std::vector<complex_type> &volume,
-	const volume_frequency &target
+	const volume_frequency &target,
+	std::size_t guard = wide_guard
 )
 {
 	const triangle_window window;
-	const alternating_sign<double> phase;
-	kernel_type kernel(
-		window, phase, cube_extent, make_volume_core(cube_extent), volume.data()
-	);
+	const auto prepared = make_prepared_volume(volume, cube_extent, guard);
+	kernel_type kernel(window, prepared);
 
 	std::vector<complex_type> samples = { complex_type(-7, -7) };
 	const std::vector<complex_type> phases = { complex_type(1, 0) };
@@ -95,28 +73,27 @@ complex_type extract_at(
 }
 
 const std::ptrdiff_t row_count = 100;
-const volume_frequency row_base = {{ -3.9, 2.2, -1.1 }};
-const volume_frequency row_step = {{ 0.08, -0.05, 0.03 }};
+const volume_frequency case_row_base = {{ -3.9, 2.2, -1.1 }};
+const volume_frequency case_row_step = {{ 0.08, -0.05, 0.03 }};
 
 /**
  * @brief Extract a row of samples that crosses the edges of the volume and
  * the end of a chunk, with radial weights and phases of 1.
  *
- * @param volume_core The core of the volume.
- * @param volume The volume, at the voxel (0, 0, 0).
+ * @param volume The contiguous half spectrum of the volume.
+ * @param guard The number of guard planes of its form.
  */
-template <typename VolumePhase>
 std::vector<complex_type> extract_row(
 	std::size_t volume_extent,
-	const VolumePhase &phase,
-	const operand_core &volume_core,
-	const complex_type *volume
+	const std::vector<complex_type> &volume,
+	std::size_t guard,
+	const volume_frequency &base,
+	const volume_frequency &step
 )
 {
 	const triangle_window window;
-	row_extraction_kernel<double, triangle_window, VolumePhase> kernel(
-		window, phase, volume_extent, volume_core, volume
-	);
+	const auto prepared = make_prepared_volume(volume, volume_extent, guard);
+	kernel_type kernel(window, prepared);
 
 	std::vector<complex_type> samples(static_cast<std::size_t>(row_count));
 	const std::vector<complex_type> phases(
@@ -126,8 +103,8 @@ std::vector<complex_type> extract_row(
 	kernel.extract(
 		extraction_row<double>(
 			0,
-			row_base,
-			row_step,
+			base,
+			step,
 			samples.data(),
 			1,
 			phases.data(),
@@ -143,19 +120,17 @@ std::vector<complex_type> extract_row(
 }
 
 /**
- * @brief Check a row of samples that crosses the edges of the volume and
- * the end of a chunk against the sum over the full spectrum.
+ * @brief Check a row of samples against the sum over the full spectrum.
  */
-template <typename VolumePhase>
 void check_row_against_reference(
 	std::size_t volume_extent,
-	const VolumePhase &phase
+	std::size_t guard,
+	const volume_frequency &base = case_row_base,
+	const volume_frequency &step = case_row_step
 )
 {
 	const auto volume = make_half_spectrum(volume_extent, 5);
-	const auto samples = extract_row(
-		volume_extent, phase, make_volume_core(volume_extent), volume.data()
-	);
+	const auto samples = extract_row(volume_extent, volume, guard, base, step);
 
 	for (std::ptrdiff_t k = 0; k < row_count; ++k)
 	{
@@ -164,12 +139,15 @@ void check_row_against_reference(
 			volume,
 			volume_extent,
 			{{
-				row_base[0] + position * row_step[0],
-				row_base[1] + position * row_step[1],
-				row_base[2] + position * row_step[2]
+				base[0] + position * step[0],
+				base[1] + position * step[1],
+				base[2] + position * step[2]
 			}}
 		);
-		INFO( "extent " << volume_extent << " sample " << k );
+		INFO(
+			"extent " << volume_extent << ", guard " << guard <<
+			", sample " << k
+		);
 		CHECK(
 			std::abs(samples[static_cast<std::size_t>(k)] - expected) <= 1e-12
 		);
@@ -292,10 +270,8 @@ TEST_CASE(
 		volume[index(z, y, x)] = sign * complex_type(1, 2);
 	}
 	const triangle_window window;
-	const alternating_sign<double> phase;
-	kernel_type kernel(
-		window, phase, cube_extent, make_volume_core(cube_extent), volume.data()
-	);
+	const auto prepared = make_prepared_volume(volume, cube_extent, wide_guard);
+	kernel_type kernel(window, prepared);
 
 	// The samples are every other element of their array.
 	std::vector<complex_type> samples(6, complex_type(-7, -7));
@@ -337,10 +313,8 @@ TEST_CASE(
 {
 	const auto volume = make_half_spectrum(cube_extent, 3);
 	const triangle_window window;
-	const alternating_sign<double> phase;
-	kernel_type kernel(
-		window, phase, cube_extent, make_volume_core(cube_extent), volume.data()
-	);
+	const auto prepared = make_prepared_volume(volume, cube_extent, wide_guard);
+	kernel_type kernel(window, prepared);
 
 	std::vector<complex_type> samples(4, complex_type(-7, -7));
 	const std::vector<complex_type> phases(4, complex_type(1, 0));
@@ -388,7 +362,7 @@ TEST_CASE(
 	"[row_extraction_kernel]"
 )
 {
-	check_row_against_reference(8, alternating_sign<double>());
+	check_row_against_reference(8, wide_guard);
 }
 
 TEST_CASE(
@@ -397,50 +371,51 @@ TEST_CASE(
 	"[row_extraction_kernel]"
 )
 {
-	check_row_against_reference(7, tabulated_phase<double>(7));
+	check_row_against_reference(7, wide_guard);
 }
 
 TEST_CASE(
-	"row_extraction_kernel should read a volume through the strides of its "
-	"core",
+	"row_extraction_kernel should read each voxel of a sample whose window "
+	"leaves the form, those beyond it as 0",
 	"[row_extraction_kernel]"
 )
 {
-	const auto volume = make_half_spectrum(cube_extent, 5);
-	const alternating_sign<double> phase;
-	const auto expected = extract_row(
-		cube_extent, phase, make_volume_core(cube_extent), volume.data()
-	);
+	check_row_against_reference(8, 0);
+	check_row_against_reference(7, 0);
+	check_row_against_reference(8, 1);
+}
 
-	// Every other element along each axis, backwards along y. The elements
-	// in between are NaN.
-	const auto row_size = 2 * cube_half;
-	const auto plane_size = 2 * cube_extent * row_size;
-	const auto nan = std::numeric_limits<double>::quiet_NaN();
-	std::vector<complex_type> spread(
-		2 * cube_extent * plane_size, complex_type(nan, nan)
-	);
-	for (std::size_t z = 0; z < cube_extent; ++z)
-	for (std::size_t y = 0; y < cube_extent; ++y)
-	for (std::size_t x = 0; x < cube_half; ++x)
-	{
-		const auto row = 2 * (cube_extent - 1 - y);
-		spread[2 * z * plane_size + row * row_size + 2 * x] =
-			volume[index(z, y, x)];
-	}
-	const operand_core spread_core(
-		3,
-		{{ cube_extent, cube_extent, cube_half }},
-		{{
-			static_cast<std::ptrdiff_t>(2 * plane_size),
-			-static_cast<std::ptrdiff_t>(2 * row_size),
-			2
-		}}
-	);
-	const auto *origin = spread.data() + 2 * (cube_extent - 1) * row_size;
+TEST_CASE(
+	"row_extraction_kernel should read each voxel of the samples of a chunk "
+	"that leaves the form, and the others in place",
+	"[row_extraction_kernel]"
+)
+{
+	// With one guard plane, the form of 8 reaches |g| = 5. The first chunk
+	// stays inside it, from x = -4.5 to 1.8; the second leaves it, up to
+	// x = 5.4.
+	const volume_frequency base = {{ -4.5, 1.3, -0.7 }};
+	const volume_frequency step = {{ 0.1, 0.01, 0.02 }};
+	check_row_against_reference(8, 1, base, step);
+	check_row_against_reference(7, 1, base, step);
+}
 
-	const auto samples =
-		extract_row(cube_extent, phase, spread_core, origin);
+TEST_CASE(
+	"row_extraction_kernel should read the voxel -N / 2 of an even N as the "
+	"stored plane N / 2 also when the window leaves the form",
+	"[row_extraction_kernel]"
+)
+{
+	std::vector<complex_type> volume(cube_extent * cube_extent * cube_half);
+	volume[index(2, 4, 4)] = complex_type(2, 1);
+	volume[index(6, 4, 4)] = complex_type(100, 100);
 
-	CHECK( samples == expected );
+	// With no guard plane, the mirror of the sample reaches y = -5, beyond
+	// the form, so each voxel is read in turn. x = -4 is stored where x = 4
+	// is, with a positive sign at y = 4 and z = 2. It is not the conjugate
+	// of the voxel (4, -4, -2).
+	const auto value = extract_at(volume, {{ -3.75, 4.0, 2.0 }}, 0);
+
+	CHECK_THAT( value.real(), WithinAbs(1.5, 1e-12) );
+	CHECK_THAT( value.imag(), WithinAbs(0.75, 1e-12) );
 }

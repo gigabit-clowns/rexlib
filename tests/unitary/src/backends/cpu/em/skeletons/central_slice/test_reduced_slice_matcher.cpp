@@ -7,6 +7,7 @@
 
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volume_set.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
@@ -25,6 +26,7 @@
 #include <complex>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -66,6 +68,7 @@ public:
 			m_plan.get_input_core(Statistic::volume_index),
 			m_plan.get_input_core(Statistic::transform_index)
 		)
+		, m_volumes(prepare_matched_volumes(data, m_extractor))
 		, m_table(
 			ctf_transfer::make_table(
 				make_ctf_phase_coefficients(
@@ -84,7 +87,9 @@ public:
 
 	matcher_type make_matcher() const
 	{
-		return matcher_type(m_plan, m_extractor, m_disc, m_table);
+		return matcher_type(
+			m_plan, m_extractor, *m_volumes, m_disc, m_table
+		);
 	}
 
 	/**
@@ -119,6 +124,7 @@ private:
 	slice_matching_layout_plan m_plan;
 	slice_disc m_disc;
 	slice_extractor<double> m_extractor;
+	std::shared_ptr<const prepared_slice_volume_set<double>> m_volumes;
 	ctf_transfer::table_type<double> m_table;
 };
 

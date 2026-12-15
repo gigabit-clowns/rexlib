@@ -106,6 +106,7 @@ std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 		plan.get_input_core(statistic_type::volume_index),
 		plan.get_input_core(statistic_type::transform_index)
 	);
+	const auto volumes = prepare_matched_volumes(data, extractor);
 	const slice_disc call_disc(n, widest_shell_of(data));
 	const auto transfers = ctf_transfer::make_table(
 		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
@@ -134,7 +135,7 @@ std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 		data.get_radial().data()
 	);
 	slice_matching_task<double, ctf_transfer, statistic_type> task(
-		plan, extractor, call_disc, transfers, tuning, inner
+		plan, extractor, *volumes, call_disc, transfers, tuning, inner
 	);
 	const auto kept_count =
 		plan.get_kept_slice_layout().compute_element_count();
@@ -191,6 +192,7 @@ std::vector<T> run_task(
 		plan.get_input_core(slice_score_statistic::volume_index),
 		plan.get_input_core(slice_score_statistic::transform_index)
 	);
+	const auto volumes = prepare_matched_volumes(data, extractor);
 	const slice_disc call_disc(n, last_shell);
 	const auto transfers = ctf_transfer::make_table(
 		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
@@ -213,7 +215,7 @@ std::vector<T> run_task(
 		data.get_radial().data()
 	);
 	slice_matching_task<T, ctf_transfer, slice_score_statistic> task(
-		plan, extractor, call_disc, transfers, tuning, inner
+		plan, extractor, *volumes, call_disc, transfers, tuning, inner
 	);
 	for (const auto kept : order)
 	{

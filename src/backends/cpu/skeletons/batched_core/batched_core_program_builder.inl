@@ -4,11 +4,7 @@
 
 #include <backends/cpu/hardware/functor_program.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_loop_functor.hpp>
-
-#include <rexlib/core/dispatch/output_core_frame.hpp>
-#include <rexlib/core/meta/index_array.hpp>
-#include <rexlib/core/operation/shape_rule/core_input_indices.hpp>
-#include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
+#include <backends/cpu/skeletons/batched_core/make_batched_core_plan.hpp>
 
 #include <utility>
 
@@ -35,21 +31,10 @@ batched_core_program_builder<
 	span<const operand_descriptor> input_descriptors
 ) const
 {
-	using shape_rule_type = typename Op::shape_rule_type;
-
-	const auto core_inputs = make_index_array(
-		typename core_input_indices<shape_rule_type>::type()
-	);
-
-	const auto &rule = shape_rule_descriptor_of<shape_rule_type>::get();
-	return batched_core_layout_plan(
-		make_output_core_frame(operation, output_descriptors),
+	return make_batched_core_plan<Op, CoreIndexing>(
+		operation,
 		output_descriptors,
-		input_descriptors,
-		rule.get_input_cores(),
-		rule.get_placement(),
-		make_span(core_inputs.data(), core_inputs.size()),
-		to_batched_core_indexing(CoreIndexing())
+		input_descriptors
 	);
 }
 

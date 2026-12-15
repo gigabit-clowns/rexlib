@@ -51,11 +51,12 @@ TEST_CASE(
 	};
 	const std::vector<double> radial_weights(h, 1.0);
 	std::vector<complex_type> slice(n * h);
+	const auto prepared =
+		make_prepared_volume(volume, volume_extent, kernel.get_guard());
 	kernel(
-		plan,
 		loop_schedule(),
 		slice.data(),
-		volume.data(),
+		prepared,
 		transform.data(),
 		radial_weights.data()
 	);

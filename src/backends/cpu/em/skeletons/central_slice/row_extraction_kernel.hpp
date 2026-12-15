@@ -4,8 +4,7 @@
 
 #include "extraction_row.hpp"
 
-#include <backends/cpu/em/skeletons/central_slice/tap_range.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volume.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 
@@ -21,14 +20,16 @@ namespace cpu
 {
 
 /**
- * @brief Extracts the samples of a row of a slice from a volume.
+ * @brief Extracts the samples of a row of a slice from the prepared form
+ * of a volume.
  *
- * A sample reads the voxels of the full spectrum of the volume its window
- * reaches. The volume stores the voxels whose frequency along x is 0 or
- * above. A voxel g below that is read as the conjugate of the voxel at -g.
- * A voxel beyond half the extent along any axis adds nothing. With an even
- * extent, the frequencies at half the extent and at minus that are the
- * same stored element along every axis.
+ * A sample reads the voxels of the full spectrum its window reaches, each
+ * with the phase of the volume, as prepared_slice_volume holds them. A
+ * sample with a voxel at g_x >= 0 reads them all where they lie. One whose
+ * voxels all lie below 0 reads -g and conjugates, except that the voxel
+ * g_x = -N / 2 of an even N is the stored plane N / 2 at its own (g_y,
+ * g_z), not conjugated. A sample whose window leaves the form reads each
+ * voxel in turn, the ones beyond it as 0.
  *
  * A run of samples is processed in chunks. For a chunk, the kernel first
  * computes where each sample lands and the weights of the voxels it
@@ -36,15 +37,12 @@ namespace cpu
  *
  * @tparam T The real type of the volume.
  * @tparam Window The window weighing the voxels of an axis around a sample.
- * @tparam VolumePhase The phase a voxel carries when a slice is inserted.
- * A voxel is read with its conjugate.
  */
-template <typename T, typename Window, typename VolumePhase>
+template <typename T, typename Window>
 class row_extraction_kernel
 {
 public:
 	using complex_type = std::complex<T>;
-	using factor_type = typename VolumePhase::factor_type;
 
 	/**
 	 * @brief Number of samples a pass covers.
@@ -57,17 +55,11 @@ public:
 	 * @brief Construct a kernel.
 	 *
 	 * @param window The window.
-	 * @param phase The phase of the voxels.
-	 * @param volume_extent The extent N of the volume.
-	 * @param volume_core The core of the volume.
-	 * @param volume The volume, at the voxel (0, 0, 0).
+	 * @param volume The prepared form of the volume.
 	 */
 	row_extraction_kernel(
 		const Window &window,
-		const VolumePhase &phase,
-		std::size_t volume_extent,
-		const operand_core &volume_core,
-		const complex_type *volume
+		const prepared_slice_volume<T> &volume
 	);
 
 	/**
@@ -86,51 +78,44 @@ public:
 private:
 	using coordinate_array_type = std::array<T, chunk_size>;
 	using index_array_type = std::array<std::int32_t, chunk_size>;
+	using voxel_type = std::array<std::ptrdiff_t, 3>;
+
+	bool covers(
+		const std::array<index_array_type, 3> &first_voxels,
+		std::int32_t count
+	) const noexcept;
 
 	complex_type gather(
 		std::ptrdiff_t sample,
-		std::ptrdiff_t first_x,
-		std::ptrdiff_t first_y,
-		std::ptrdiff_t first_z
+		const voxel_type &first
 	) const noexcept;
 
-	void add_row(
-		std::ptrdiff_t y,
-		std::ptrdiff_t z,
-		std::ptrdiff_t first_x,
-		std::ptrdiff_t direction,
-		const tap_range &taps,
+	complex_type gather_covered(
 		std::ptrdiff_t sample,
-		T window,
-		T &real,
-		T &imaginary
+		const voxel_type &first
 	) const noexcept;
 
-	std::ptrdiff_t get_stored(std::ptrdiff_t frequency) const noexcept;
+	complex_type gather_in_place(
+		std::ptrdiff_t sample,
+		const voxel_type &first,
+		std::ptrdiff_t direction,
+		std::ptrdiff_t folded_tap
+	) const noexcept;
 
-	static void add_conjugated(
-		T factor,
-		T value_real,
-		T value_imaginary,
-		T &real,
-		T &imaginary
-	) noexcept;
+	complex_type gather_each(
+		std::ptrdiff_t sample,
+		const voxel_type &first
+	) const noexcept;
 
-	static void add_conjugated(
-		const complex_type &factor,
-		T value_real,
-		T value_imaginary,
-		T &real,
-		T &imaginary
-	) noexcept;
+	complex_type read(const voxel_type &voxel) const noexcept;
 
 	const Window *m_window;
-	const VolumePhase *m_phase;
-	std::ptrdiff_t m_extent;
+	const prepared_slice_volume<T> *m_volume;
+	std::ptrdiff_t m_taps;
 	std::ptrdiff_t m_half_extent;
-	std::ptrdiff_t m_lowest_mirrored;
-	std::array<std::ptrdiff_t, 3> m_volume_strides;
-	const complex_type *m_volume;
+	std::ptrdiff_t m_reach;
+	bool m_is_guarded;
+	bool m_is_even;
 	std::array<std::vector<T>, 3> m_window_weights;
 };
 

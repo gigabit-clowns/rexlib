@@ -51,7 +51,10 @@ namespace cpu
  * pointers to the operands' element types, in the order (outputs, inputs,
  * scratches), where output and scratch pointers are non-const and input
  * pointers are const-qualified, followed by the @ref thread_pool the program
- * was handed.
+ * was handed. A functor that keeps what it makes of an input is callable
+ * with the stamps of the inputs (`span<const content_stamp>`, as
+ * @ref cpu_program::execute receives them) between the scratches and the
+ * pool instead, and is called so.
  * @tparam Outputs List of output element types, one per output buffer. Must be
  * a specialization of @ref rexlib::type_list.
  * @tparam Inputs List of input element types, one per input buffer. Must be a
@@ -150,6 +153,7 @@ private:
 	void execute_wrapper(
 		span<const std::shared_ptr<buffer>> output_operands,
 		span<const std::shared_ptr<const buffer>> input_operands,
+		span<const content_stamp> input_stamps,
 		span<const std::shared_ptr<buffer>> scratch_operands,
 		thread_pool &pool,
 		std::index_sequence<OutputIs...>,

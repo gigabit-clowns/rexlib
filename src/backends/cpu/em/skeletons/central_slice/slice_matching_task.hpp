@@ -4,6 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/reduced_slice_matcher.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volume_set.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
@@ -60,12 +61,14 @@ public:
 	/**
 	 * @brief Construct a task.
 	 *
-	 * The plan, the extractor and the table are read for as long as the
-	 * task is used.
+	 * The plan, the extractor, the volumes and the table are read for as
+	 * long as the task is used.
 	 *
 	 * @param plan The plan of the operands.
 	 * @param extractor The extractor of the slices, into n contiguous rows
 	 * of n / 2 + 1 samples.
+	 * @param volumes The prepared forms of the volumes, with the guard
+	 * planes of the extractor or more.
 	 * @param disc The samples of a slice the call reads.
 	 * @param table The transfer images of the call.
 	 * @param tuning The values that size the sums of the reduced slices
@@ -75,6 +78,7 @@ public:
 	slice_matching_task(
 		const slice_matching_layout_plan &plan,
 		const slice_extractor<T> &extractor,
+		const prepared_slice_volume_set<T> &volumes,
 		const slice_disc &disc,
 		const table_type &table,
 		const slice_matching_tuning &tuning,

@@ -6,7 +6,6 @@
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
-#include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include <complex>
@@ -18,7 +17,8 @@ namespace cpu
 {
 
 /**
- * @brief Batch element kernel extracting a slice from a volume.
+ * @brief Batch element kernel extracting a slice from the prepared form of
+ * a volume.
  *
  * A call extracts the slice up to the last shell with a weight. The
  * threads it is handed share out the rows of the slice, and the result
@@ -59,21 +59,29 @@ public:
 	/**
 	 * @brief Extract the slice of a batch element.
 	 *
-	 * @param plan The plan of the program. Not read.
 	 * @param inner The threads to spread the rows over.
 	 * @param slice Receives the slice.
-	 * @param volume The volume.
+	 * @param volume The prepared form of the volume, with @ref get_guard
+	 * guard planes or more.
 	 * @param transform The transform.
 	 * @param radial_weights The radial weights.
 	 */
 	void operator()(
-		const batched_core_layout_plan &plan,
 		const loop_schedule &inner,
 		complex_type *slice,
-		const complex_type *volume,
+		const prepared_slice_volume<T> &volume,
 		const T *transform,
 		const T *radial_weights
 	) const;
+
+	/**
+	 * @brief Get the number of guard planes the prepared form of a volume
+	 * needs.
+	 *
+	 * @return std::size_t The number of planes. See
+	 * slice_extractor::get_guard.
+	 */
+	std::size_t get_guard() const noexcept;
 
 	/**
 	 * @brief Get the cost of extracting one slice.

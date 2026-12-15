@@ -10,6 +10,7 @@
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/core/hardware/buffer.hpp>
+#include <rexlib/core/hardware/content_stamp.hpp>
 #include <rexlib/core/hardware/program_scratch_requirement.hpp>
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/span.hpp>
@@ -19,6 +20,7 @@
 #include <trompeloeil.hpp>
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -75,6 +77,26 @@ struct mock_functor
 			std::forward<Inputs>(inputs),
 			std::forward<Scratches>(scratch)
 		);
+	}
+};
+
+// Functor that takes the stamps of the inputs, and keeps where they are.
+struct stamp_reading_functor
+{
+	const content_stamp **stamps;
+	std::size_t *count;
+
+	template <typename Outputs, typename Inputs, typename Scratches>
+	void operator()(
+		Outputs &&/*outputs*/,
+		Inputs &&/*inputs*/,
+		Scratches &&/*scratch*/,
+		span<const content_stamp> input_stamps,
+		thread_pool &/*pool*/
+	) const
+	{
+		*stamps = input_stamps.data();
+		*count = input_stamps.size();
 	}
 };
 
@@ -294,4 +316,38 @@ TEST_CASE(
 		),
 		std::invalid_argument
 	);
+}
+
+TEST_CASE(
+	"cpu::functor_program::execute forwards the stamps of the inputs to a "
+	"functor that takes them",
+	"[cpu::functor_program]"
+)
+{
+	const content_stamp *stamps = nullptr;
+	std::size_t count = 0;
+	const auto program = make_functor_program(
+		stamp_reading_functor{ &stamps, &count },
+		type_list<int>(),
+		type_list<int>()
+	);
+
+	const std::vector<std::shared_ptr<buffer>> outputs = {
+		make_host_buffer(sizeof(int))
+	};
+	const std::vector<std::shared_ptr<const buffer>> inputs = {
+		make_host_buffer(sizeof(int))
+	};
+	const std::vector<std::shared_ptr<buffer>> scratch;
+	const std::vector<content_stamp> input_stamps(inputs.size());
+	program->execute(
+		make_span(outputs),
+		make_span(inputs),
+		make_span(input_stamps),
+		make_span(scratch),
+		*get_serial_pool()
+	);
+
+	CHECK( stamps == input_stamps.data() );
+	CHECK( count == 1 );
 }

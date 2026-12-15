@@ -4,6 +4,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
@@ -357,6 +358,27 @@ std::size_t matched_element_of(
 }
 
 /**
+ * @brief The prepared form of a contiguous volume of @p extent samples
+ * along each axis, as @p extractor reads it.
+ */
+template <typename T>
+cpu::prepared_slice_volume<T> prepare_matched_volume(
+	const std::complex<T> *volume,
+	std::size_t extent,
+	const cpu::slice_extractor<T> &extractor
+)
+{
+	const auto core = make_matched_volume_core(extent);
+	cpu::prepared_slice_volume<T> result(extent, extractor.get_guard());
+	result.fill(
+		volume,
+		{{ core.get_stride(0), core.get_stride(1), core.get_stride(2) }},
+		cpu::loop_schedule()
+	);
+	return result;
+}
+
+/**
  * @brief Match the slices of a case as the contract states, in double.
  *
  * Every batch element of the frame whose score is not minus infinity adds
@@ -433,7 +455,9 @@ std::vector<double> reference_scores(
 		extractor.extract(
 			cpu::loop_schedule(),
 			slice.data(),
-			volumes.data() + element_of(2) * volume_size,
+			prepare_matched_volume(
+				volumes.data() + element_of(2) * volume_size, big, extractor
+			),
 			transforms.data() + element_of(3) * 12,
 			&unit_weight,
 			0,
@@ -558,6 +582,29 @@ std::vector<operand_descriptor> make_matching_descriptors(
 		);
 	}
 	return result;
+}
+
+/**
+ * @brief The prepared forms of the volumes of a case.
+ *
+ * @param extractor The extractor that reads the forms.
+ */
+template <typename T>
+std::shared_ptr<const cpu::prepared_slice_volume_set<T>>
+prepare_matched_volumes(
+	const matching_case<T> &data,
+	const cpu::slice_extractor<T> &extractor
+)
+{
+	const auto descriptors = make_matching_descriptors(data);
+	const cpu::prepared_slice_volumes_source source{
+		descriptors[cpu::slice_score_statistic::volume_index],
+		extractor.get_guard()
+	};
+	cpu::prepared_slice_volumes<T> volumes;
+	return volumes.read(
+		source, data.get_volumes().data(), cpu::loop_schedule()
+	);
 }
 
 /**

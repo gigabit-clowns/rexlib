@@ -29,10 +29,9 @@ slice_extraction_kernel<T>::slice_extraction_kernel(
 template <typename T>
 inline
 void slice_extraction_kernel<T>::operator()(
-	const batched_core_layout_plan& /*plan*/,
 	const loop_schedule &inner,
 	complex_type *slice,
-	const complex_type *volume,
+	const prepared_slice_volume<T> &volume,
 	const T *transform,
 	const T *radial_weights
 ) const
@@ -50,6 +49,13 @@ void slice_extraction_kernel<T>::operator()(
 		m_radial_stride,
 		disc
 	);
+}
+
+template <typename T>
+inline
+std::size_t slice_extraction_kernel<T>::get_guard() const noexcept
+{
+	return m_extractor.get_guard();
 }
 
 template <typename T>

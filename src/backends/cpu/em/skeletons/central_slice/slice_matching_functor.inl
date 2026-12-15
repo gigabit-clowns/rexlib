@@ -25,11 +25,15 @@ template <typename T, typename Transfer, typename Statistic>
 inline
 slice_matching_functor<T, Transfer, Statistic>::slice_matching_functor(
 	slice_matching_layout_plan plan,
+	operand_descriptor volume,
+	std::shared_ptr<prepared_slice_volumes<T>> volumes,
 	const em::gridding_window &window,
 	const parameters_type &parameters,
 	const slice_matching_tuning &tuning
 )
 	: m_plan(std::move(plan))
+	, m_volume(std::move(volume))
+	, m_volumes(std::move(volumes))
 	, m_extractor(
 		window,
 		operand_core(
@@ -60,6 +64,7 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 	const std::tuple<Outs*...> &outputs,
 	const std::tuple<const Ins*...> &inputs,
 	std::tuple<>,
+	span<const content_stamp> input_stamps,
 	thread_pool &pool
 ) const
 {
@@ -82,10 +87,23 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 
 	const auto kept_count =
 		m_plan.get_kept_slice_layout().compute_element_count();
+	if (kept_count == 0)
+	{
+		return;
+	}
+
+	prepared_slice_volumes_source source{ m_volume, m_extractor.get_guard() };
+	source.volume.set_content_stamp(input_stamps[Statistic::volume_index]);
+	const auto volumes = m_volumes->read(
+		source, std::get<Statistic::volume_index>(inputs), schedule
+	);
+
 	const auto thread_count = schedule.get_concurrency();
 	if (spreads_inside(kept_count, thread_count))
 	{
-		task_type task(m_plan, m_extractor, disc, table, m_tuning, schedule);
+		task_type task(
+			m_plan, m_extractor, *volumes, disc, table, m_tuning, schedule
+		);
 		for (std::size_t kept_slice = 0; kept_slice < kept_count; ++kept_slice)
 		{
 			task.run(kept_slice, outputs, inputs);
@@ -98,7 +116,13 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 	for (std::size_t thread = 0; thread < thread_count; ++thread)
 	{
 		tasks.emplace_back(
-			m_plan, m_extractor, disc, table, m_tuning, schedule.serial()
+			m_plan,
+			m_extractor,
+			*volumes,
+			disc,
+			table,
+			m_tuning,
+			schedule.serial()
 		);
 	}
 	run_claimed_loop(
