@@ -71,5 +71,15 @@ void stream_use_events::wait() const
 	}
 }
 
+void stream_use_events::wait_on(cudaStream_t stream) const
+{
+	for (const auto &pending : m_pending)
+	{
+		REXLIB_CUDA_CHECK(
+			cudaStreamWaitEvent(stream, pending->get_handle(), 0)
+		);
+	}
+}
+
 } // namespace cuda
 } // namespace rexlib

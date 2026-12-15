@@ -544,6 +544,70 @@ on the host, the CPU's too, kept in one device table per axis extent: the
 products are the CPU's, in double precision, with nothing to contract, so
 its differential case compares exactly.
 
+`extract_slices`, the builder of `em/skeletons/central_slice/`, runs in two
+stages, each its own code. First each volume of the batch, one per position
+`kernel_layout::get_packed_count` gives it, is written into its prepared
+form, a `volume_texture`: a 3D CUDA array of the voxels `g` of the full
+spectrum from `g_x = -7` to `N / 2` and from `-N / 2` to `N / 2` along `y`
+and `z`, each `V(g)` read by `portable::find_stored_voxel`, the CPU's three
+`x` ranges as a point rule, times its phase, the parts interleaved
+(`float2`, or `int4` read by `__hiloint2double` for complex128), written
+through a surface. Then a core map over the slices reads them by point
+fetches, the window in software from the portable windows, with the volume
+operand replaced by the table of the textures (`with_packed_operand`). The
+7 guard planes, `REXLIB_CUDA_MAX_WINDOW_TAPS - 1` for every window, hold
+the voxels of a sample that straddles `g_x = 0` as they are; only a sample
+whose voxels all lie below 0 is mirrored, read at `-g` and conjugated, and
+its voxel `-N / 2` of an even `N` is the plane `N / 2` at its own `(g_y,
+g_z)`. Border addressing makes a voxel beyond `N / 2` read 0, with no test.
+The map of a slice holds its frame (`portable::slice_frame`), its phase
+(`portable::half_spectrum_translation`) and where its texture and radial
+weights are; an element tests `portable::get_slice_shell` and its weight,
+and computes `K` as the CPU does, the row's base from a double product and
+the column's term by `__fmul_rn` and `__fadd_rn`: an `fma` moves `K` by an
+ulp, which the differential case catches. Each tap count of a window has
+kernels of its own (`slice_extraction_launchers::find`), so that the
+weights of `x` and `y` stay in registers; those of `z` are worked out in
+its loop, which is unrolled only for one and two taps: unrolled in full, a
+window of 3 or 4 voxels took so many registers that it ran 1.1 to 1.6
+times slower. The fill is one thread an element, not a grid sized by
+`make_launch_geometry`: that one asks 8 blocks of 256 threads of each
+multiprocessor, an sm_86 holds 6, and the last 2 then run their share
+nearly alone, three times slower. Against reading the operand in
+place, the prepared array is 1.5 to 3 times faster on the A500 (the spike
+of A7's WP5); a prepared copy in linear memory is 1.3 to 2 times slower,
+and hardware trilinear filtering would break the contract by its 2^-8
+weights. The arrays are kept by `prepared_volumes`, one per device in the
+program cache, which issues the fill and the read under one lock: the fill
+waits for the reads still running, and a read on another stream for the
+fill. A launch fills only when the volumes do not hold its source: the
+volume operand with the stamp its command gives it, which the queue hands
+every program (`launch_context::get_input_stamp`), asked
+`has_contents_of` against the source of the last fill, and where each
+volume starts in it, which the walk of the output decides. A fill forgets
+the source before it starts and keeps the new one once it is issued whole.
+Its differential case bounds each element by
+`(taps^3 + 8) eps |r| sum |kappa V|`, and in complex128 also by what the
+CPU's phases lose by rounding their angle before reducing it (see
+`tests/integration/src/em/slice_extraction_tolerance.hpp`).
+
+`weight_precision::coarse` with the linear window reads complex64 with one
+linear fetch a sample (`slice_extraction_launchers::get_coarse`), the
+hardware's weights in place of the triangle's, mirrored as the point
+fetches are; a mirrored sample of an even `N` that reaches `g_x = -N / 2`
+takes the exact loop. Every other window, and complex128, which has no
+linear texture, weigh exactly. The contract lets each weight differ by
+2^-6, and the Programming Guide's 8 bits of fraction are no bound on what
+a device does, so the builder takes the coarse kernels only for a device
+that `probe_coarse_weights` passed: a delta read through a
+`volume_texture` at 513 fractions a voxel along each axis in each of the
+8 cells around it, each weight against the exact one within 2^-6 less the
+2^-12 that offsetting the coordinates into the array may round. The answer
+is kept per device in the program cache. An RTX A500 passes it: its weights
+are multiples of 2^-8, off by up to 2.3 2^-8, and the 8 sum to 1 within
+3 2^-8. Its differential case adds 2^-6 |r| sum |V(g)| over the 8 voxels in
+complex64.
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread

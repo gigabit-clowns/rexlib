@@ -172,6 +172,69 @@ def test_extract_slices_uses_the_active_context():
 	assert numpy.asarray(slices)[0, 0] == 1
 
 @pytest.mark.parametrize(
+	"precision", ["exact", rexlib.em.WeightPrecision.exact]
+)
+def test_extract_slices_weighs_exactly_unless_told_otherwise(
+	precision, __setup_context
+):
+	n = 8
+	rng = numpy.random.default_rng(8)
+	volume = rexlib.from_dlpack(numpy.fft.rfftn(rng.normal(size=(n, n, n))))
+	transforms = rexlib.from_dlpack(SKEWED.copy())
+	radial = rexlib.from_dlpack(numpy.ones(n // 2 + 1))
+	window = rexlib.em.GriddingWindow.linear()
+
+	default = rexlib.em.extract_slices(
+		volume, transforms, radial, n, window, __setup_context
+	)
+	named = rexlib.em.extract_slices(
+		volume, transforms, radial, n, window, __setup_context,
+		weight_precision=precision
+	)
+
+	assert numpy.array_equal(numpy.asarray(default), numpy.asarray(named))
+
+def test_extract_slices_coarse_stays_within_its_bound(__setup_context):
+	n = 8
+	rng = numpy.random.default_rng(9)
+	spectrum = numpy.fft.rfftn(rng.normal(size=(2 * n,) * 3))
+	volume = rexlib.from_dlpack(spectrum)
+	transforms = rexlib.from_dlpack(SKEWED.copy())
+	radial = rexlib.from_dlpack(numpy.ones(n // 2 + 1))
+	window = rexlib.em.GriddingWindow.linear()
+
+	exact = numpy.asarray(rexlib.em.extract_slices(
+		volume, transforms, radial, n, window, __setup_context
+	))
+	coarse = numpy.asarray(rexlib.em.extract_slices(
+		volume, transforms, radial, n, window, __setup_context,
+		weight_precision="coarse"
+	))
+
+	# Each element reads 8 voxels, each weighed within 2 ** -6.
+	bound = 8 * 2.0 ** -6 * numpy.abs(spectrum).max()
+	assert numpy.all(numpy.abs(coarse - exact) <= bound)
+	assert numpy.all(coarse[~__extracted(n)] == 0)
+
+def test_extract_slices_rejects_an_unknown_weight_precision(__setup_context):
+	n = 4
+	volume = rexlib.from_dlpack(
+		numpy.ones((n, n, n // 2 + 1), dtype=numpy.complex128)
+	)
+	transforms = rexlib.from_dlpack(IDENTITY.copy())
+	radial_weights = rexlib.from_dlpack(numpy.ones(n // 2 + 1))
+	with pytest.raises(KeyError):
+		rexlib.em.extract_slices(
+			volume,
+			transforms,
+			radial_weights,
+			n,
+			rexlib.em.GriddingWindow.linear(),
+			__setup_context,
+			weight_precision="fine"
+		)
+
+@pytest.mark.parametrize(
 	("volume", "transforms", "radial_weights", "extent"),
 	[
 		(

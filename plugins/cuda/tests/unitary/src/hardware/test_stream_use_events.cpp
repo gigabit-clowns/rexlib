@@ -124,3 +124,33 @@ TEST_CASE(
 	blocker.release();
 	uses.wait();
 }
+
+TEST_CASE(
+	"stream_use_events should make another stream wait for a use without "
+	"blocking the host",
+	"[stream_use_events]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const use_stream using_stream;
+	const use_stream waiting_stream;
+	cuda::stream_use_events uses(0);
+	auto use = uses.reserve();
+	cuda::stream_blocker blocker(using_stream.get());
+	uses.record(using_stream.get(), std::move(use));
+
+	uses.wait_on(waiting_stream.get());
+	cuda::event after(0);
+	REXLIB_CUDA_CHECK(
+		cudaEventRecord(after.get_handle(), waiting_stream.get())
+	);
+	CHECK_FALSE( after.is_signaled() );
+
+	blocker.release();
+	after.wait();
+	CHECK( after.is_signaled() );
+}

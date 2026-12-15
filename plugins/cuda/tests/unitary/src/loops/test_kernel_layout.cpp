@@ -300,3 +300,136 @@ TEST_CASE(
 		CHECK( dense[i][1] == static_cast<std::int64_t>(2 * i) );
 	}
 }
+
+namespace
+{
+
+/// Check that a packed operand reads, at every position of the walk, the
+/// element of its buffer that the packed offset of the operand names there.
+void check_packed(
+	const cuda::kernel_layout &layout,
+	std::size_t operand,
+	std::size_t element_size
+)
+{
+	const auto packed = layout.with_packed_operand(operand, element_size);
+	const auto original = walk<3>(layout);
+	const auto walked = walk<3>(packed);
+	const auto size = static_cast<std::int64_t>(element_size);
+	const auto count = static_cast<std::int64_t>(
+		layout.get_packed_count(operand)
+	);
+
+	REQUIRE( walked.size() == original.size() );
+	std::vector<bool> seen(static_cast<std::size_t>(count), false);
+	for (std::size_t i = 0; i < walked.size(); ++i)
+	{
+		const auto offset = walked[i][operand];
+		REQUIRE( offset % size == 0 );
+		const auto index = offset / size;
+		REQUIRE( index >= 0 );
+		REQUIRE( index < count );
+		seen[static_cast<std::size_t>(index)] = true;
+		CHECK(
+			layout.compute_packed_offset(
+				operand,
+				static_cast<std::size_t>(index)
+			) == original[i][operand]
+		);
+		for (std::size_t other = 0; other < 3; ++other)
+		{
+			if (other != operand)
+			{
+				CHECK( walked[i][other] == original[i][other] );
+			}
+		}
+	}
+	CHECK( std::all_of(seen.begin(), seen.end(), [] (bool b) { return b; }) );
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+	"a kernel_layout should pack an operand broadcast against a batch into "
+	"its positions, in the order of the walk",
+	"[kernel_layout]"
+)
+{
+	// Slices of batch (K, B) = (2, 3), transposed so that the axes are not
+	// merged, from volumes of batch (K, 1) and transforms of batch (B).
+	const std::array<std::size_t, 2> extents = { 2, 3 };
+	const std::array<std::ptrdiff_t, 2> slice_strides = { 1, 2 };
+	const std::array<std::ptrdiff_t, 2> volume_strides = { 5, 0 };
+	const std::array<std::ptrdiff_t, 2> transform_strides = { 0, 7 };
+	joint_layout_builder builder;
+	builder.add_operand(make_span(extents), make_span(slice_strides), 0);
+	builder.add_operand(make_span(extents), make_span(volume_strides), 3);
+	builder.add_operand(make_span(extents), make_span(transform_strides), 1);
+	const std::array<std::size_t, 3> sizes = { 8, 16, 4 };
+	const cuda::kernel_layout layout(builder.build(), make_span(sizes));
+
+	CHECK( layout.get_packed_count(1) == 2 );
+	CHECK( layout.compute_packed_offset(1, 0) == 3 * 16 );
+	CHECK( layout.compute_packed_offset(1, 1) == 8 * 16 );
+	CHECK( layout.get_packed_count(2) == 3 );
+	CHECK( layout.get_packed_count(0) == 6 );
+	check_packed(layout, 1, 8);
+	check_packed(layout, 2, 8);
+	check_packed(layout, 0, 4);
+}
+
+TEST_CASE(
+	"a kernel_layout should pack an operand reversed and broadcast along a "
+	"middle axis",
+	"[kernel_layout]"
+)
+{
+	const std::array<std::size_t, 3> extents = { 2, 3, 4 };
+	const std::array<std::ptrdiff_t, 3> output_strides = { 1, 8, 2 };
+	const std::array<std::ptrdiff_t, 3> volume_strides = { -4, 0, 1 };
+	const std::array<std::ptrdiff_t, 3> other_strides = { 0, 1, 0 };
+	joint_layout_builder builder;
+	builder.add_operand(make_span(extents), make_span(output_strides), 0);
+	builder.add_operand(make_span(extents), make_span(volume_strides), 4);
+	builder.add_operand(make_span(extents), make_span(other_strides), 0);
+	const std::array<std::size_t, 3> sizes = { 8, 8, 8 };
+	const cuda::kernel_layout layout(builder.build(), make_span(sizes));
+
+	CHECK( layout.get_packed_count(1) == 8 );
+	CHECK( layout.get_packed_count(2) == 3 );
+	check_packed(layout, 1, 8);
+	check_packed(layout, 2, 16);
+}
+
+TEST_CASE(
+	"a kernel_layout should pack an operand broadcast along every axis into "
+	"one position, and one of a layout of no element into none",
+	"[kernel_layout]"
+)
+{
+	const std::array<std::size_t, 2> extents = { 2, 3 };
+	const std::array<std::ptrdiff_t, 2> output_strides = { 3, 1 };
+	const std::array<std::ptrdiff_t, 2> broadcast_strides = { 0, 0 };
+	joint_layout_builder builder;
+	builder.add_operand(make_span(extents), make_span(output_strides), 0);
+	builder.add_operand(make_span(extents), make_span(broadcast_strides), 9);
+	builder.add_operand(make_span(extents), make_span(output_strides), 0);
+	const std::array<std::size_t, 3> sizes = { 8, 8, 8 };
+	const cuda::kernel_layout layout(builder.build(), make_span(sizes));
+
+	CHECK( layout.get_packed_count(1) == 1 );
+	CHECK( layout.compute_packed_offset(1, 0) == 72 );
+	check_packed(layout, 1, 8);
+
+	const std::array<std::size_t, 2> empty_extents = { 2, 0 };
+	joint_layout_builder empty_builder;
+	empty_builder.add_operand(
+		make_span(empty_extents), make_span(output_strides), 0
+	);
+	const std::array<std::size_t, 1> empty_sizes = { 8 };
+	const cuda::kernel_layout empty(
+		empty_builder.build(), make_span(empty_sizes)
+	);
+
+	CHECK( empty.get_packed_count(0) == 0 );
+}

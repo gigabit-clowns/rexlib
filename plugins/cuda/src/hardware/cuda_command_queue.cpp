@@ -148,7 +148,7 @@ command_token cuda_command_queue::submit(command cmd)
 			cmd.get_outputs(),
 			cmd.get_inputs(),
 			cmd.get_scratch(),
-			launch_context(m_stream, m_profile)
+			launch_context(m_stream, m_profile, cmd.get_input_stamps())
 		);
 
 		return track(cmd);

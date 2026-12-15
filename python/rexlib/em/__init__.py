@@ -14,6 +14,7 @@ from .._binding.em.ops.parameters import (
 	CtfOptics as CtfOptics,
 	GriddingProfile as GriddingProfile,
 	GriddingWindow as GriddingWindow,
+	WeightPrecision as WeightPrecision,
 )
 from ._functional import (
 	correct_gridding_3d as correct_gridding_3d,
@@ -40,6 +41,7 @@ __all__ = [
 	"CtfOptics",
 	"GriddingProfile",
 	"GriddingWindow",
+	"WeightPrecision",
 	"correct_gridding_3d",
 	"correlate_ctf_slices",
 	"ctf_1d",

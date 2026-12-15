@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "make_kaiser_bessel_table.hpp"
+#include <rexlib/em/parameters/gridding_window/make_kaiser_bessel_table.hpp> // editorconfig-checker-disable-line
 
 #include <rexlib/core/platform/assert.hpp>
 
@@ -15,14 +15,10 @@
 
 namespace rexlib
 {
-namespace cpu
+namespace em
 {
 
-kaiser_bessel_table make_kaiser_bessel_table(
-	double half_width,
-	double shape,
-	std::size_t samples_per_voxel
-)
+kaiser_bessel_table make_kaiser_bessel_table(double half_width, double shape)
 {
 	REXLIB_ASSERT(half_width > 0.0);
 	REXLIB_ASSERT(shape >= 0.0);
@@ -35,7 +31,9 @@ kaiser_bessel_table make_kaiser_bessel_table(
 
 	const auto normalization = 1.0 / i0(shape);
 	const auto count = static_cast<std::size_t>(
-		std::ceil(half_width * static_cast<double>(samples_per_voxel))
+		std::ceil(
+			half_width * static_cast<double>(kaiser_bessel_samples_per_voxel)
+		)
 	);
 
 	// The entry i holds the window at i / count of the half-width, so the
@@ -50,9 +48,10 @@ kaiser_bessel_table make_kaiser_bessel_table(
 
 	return kaiser_bessel_table(
 		std::move(values),
-		static_cast<std::int32_t>(count)
+		static_cast<std::int32_t>(count),
+		half_width
 	);
 }
 
-} // namespace cpu
+} // namespace em
 } // namespace rexlib

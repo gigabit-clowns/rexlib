@@ -57,8 +57,8 @@ memories. Of the EM operations, it runs the contrast transfer functions
 `ctf_1d` and `ctf_2d`, `translate_half_spectrum_2d` and
 `resize_half_spectrum_2d`, `radial_half_spectrum_2d` and
 `radial_half_spectrum_3d`, `half_spectrum_radial_average_2d` and
-`half_spectrum_radial_average_3d`, and the gridding correction
-`correct_gridding_3d`.
+`half_spectrum_radial_average_3d`, the gridding correction
+`correct_gridding_3d`, and the extraction of slices `extract_slices`.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every
@@ -92,7 +92,11 @@ the same device.
 A result that the CPU gives as the largest finite value may be infinite on
 the device, as `hypot` of that value is in double precision.
 A contrast transfer function agrees within the rounding errors of the terms
-of its phase, whichever the device fuses, and those of the sines.
+of its phase, whichever the device fuses, and those of the sines. An
+extracted slice agrees within the rounding errors of the weighted sum of
+the voxels around each sample, which it adds in another order, and of
+its phase, which it evaluates in one factor where the CPU takes one per
+axis; a zero may differ in sign.
 
 The complex functions of the device are those of the CCCL the plugin is
 built with, its own whatever the toolkit, so they compute the same under

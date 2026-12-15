@@ -475,7 +475,9 @@ that needs them, and moving them changes the plugin surface (see
 `make_gridding_correction_factors` is in
 `include/rexlib/em/parameters/gridding_window/`, since CUDA's
 `correct_gridding_3d` multiplies by the same factors; the transform it
-evaluates is internal to the library.
+evaluates is internal to the library. `make_kaiser_bessel_table` is beside
+it, since CUDA's `extract_slices` reads the same window from the same
+table.
 `reduction_layout_plan`, the kept and the reduced
 layouts of a reduction, is in `core/dispatch/` for that reason, and so is
 `reduce_map_layout_plan`, which holds the `reduction_layout_plan` of a

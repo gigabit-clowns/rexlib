@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+target_sources(
+	rexlib-cuda-objects
+	PRIVATE
+		coarse_weight_probe.cpp
+		coarse_weight_probe.cu
+		prepare_slice_volume.cu
+		prepared_volumes.cpp
+		slice_extraction_keys.cpp
+		slice_extraction_launch_table.cu
+		slice_extraction_program.cpp
+		slice_extraction_program_builder.cpp
+		volume_texture.cpp
+)

@@ -21,10 +21,9 @@ namespace cpu
  *
  * The weight of a voxel at a distance d from the sample is
  * I0(beta sqrt(1 - (d / w)^2)) / I0(beta) for |d| < w, and 0 from w on. It
- * is read from a table of the window sampled at about
- * @ref samples_per_voxel points per voxel, a whole number of steps from 0
- * to w, with linear interpolation between them; the window does not
- * vanish at w, and the table ends with its value there.
+ * is read from the table em::make_kaiser_bessel_table derives, with linear
+ * interpolation between its entries; the window does not vanish at w, and
+ * the table ends with its value there.
  *
  * @tparam T The type of the weights.
  */
@@ -32,11 +31,6 @@ template <typename T>
 class kaiser_bessel_window
 {
 public:
-	/**
-	 * @brief Least number of table entries per voxel of distance.
-	 */
-	static REXLIB_CONST_CONSTEXPR std::size_t samples_per_voxel = 1024;
-
 	/**
 	 * @brief Number of samples placed at once.
 	 *

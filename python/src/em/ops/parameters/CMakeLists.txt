@@ -7,4 +7,5 @@ target_sources(
 		gridding_profile.cpp
 		gridding_window.cpp
 		main.cpp
+		weight_precision.cpp
 )

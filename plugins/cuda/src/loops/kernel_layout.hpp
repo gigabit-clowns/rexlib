@@ -111,6 +111,51 @@ public:
 	) const;
 
 	/**
+	 * @brief Get the number of positions an operand takes over the layout.
+	 *
+	 * The positions are those along the axes on which the operand's stride is
+	 * not zero: an operand broadcast along an axis takes one position along
+	 * it.
+	 *
+	 * @param operand The operand.
+	 * @return std::size_t The product of the extents of those axes, or zero
+	 * if the layout has no elements.
+	 */
+	std::size_t get_packed_count(std::size_t operand) const noexcept;
+
+	/**
+	 * @brief Get where an operand is at one of its positions.
+	 *
+	 * The positions are numbered in the order the layout walks them,
+	 * innermost axis first.
+	 *
+	 * @param operand The operand.
+	 * @param index The position, below @ref get_packed_count.
+	 * @return std::int64_t Bytes from the start of the operand's buffer.
+	 */
+	std::int64_t compute_packed_offset(
+		std::size_t operand,
+		std::size_t index
+	) const noexcept;
+
+	/**
+	 * @brief Get the same walk over a buffer that holds one element per
+	 * position of an operand instead, from the start of the buffer.
+	 *
+	 * Position `i`, as @ref compute_packed_offset numbers them, is at `i`
+	 * times @p element_size bytes. The operand keeps a stride of zero along
+	 * the axes it is broadcast along.
+	 *
+	 * @param operand The operand replaced.
+	 * @param element_size The size in bytes of an element of the buffer.
+	 * @return kernel_layout The layout, with every other operand as it was.
+	 */
+	kernel_layout with_packed_operand(
+		std::size_t operand,
+		std::size_t element_size
+	) const;
+
+	/**
 	 * @brief Get the number of launches that walk the whole layout.
 	 *
 	 * @return std::size_t The product of the extents of the axes the host

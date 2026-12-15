@@ -5,4 +5,5 @@ target_sources(
 	PRIVATE
 		test_gridding_window_transform.cpp
 		test_make_gridding_correction_factors.cpp
+		test_make_kaiser_bessel_table.cpp
 )

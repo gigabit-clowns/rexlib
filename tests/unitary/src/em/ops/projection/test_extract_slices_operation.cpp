@@ -79,6 +79,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"extract_slices_operation should weigh exactly unless told otherwise",
+	"[extract_slices_operation]"
+)
+{
+	const extract_slices_operation exact(8, gridding_window::linear());
+	const extract_slices_operation coarse(
+		8,
+		gridding_window::linear(),
+		weight_precision::coarse
+	);
+
+	CHECK( exact.get_weight_precision() == weight_precision::exact );
+	CHECK( coarse.get_weight_precision() == weight_precision::coarse );
+}
+
+TEST_CASE(
 	"extract_slices_operation should belong to the em component",
 	"[extract_slices_operation]"
 )
