@@ -542,6 +542,39 @@ counter (`portable/random/`). What it changes: the reduce-map skeleton,
 which runs one pass today, and the CPU's moments kernel. The measure is
 time per image stack against a copy, and the draws compared exactly.
 
+## 20. A prepared volume in the CPU's `extract_slices`
+
+The CPU extracts slices from the volume operand where it lies: for every
+voxel a sample touches it folds the frequency into the stored half,
+mirrors and conjugates the voxels below x = 0, treats the Nyquist plane
+of an even extent apart, clips the window at the edges and multiplies the
+volume's phase (a sign, or three table factors for an odd extent). On 16
+threads that is 39, 32, 42 and 80 ns per sample at 256 / 512 for the box,
+linear and Kaiser-Bessel 1.5 and 2 windows. The CUDA program (A7's WP5)
+does that work once instead: it prepares the volume into a centred form
+with its phase folded in and guard planes below x = 0, and keeps it, by
+the volume's content stamp, until a command writes the volume. In WP5's
+spike, half of the device's gain over reading the operand in place came
+from that preparation alone, measured on a prepared copy in plain memory,
+and half from locality.
+
+The CPU may gain the same. What it would take: a prepared form in host
+memory (the CUDA form's centring, phase and guard planes; the portable
+`find_stored_voxel` already says which stored element a voxel is), a
+gather over it that replaces the run of `row_extraction_kernel`, and the
+form kept in the program cache under the volume's stamp, as CUDA's
+`prepared_volumes` keeps its own. The cost is a second volume in memory,
+about 0.5 GB at N = 512 in complex64, and one pass over the volume
+whenever it changes.
+
+It starts as a spike: the current kernel against one that reads the
+prepared form, for the four windows at 256 / 512 and 128 / 256 in both
+types, with the preparation timed apart and stated as a number of slices'
+worth of extraction. The results must stay the CPU's bits, or within the
+bound the CUDA differential tests hold the device to, and
+`match_ctf_slices` and `correlate_ctf_slices`, which read a reference
+volume the same way, are measured too.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.
