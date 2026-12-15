@@ -2,10 +2,9 @@
 
 #include "axis_phase.hpp"
 
+#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_translation.hpp> // editorconfig-checker-disable-line
 
-#include <cmath>
-
-#include <boost/math/constants/constants.hpp>
+#include <cstdint>
 
 namespace rexlib
 {
@@ -21,19 +20,21 @@ void fill_axis_phase(
 	double shift
 ) noexcept
 {
-	using boost::math::double_constants::pi;
-
-	const auto scale = 2.0 * pi * shift / static_cast<double>(extent);
+	// The translation by -shift, whose factor of k is exp(2 pi i k shift /
+	// extent), reduces the phase before it rounds; computed in double
+	// precision whatever T is.
+	const portable::half_spectrum_translation<std::complex<double>>
+		translation(extent, -shift, 0.0);
 	const auto half = extent / 2;
 	for (std::size_t j = 0; j < count; ++j)
 	{
 		const auto frequency = j <= half
-			? static_cast<double>(j)
-			: static_cast<double>(j) - static_cast<double>(extent);
-		const auto angle = scale * frequency;
+			? static_cast<std::int32_t>(j)
+			: static_cast<std::int32_t>(j) - static_cast<std::int32_t>(extent);
+		const auto factor = translation(frequency, 0);
 		out[j] = std::complex<T>(
-			static_cast<T>(std::cos(angle)),
-			static_cast<T>(std::sin(angle))
+			static_cast<T>(factor.real()),
+			static_cast<T>(factor.imag())
 		);
 	}
 }

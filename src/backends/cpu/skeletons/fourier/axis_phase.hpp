@@ -18,6 +18,11 @@ namespace cpu
  * j - extent beyond. The first count entries are filled, so a half axis
  * fills extent / 2 + 1 of them and a full axis fills extent.
  *
+ * The phase is reduced to a fraction of a turn before it rounds, as
+ * portable::half_spectrum_translation computes it, so a shift of any size
+ * costs no accuracy, and the factors are computed in double precision
+ * whatever T is.
+ *
  * @tparam T The real type of the factors.
  * @param out Receives the factors.
  * @param count The number of factors.

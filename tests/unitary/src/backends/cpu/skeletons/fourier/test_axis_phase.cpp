@@ -8,6 +8,8 @@
 
 #include <cmath>
 #include <complex>
+#include <cstddef>
+#include <limits>
 #include <vector>
 
 #include <boost/math/constants/constants.hpp>
@@ -59,5 +61,34 @@ TEST_CASE(
 		const auto sign = j % 2 == 0 ? 1.0 : -1.0;
 		CHECK_THAT( phases[j].real(), WithinAbs(sign, 1e-14) );
 		CHECK_THAT( phases[j].imag(), WithinAbs(0.0, 1e-14) );
+	}
+}
+
+TEST_CASE(
+	"fill_axis_phase should reduce the phase of a large shift before it "
+	"rounds",
+	"[axis_phase]"
+)
+{
+	// f 1000.25 / 128 is exact in double for every frequency f, so the
+	// reference reduces it exactly; a phase of thousands of radians
+	// rounded before its reduction would be hundreds of epsilons off.
+	constexpr std::size_t extent = 128;
+	constexpr double shift = 1000.25;
+	std::vector<std::complex<double>> phases(extent);
+	fill_axis_phase(phases.data(), extent, extent, shift);
+
+	const auto tolerance = 4.0 * std::numeric_limits<double>::epsilon();
+	for (std::size_t j = 0; j < extent; ++j)
+	{
+		const auto frequency = j <= extent / 2
+			? static_cast<double>(j)
+			: static_cast<double>(j) - static_cast<double>(extent);
+		auto turns = frequency * shift / static_cast<double>(extent);
+		turns -= std::rint(turns);
+		const auto angle = 2.0 * pi * turns;
+		INFO( "j = " << j );
+		CHECK_THAT( phases[j].real(), WithinAbs(std::cos(angle), tolerance) );
+		CHECK_THAT( phases[j].imag(), WithinAbs(std::sin(angle), tolerance) );
 	}
 }
