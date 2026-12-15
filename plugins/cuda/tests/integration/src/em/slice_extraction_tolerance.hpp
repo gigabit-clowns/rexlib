@@ -28,11 +28,6 @@ namespace cuda
  * phases. It is 0 where both write 0: outside the slice's disc and where r
  * is 0.
  *
- * In complex128 it adds what the CPU's phases lose by rounding their angle
- * before reducing it: for the slice's phase, 2 pi (|k_x s_x| + |k_y s_y|) /
- * n times eps |r| |sum kappa V|, s = c + t; for an odd N, the volume's
- * phase, 2 pi |g_x + g_y + g_z| C / N times eps for each term.
- *
  * With coarse weights and the linear window it adds, in complex64, what
  * the contract lets them differ by, 2^-6 |r| sum |V(g)|. complex128 has no
  * linear texture on the device, which weighs it exactly.

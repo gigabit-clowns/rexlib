@@ -30,8 +30,6 @@ namespace cuda
 namespace
 {
 
-constexpr double two_pi = 6.283185307179586476925286766559;
-
 /// An operand read on the host: its batch and its core.
 class host_operand
 {
@@ -222,18 +220,6 @@ private:
 	}
 };
 
-/// exp(2 pi i s C / N), s the sum of the frequencies of a voxel, reduced
-/// exactly before it rounds.
-std::complex<double> get_volume_phase(std::int32_t sum, std::int32_t extent)
-{
-	const auto product = static_cast<std::int64_t>(sum) * (extent / 2);
-	auto m = product % extent;
-	m = m < 0 ? m + extent : m;
-	const auto angle =
-		two_pi * static_cast<double>(m) / static_cast<double>(extent);
-	return { std::cos(angle), std::sin(angle) };
-}
-
 /// The coordinate of a sample in T, as both backends compute it.
 template <typename T>
 double compute_coordinate(
@@ -307,9 +293,6 @@ std::vector<double> measure_slice_extraction_distances(
 	// What coarse lets each weight differ by.
 	constexpr double coarse_weight_error = 1.0 / 64.0;
 	const auto factor = static_cast<double>(taps * taps * taps + 8);
-	const auto half = N / 2;
-	const auto centre = static_cast<double>(n / 2);
-	const auto volume_centre = static_cast<double>(half);
 
 	std::vector<double> result;
 	result.reserve(batch_count * static_cast<std::size_t>(n * h));
@@ -336,8 +319,6 @@ std::vector<double> measure_slice_extraction_distances(
 			y_row,
 			static_cast<double>(N) / static_cast<double>(n)
 		);
-		const auto shift_x = centre + at(0, 3);
-		const auto shift_y = centre + at(1, 3);
 
 		for (std::int32_t row = 0; row < n; ++row)
 		{
@@ -375,8 +356,6 @@ std::vector<double> measure_slice_extraction_distances(
 
 				double moduli = 0.0;
 				double magnitudes = 0.0;
-				double volume_phase = 0.0;
-				std::complex<double> sum = 0.0;
 				for (std::int32_t tz = 0; tz < taps; ++tz)
 				{
 					for (std::int32_t ty = 0; ty < taps; ++ty)
@@ -412,14 +391,8 @@ std::vector<double> measure_slice_extraction_distances(
 								placed[2].weights[
 									static_cast<std::size_t>(tz)
 								];
-							const auto term = kappa * std::abs(value);
-							moduli += term;
+							moduli += kappa * std::abs(value);
 							magnitudes += std::abs(value);
-							sum += kappa * value *
-								get_volume_phase(g_x + g_y + g_z, N);
-							volume_phase += term * two_pi *
-								std::abs(static_cast<double>(g_x + g_y + g_z)) *
-								volume_centre / static_cast<double>(N);
 						}
 					}
 				}
@@ -428,17 +401,6 @@ std::vector<double> measure_slice_extraction_distances(
 				if (is_coarse)
 				{
 					distance += coarse_weight_error * magnitudes;
-				}
-				if (!is_single)
-				{
-					const auto slice_phase = two_pi * (
-						std::abs(k_x * shift_x) + std::abs(k_y * shift_y)
-					) / static_cast<double>(n);
-					distance += 2.0 * epsilon * slice_phase * std::abs(sum);
-					if (N % 2 != 0)
-					{
-						distance += 2.0 * epsilon * volume_phase;
-					}
 				}
 				result.push_back(std::abs(r) * distance);
 			}
