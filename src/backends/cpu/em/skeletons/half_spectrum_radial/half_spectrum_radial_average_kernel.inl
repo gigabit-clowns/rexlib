@@ -6,9 +6,6 @@
 #include <backends/cpu/loops/parallel_grain.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 
-#include <rexlib/backends/portable/numerical/rounded_square_root.hpp>
-
-#include <algorithm>
 #include <vector>
 
 namespace rexlib
@@ -26,10 +23,7 @@ half_spectrum_radial_average_kernel<T>::half_spectrum_radial_average_kernel(
 	, m_average_stride(average_stride)
 	, m_frequencies(spectrum_core.get_extent(0))
 	, m_row_count(count_rows(spectrum_core))
-	, m_rows_per_slab(
-		std::max<std::size_t>(portable::rounded_square_root(m_row_count), 1)
-	)
-	, m_slab_count((m_row_count + m_rows_per_slab - 1) / m_rows_per_slab)
+	, m_slabs(m_row_count)
 {
 }
 
@@ -43,12 +37,13 @@ void half_spectrum_radial_average_kernel<T>::operator()(
 ) const
 {
 	const auto shell_count = m_frequencies.get_shell_count();
-	std::vector<double> sums(m_slab_count * shell_count);
-	std::vector<std::uint64_t> counts(m_slab_count * shell_count);
+	const auto slab_count = get_slab_count();
+	std::vector<double> sums(slab_count * shell_count);
+	std::vector<std::uint64_t> counts(slab_count * shell_count);
 
-	const auto slab_cost = m_rows_per_slab * shell_count;
+	const auto slab_cost = m_slabs.get_rows_per_slab() * shell_count;
 	inner.with_grain(grain_for_cost(slab_cost)).run(
-		m_slab_count,
+		slab_count,
 		[this, spectrum, shell_count, &sums, &counts]
 		(std::size_t begin, std::size_t end)
 		{
@@ -64,7 +59,7 @@ void half_spectrum_radial_average_kernel<T>::operator()(
 		}
 	);
 
-	for (std::size_t slab = 1; slab < m_slab_count; ++slab)
+	for (std::size_t slab = 1; slab < slab_count; ++slab)
 	{
 		const auto *slab_sums = sums.data() + slab * shell_count;
 		const auto *slab_counts = counts.data() + slab * shell_count;
@@ -106,7 +101,7 @@ inline
 std::size_t
 half_spectrum_radial_average_kernel<T>::get_slab_count() const noexcept
 {
-	return m_slab_count;
+	return static_cast<std::size_t>(m_slabs.get_slab_count());
 }
 
 template <typename T>
@@ -138,8 +133,8 @@ void half_spectrum_radial_average_kernel<T>::sum_slab(
 	const auto last_axis = m_spectrum_core.get_rank() - 1;
 	const auto column_stride = m_spectrum_core.get_stride(last_axis);
 
-	const auto first_row = slab * m_rows_per_slab;
-	const auto last_row = std::min(first_row + m_rows_per_slab, m_row_count);
+	const auto first_row = static_cast<std::size_t>(m_slabs.get_first_row(slab));
+	const auto last_row = static_cast<std::size_t>(m_slabs.get_end_row(slab));
 	for (auto row = first_row; row < last_row; ++row)
 	{
 		// The row is the row-major position of its leading indices.

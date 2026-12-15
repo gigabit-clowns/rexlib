@@ -3,7 +3,6 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_half_spectrum_frequencies.cpp
 		test_half_spectrum_radial_average_kernel.cpp
 		test_half_spectrum_radial_average_kernel_factory.cpp
 		test_half_spectrum_shell_run.cpp

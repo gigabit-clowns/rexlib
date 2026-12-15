@@ -54,8 +54,10 @@ whose other axes broadcast, the matrix products `matmul`, `matvec` and
 `vecmat`, of every arithmetic type but the halves, `softmax`, along any set of axes, and the scan
 `cumulative_sum`, along one axis, on arrays in either of the device's
 memories. Of the EM operations, it runs the contrast transfer functions
-`ctf_1d` and `ctf_2d`, and `translate_half_spectrum_2d` and
-`resize_half_spectrum_2d`.
+`ctf_1d` and `ctf_2d`, `translate_half_spectrum_2d` and
+`resize_half_spectrum_2d`, `radial_half_spectrum_2d` and
+`radial_half_spectrum_3d`, and `half_spectrum_radial_average_2d` and
+`half_spectrum_radial_average_3d`.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every

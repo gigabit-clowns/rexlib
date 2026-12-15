@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include "floor_square_root.hpp"
+#include "square_root_estimate.hpp"
+
+#include <cstdint>
+
+namespace rexlib
+{
+namespace portable
+{
+
+template <typename T>
+REXLIB_PORTABLE_FUNCTION inline
+T floor_square_root(T value) noexcept
+{
+	const auto target = static_cast<std::uint64_t>(value);
+
+	// The estimate is off by one at most, and the loops settle it.
+	auto root = estimate_square_root(target);
+	while ((root + 1) * (root + 1) <= target)
+	{
+		++root;
+	}
+	while (root * root > target)
+	{
+		--root;
+	}
+
+	return static_cast<T>(root);
+}
+
+} // namespace portable
+} // namespace rexlib

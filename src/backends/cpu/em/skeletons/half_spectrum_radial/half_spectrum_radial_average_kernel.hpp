@@ -2,10 +2,10 @@
 
 #pragma once
 
-#include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_frequencies.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
+#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_frequencies.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 
 #include <cstddef>
@@ -95,10 +95,9 @@ private:
 
 	operand_core m_spectrum_core;
 	std::ptrdiff_t m_average_stride;
-	half_spectrum_frequencies m_frequencies;
+	portable::half_spectrum_frequencies m_frequencies;
 	std::size_t m_row_count;
-	std::size_t m_rows_per_slab;
-	std::size_t m_slab_count;
+	portable::half_spectrum_slabs m_slabs;
 };
 
 } // namespace cpu
