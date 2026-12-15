@@ -5,6 +5,9 @@
 #include <em/skeletons/central_slice/prepared_volumes.hpp>
 #include <hardware/error.hpp>
 
+#include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/numerical/numerical_type.hpp>
+
 #include "../../../hardware/test_driver.hpp"
 
 #include <cstddef>
@@ -18,8 +21,11 @@ using namespace rexlib;
 namespace
 {
 
+/// Two volumes of an operand whose contents are not known, which the
+/// volumes never hold.
 const cuda::prepared_volumes_source two_volumes{
-	2,
+	operand_descriptor(),
+	{ 0, 4096 },
 	8,
 	numerical_type::complex_float32
 };
@@ -172,7 +178,8 @@ TEST_CASE(
 
 TEST_CASE(
 	"prepared_volumes should keep the arrays of volumes of the same count, "
-	"extent and type, and make them again otherwise",
+	"extent and type, fill them again when nothing is known of their "
+	"operand, and make them again otherwise",
 	"[prepared_volumes]"
 )
 {
@@ -197,7 +204,8 @@ TEST_CASE(
 	CHECK( volumes.get_fill_count() == 2 );
 
 	const cuda::prepared_volumes_source twice{
-		2,
+		operand_descriptor(),
+		{ 0, 8192 },
 		8,
 		numerical_type::complex_float64
 	};

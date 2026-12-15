@@ -8,7 +8,7 @@
 #include "../../../skeletons/core_map/core_map_launcher.hpp"
 #include "../../../skeletons/core_map/core_map_plan.hpp"
 
-#include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/dispatch/operand_descriptor.hpp>
 
 #include <array>
 #include <memory>
@@ -30,7 +30,9 @@ class prepared_volumes;
  * Preparing knows nothing of the slices, and extracting nothing of the
  * volume operand's layout: the core map walks the batch with the volume
  * replaced by the table of the textures of the prepared volumes, one per
- * position the volume takes in the batch.
+ * position the volume takes in the batch. The first stage is skipped while
+ * the prepared volumes hold the volume operand of the launch, as its
+ * content stamp says.
  */
 class slice_extraction_program final
 	: public stream_program
@@ -49,7 +51,8 @@ public:
 	 * @param volumes The prepared volumes of the device.
 	 * @param phases For an odd volume extent, the phases the preparation
 	 * reads; null otherwise.
-	 * @param volume_type The element type of the volume.
+	 * @param volume The volume operand as the program was built for it,
+	 * with no stamp.
 	 */
 	slice_extraction_program(
 		core_map_plan plan,
@@ -57,7 +60,7 @@ public:
 		std::vector<std::shared_ptr<const device_table>> tables,
 		std::shared_ptr<prepared_volumes> volumes,
 		std::shared_ptr<const device_table> phases,
-		numerical_type volume_type
+		operand_descriptor volume
 	);
 
 	void launch(
@@ -74,7 +77,7 @@ private:
 	std::vector<std::shared_ptr<const device_table>> m_tables;
 	std::shared_ptr<prepared_volumes> m_volumes;
 	std::shared_ptr<const device_table> m_phases;
-	numerical_type m_volume_type;
+	operand_descriptor m_volume;
 	std::array<device_core, 1> m_output_cores;
 	std::array<device_core, 3> m_input_cores;
 };

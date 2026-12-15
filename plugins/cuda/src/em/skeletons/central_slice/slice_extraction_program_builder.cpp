@@ -206,7 +206,7 @@ backend_priority slice_extraction_program_builder::get_suitability(
 	) ? result : backend_priority::unsupported;
 }
 
-core_map_plan slice_extraction_program_builder::make_plan(
+slice_extraction_plan slice_extraction_program_builder::make_plan(
 	const em::extract_slices_operation &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -228,23 +228,26 @@ core_map_plan slice_extraction_program_builder::make_plan(
 		input_element_sizes.push_back(get_size(descriptor.get_data_type()));
 	}
 
-	return core_map_plan(
-		plan,
-		make_span(output_element_sizes),
-		make_span(input_element_sizes)
-	);
+	return {
+		core_map_plan(
+			plan,
+			make_span(output_element_sizes),
+			make_span(input_element_sizes)
+		),
+		input_descriptors[0]
+	};
 }
 
 std::shared_ptr<program> slice_extraction_program_builder::make_program(
 	const em::extract_slices_operation &operation,
-	core_map_plan &plan,
+	slice_extraction_plan &plan,
 	numerical_type real_type,
 	std::size_t type_index,
 	command_queue &queue,
 	program_cache *cache
 ) const
 {
-	core_map_build_context context(plan, queue, cache);
+	core_map_build_context context(plan.map, queue, cache);
 	const auto ordinal = context.get_ordinal();
 
 	const auto &window = operation.get_window();
@@ -271,7 +274,7 @@ std::shared_ptr<program> slice_extraction_program_builder::make_program(
 	auto launcher = binder(make_arguments(window, real_type, context));
 
 	const auto volume_extent = static_cast<std::size_t>(
-		plan.get_batched_core_plan().get_input_core(0).get_extent(0)
+		plan.map.get_batched_core_plan().get_input_core(0).get_extent(0)
 	);
 	std::shared_ptr<const device_table> phases;
 	if (volume_extent % 2 != 0)
@@ -284,16 +287,13 @@ std::shared_ptr<program> slice_extraction_program_builder::make_program(
 		);
 	}
 
-	const auto volume_type = real_type == numerical_type::float32
-		? numerical_type::complex_float32
-		: numerical_type::complex_float64;
 	return std::make_shared<slice_extraction_program>(
-		std::move(plan),
+		std::move(plan.map),
 		std::move(launcher),
 		context.take_tables(),
 		find_prepared_volumes(cache, ordinal),
 		std::move(phases),
-		volume_type
+		std::move(plan.volume)
 	);
 }
 

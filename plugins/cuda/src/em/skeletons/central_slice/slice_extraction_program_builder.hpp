@@ -24,6 +24,18 @@ namespace cuda
 {
 
 /**
+ * @brief What a build of an extraction settles: the plan of the core map,
+ * and the volume operand as the build was given it, with no stamp.
+ */
+struct slice_extraction_plan
+{
+	/// The plan of the core map.
+	core_map_plan map;
+	/// The volume operand.
+	operand_descriptor volume;
+};
+
+/**
  * @brief Builds the programs that extract slices on a device.
  *
  * It declines a window of more than REXLIB_CUDA_MAX_WINDOW_TAPS voxels
@@ -47,7 +59,7 @@ public:
 		command_queue &queue
 	) const override;
 
-	core_map_plan make_plan(
+	slice_extraction_plan make_plan(
 		const em::extract_slices_operation &operation,
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors
@@ -56,7 +68,7 @@ public:
 	template <typename... Outs, typename... Ins>
 	std::shared_ptr<program> make_program(
 		const em::extract_slices_operation &operation,
-		core_map_plan &plan,
+		slice_extraction_plan &plan,
 		type_list<Outs...> output_element_types,
 		type_list<Ins...> input_element_types,
 		command_queue &queue,
@@ -72,7 +84,7 @@ private:
 
 	std::shared_ptr<program> make_program(
 		const em::extract_slices_operation &operation,
-		core_map_plan &plan,
+		slice_extraction_plan &plan,
 		numerical_type real_type,
 		std::size_t type_index,
 		command_queue &queue,

@@ -9,6 +9,7 @@
 
 #include <boost/container_hash/hash.hpp>
 
+#include <atomic>
 #include <exception>
 #include <stdexcept>
 
@@ -16,6 +17,14 @@ namespace rexlib
 {
 namespace cuda
 {
+
+namespace
+{
+
+/// The fills of every prepared_volumes of the process.
+std::atomic<std::size_t> total_fill_count(0);
+
+} // anonymous namespace
 
 prepared_volumes::prepared_volumes(int ordinal)
 	: m_ordinal(ordinal)
@@ -25,6 +34,7 @@ prepared_volumes::prepared_volumes(int ordinal)
 	, m_extent(0)
 	, m_type(numerical_type::complex_float32)
 	, m_fill_count(0)
+	, m_source()
 	, m_filled()
 	, m_uses(ordinal)
 {
@@ -50,6 +60,11 @@ std::size_t prepared_volumes::get_fill_count() const
 {
 	const std::lock_guard<std::mutex> lock(m_mutex);
 	return m_fill_count;
+}
+
+std::size_t prepared_volumes::get_total_fill_count() noexcept
+{
+	return total_fill_count.load();
 }
 
 void prepared_volumes::check_device() const
@@ -78,9 +93,20 @@ bool prepared_volumes::fits(
 ) const noexcept
 {
 	return m_textures != nullptr &&
-		m_volumes.size() == source.count &&
+		m_volumes.size() == source.offsets.size() &&
 		m_extent == source.extent &&
 		m_type == source.type;
+}
+
+bool prepared_volumes::holds(
+	const prepared_volumes_source &source
+) const noexcept
+{
+	return m_source.has_value() &&
+		source.volume.has_contents_of(m_source->volume) &&
+		source.offsets == m_source->offsets &&
+		source.extent == m_source->extent &&
+		source.type == m_source->type;
 }
 
 void prepared_volumes::make(const prepared_volumes_source &source)
@@ -89,10 +115,11 @@ void prepared_volumes::make(const prepared_volumes_source &source)
 	m_volumes.clear();
 
 	std::vector<volume_texture> volumes;
-	volumes.reserve(source.count);
+	const auto count = source.offsets.size();
+	volumes.reserve(count);
 	std::vector<cudaTextureObject_t> textures;
-	textures.reserve(2 * source.count);
-	for (std::size_t volume = 0; volume < source.count; ++volume)
+	textures.reserve(2 * count);
+	for (std::size_t volume = 0; volume < count; ++volume)
 	{
 		volumes.emplace_back(m_ordinal, source.extent, source.type);
 		textures.push_back(volumes.back().get_point_texture());
@@ -129,7 +156,16 @@ void prepared_volumes::end_fill(cudaStream_t stream)
 		m_filled = std::make_unique<event>(m_ordinal);
 	}
 	++m_fill_count;
+	++total_fill_count;
 	REXLIB_CUDA_CHECK( cudaEventRecord(m_filled->get_handle(), stream) );
+}
+
+void prepared_volumes::wait_for_fill(cudaStream_t stream) const
+{
+	// The volumes hold a source only once a fill was recorded.
+	REXLIB_CUDA_CHECK(
+		cudaStreamWaitEvent(stream, m_filled->get_handle(), 0)
+	);
 }
 
 prepared_volumes_key::prepared_volumes_key(int ordinal) noexcept

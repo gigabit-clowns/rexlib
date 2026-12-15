@@ -8,5 +8,6 @@ target_sources(
 		test_prepared_volumes.cpp
 		test_slice_extraction_keys.cpp
 		test_slice_extraction_launchers.cpp
+		test_slice_extraction_program.cpp
 		test_volume_texture.cpp
 )

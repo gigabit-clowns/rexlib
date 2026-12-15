@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <utility>
+#include <vector>
 
 #include <cuda_runtime_api.h>
 
@@ -39,7 +40,7 @@ slice_extraction_program::slice_extraction_program(
 	std::vector<std::shared_ptr<const device_table>> tables,
 	std::shared_ptr<prepared_volumes> volumes,
 	std::shared_ptr<const device_table> phases,
-	numerical_type volume_type
+	operand_descriptor volume
 )
 	: m_plan(std::move(plan))
 	, m_packed_layout(
@@ -52,7 +53,7 @@ slice_extraction_program::slice_extraction_program(
 	, m_tables(std::move(tables))
 	, m_volumes(std::move(volumes))
 	, m_phases(std::move(phases))
-	, m_volume_type(volume_type)
+	, m_volume(std::move(volume))
 	, m_output_cores()
 	, m_input_cores()
 {
@@ -90,11 +91,18 @@ void slice_extraction_program::launch(
 
 	const auto stream = context.get_stream();
 	const auto &volume_core = m_input_cores[0];
-	const prepared_volumes_source source{
-		layout.get_packed_count(volume_operand),
+	prepared_volumes_source source{
+		m_volume,
+		std::vector<std::int64_t>(layout.get_packed_count(volume_operand)),
 		static_cast<std::size_t>(volume_core.get_extent(0)),
-		m_volume_type
+		m_volume.get_data_type()
 	};
+	source.volume.set_content_stamp(context.get_input_stamp(0));
+	for (std::size_t index = 0; index < source.offsets.size(); ++index)
+	{
+		source.offsets[index] =
+			layout.compute_packed_offset(volume_operand, index);
+	}
 	const auto *phases = m_phases != nullptr
 		? static_cast<const double*>(m_phases->get_data())
 		: nullptr;
@@ -120,10 +128,9 @@ void slice_extraction_program::launch(
 					stream,
 					context.get_profile(),
 					surface,
-					volume +
-						layout.compute_packed_offset(volume_operand, index),
+					volume + source.offsets[index],
 					volume_core,
-					m_volume_type,
+					source.type,
 					phases
 				);
 			},

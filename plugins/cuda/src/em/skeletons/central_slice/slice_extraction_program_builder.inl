@@ -15,7 +15,7 @@ template <typename... Outs, typename... Ins>
 inline
 std::shared_ptr<program> slice_extraction_program_builder::make_program(
 	const em::extract_slices_operation &operation,
-	core_map_plan &plan,
+	slice_extraction_plan &plan,
 	type_list<Outs...> /*output_element_types*/,
 	type_list<Ins...> /*input_element_types*/,
 	command_queue &queue,

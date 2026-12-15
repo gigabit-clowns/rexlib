@@ -580,11 +580,16 @@ and hardware trilinear filtering would break the contract by its 2^-8
 weights. The arrays are kept by `prepared_volumes`, one per device in the
 program cache, which issues the fill and the read under one lock: the fill
 waits for the reads still running, and a read on another stream for the
-fill. Every launch fills for now; with the content stamps of the operands
-it is to fill only a volume that changed. Its differential case bounds
-each element by `(taps^3 + 8) eps |r| sum |kappa V|`, and in complex128
-also by what the CPU's phases lose by rounding their angle before reducing
-it (see `tests/integration/src/em/slice_extraction_tolerance.hpp`).
+fill. A launch fills only when the volumes do not hold its source: the
+volume operand with the stamp its command gives it, which the queue hands
+every program (`launch_context::get_input_stamp`), asked
+`has_contents_of` against the source of the last fill, and where each
+volume starts in it, which the walk of the output decides. A fill forgets
+the source before it starts and keeps the new one once it is issued whole.
+Its differential case bounds each element by
+`(taps^3 + 8) eps |r| sum |kappa V|`, and in complex128 also by what the
+CPU's phases lose by rounding their angle before reducing it (see
+`tests/integration/src/em/slice_extraction_tolerance.hpp`).
 
 `weight_precision::coarse` with the linear window reads complex64 with one
 linear fetch a sample (`slice_extraction_launchers::get_coarse`), the

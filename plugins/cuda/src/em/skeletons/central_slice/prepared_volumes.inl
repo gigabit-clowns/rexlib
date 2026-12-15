@@ -28,35 +28,46 @@ void prepared_volumes::read(
 	if (!fits(source))
 	{
 		// The reads and the fill still running use the arrays.
+		m_source.reset();
 		wait();
 		make(source);
 	}
 
-	begin_fill(stream);
-	try
+	if (holds(source))
 	{
-		for (std::size_t volume = 0; volume < m_volumes.size(); ++volume)
-		{
-			fill(volume, m_volumes[volume].get_surface());
-		}
+		wait_for_fill(stream);
 	}
-	catch (...)
+	else
 	{
-		// The volumes filled before the failure were issued.
+		// Nothing stands for the volumes until their fill is issued whole.
+		m_source.reset();
+		begin_fill(stream);
 		try
 		{
-			end_fill(stream);
+			for (std::size_t volume = 0; volume < m_volumes.size(); ++volume)
+			{
+				fill(volume, m_volumes[volume].get_surface());
+			}
 		}
 		catch (...)
 		{
-			REXLIB_CUDA_LOG_ERROR(
-				"prepared_volumes::read: The end of a failed fill could not "
-				"be recorded."
-			);
+			// The volumes filled before the failure were issued.
+			try
+			{
+				end_fill(stream);
+			}
+			catch (...)
+			{
+				REXLIB_CUDA_LOG_ERROR(
+					"prepared_volumes::read: The end of a failed fill could "
+					"not be recorded."
+				);
+			}
+			throw;
 		}
-		throw;
+		end_fill(stream);
+		m_source = source;
 	}
-	end_fill(stream);
 
 	auto use = m_uses.reserve();
 	try
