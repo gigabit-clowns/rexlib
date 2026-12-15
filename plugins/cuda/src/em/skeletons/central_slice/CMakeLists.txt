@@ -11,5 +11,6 @@ target_sources(
 		slice_extraction_launch_table.cu
 		slice_extraction_program.cpp
 		slice_extraction_program_builder.cpp
+		slice_insertion_offsets.cpp
 		volume_texture.cpp
 )
