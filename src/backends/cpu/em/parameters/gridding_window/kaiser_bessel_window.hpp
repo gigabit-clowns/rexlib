@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <rexlib/backends/portable/em/parameters/gridding_window/kaiser_bessel_window.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/platform/constexpr.hpp>
 
 #include <cstddef>
@@ -15,7 +16,8 @@ namespace cpu
 
 /**
  * @brief Window placing a sample on the voxels within its half-width, with
- * Kaiser-Bessel weights.
+ * Kaiser-Bessel weights: the run form of portable::kaiser_bessel_window,
+ * which owns its table.
  *
  * The weight of a voxel at a distance d from the sample is
  * I0(beta sqrt(1 - (d / w)^2)) / I0(beta) for |d| < w, and 0 from w on. It
@@ -73,6 +75,14 @@ public:
 	 * @return T The weight. 0 at and beyond the half-width.
 	 */
 	T evaluate(T distance) const noexcept;
+
+	/**
+	 * @brief Get the point form of the window, a view over its table.
+	 *
+	 * @return portable::kaiser_bessel_window<T> The point form, valid for as
+	 * long as this window lives and is not moved from.
+	 */
+	portable::kaiser_bessel_window<T> get_point_form() const noexcept;
 
 	/**
 	 * @brief Place a run of samples on the voxels of an axis.

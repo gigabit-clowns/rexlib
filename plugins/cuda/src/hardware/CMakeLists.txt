@@ -9,6 +9,7 @@ target_sources(
 		device_guard.cpp
 		device_memory_resource.cpp
 		device_profile.cpp
+		device_table.cpp
 		error.cpp
 		event.cpp
 		event_recorder.cpp
@@ -18,5 +19,6 @@ target_sources(
 		pooled_event_recorder.cpp
 		stream_program.cpp
 		stream_timeline.cpp
+		stream_use_events.cpp
 )
 add_subdirectory(caching_allocator)

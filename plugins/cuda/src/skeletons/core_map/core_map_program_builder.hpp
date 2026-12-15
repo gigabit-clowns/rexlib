@@ -49,9 +49,11 @@ namespace cuda
  * @tparam Launchers The kernels of the program. Its static `get()` returns a
  * @ref core_map_binder_table with an entry for every element type the type
  * rule of @p Op admits for its pivot.
- * @tparam Arguments Reads from the operation what the binders of
- * @p Launchers take: invoked with the operation, it returns the arguments,
- * as the `std::tuple` the binders are declared with. Default constructible.
+ * @tparam Arguments Derives what the binders of @p Launchers take: invoked
+ * with the operation and a @ref core_map_build_context, it returns the
+ * arguments, as the `std::tuple` the binders are declared with. What it
+ * derives on the host and the kernels read from the device, it puts in a
+ * table it holds through the context. Default constructible.
  */
 template <typename Op, typename Launchers, typename Arguments>
 class core_map_program_builder final
@@ -109,8 +111,9 @@ public:
 	 * @param plan The plan, moved from.
 	 * @param output_element_types The element types of the outputs.
 	 * @param input_element_types The element types of the inputs.
-	 * @param queue The queue the program is built for. Not read.
-	 * @param cache The program cache. Not read.
+	 * @param queue The queue the program is built for, whose device the
+	 * tables of @p Arguments are made on.
+	 * @param cache The program cache, where those tables are kept, or null.
 	 * @return std::shared_ptr<program> The program.
 	 * @throws std::logic_error If @p Launchers has no entry for the element
 	 * types.

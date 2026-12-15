@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <tuple>
 #include <vector>
 
@@ -41,13 +42,13 @@ double value_at(std::size_t i, std::size_t j, std::size_t k)
 double expected_at(std::size_t i, std::size_t j, std::size_t k)
 {
 	const auto factor = (z_factors[i] * y_factors[j]) * x_factors[k];
-	return value_at(i, j, k) / factor;
+	return value_at(i, j, k) * factor;
 }
 
 } // anonymous namespace
 
 TEST_CASE(
-	"correct_gridding_3d_map_kernel should divide a run along any axis by "
+	"correct_gridding_3d_map_kernel should multiply a run along any axis by "
 	"the factors of its elements",
 	"[correct_gridding_3d_map_kernel]"
 )
@@ -132,7 +133,7 @@ TEST_CASE(
 	{
 		CHECK(
 			results[2 * k] == static_cast<float>(
-				static_cast<double>(static_cast<float>(value_at(0, 1, k))) /
+				static_cast<double>(static_cast<float>(value_at(0, 1, k))) *
 				((z_factors[0] * y_factors[1]) * x_factors[k])
 			)
 		);
@@ -167,13 +168,15 @@ TEST_CASE(
 
 TEST_CASE(
 	"correct_gridding_3d_map_kernel should give an infinity where a factor "
-	"is 0",
+	"is infinite",
 	"[correct_gridding_3d_map_kernel]"
 )
 {
-	const std::vector<double> zero = { 0.0 };
+	const std::vector<double> infinite = {
+		std::numeric_limits<double>::infinity()
+	};
 	const std::array<const double*, 3> factors = {{
-		zero.data(), zero.data(), zero.data()
+		infinite.data(), infinite.data(), infinite.data()
 	}};
 	const correct_gridding_3d_map_kernel<double> kernel(factors);
 	const std::array<std::ptrdiff_t, 3> position = {{ 0, 0, 0 }};
@@ -188,4 +191,32 @@ TEST_CASE(
 	);
 
 	CHECK( std::isinf(result) );
+}
+
+TEST_CASE(
+	"correct_gridding_3d_map_kernel should give not a number for 0 where a "
+	"factor is infinite",
+	"[correct_gridding_3d_map_kernel]"
+)
+{
+	const std::vector<double> one = { 1.0 };
+	const std::vector<double> infinite = {
+		std::numeric_limits<double>::infinity()
+	};
+	const std::array<const double*, 3> factors = {{
+		one.data(), infinite.data(), one.data()
+	}};
+	const correct_gridding_3d_map_kernel<float> kernel(factors);
+	const std::array<std::ptrdiff_t, 3> position = {{ 0, 0, 0 }};
+	const float value = 0.0F;
+
+	float result = 0.0F;
+	kernel(
+		std::make_tuple(&result, &value),
+		std::make_tuple(contiguous_stride_tag(), contiguous_stride_tag()),
+		1,
+		multidimensional_index(3, 2).rebased(position.data())
+	);
+
+	CHECK( std::isnan(result) );
 }

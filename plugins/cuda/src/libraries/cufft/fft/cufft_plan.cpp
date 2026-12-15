@@ -13,6 +13,7 @@
 
 #include <array>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -78,6 +79,8 @@ cufft_plan::cufft_plan(
 	, m_kind(geometry.get_kind())
 	, m_double_precision(is_double_precision(complex_type))
 	, m_work_size(0)
+	, m_mutex()
+	, m_uses(ordinal)
 {
 	const device_guard guard(ordinal);
 	REXLIB_CUFFT_CHECK( cufftCreate(&m_handle) );
@@ -116,10 +119,7 @@ cufft_plan::~cufft_plan()
 {
 	try
 	{
-		for (const auto &pending : m_pending)
-		{
-			pending->wait();
-		}
+		m_uses.wait();
 	}
 	catch (const std::exception &exception)
 	{
@@ -162,24 +162,7 @@ void cufft_plan::execute(
 
 	const std::lock_guard<std::mutex> lock(m_mutex);
 
-	// The events of transforms that are done are taken back first, so that
-	// as many are kept as transforms may still run.
-	for (auto it = m_pending.begin(); it != m_pending.end();)
-	{
-		if ((*it)->is_signaled())
-		{
-			m_idle.push_back(std::move(*it));
-			it = m_pending.erase(it);
-		}
-		else
-		{
-			++it;
-		}
-	}
-	if (m_idle.empty())
-	{
-		m_idle.push_back(std::make_unique<event>(m_ordinal));
-	}
+	auto use = m_uses.reserve();
 
 	REXLIB_CUFFT_CHECK( cufftSetStream(m_handle, stream) );
 	REXLIB_CUFFT_CHECK( cufftSetWorkArea(m_handle, work_area) );
@@ -256,10 +239,7 @@ void cufft_plan::execute(
 		break;
 	}
 
-	auto &recorded = m_idle.back();
-	REXLIB_CUDA_CHECK( cudaEventRecord(recorded->get_handle(), stream) );
-	m_pending.push_back(std::move(recorded));
-	m_idle.pop_back();
+	m_uses.record(stream, std::move(use));
 }
 
 } // namespace cuda

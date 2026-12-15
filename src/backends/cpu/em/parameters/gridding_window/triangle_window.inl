@@ -2,6 +2,8 @@
 
 #include "triangle_window.hpp"
 
+#include <rexlib/backends/portable/em/parameters/gridding_window/triangle_window.hpp> // editorconfig-checker-disable-line
+
 namespace rexlib
 {
 namespace cpu
@@ -23,17 +25,15 @@ void triangle_window::place(
 	std::size_t weight_stride
 ) const noexcept
 {
+	const portable::triangle_window window;
 	auto *above = weights + weight_stride;
 	for (std::int32_t i = 0; i < count; ++i)
 	{
 		const auto c = coordinates[i];
-		const auto truncated = static_cast<std::int32_t>(c);
-		const auto below =
-			truncated - (c < static_cast<T>(truncated) ? 1 : 0);
-		const auto fraction = c - static_cast<T>(below);
+		const auto below = window.get_first_voxel(c);
 		first[i] = below;
-		weights[i] = T(1) - fraction;
-		above[i] = fraction;
+		weights[i] = window.get_weight(below, 0, c);
+		above[i] = window.get_weight(below, 1, c);
 	}
 }
 

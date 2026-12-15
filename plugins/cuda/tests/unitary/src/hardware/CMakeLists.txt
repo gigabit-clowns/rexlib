@@ -8,6 +8,7 @@ target_sources(
 		test_cuda_device_backend.cpp
 		test_device_memory_resource.cpp
 		test_device_profile.cpp
+		test_device_table.cpp
 		test_driver.cpp
 		test_error.cpp
 		test_event.cpp
@@ -19,5 +20,6 @@ target_sources(
 		test_stream_blocker.cpp
 		test_stream_probe.cpp
 		test_stream_timeline.cpp
+		test_stream_use_events.cpp
 )
 add_subdirectory(caching_allocator)

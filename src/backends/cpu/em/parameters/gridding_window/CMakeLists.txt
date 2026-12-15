@@ -3,5 +3,6 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		gridding_window_transform.cpp
+		kaiser_bessel_table.cpp
+		make_kaiser_bessel_table.cpp
 )

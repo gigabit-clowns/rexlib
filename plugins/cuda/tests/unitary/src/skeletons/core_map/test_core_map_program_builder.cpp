@@ -4,11 +4,14 @@
 
 #include <skeletons/core_map/core_map_program_builder.hpp>
 
+#include <dispatch/find_device_table.hpp>
 #include <hardware/cuda_command_queue.hpp>
 #include <hardware/device_memory_resource.hpp>
+#include <hardware/device_table.hpp>
 #include <hardware/pooled_event_recorder.hpp>
 #include <loops/core_map_schedule.hpp>
 #include <loops/flat_layout.hpp>
+#include <skeletons/core_map/core_map_build_context.hpp>
 #include <skeletons/core_map/core_map_launcher.hpp>
 #include <skeletons/core_map/core_map_plan.hpp>
 #include <skeletons/core_map/core_map_program.hpp>
@@ -18,6 +21,8 @@
 
 #include <rexlib/core/backend_priority.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/program_cache.hpp>
+#include <rexlib/core/dispatch/typed_program_cache_key.hpp>
 #include <rexlib/core/hardware/program.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
@@ -87,7 +92,10 @@ struct test_launchers
 /// Hands the binders the extent of the images.
 struct test_arguments_reader
 {
-	test_arguments operator()(const em::ctf_2d_operation &operation) const
+	test_arguments operator()(
+		const em::ctf_2d_operation &operation,
+		cuda::core_map_build_context& /*context*/
+	) const
 	{
 		return test_arguments(operation.get_parameters().get_extent());
 	}
@@ -302,4 +310,157 @@ TEST_CASE(
 		),
 		std::logic_error
 	);
+}
+
+namespace
+{
+
+/// The arguments of a binder that reads a table: its values on the device.
+using table_arguments = std::tuple<const float*>;
+
+/// The values the last binder of a table was handed.
+const float *bound_table = nullptr;
+
+cuda::bound_core_map_launcher<1, 1> bind_table(
+	const table_arguments &arguments
+)
+{
+	bound_table = std::get<0>(arguments);
+	return bind_nothing(test_arguments(0));
+}
+
+struct table_launchers
+{
+	using table_type = cuda::core_map_binder_table<table_arguments, 1, 1>;
+
+	static const table_type& get() noexcept
+	{
+		static const table_type table = []
+		{
+			table_type result = {};
+			result[static_cast<std::size_t>(numerical_type::float32)] =
+				&bind_table;
+			return result;
+		}();
+
+		return table;
+	}
+};
+
+/// Keeps a table of the extent of the images in the cache.
+struct table_arguments_reader
+{
+	table_arguments operator()(
+		const em::ctf_2d_operation &operation,
+		cuda::core_map_build_context &context
+	) const
+	{
+		const auto extent = operation.get_parameters().get_extent();
+		const auto table = cuda::find_device_table<float>(
+			context.get_cache(),
+			std::make_unique<typed_program_cache_key<std::size_t>>(extent),
+			context.get_ordinal(),
+			[extent]
+			{
+				return std::vector<float>(extent, 1.0f);
+			}
+		);
+		return table_arguments(
+			static_cast<const float*>(context.hold(table))
+		);
+	}
+};
+
+using table_builder = cuda::core_map_program_builder<
+	em::ctf_2d_operation,
+	table_launchers,
+	table_arguments_reader
+>;
+
+} // anonymous namespace
+
+TEST_CASE(
+	"a core_map_program_builder should make the tables of its arguments on "
+	"the device of the queue and keep them in the cache",
+	"[core_map_program_builder]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const table_builder builder;
+	const ctf_of_five_images ctf;
+	cuda::cuda_command_queue queue(
+		0,
+		std::make_shared<cuda::pooled_event_recorder>(0),
+		cuda::make_test_device_profile()
+	);
+	program_cache cache(4);
+	bound_table = nullptr;
+
+	const auto first = builder.build(
+		ctf.operation,
+		make_span(ctf.outputs),
+		make_span(ctf.inputs),
+		queue,
+		&cache
+	);
+	const auto *first_table = bound_table;
+	const auto second = builder.build(
+		ctf.operation,
+		make_span(ctf.outputs),
+		make_span(ctf.inputs),
+		queue,
+		&cache
+	);
+
+	REQUIRE( first != nullptr );
+	REQUIRE( first_table != nullptr );
+	CHECK( bound_table == first_table );
+	const auto kept =
+		cache.touch(typed_program_cache_key<std::size_t>(6));
+	REQUIRE( kept != nullptr );
+	CHECK(
+		static_cast<const cuda::device_table*>(kept.get())->get_data() ==
+		first_table
+	);
+}
+
+TEST_CASE(
+	"a core_map_build_context should hold the tables it is handed until they "
+	"are taken",
+	"[core_map_build_context]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const test_builder builder;
+	const ctf_of_five_images ctf;
+	const auto plan = builder.make_plan(
+		ctf.operation,
+		make_span(ctf.outputs),
+		make_span(ctf.inputs)
+	);
+	cuda::mock_command_queue queue;
+	cuda::core_map_build_context context(plan, queue, nullptr);
+	const float value = 2.0f;
+	auto table = std::make_shared<const cuda::device_table>(
+		0,
+		&value,
+		sizeof(value)
+	);
+
+	CHECK( &context.get_plan() == &plan );
+	CHECK( context.get_cache() == nullptr );
+	CHECK_THROWS_AS( context.get_ordinal(), std::invalid_argument );
+	CHECK( context.hold(table) == table->get_data() );
+	const auto tables = context.take_tables();
+	REQUIRE( tables.size() == 1 );
+	CHECK( tables[0] == table );
+	CHECK( context.take_tables().empty() );
 }

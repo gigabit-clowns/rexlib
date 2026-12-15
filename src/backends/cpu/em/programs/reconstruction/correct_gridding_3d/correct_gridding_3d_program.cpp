@@ -5,7 +5,6 @@
 #include "correct_gridding_3d_map_kernel.hpp"
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
-#include <backends/cpu/em/parameters/gridding_window/gridding_window_transform.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
@@ -13,6 +12,7 @@
 
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
+#include <rexlib/em/parameters/gridding_window/make_gridding_correction_factors.hpp> // editorconfig-checker-disable-line
 
 #include <array>
 #include <cstddef>
@@ -34,24 +34,18 @@ class correct_gridding_3d_kernel
 {
 public:
 	correct_gridding_3d_kernel(
-		const gridding_window_transform &transform,
+		const em::gridding_window &window,
 		const operand_core &core,
 		std::size_t grid_extent
 	)
 	{
-		const auto grid = static_cast<double>(grid_extent);
 		for (std::size_t axis = 0; axis < 3; ++axis)
 		{
-			const auto extent = core.get_extent(axis);
-			const std::size_t origin = extent / 2;
-			auto &factors = m_factors[axis];
-			factors.resize(extent);
-			for (std::size_t i = 0; i < extent; ++i)
-			{
-				const auto offset =
-					static_cast<double>(i) - static_cast<double>(origin);
-				factors[i] = transform.evaluate(offset / grid);
-			}
+			m_factors[axis] = em::make_gridding_correction_factors(
+				window,
+				grid_extent,
+				core.get_extent(axis)
+			);
 		}
 	}
 
@@ -83,7 +77,7 @@ struct correct_gridding_3d_kernel_factory
 	) const
 	{
 		return correct_gridding_3d_kernel(
-			gridding_window_transform(operation.get_window()),
+			operation.get_window(),
 			get_output_core(plan, 0),
 			operation.get_grid_extent()
 		);
