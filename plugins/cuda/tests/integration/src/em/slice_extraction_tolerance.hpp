@@ -34,7 +34,7 @@ namespace cuda
  * phase, 2 pi |g_x + g_y + g_z| C / N times eps for each term.
  *
  * With coarse weights and the linear window it adds, in complex64, what
- * the contract lets them differ by, 2^-7 |r| sum |V(g)|. complex128 has no
+ * the contract lets them differ by, 2^-6 |r| sum |V(g)|. complex128 has no
  * linear texture on the device, which weighs it exactly.
  *
  * @param volume The volumes.

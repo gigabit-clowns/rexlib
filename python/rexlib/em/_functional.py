@@ -435,7 +435,7 @@ def extract_slices(  # noqa: PLR0913
 		context: The execution context. Defaults to the active one.
 		out: An array to write the result into.
 		weight_precision: `"exact"`, or `"coarse"` to let the linear
-			window weigh each voxel within `2 ** -7` of its weight where
+			window weigh each voxel within `2 ** -6` of its weight where
 			the backend has a faster way to; the result may then differ
 			between backends and devices. Every other window is exact.
 

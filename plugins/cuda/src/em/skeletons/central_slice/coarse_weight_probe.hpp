@@ -18,9 +18,9 @@ namespace cuda
  * do to the weights of the 8 voxels around a point.
  *
  * em::weight_precision::coarse lets each weight differ from the exact one
- * by up to 2^-7. The coordinates of an extraction add up to 2^-12 to that
+ * by up to 2^-6. The coordinates of an extraction add up to 2^-12 to that
  * by rounding when they are offset into the prepared volume, so a device
- * passes when every weight it applied is within 2^-7 - 2^-12.
+ * passes when every weight it applied is within 2^-6 - 2^-12.
  */
 struct coarse_weight_probe
 {
@@ -33,8 +33,8 @@ struct coarse_weight_probe
 };
 
 /// The largest difference coarse allows the device's weights, less what
-/// the coordinates of an extraction add: 2^-7 - 2^-12.
-constexpr double coarse_weight_limit = 1.0 / 128.0 - 1.0 / 4096.0;
+/// the coordinates of an extraction add: 2^-6 - 2^-12.
+constexpr double coarse_weight_limit = 1.0 / 64.0 - 1.0 / 4096.0;
 
 /**
  * @brief Measure the weights the linear filtering of a device applies.

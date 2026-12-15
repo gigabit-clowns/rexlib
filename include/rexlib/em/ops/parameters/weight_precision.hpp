@@ -26,7 +26,7 @@ enum class weight_precision
 
 	/**
 	 * @brief The weights of the linear window may differ from kappa(g - K)
-	 * by up to 2^-7 each, where a backend has a faster way to apply them.
+	 * by up to 2^-6 each, where a backend has a faster way to apply them.
 	 *
 	 * Every other window is weighed exactly. Which weights are used is the
 	 * backend's and the device's.

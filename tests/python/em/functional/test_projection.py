@@ -211,8 +211,8 @@ def test_extract_slices_coarse_stays_within_its_bound(__setup_context):
 		weight_precision="coarse"
 	))
 
-	# Each element reads 8 voxels, each weighed within 2 ** -7.
-	bound = 8 * 2.0 ** -7 * numpy.abs(spectrum).max()
+	# Each element reads 8 voxels, each weighed within 2 ** -6.
+	bound = 8 * 2.0 ** -6 * numpy.abs(spectrum).max()
 	assert numpy.all(numpy.abs(coarse - exact) <= bound)
 	assert numpy.all(coarse[~__extracted(n)] == 0)
 

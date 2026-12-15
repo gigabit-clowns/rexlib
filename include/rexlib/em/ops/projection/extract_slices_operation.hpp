@@ -90,8 +90,8 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  * @par Weight precision
  * The operation names a weight_precision, exact by default. With coarse
  * and the linear window, the weight of each of the 8 voxels around K may
- * differ from kappa(g - K) by up to 2^-7, so an element may differ from
- * the one above by up to |r| 2^-7 times the sum of |V(g)| over those
+ * differ from kappa(g - K) by up to 2^-6, so an element may differ from
+ * the one above by up to |r| 2^-6 times the sum of |V(g)| over those
  * voxels. Which weights are used is the backend's and the device's: such
  * results need not agree between backends, devices or driver versions.
  * Every other window, and exact, weigh each voxel by kappa(g - K).

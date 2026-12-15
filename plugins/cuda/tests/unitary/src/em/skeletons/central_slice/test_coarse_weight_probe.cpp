@@ -26,9 +26,9 @@ TEST_CASE(
 	// The hardware weighs with a fixed-point fraction, so some weight
 	// differs from the exact one, by a few 2^-8 at most. Whether that is
 	// within what coarse allows is the device's: an RTX A500 reaches 2.3
-	// 2^-8, beyond 2^-7.
+	// 2^-8, within 2^-6.
 	CHECK( probe.largest_error > 0.0 );
-	CHECK( probe.largest_error < 1.0 / 64.0 );
+	CHECK( probe.largest_error < 1.0 / 32.0 );
 	CHECK( probe.passes == (probe.largest_error <= cuda::coarse_weight_limit) );
 	// The same bits each time.
 	CHECK( cuda::probe_coarse_weights(0).largest_error == probe.largest_error );

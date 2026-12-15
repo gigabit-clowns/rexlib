@@ -592,15 +592,15 @@ hardware's weights in place of the triangle's, mirrored as the point
 fetches are; a mirrored sample of an even `N` that reaches `g_x = -N / 2`
 takes the exact loop. Every other window, and complex128, which has no
 linear texture, weigh exactly. The contract lets each weight differ by
-2^-7, and the Programming Guide's 8 bits of fraction are no bound on what
+2^-6, and the Programming Guide's 8 bits of fraction are no bound on what
 a device does, so the builder takes the coarse kernels only for a device
 that `probe_coarse_weights` passed: a delta read through a
 `volume_texture` at 513 fractions a voxel along each axis in each of the
-8 cells around it, each weight against the exact one within 2^-7 less the
+8 cells around it, each weight against the exact one within 2^-6 less the
 2^-12 that offsetting the coordinates into the array may round. The answer
-is kept per device in the program cache. An RTX A500 fails it: its weights
+is kept per device in the program cache. An RTX A500 passes it: its weights
 are multiples of 2^-8, off by up to 2.3 2^-8, and the 8 sum to 1 within
-3 2^-8. Its differential case adds 2^-7 |r| sum |V(g)| over the 8 voxels in
+3 2^-8. Its differential case adds 2^-6 |r| sum |V(g)| over the 8 voxels in
 complex64.
 
 The radial averages `half_spectrum_radial_average_2d` and

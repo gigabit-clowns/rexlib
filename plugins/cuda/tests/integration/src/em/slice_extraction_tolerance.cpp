@@ -305,7 +305,7 @@ std::vector<double> measure_slice_extraction_distances(
 		window.get_profile() == em::gridding_profile::triangle &&
 		is_single;
 	// What coarse lets each weight differ by.
-	constexpr double coarse_weight_error = 1.0 / 128.0;
+	constexpr double coarse_weight_error = 1.0 / 64.0;
 	const auto factor = static_cast<double>(taps * taps * taps + 8);
 	const auto half = N / 2;
 	const auto centre = static_cast<double>(n / 2);

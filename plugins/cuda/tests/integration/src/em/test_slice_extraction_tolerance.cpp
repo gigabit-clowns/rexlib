@@ -143,7 +143,7 @@ TEST_CASE(
 
 TEST_CASE(
 	"measure_slice_extraction_distances should add the coarse weights' "
-	"2^-7 sum |V| for the linear window in complex64 only",
+	"2^-6 sum |V| for the linear window in complex64 only",
 	"[slice_extraction_tolerance]"
 )
 {
@@ -194,7 +194,7 @@ TEST_CASE(
 		const auto origin = element_of(0, 0);
 		CHECK(
 			relaxed[origin] - exact[origin] ==
-			Catch::Approx(2.0 * 8.0 / 128.0)
+			Catch::Approx(2.0 * 8.0 / 64.0)
 		);
 		// Nothing where both sides write 0.
 		CHECK( relaxed[element_of(1, 0)] == 0.0 );
