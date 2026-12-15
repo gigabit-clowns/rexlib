@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace rexlib
 {
@@ -36,11 +37,15 @@ row_interval clip_row(
 	const volume_frequency &step,
 	const frequency_bounds &bounds,
 	std::ptrdiff_t first,
-	std::ptrdiff_t last
+	std::ptrdiff_t last,
+	double rounding
 ) noexcept
 {
 	auto low = static_cast<double>(first);
 	auto high = static_cast<double>(last);
+	const auto widest = static_cast<double>(
+		std::max(std::abs(first), std::abs(last))
+	);
 
 	for (std::size_t axis = 0; axis < 3; ++axis)
 	{
@@ -49,8 +54,10 @@ row_interval clip_row(
 			return row_interval(first, first);
 		}
 
-		const auto lower = bounds.get_lower(axis);
-		const auto upper = bounds.get_upper(axis);
+		const auto margin = rounding *
+			(std::abs(base[axis]) + widest * std::abs(step[axis]) + 1.0);
+		const auto lower = bounds.get_lower(axis) - margin;
+		const auto upper = bounds.get_upper(axis) + margin;
 		if (step[axis] == 0.0)
 		{
 			if (!(lower <= base[axis] && base[axis] <= upper))
@@ -88,11 +95,18 @@ row_interval bound_rows(
 	std::ptrdiff_t first_x,
 	std::ptrdiff_t last_x,
 	std::ptrdiff_t first_y,
-	std::ptrdiff_t last_y
+	std::ptrdiff_t last_y,
+	double rounding
 ) noexcept
 {
 	auto low = static_cast<double>(first_y);
 	auto high = static_cast<double>(last_y);
+	const auto widest_x = static_cast<double>(
+		std::max(std::abs(first_x), std::abs(last_x))
+	);
+	const auto widest_y = static_cast<double>(
+		std::max(std::abs(first_y), std::abs(last_y))
+	);
 
 	for (std::size_t axis = 0; axis < 3; ++axis)
 	{
@@ -101,13 +115,19 @@ row_interval bound_rows(
 			return row_interval(first_y, first_y);
 		}
 
+		// What clip_row widens the bounds by, at the widest row.
+		const auto margin = rounding * (
+			widest_y * std::abs(y_step[axis]) +
+			widest_x * std::abs(x_step[axis]) +
+			1.0
+		);
 		// The part k_x x_step takes, over the whole row.
 		const auto at_first = static_cast<double>(first_x) * x_step[axis];
 		const auto at_last = static_cast<double>(last_x) * x_step[axis];
 		const auto lower =
-			bounds.get_lower(axis) - std::max(at_first, at_last);
+			bounds.get_lower(axis) - margin - std::max(at_first, at_last);
 		const auto upper =
-			bounds.get_upper(axis) - std::min(at_first, at_last);
+			bounds.get_upper(axis) + margin - std::min(at_first, at_last);
 
 		if (y_step[axis] == 0.0)
 		{

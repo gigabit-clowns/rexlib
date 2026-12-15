@@ -88,8 +88,7 @@ void row_insertion_kernel<T, Window, VolumePhase, SampleWeight>::set_box(
 ) noexcept
 {
 	m_box = volume_box(static_cast<std::size_t>(m_extent), z, y, x);
-	const auto taps = static_cast<double>(m_window->get_tap_count());
-	m_reach = m_box.get_reach(0.5 * taps);
+	m_reach = m_box.get_reach(m_window->get_reach());
 }
 
 template <

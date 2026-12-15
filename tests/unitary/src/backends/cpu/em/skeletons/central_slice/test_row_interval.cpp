@@ -78,7 +78,7 @@ TEST_CASE(
 	}
 	const frequency_bounds bounds(lower, upper);
 
-	const auto interval = clip_row(base, step, bounds, 0, 16);
+	const auto interval = clip_row(base, step, bounds, 0, 16, 0.0);
 
 	for (std::ptrdiff_t k = 0; k <= 16; ++k)
 	{
@@ -105,11 +105,11 @@ TEST_CASE(
 	const frequency_bounds bounds({{ 0, 0, 0 }}, {{ 10, 10, 10 }});
 	const volume_frequency step = {{ 1, 0, 0 }};
 
-	const auto kept = clip_row({{ 0, 5, 5 }}, step, bounds, 0, 20);
+	const auto kept = clip_row({{ 0, 5, 5 }}, step, bounds, 0, 20, 0.0);
 	CHECK( kept.get_begin() == 0 );
 	CHECK( kept.get_end() == 11 );
 
-	const auto dropped = clip_row({{ 0, 5, 11 }}, step, bounds, 0, 20);
+	const auto dropped = clip_row({{ 0, 5, 11 }}, step, bounds, 0, 20, 0.0);
 	CHECK( dropped.is_empty() );
 }
 
@@ -122,11 +122,15 @@ TEST_CASE(
 	const frequency_bounds bounds({{ 0, 0, 0 }}, {{ 10, 10, 10 }});
 
 	CHECK(
-		clip_row({{ not_a_number, 0, 0 }}, {{ 1, 0, 0 }}, bounds, 0, 8)
+		clip_row(
+			{{ not_a_number, 0, 0 }}, {{ 1, 0, 0 }}, bounds, 0, 8, 0.0
+		)
 			.is_empty()
 	);
 	CHECK(
-		clip_row({{ 0, 0, 0 }}, {{ not_a_number, 0, 0 }}, bounds, 0, 8)
+		clip_row(
+			{{ 0, 0, 0 }}, {{ not_a_number, 0, 0 }}, bounds, 0, 8, 0.0
+		)
 			.is_empty()
 	);
 }
@@ -158,7 +162,9 @@ TEST_CASE(
 	}
 	const frequency_bounds bounds(lower, upper);
 
-	const auto rows = bound_rows(x_step, y_step, bounds, 0, 12, -12, 12);
+	const auto rows = bound_rows(
+		x_step, y_step, bounds, 0, 12, -12, 12, 0.0
+	);
 
 	for (std::ptrdiff_t k_y = -12; k_y <= 12; ++k_y)
 	{
@@ -188,14 +194,42 @@ TEST_CASE(
 	const frequency_bounds bounds({{ 0, 0, 5 }}, {{ 10, 10, 6 }});
 
 	CHECK(
-		bound_rows({{ 1, 0, 0 }}, {{ 0, 1, 0 }}, bounds, 0, 8, -8, 8)
+		bound_rows(
+			{{ 1, 0, 0 }}, {{ 0, 1, 0 }}, bounds, 0, 8, -8, 8, 0.0
+		)
 			.is_empty()
 	);
 	CHECK(
 		bound_rows(
 			{{ 1, 0, 0 }},
 			{{ std::numeric_limits<double>::quiet_NaN(), 1, 0 }},
-			bounds, 0, 8, -8, 8
+			bounds, 0, 8, -8, 8, 0.0
 		).is_empty()
 	);
+}
+
+TEST_CASE(
+	"clip_row and bound_rows should widen the bounds by the rounding of "
+	"the frequencies, a step of 0 included",
+	"[row_interval]"
+)
+{
+	const frequency_bounds bounds({{ 0, 0, 2.5 }}, {{ 10, 10, 6 }});
+	// Rounded to float, 2.5 - 1e-9 is 2.5, within the bounds.
+	const volume_frequency base = {{ 0, 5, 2.5 - 1e-9 }};
+	const volume_frequency step = {{ 1, 0, 0 }};
+	const auto rounding =
+		4.0 * static_cast<double>(std::numeric_limits<float>::epsilon());
+
+	CHECK( clip_row(base, step, bounds, 0, 8, 0.0).is_empty() );
+	const auto kept = clip_row(base, step, bounds, 0, 8, rounding);
+	CHECK( kept.get_begin() == 0 );
+	CHECK( kept.get_end() == 9 );
+
+	// The row k_y = 1 lands on k_x (1, 0, 0) + (0, 5, 2.5 - 1e-9).
+	const volume_frequency y_step = {{ 0, 5, 2.5 - 1e-9 }};
+	CHECK( bound_rows(step, y_step, bounds, 0, 8, 1, 1, 0.0).is_empty() );
+	const auto rows = bound_rows(step, y_step, bounds, 0, 8, 1, 1, rounding);
+	CHECK( rows.get_begin() == 1 );
+	CHECK( rows.get_end() == 2 );
 }

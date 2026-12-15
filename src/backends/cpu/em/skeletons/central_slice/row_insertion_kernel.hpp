@@ -104,8 +104,8 @@ public:
 	 * @brief Get the frequencies a sample may land on and still reach the
 	 * box.
 	 *
-	 * @return const frequency_bounds& The box, widened by the half-width of
-	 * the window.
+	 * @return const frequency_bounds& The box, widened by the reach of the
+	 * window: how far from a sample the voxels it is placed on lie.
 	 */
 	const frequency_bounds& get_reach() const noexcept;
 
