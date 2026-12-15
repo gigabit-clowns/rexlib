@@ -34,20 +34,23 @@ namespace
 
 using complex_type = std::complex<double>;
 
-const std::size_t n = 6;
-const std::size_t h = n / 2 + 1;
+const std::size_t slice_extent = 6;
+const std::size_t slice_half = slice_extent / 2 + 1;
 
 /**
- * @brief The functor of a slice of n from a volume of n, sharing @p volumes.
+ * @brief The functor of a slice from a volume of the same extent, sharing
+ * @p volumes.
  */
 slice_extraction_functor<double> make_functor(
 	std::shared_ptr<prepared_slice_volumes<double>> volumes
 )
 {
-	auto plan = make_extraction_plan(n, n);
-	const std::vector<std::size_t> volume_extents = { n, n, h };
+	auto plan = make_extraction_plan(slice_extent, slice_extent);
+	const std::vector<std::size_t> volume_extents = {
+		slice_extent, slice_extent, slice_half
+	};
 	auto kernel = slice_extraction_kernel_factory()(
-		em::extract_slices_operation(n, em::gridding_window::linear()),
+		em::extract_slices_operation(slice_extent, em::gridding_window::linear()),
 		type_list<complex_type>(),
 		type_list<complex_type, double, double>(),
 		plan
@@ -78,11 +81,11 @@ std::vector<complex_type> extract(
 		0, 1, 0, 0,
 		0, 0, 1, 0
 	};
-	const std::vector<double> radial_weights(h, 1.0);
+	const std::vector<double> radial_weights(slice_half, 1.0);
 	const std::vector<content_stamp> stamps = {
 		stamp, content_stamp(), content_stamp()
 	};
-	std::vector<complex_type> slice(n * h);
+	std::vector<complex_type> slice(slice_extent * slice_half);
 	functor(
 		std::make_tuple(slice.data()),
 		std::make_tuple(
@@ -103,7 +106,7 @@ TEST_CASE(
 	"[slice_extraction_functor]"
 )
 {
-	auto volume = make_half_spectrum(n, 5);
+	auto volume = make_half_spectrum(slice_extent, 5);
 	content_stamp_source stamps(true);
 	const auto volumes = std::make_shared<prepared_slice_volumes<double>>();
 	const auto functor = make_functor(volumes);
@@ -118,15 +121,15 @@ TEST_CASE(
 		INFO( "element (" << row << ", " << column << ")" );
 		CHECK(
 			std::abs(
-				first[row * h + column] -
-				volume[voxel_position(n, 0, row, column)]
+				first[row * slice_half + column] -
+				volume[voxel_position(slice_extent, 0, row, column)]
 			) <= 1e-12
 		);
 	}
 
-	volume[voxel_position(n, 0, 1, 1)] = complex_type(30, 40);
+	volume[voxel_position(slice_extent, 0, 1, 1)] = complex_type(30, 40);
 	stamps.renew();
 	const auto written = extract(functor, volume, stamps.get());
 	CHECK( volumes->get_fill_count() == 2 );
-	CHECK( std::abs(written[h + 1] - complex_type(30, 40)) <= 1e-12 );
+	CHECK( std::abs(written[slice_half + 1] - complex_type(30, 40)) <= 1e-12 );
 }

@@ -73,8 +73,8 @@ complex_type extract_at(
 }
 
 const std::ptrdiff_t row_count = 100;
-const volume_frequency row_base = {{ -3.9, 2.2, -1.1 }};
-const volume_frequency row_step = {{ 0.08, -0.05, 0.03 }};
+const volume_frequency case_row_base = {{ -3.9, 2.2, -1.1 }};
+const volume_frequency case_row_step = {{ 0.08, -0.05, 0.03 }};
 
 /**
  * @brief Extract a row of samples that crosses the edges of the volume and
@@ -125,8 +125,8 @@ std::vector<complex_type> extract_row(
 void check_row_against_reference(
 	std::size_t volume_extent,
 	std::size_t guard,
-	const volume_frequency &base = row_base,
-	const volume_frequency &step = row_step
+	const volume_frequency &base = case_row_base,
+	const volume_frequency &step = case_row_step
 )
 {
 	const auto volume = make_half_spectrum(volume_extent, 5);

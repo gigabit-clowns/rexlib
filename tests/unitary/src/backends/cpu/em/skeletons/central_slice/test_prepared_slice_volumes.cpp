@@ -29,8 +29,9 @@ namespace
 
 using complex_type = std::complex<double>;
 
-const std::size_t extent = 4;
-const std::size_t volume_size = extent * extent * (extent / 2 + 1);
+const std::size_t form_extent = 4;
+const std::size_t volume_size =
+	form_extent * form_extent * (form_extent / 2 + 1);
 
 /**
  * @brief The descriptor of a batch of contiguous volumes, starting at an
@@ -39,12 +40,12 @@ const std::size_t volume_size = extent * extent * (extent / 2 + 1);
 operand_descriptor describe_volumes(std::size_t count, std::ptrdiff_t offset)
 {
 	const std::array<std::size_t, 4> extents = {{
-		count, extent, extent, extent / 2 + 1
+		count, form_extent, form_extent, form_extent / 2 + 1
 	}};
 	const std::array<std::ptrdiff_t, 4> strides = {{
 		static_cast<std::ptrdiff_t>(volume_size),
-		static_cast<std::ptrdiff_t>(extent * (extent / 2 + 1)),
-		static_cast<std::ptrdiff_t>(extent / 2 + 1),
+		static_cast<std::ptrdiff_t>(form_extent * (form_extent / 2 + 1)),
+		static_cast<std::ptrdiff_t>(form_extent / 2 + 1),
 		1
 	}};
 	return operand_descriptor(
@@ -81,7 +82,7 @@ TEST_CASE(
 	"[prepared_slice_volumes]"
 )
 {
-	const auto values = make_half_spectrum(extent, 23);
+	const auto values = make_half_spectrum(form_extent, 23);
 	const content_stamp_source stamps(true);
 	prepared_slice_volumes<double> volumes;
 
@@ -101,7 +102,7 @@ TEST_CASE(
 	"[prepared_slice_volumes]"
 )
 {
-	auto values = make_half_spectrum(extent, 23);
+	auto values = make_half_spectrum(form_extent, 23);
 	content_stamp_source stamps(true);
 	prepared_slice_volumes<double> volumes;
 
@@ -125,7 +126,7 @@ TEST_CASE(
 	"[prepared_slice_volumes]"
 )
 {
-	const auto values = make_half_spectrum(extent, 23);
+	const auto values = make_half_spectrum(form_extent, 23);
 	prepared_slice_volumes<double> volumes;
 
 	volumes.read(make_source(content_stamp(), 1), values.data(), loop_schedule());
@@ -140,7 +141,7 @@ TEST_CASE(
 	"[prepared_slice_volumes]"
 )
 {
-	const auto values = make_half_spectrum(extent, 23);
+	const auto values = make_half_spectrum(form_extent, 23);
 	const content_stamp_source stamps(true);
 	prepared_slice_volumes<double> volumes;
 
@@ -162,8 +163,8 @@ TEST_CASE(
 	"[prepared_slice_volumes]"
 )
 {
-	const auto first = make_half_spectrum(extent, 29);
-	const auto second = make_half_spectrum(extent, 31);
+	const auto first = make_half_spectrum(form_extent, 29);
+	const auto second = make_half_spectrum(form_extent, 31);
 	const std::ptrdiff_t offset = 3;
 	const std::ptrdiff_t second_offset =
 		offset + static_cast<std::ptrdiff_t>(volume_size);
@@ -181,8 +182,8 @@ TEST_CASE(
 
 	const auto forms = volumes.read(source, operand.data(), loop_schedule());
 
-	const auto expected_first = make_prepared_volume(first, extent, 1);
-	const auto expected_second = make_prepared_volume(second, extent, 1);
+	const auto expected_first = make_prepared_volume(first, form_extent, 1);
+	const auto expected_second = make_prepared_volume(second, form_extent, 1);
 	for (std::ptrdiff_t y = -2; y <= 2; ++y)
 	{
 		CHECK(
