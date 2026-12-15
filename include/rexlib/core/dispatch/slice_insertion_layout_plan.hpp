@@ -2,18 +2,15 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
-
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
+#include <rexlib/core/platform/dynamic_shared_object.h>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
 #include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 /**
@@ -44,6 +41,13 @@ namespace cpu
  * Every layout traverses its axes in the order of the frame, the last one
  * fastest: the first dimension of a layout is the last of its axes.
  *
+ * An axis of extent 0 empties its group: the kept group when the first
+ * accumulator is empty along it, and the slices otherwise, so that an
+ * insertion of no slice reads none.
+ *
+ * The core of an operand is kept as its extents and strides, which a
+ * backend makes a core of its own from.
+ *
  * @see em::insert_slices_operation
  */
 class slice_insertion_layout_plan
@@ -65,6 +69,7 @@ public:
 	 * @throws broadcast_error When the batch prefixes do not broadcast
 	 * together.
 	 */
+	REXLIB_API
 	slice_insertion_layout_plan(
 		span<const operand_descriptor> output_descriptors,
 		span<const operand_descriptor> input_descriptors,
@@ -78,6 +83,7 @@ public:
 	 *
 	 * @return std::size_t The extent N.
 	 */
+	REXLIB_API
 	std::size_t get_volume_extent() const noexcept;
 
 	/**
@@ -85,23 +91,52 @@ public:
 	 *
 	 * @return std::size_t The extent n.
 	 */
+	REXLIB_API
 	std::size_t get_slice_extent() const noexcept;
 
 	/**
-	 * @brief Get the core of an output.
+	 * @brief Get the extents of the core of an output.
 	 *
 	 * @param output Index of the output.
-	 * @return const operand_core& The core.
+	 * @return span<const std::size_t> One extent per axis of its core.
 	 */
-	const operand_core& get_output_core(std::size_t output) const noexcept;
+	REXLIB_API
+	span<const std::size_t> get_output_core_extents(
+		std::size_t output
+	) const noexcept;
 
 	/**
-	 * @brief Get the core of an input.
+	 * @brief Get the strides of the core of an output.
+	 *
+	 * @param output Index of the output.
+	 * @return span<const std::ptrdiff_t> One stride per axis of its core.
+	 */
+	REXLIB_API
+	span<const std::ptrdiff_t> get_output_core_strides(
+		std::size_t output
+	) const noexcept;
+
+	/**
+	 * @brief Get the extents of the core of an input.
 	 *
 	 * @param input Index of the input.
-	 * @return const operand_core& The core.
+	 * @return span<const std::size_t> One extent per axis of its core.
 	 */
-	const operand_core& get_input_core(std::size_t input) const noexcept;
+	REXLIB_API
+	span<const std::size_t> get_input_core_extents(
+		std::size_t input
+	) const noexcept;
+
+	/**
+	 * @brief Get the strides of the core of an input.
+	 *
+	 * @param input Index of the input.
+	 * @return span<const std::ptrdiff_t> One stride per axis of its core.
+	 */
+	REXLIB_API
+	span<const std::ptrdiff_t> get_input_core_strides(
+		std::size_t input
+	) const noexcept;
 
 	/**
 	 * @brief Get the layout of the kept axes.
@@ -109,6 +144,7 @@ public:
 	 * @return const joint_layout& The inputs, then the outputs, at their
 	 * offsets.
 	 */
+	REXLIB_API
 	const joint_layout& get_kept_layout() const noexcept;
 
 	/**
@@ -116,6 +152,7 @@ public:
 	 *
 	 * @return const joint_layout& The inputs, with offsets of zero.
 	 */
+	REXLIB_API
 	const joint_layout& get_slice_layout() const noexcept;
 
 	/**
@@ -123,6 +160,7 @@ public:
 	 *
 	 * @return const joint_layout& The inputs, with offsets of zero.
 	 */
+	REXLIB_API
 	const joint_layout& get_image_layout() const noexcept;
 
 	/**
@@ -130,34 +168,39 @@ public:
 	 *
 	 * @return const joint_layout& The inputs, with offsets of zero.
 	 */
+	REXLIB_API
 	const joint_layout& get_shift_layout() const noexcept;
 
 	/**
 	 * @brief Get the number of kept elements.
 	 *
-	 * @return std::size_t The count. At least one.
+	 * @return std::size_t The count. 0 when its group is empty.
 	 */
+	REXLIB_API
 	std::size_t get_kept_count() const noexcept;
 
 	/**
 	 * @brief Get the number of slices of a kept element.
 	 *
-	 * @return std::size_t The count. At least one.
+	 * @return std::size_t The count. 0 when its group is empty.
 	 */
+	REXLIB_API
 	std::size_t get_slice_count() const noexcept;
 
 	/**
 	 * @brief Get the number of images of a slice.
 	 *
-	 * @return std::size_t The count. At least one.
+	 * @return std::size_t The count. 0 when its group is empty.
 	 */
+	REXLIB_API
 	std::size_t get_image_count() const noexcept;
 
 	/**
 	 * @brief Get the number of shifts of an image.
 	 *
-	 * @return std::size_t The count. At least one.
+	 * @return std::size_t The count. 0 when its group is empty.
 	 */
+	REXLIB_API
 	std::size_t get_shift_count() const noexcept;
 
 	/**
@@ -169,13 +212,16 @@ public:
 	 * @param output Index of the output.
 	 * @return bool True when the layouts are equal.
 	 */
+	REXLIB_API
 	bool output_matches_accumulator(std::size_t output) const noexcept;
 
 private:
 	std::size_t m_volume_extent;
 	std::size_t m_slice_extent;
-	std::vector<operand_core> m_output_cores;
-	std::vector<operand_core> m_input_cores;
+	std::vector<std::vector<std::size_t>> m_output_core_extents;
+	std::vector<std::vector<std::ptrdiff_t>> m_output_core_strides;
+	std::vector<std::vector<std::size_t>> m_input_core_extents;
+	std::vector<std::vector<std::ptrdiff_t>> m_input_core_strides;
 	joint_layout m_kept_layout;
 	joint_layout m_slice_layout;
 	joint_layout m_image_layout;
@@ -187,5 +233,4 @@ private:
 	std::vector<bool> m_output_matches_accumulator;
 };
 
-} // namespace cpu
 } // namespace rexlib

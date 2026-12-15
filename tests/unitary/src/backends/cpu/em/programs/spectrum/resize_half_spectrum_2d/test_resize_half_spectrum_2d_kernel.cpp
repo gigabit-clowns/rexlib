@@ -6,8 +6,9 @@
 #include <backends/cpu/em/programs/spectrum/resize_half_spectrum_2d/resize_half_spectrum_2d_kernel.hpp> // editorconfig-checker-disable-line
 
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>

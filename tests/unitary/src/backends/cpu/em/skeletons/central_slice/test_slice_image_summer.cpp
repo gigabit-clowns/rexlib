@@ -7,10 +7,11 @@
 
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/shift_phases.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_insertion_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_sum_kernel.hpp>
 #include <backends/cpu/em/skeletons/central_slice/summed_slice.hpp>
 
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 #include <rexlib/core/span.hpp>
 
 #include "fixtures/slice_insertion_cases.hpp"
@@ -162,8 +163,8 @@ TEST_CASE(
 	summed_slice<double> expected(n);
 	slice_sum_kernel<double, spectrum_weight> kernel(
 		n,
-		plan.get_input_core(2),
-		plan.get_input_core(spectrum_weight::radial_index)
+		get_input_core(plan, 2),
+		get_input_core(plan, spectrum_weight::radial_index)
 	);
 	const auto phases = phases_of(data);
 	const std::array<std::size_t, 2> shifts = {{ 0, 1 }};
@@ -178,7 +179,7 @@ TEST_CASE(
 			spectrum_weight::slice_state<double>(
 				parameters,
 				data.get_extra().data() + image * n * h,
-				plan.get_input_core(3)
+				get_input_core(plan, 3)
 			),
 			data.get_radial().data() + image * h,
 			phases,
@@ -229,8 +230,8 @@ TEST_CASE(
 	summed_slice<double> expected(n);
 	slice_sum_kernel<double, spectrum_weight> kernel(
 		n,
-		plan.get_input_core(2),
-		plan.get_input_core(spectrum_weight::radial_index)
+		get_input_core(plan, 2),
+		get_input_core(plan, spectrum_weight::radial_index)
 	);
 	shift_phases<double> phases(n);
 	phases.resize(2);
@@ -242,7 +243,7 @@ TEST_CASE(
 		spectrum_weight::slice_state<double>(
 			parameters,
 			data.get_extra().data() + n * h,
-			plan.get_input_core(3)
+			get_input_core(plan, 3)
 		),
 		data.get_radial().data() + h,
 		phases,

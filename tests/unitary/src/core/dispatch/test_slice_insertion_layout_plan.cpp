@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
-#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
@@ -15,7 +16,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {
@@ -69,13 +69,14 @@ TEST_CASE(
 
 	CHECK( plan.get_volume_extent() == 8 );
 	CHECK( plan.get_slice_extent() == 4 );
-	CHECK( plan.get_output_core(0).get_rank() == 3 );
-	CHECK( plan.get_output_core(0).get_stride(0) == 40 );
-	CHECK( plan.get_input_core(2).get_rank() == 2 );
-	CHECK( plan.get_input_core(2).get_extent(1) == 3 );
-	CHECK( plan.get_input_core(3).get_stride(0) == 4 );
-	CHECK( plan.get_input_core(4).get_rank() == 1 );
-	CHECK( plan.get_input_core(4).get_extent(0) == 3 );
+	CHECK( plan.get_output_core_extents(0).size() == 3 );
+	CHECK( plan.get_output_core_strides(0).size() == 3 );
+	CHECK( plan.get_output_core_strides(0)[0] == 40 );
+	CHECK( plan.get_input_core_extents(2).size() == 2 );
+	CHECK( plan.get_input_core_extents(2)[1] == 3 );
+	CHECK( plan.get_input_core_strides(3)[0] == 4 );
+	CHECK( plan.get_input_core_extents(4).size() == 1 );
+	CHECK( plan.get_input_core_extents(4)[0] == 3 );
 }
 
 TEST_CASE(
@@ -408,4 +409,56 @@ TEST_CASE(
 	CHECK( slices.get_extents()[1] == 2 );
 	CHECK( slices.get_strides(3)[0] == 24 );
 	CHECK( slices.get_strides(3)[1] == 12 );
+}
+
+TEST_CASE(
+	"slice_insertion_layout_plan should count no slice along an axis of "
+	"extent 0",
+	"[slice_insertion_layout_plan]"
+)
+{
+	// No transform, or transforms that repeat along an axis without images.
+	const auto transform_extent = GENERATE(std::size_t(0), std::size_t(1));
+	const std::array<operand_descriptor, 2> outputs = {
+		make_descriptor({ 8, 8, 5 }), make_descriptor({ 8, 8, 5 })
+	};
+	const std::array<operand_descriptor, 5> inputs = {
+		make_descriptor({ 8, 8, 5 }),
+		make_descriptor({ 8, 8, 5 }),
+		make_descriptor({ 0, 4, 3 }),
+		make_descriptor({ transform_extent, 3, 4 }),
+		make_descriptor({ 3 })
+	};
+
+	const auto plan =
+		plan_without_shifts(make_span(outputs), make_span(inputs));
+
+	CHECK( plan.get_kept_count() == 1 );
+	CHECK( plan.get_slice_count() == 0 );
+	CHECK( plan.get_image_count() == 1 );
+	CHECK( plan.get_shift_count() == 1 );
+}
+
+TEST_CASE(
+	"slice_insertion_layout_plan should count no kept element when the "
+	"accumulators are empty",
+	"[slice_insertion_layout_plan]"
+)
+{
+	const std::array<operand_descriptor, 2> outputs = {
+		make_descriptor({ 0, 1, 8, 8, 5 }), make_descriptor({ 0, 1, 8, 8, 5 })
+	};
+	const std::array<operand_descriptor, 5> inputs = {
+		make_descriptor({ 0, 1, 8, 8, 5 }),
+		make_descriptor({ 0, 1, 8, 8, 5 }),
+		make_descriptor({ 3, 4, 3 }),
+		make_descriptor({ 3, 3, 4 }),
+		make_descriptor({ 3 })
+	};
+
+	const auto plan =
+		plan_without_shifts(make_span(outputs), make_span(inputs));
+
+	CHECK( plan.get_kept_count() == 0 );
+	CHECK( plan.get_slice_count() == 3 );
 }

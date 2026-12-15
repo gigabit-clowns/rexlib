@@ -7,9 +7,10 @@
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 
 #include <backends/cpu/hardware/cpu_command_queue.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>

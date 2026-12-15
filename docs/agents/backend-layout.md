@@ -499,6 +499,13 @@ core over as its extents and strides, which the CPU makes an
 `operand_core` of, and adds the index a backend asks for,
 `batched_core_indexing`: none, the counter split between the batch and
 the core layouts, or the position along each core axis.
+`slice_insertion_layout_plan`, the operands of an insertion split into
+the kept axes, the slices, the images and the shifts, each group with a
+layout of its own, is there as well, and hands its cores over the same
+way. It builds its frame with `batch_frame` and `make_accumulation_frame`,
+which are in `src/core/layout/` with `batch_prefix` and `operand_core`:
+internal to the library, not installed, and shared with the CPU, which
+broadcasts its own operands with them.
 `roll_layout_plan`, the `2^k` blocks a cyclic shift of `k` axes
 decomposes into, each a copy that does not wrap, is there too, with the
 `roll_axis_shift`s it takes. How far fftshift and ifftshift move an axis,

@@ -2,6 +2,8 @@
 
 #include "make_slice_state.hpp"
 
+#include "slice_insertion_operand_cores.hpp"
+
 #include <utility>
 
 namespace rexlib
@@ -29,7 +31,7 @@ typename SampleWeight::template slice_state<T> make_slice_state(
 	return typename SampleWeight::template slice_state<T>(
 		parameters,
 		(std::get<Is>(inputs) + offsets[Is])...,
-		plan.get_input_core(Is)...
+		get_input_core(plan, Is)...
 	);
 }
 

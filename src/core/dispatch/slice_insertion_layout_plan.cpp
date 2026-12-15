@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "slice_insertion_layout_plan.hpp"
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 
-#include "accumulation_frame.hpp"
-
-#include <backends/cpu/loops/layouts/batch_frame.hpp>
+#include <core/layout/accumulation_frame.hpp>
+#include <core/layout/batch_frame.hpp>
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/layout/joint_layout_build_flags.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
@@ -12,10 +12,9 @@
 #include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
+#include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 namespace
@@ -85,6 +84,32 @@ joint_layout build_group_layout(
 	return builder.build(joint_layout_build_flags());
 }
 
+/**
+ * @brief Get the extents of the axes of a core.
+ */
+std::vector<std::size_t> core_extents(const operand_core &core)
+{
+	std::vector<std::size_t> result;
+	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
+	{
+		result.push_back(core.get_extent(axis));
+	}
+	return result;
+}
+
+/**
+ * @brief Get the strides of the axes of a core.
+ */
+std::vector<std::ptrdiff_t> core_strides(const operand_core &core)
+{
+	std::vector<std::ptrdiff_t> result;
+	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
+	{
+		result.push_back(core.get_stride(axis));
+	}
+	return result;
+}
+
 } // anonymous namespace
 
 slice_insertion_layout_plan::slice_insertion_layout_plan(
@@ -106,17 +131,19 @@ slice_insertion_layout_plan::slice_insertion_layout_plan(
 	);
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
-		m_input_cores.push_back(frame.get_operand(i).get_core());
+		const auto &core = frame.get_operand(i).get_core();
+		m_input_core_extents.push_back(core_extents(core));
+		m_input_core_strides.push_back(core_strides(core));
 	}
 	for (std::size_t o = 0; o < output_count; ++o)
 	{
-		m_output_cores.push_back(
-			frame.get_operand(input_count + o).get_core()
-		);
+		const auto &core = frame.get_operand(input_count + o).get_core();
+		m_output_core_extents.push_back(core_extents(core));
+		m_output_core_strides.push_back(core_strides(core));
 	}
 
-	m_volume_extent = m_input_cores[0].get_extent(0);
-	m_slice_extent = m_input_cores[2].get_extent(0);
+	m_volume_extent = frame.get_operand(0).get_core().get_extent(0);
+	m_slice_extent = frame.get_operand(2).get_core().get_extent(0);
 
 	const auto &accumulator = frame.get_operand(0);
 	const auto &transforms = frame.get_operand(transform_input);
@@ -126,14 +153,19 @@ slice_insertion_layout_plan::slice_insertion_layout_plan(
 	axis_list shift_axes;
 	for (std::size_t axis = 0; axis < frame.get_rank(); ++axis)
 	{
-		if (frame.get_extent(axis) < 2)
+		const auto extent = frame.get_extent(axis);
+		if (extent == 1)
 		{
 			continue;
 		}
 
-		if (accumulator.spans(axis))
+		if (accumulator.spans(axis) || accumulator.get_extent(axis) == 0)
 		{
 			kept_axes.push_back(axis);
+		}
+		else if (extent == 0)
+		{
+			slice_axes.push_back(axis);
 		}
 		else if (transforms.steps(axis))
 		{
@@ -182,18 +214,33 @@ std::size_t slice_insertion_layout_plan::get_slice_extent() const noexcept
 	return m_slice_extent;
 }
 
-const operand_core& slice_insertion_layout_plan::get_output_core(
+span<const std::size_t> slice_insertion_layout_plan::get_output_core_extents(
 	std::size_t output
 ) const noexcept
 {
-	return m_output_cores[output];
+	return make_span(m_output_core_extents[output]);
 }
 
-const operand_core& slice_insertion_layout_plan::get_input_core(
+span<const std::ptrdiff_t>
+slice_insertion_layout_plan::get_output_core_strides(
+	std::size_t output
+) const noexcept
+{
+	return make_span(m_output_core_strides[output]);
+}
+
+span<const std::size_t> slice_insertion_layout_plan::get_input_core_extents(
 	std::size_t input
 ) const noexcept
 {
-	return m_input_cores[input];
+	return make_span(m_input_core_extents[input]);
+}
+
+span<const std::ptrdiff_t> slice_insertion_layout_plan::get_input_core_strides(
+	std::size_t input
+) const noexcept
+{
+	return make_span(m_input_core_strides[input]);
 }
 
 const joint_layout&
@@ -247,5 +294,4 @@ bool slice_insertion_layout_plan::output_matches_accumulator(
 	return m_output_matches_accumulator[output];
 }
 
-} // namespace cpu
 } // namespace rexlib

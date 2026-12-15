@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 
 #include <rexlib/core/span.hpp>
 

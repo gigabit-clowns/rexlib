@@ -16,6 +16,31 @@ std::int32_t wrap_frequency(std::int32_t g, std::int32_t extent) noexcept
 	return g < 0 ? g + extent : g;
 }
 
+/**
+ * @brief Write the frequencies of an index along y or z: i, i - N, or both.
+ *
+ * @return std::int32_t How many it wrote.
+ */
+REXLIB_PORTABLE_FUNCTION inline
+std::int32_t unwrap_index(
+	std::int32_t index,
+	std::int32_t extent,
+	std::int32_t *frequencies
+) noexcept
+{
+	const auto half = extent / 2;
+	std::int32_t count = 0;
+	if (index <= half)
+	{
+		frequencies[count++] = index;
+	}
+	if (index >= extent - half)
+	{
+		frequencies[count++] = index - extent;
+	}
+	return count;
+}
+
 } // namespace detail
 
 REXLIB_PORTABLE_FUNCTION inline
@@ -56,6 +81,27 @@ stored_voxel find_stored_voxel(
 		true, true, -g_x, detail::wrap_frequency(-g_y, extent),
 		detail::wrap_frequency(-g_z, extent)
 	};
+}
+
+REXLIB_PORTABLE_FUNCTION inline
+voxel_aliases find_voxel_aliases(
+	std::int32_t extent,
+	std::int32_t x,
+	std::int32_t y,
+	std::int32_t z
+) noexcept
+{
+	voxel_aliases result{};
+	result.x[0] = x;
+	result.x_count = 1;
+	if (extent % 2 == 0 && x == extent / 2)
+	{
+		result.x[1] = -x;
+		result.x_count = 2;
+	}
+	result.y_count = detail::unwrap_index(y, extent, result.y);
+	result.z_count = detail::unwrap_index(z, extent, result.z);
+	return result;
 }
 
 } // namespace portable

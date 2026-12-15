@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 
 #include <rexlib/backends/portable/em/programs/projection/stored_voxel.hpp> // editorconfig-checker-disable-line
 
@@ -109,6 +110,70 @@ TEST_CASE(
 				CHECK( voxel.z == wrapped(sign * g_z, extent) );
 				const auto folded = extent % 2 == 0 && g_x == -half;
 				CHECK( voxel.conjugated == (g_x < 0 && !folded) );
+			}
+		}
+	}
+}
+
+TEST_CASE(
+	"find_voxel_aliases should give every voxel that find_stored_voxel "
+	"stores unconjugated at an element, and no other",
+	"[stored_voxel]"
+)
+{
+	const auto extent = GENERATE(range(1, 10));
+	const auto half = extent / 2;
+
+	for (std::int32_t x = 0; x <= half; ++x)
+	{
+		for (std::int32_t y = 0; y < extent; ++y)
+		{
+			for (std::int32_t z = 0; z < extent; ++z)
+			{
+				const auto aliases = find_voxel_aliases(extent, x, y, z);
+				std::int32_t listed = 0;
+				for (std::int32_t i = 0; i < aliases.x_count; ++i)
+				{
+					for (std::int32_t j = 0; j < aliases.y_count; ++j)
+					{
+						for (std::int32_t k = 0; k < aliases.z_count; ++k)
+						{
+							const auto voxel = find_stored_voxel(
+								extent,
+								aliases.x[i],
+								aliases.y[j],
+								aliases.z[k]
+							);
+							CHECK( voxel.present );
+							CHECK_FALSE( voxel.conjugated );
+							CHECK( voxel.x == x );
+							CHECK( voxel.y == y );
+							CHECK( voxel.z == z );
+							++listed;
+						}
+					}
+				}
+
+				std::int32_t stored = 0;
+				for (auto g_x = -half; g_x <= half; ++g_x)
+				{
+					for (auto g_y = -half; g_y <= half; ++g_y)
+					{
+						for (auto g_z = -half; g_z <= half; ++g_z)
+						{
+							const auto voxel =
+								find_stored_voxel(extent, g_x, g_y, g_z);
+							if (
+								voxel.present && !voxel.conjugated &&
+								voxel.x == x && voxel.y == y && voxel.z == z
+							)
+							{
+								++stored;
+							}
+						}
+					}
+				}
+				CHECK( listed == stored );
 			}
 		}
 	}

@@ -9,12 +9,12 @@
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp>
+#include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/hardware/functor_program.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/parallel_grain.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 
 #include "../../../hardware/mock/serial_pool.hpp"
@@ -243,6 +243,49 @@ TEST_CASE(
 		),
 		reference(data, window),
 		tolerance_for(window)
+	);
+}
+
+TEST_CASE(
+	"slice_insertion_functor should copy the accumulators and read no slice "
+	"when there is none",
+	"[slice_insertion_functor]"
+)
+{
+	// No slice with one image each, or with two images each, which are
+	// summed.
+	const auto images = GENERATE(std::size_t(1), std::size_t(2));
+	const std::size_t n = 6;
+	const std::size_t big = 12;
+	const insertion_case<double> data(
+		insertion_variant::plain,
+		case_extents(
+			{ big, big, big / 2 + 1 },
+			{ 0, images, n, n / 2 + 1 },
+			{ 0, 1, 3, 4 },
+			{ 0, 1, 2 },
+			{ 0, 1 },
+			{ n / 2 + 1 },
+			{}
+		),
+		36
+	);
+
+	const auto result = run_functor<unit_weight>(
+		data,
+		em::gridding_window::linear(),
+		unit_weight::parameters_type(),
+		slice_insertion_tuning(),
+		*get_serial_pool()
+	);
+
+	CHECK(
+		identical(
+			result,
+			insertion_result<double>(
+				data.get_numerator(), data.get_denominator()
+			)
+		)
 	);
 }
 

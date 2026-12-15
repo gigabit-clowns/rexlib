@@ -3,7 +3,8 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/span.hpp>

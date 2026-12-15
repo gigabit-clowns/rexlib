@@ -9,8 +9,9 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
@@ -305,10 +306,10 @@ std::ptrdiff_t widest_shell_of(const matching_case<T> &data)
  * @brief The core of a contiguous slice of @p extent samples.
  */
 inline
-cpu::operand_core make_matched_slice_core(std::size_t extent)
+operand_core make_matched_slice_core(std::size_t extent)
 {
 	const auto half_count = extent / 2 + 1;
-	return cpu::operand_core(
+	return operand_core(
 		2,
 		{{ extent, half_count, 1 }},
 		{{ static_cast<std::ptrdiff_t>(half_count), 1, 0 }}
@@ -319,10 +320,10 @@ cpu::operand_core make_matched_slice_core(std::size_t extent)
  * @brief The core of a contiguous volume of @p extent samples.
  */
 inline
-cpu::operand_core make_matched_volume_core(std::size_t extent)
+operand_core make_matched_volume_core(std::size_t extent)
 {
 	const auto half_count = extent / 2 + 1;
-	return cpu::operand_core(
+	return operand_core(
 		3,
 		{{ extent, extent, half_count }},
 		{{
@@ -421,7 +422,7 @@ std::vector<double> reference_scores(
 		window,
 		make_matched_slice_core(n),
 		make_matched_volume_core(big),
-		cpu::operand_core(2, {{ 3, 4, 1 }}, {{ 4, 1, 0 }})
+		operand_core(2, {{ 3, 4, 1 }}, {{ 4, 1, 0 }})
 	);
 	const cpu::slice_disc disc(n, static_cast<std::ptrdiff_t>(n / 2));
 	const double unit_weight = 1.0;

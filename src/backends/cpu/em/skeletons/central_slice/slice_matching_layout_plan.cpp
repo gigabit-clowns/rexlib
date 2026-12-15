@@ -2,10 +2,10 @@
 
 #include "slice_matching_layout_plan.hpp"
 
-#include "accumulation_frame.hpp"
+#include <core/layout/accumulation_frame.hpp>
 
-#include <backends/cpu/loops/layouts/batch_frame.hpp>
-#include <backends/cpu/loops/layouts/batch_prefix.hpp>
+#include <core/layout/batch_frame.hpp>
+#include <core/layout/batch_prefix.hpp>
 
 #include <rexlib/core/layout/counter_layout.hpp>
 #include <rexlib/core/layout/joint_layout_build_flags.hpp>

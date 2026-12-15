@@ -6,7 +6,8 @@
 #include "slice_entry.hpp"
 
 #include <backends/cpu/em/skeletons/central_slice/volume_tile.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <complex>
 #include <cstddef>

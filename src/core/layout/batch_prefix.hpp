@@ -11,8 +11,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 /**
  * @brief The batch axes of one operand, aligned to a frame.
@@ -59,6 +57,14 @@ public:
 	std::ptrdiff_t get_offset() const noexcept;
 
 	/**
+	 * @brief Get the extent of the operand itself along an axis.
+	 *
+	 * @param axis An axis of the frame.
+	 * @return std::size_t The extent: 1 where it broadcasts.
+	 */
+	std::size_t get_extent(std::size_t axis) const noexcept;
+
+	/**
 	 * @brief Check whether the operand itself has more than one position
 	 * along an axis.
 	 *
@@ -98,5 +104,4 @@ private:
 	std::ptrdiff_t m_offset;
 };
 
-} // namespace cpu
 } // namespace rexlib

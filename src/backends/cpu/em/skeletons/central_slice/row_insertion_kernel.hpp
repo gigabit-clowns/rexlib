@@ -9,7 +9,8 @@
 #include <backends/cpu/em/skeletons/central_slice/frequency_interval.hpp>
 #include <backends/cpu/em/skeletons/central_slice/tap_range.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_box.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 

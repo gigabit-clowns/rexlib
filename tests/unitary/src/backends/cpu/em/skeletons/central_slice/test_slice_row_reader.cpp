@@ -4,12 +4,13 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_row_reader.hpp>
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <core/layout/operand_core.hpp>
 
 #include <complex>
 #include <cstddef>
 #include <vector>
 
+using namespace rexlib;
 using namespace rexlib::cpu;
 
 namespace

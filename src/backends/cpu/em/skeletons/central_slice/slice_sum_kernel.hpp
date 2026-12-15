@@ -6,7 +6,8 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_row_reader.hpp>
 #include <backends/cpu/em/skeletons/central_slice/summed_slice.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/core/span.hpp>

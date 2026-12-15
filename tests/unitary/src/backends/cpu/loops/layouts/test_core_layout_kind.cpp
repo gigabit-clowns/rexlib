@@ -4,8 +4,9 @@
 
 #include <backends/cpu/loops/layouts/core_layout_kind.hpp>
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <core/layout/operand_core.hpp>
 
+using namespace rexlib;
 using namespace rexlib::cpu;
 
 TEST_CASE(
