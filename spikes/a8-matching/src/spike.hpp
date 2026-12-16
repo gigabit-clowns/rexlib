@@ -55,7 +55,10 @@ enum class mask_kind
 	uniform,
 	// As a fine pass: 5 % of the transforms live per image, half of their
 	// shifts.
-	fine
+	fine,
+	// Each image with transforms of its own: the image i keeps the block
+	// i of the R, with every shift.
+	own
 };
 
 enum class packing_kind
@@ -178,11 +181,15 @@ void launch_packed_images(const match_case<T> &c, cudaStream_t stream);
 template <typename T>
 void launch_lists(const match_case<T> &c, cudaStream_t stream);
 
-// power[i, r] of the live transforms of each image.
+// power[i, r] of the live transforms of each image. With more than one
+// segment, the samples are split across blocks, whose parts (segments x I
+// x R) a second launch adds in order.
 template <typename T>
 void launch_power(
 	const match_case<T> &c,
 	double *power,
+	double *parts,
+	int segments,
 	cudaStream_t stream
 );
 

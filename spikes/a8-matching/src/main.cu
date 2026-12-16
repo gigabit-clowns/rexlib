@@ -227,6 +227,7 @@ struct device_case
 	device_buffer<std::int32_t> lists;
 	device_buffer<std::int32_t> counts;
 	device_buffer<double> power;
+	device_buffer<double> power_parts;
 	device_buffer<double> parts;
 	device_buffer<T> fused_parts;
 	device_buffer<double> sink;
@@ -252,7 +253,8 @@ struct device_case
 				+ 4 * hypotheses
 			)
 			+ 8 * hypotheses * max_segments
-			+ 12 * static_cast<std::size_t>(spec.images) * spec.transforms;
+			+ (12 + 8 * 64) * static_cast<std::size_t>(spec.images)
+				* spec.transforms;
 	}
 
 	device_case(
@@ -314,6 +316,10 @@ struct device_case
 		lists.allocate(I * R);
 		counts.allocate(I);
 		power.allocate(I * R);
+		power_parts.allocate(I * R * 64);
+		SPIKE_CHECK(cudaMemset(
+			power_parts.get(), 0, I * R * 64 * sizeof(double)
+		));
 		parts.allocate(hypotheses * max_segments);
 		fused_parts.allocate(hypotheses);
 		sink.allocate((R + I) * (samples / stride_samples));
@@ -699,7 +705,7 @@ struct match_runner
 	void set_slices(bool coarse)
 	{
 		extract(coarse);
-		launch_power(d.c, d.power.get(), stream);
+		launch_power(d.c, d.power.get(), nullptr, 1, stream);
 	}
 
 	// The CTF as the device evaluated it, per image and sample.
@@ -743,10 +749,49 @@ struct match_runner
 		});
 		variants.push_back({
 			"P power",
-			[this] { launch_power(d.c, d.power.get(), stream); return true; },
+			[this]
+			{
+				launch_power(d.c, d.power.get(), nullptr, 1, stream);
+				return true;
+			},
 			static_cast<double>(c.images) * c.transforms * c.sample_count,
 			"pair sample", nullptr
 		});
+		for (const int segments : { 4, 16, 64 })
+		{
+			variants.push_back({
+				"P power K/" + std::to_string(segments),
+				[this, segments]
+				{
+					launch_power(
+						d.c, d.power.get(), d.power_parts.get(), segments,
+						stream
+					);
+					return true;
+				},
+				static_cast<double>(c.images) * c.transforms * c.sample_count,
+				"pair sample",
+				[this, segments]
+				{
+					product_options product;
+					product.shape =
+						get_auto_shape(d.spec, d.c.shared_lists != 0);
+					launch_power(
+						d.c, d.power.get(), d.power_parts.get(), segments,
+						stream
+					);
+					launch_product(
+						get_case(false), product, d.parts.get(), stream
+					);
+					launch_fold(
+						d.c, d.parts.get(), has_double_parts<T>(product), 1,
+						d.power.get(), d.posterior.get(), stream
+					);
+					launch_power(d.c, d.power.get(), nullptr, 1, stream);
+				},
+				1024.0
+			});
+		}
 		variants.push_back({
 			"M0 floor",
 			[this] { launch_floor(d.c, d.sink.get(), stream); return true; },
@@ -916,20 +961,35 @@ struct match_runner
 		{
 			for (const int segments : { 4, 16, 64 })
 			{
-				for (const bool atomic : { false, true })
+				for (int s = first_shape; s <= last_shape; ++s)
 				{
 					product_options product;
-					product.shape = shape;
+					product.shape = s;
 					product.segments = segments;
-					product.atomic = atomic;
-					const auto name = " K/" + std::to_string(segments)
-						+ (atomic ? " atomicAdd" : " parts");
+					const auto name =
+						(first_shape == last_shape
+							? std::string() : " " + get_shape_name(s, wide))
+						+ " K/" + std::to_string(segments) + " parts";
 					add_product("M2 cores" + name, product);
 					if (takes_tensor(tensor_tf32x3))
 					{
 						product.tensor = tensor_tf32x3;
 						add_product("M3 3xTF32" + name, product);
+						product.tensor = tensor_tf32;
+						add_product("M3 TF32" + name, product);
 					}
+				}
+				product_options product;
+				product.shape = shape;
+				product.segments = segments;
+				product.atomic = true;
+				const auto name =
+					" K/" + std::to_string(segments) + " atomicAdd";
+				add_product("M2 cores" + name, product);
+				if (takes_tensor(tensor_tf32x3))
+				{
+					product.tensor = tensor_tf32x3;
+					add_product("M3 3xTF32" + name, product);
 				}
 			}
 		}
@@ -954,8 +1014,10 @@ struct match_runner
 			}
 			if (takes_tensor(tensor_tf32x3))
 			{
-				product.tensor = tensor_tf32x3;
+				product.tensor = tensor_tf32;
 				product.segments = 3;
+				add_product("M3 TF32 K/3 parts", product);
+				product.tensor = tensor_tf32x3;
 				add_product("M3 3xTF32 K/3 parts", product);
 				product.segments = 1;
 				product.flush = 2;
@@ -1050,7 +1112,7 @@ struct match_runner
 		launch_image_side(d.c, stream);
 		launch_packed_images(d.c, stream);
 		launch_lists(d.c, stream);
-		launch_power(d.c, d.power.get(), stream);
+		launch_power(d.c, d.power.get(), nullptr, 1, stream);
 		SPIKE_CHECK(cudaStreamSynchronize(stream));
 
 		const bool coarse = selection.coarse && !d.spec.double_precision
@@ -1488,8 +1550,10 @@ void print_totals(const std::vector<measurement> &results)
 			const bool plain = own
 				&& m.name.find_first_not_of("0123456789x", prefix.size())
 					== std::string::npos;
-			const bool parts = own
-				&& m.name.compare(prefix.size(), 2, "K/") == 0
+			const auto split = m.name.find("K/", prefix.size());
+			const bool parts = own && split != std::string::npos
+				&& m.name.find_first_not_of("0123456789x ", prefix.size())
+					== split
 				&& m.name.find(" parts") != std::string::npos;
 			if (m.ran && (plain || parts)
 				&& (least < 0 || m.median < least))
@@ -1500,14 +1564,24 @@ void print_totals(const std::vector<measurement> &results)
 		return least;
 	};
 	const auto extract = find("E exact");
-	const auto shared = find("Q image side") + find("L live lists")
-		+ find("P power") + find("F fold");
 	if (extract < 0)
 	{
 		return;
 	}
+	std::string power_name = "P power";
+	for (const char *name : { "P power K/4", "P power K/16", "P power K/64" })
+	{
+		const auto split = find(name);
+		if (split >= 0 && split < find(power_name))
+		{
+			power_name = name;
+		}
+	}
+	const auto shared = find("Q image side") + find("L live lists")
+		+ find(power_name) + find("F fold");
 	char line[256];
-	std::cout << "\nThe whole, E + Q + L + P + X + F:";
+	std::cout << "\nThe whole, E + Q + L + P + X + F, with " << power_name
+		<< ":";
 	for (const char *prefix : { "M2 cores ", "M3 3xTF32 ", "M3 TF32 ",
 		"M3d FP64 MMA " })
 	{
@@ -1801,6 +1875,12 @@ int run_check(const run_options &options, cudaStream_t stream)
 		spec.packing = packing_kind::row_major;
 		spec.shifts = 1;
 		cases.push_back(spec);
+		spec.own_lists = false;
+		spec.window = make_window("linear");
+		spec.shifts = 9;
+		spec.transforms = 290;
+		spec.mask = mask_kind::own;
+		cases.push_back(spec);
 	}
 	for (auto &spec : cases)
 	{
@@ -1834,6 +1914,8 @@ int run_sanitize(const run_options &options, cudaStream_t stream)
 		spec.transforms = 70;
 		spec.shifts = 37;
 		spec.mask = mask_kind::fine;
+		run_match(spec, selection, once, out, stream);
+		spec.mask = mask_kind::own;
 		run_match(spec, selection, once, out, stream);
 		spec.mask = mask_kind::none;
 		spec.window = make_window("kb1.5");
@@ -1885,6 +1967,7 @@ int run_sweep(const run_options &given, cudaStream_t stream)
 	full.coarse = true;
 	full.gemm = true;
 	full.shifted = true;
+	full.split = true;
 
 	std::cout << "\n### The base\n";
 	run_match(make_base("base"), full, options, out, stream);
@@ -1903,7 +1986,17 @@ int run_sweep(const run_options &given, cudaStream_t stream)
 			match_selection selection = plain;
 			selection.accumulation = size.first == 256;
 			selection.every_shape = size.first == 256;
+			selection.split = size.first == 256;
+			selection.coarse = size.first == 256;
 			run_match(spec, selection, options, out, stream);
+		}
+		for (const char *window : { "kb1.5", "kb2" })
+		{
+			auto spec = make_base("size");
+			spec.n = 256;
+			spec.extent = 512;
+			spec.window = make_window(window);
+			run_match(spec, plain, options, out, stream);
 		}
 
 		std::cout << "\n### Last shell\n";
@@ -1953,6 +2046,22 @@ int run_sweep(const run_options &given, cudaStream_t stream)
 		{
 			auto spec = make_base("mask");
 			spec.mask = mask;
+			run_match(spec, plain, options, out, stream);
+		}
+
+		std::cout << "\n### Transforms of each image's own\n";
+		for (const int transforms : { 800, 8192 })
+		{
+			auto spec = make_base("own");
+			spec.transforms = transforms;
+			spec.mask = mask_kind::own;
+			run_match(spec, plain, options, out, stream);
+		}
+		{
+			auto spec = make_base("own");
+			spec.images = 32;
+			spec.transforms = 3200;
+			spec.mask = mask_kind::own;
 			run_match(spec, plain, options, out, stream);
 		}
 

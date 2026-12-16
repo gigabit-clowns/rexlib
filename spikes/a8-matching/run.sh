@@ -47,6 +47,13 @@ slug="$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-' | sed 's/--*/-/g; s/^-//; s/
 date="$(date +%Y-%m-%d)"
 mkdir -p "$here/results"
 out="$here/results/$slug-$date${quick:+-quick}"
+# A report already there is kept: the next one takes a number.
+base="$out"
+count=2
+while [ -e "$out.md" ] || [ -e "$out.csv" ]; do
+	out="$base-$count"
+	count=$((count + 1))
+done
 
 cache_value() { sed -n "s/^$1:[A-Z]*=//p" "$build/CMakeCache.txt" | head -n 1; }
 nvcc="$(cache_value CMAKE_CUDA_COMPILER)"

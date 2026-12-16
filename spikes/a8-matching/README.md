@@ -17,13 +17,14 @@ nothing else of the library.
 ```sh
 cd spikes/a8-matching
 ./run.sh --quick   # a few minutes: does the machine work?
-./run.sh           # the full sweep: a quarter of an hour on an RTX A500
+./run.sh           # the full sweep: twenty minutes on an RTX A500
 ```
 
 Then send back the file it names at the end,
-`results/<gpu>-<date>.md`. It holds everything: the machine, the
-tensor-core units, the correctness check, the sanitizer, the tables and
-the raw CSV.
+`results/<gpu>-<date>.md` (with `-2`, `-3` and so on when that day's
+report is already there: none is replaced). It holds everything: the
+machine, the tensor-core units, the correctness check, the sanitizer, the
+tables and the raw CSV.
 
 If `nvcc` is not on `PATH`:
 
@@ -64,7 +65,7 @@ of a factor per axis. The stages:
 | E | The slices of the transforms that some image keeps, packed (R x K), by A7's gather; `coarse` is the one linear fetch of `weight_precision::coarse` |
 | Q | Q (I x K), m r c^2 (I x K), and p (T x K) from the two tables of each shift |
 | L | Per image, the list of its transforms with a live shift, in order, compacted on the device |
-| P | The power terms, (I x K).(K x R) |
+| P | The power terms, (I x K).(K x R): a block per (8 images, 128 transforms) walks K; as **P power K/n**, the samples are split across n blocks, whose parts a second launch adds in order |
 | X | The cross terms, the real product (I T x 2K).(2K x R): a variant below |
 | F | log_posterior = log_prior + 2 cross - power, the parts of X added in order |
 
@@ -86,7 +87,9 @@ M2 and M3 run at tile shapes (shifts x transforms): 8x128, 32x128, 64x128,
 - **K/n parts** and **K/n atomicAdd**: the samples split across n blocks
   per tile, the parts left in scratch for stage F, or added with
   `atomicAdd` as T2-RELION does (not the same bits twice). Timed in every
-  case whose tiles are fewer than twice the card's multiprocessors.
+  case whose tiles are fewer than twice the card's multiprocessors, at
+  the tile shape the case would take; at the base and at N = 512, the
+  parts are timed at every tile shape, plain TF32 included.
 - **per n then double**: the sums kept in float for n samples, then moved
   to a double; and **double products**.
 - **Q p in scratch**: the rows of a tile read from a materialised
@@ -94,6 +97,9 @@ M2 and M3 run at tile shapes (shifts x transforms): 8x128, 32x128, 64x128,
 - **own-lists** in the name of a case: each image takes its own list even
   though nothing is masked, as a caller that cannot know must; otherwise a
   case without a mask lets a tile's rows span images.
+- **mask=own** in the name of a case: each image has transforms of its
+  own, the image i keeping the block i of the R with every shift, so no
+  slice is shared between images.
 
 The correlation, on the same stages E, Q and L (with the weights as the
 mask):
@@ -139,7 +145,8 @@ Per case, one row per stage and variant:
   edge of the spectrum, and the host's would differ by more than the sums
   do.
 - Under each case of the matching, **the whole**: E + Q + L + P + X + F for
-  each scheme at its fastest shape, the share of E in it, the same with
+  each scheme at its fastest shape, split or not, with the fastest P
+  (which the line names), the share of E in it, the same with
   the coarse extraction where the case times it, and the fused kernels
   (which need only L and F beside them).
 - Cases that do not fit the card's free memory are reported as skipped.

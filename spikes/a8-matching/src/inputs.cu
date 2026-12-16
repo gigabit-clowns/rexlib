@@ -152,6 +152,10 @@ std::string case_spec::describe() const
 	{
 		out << " mask=fine";
 	}
+	if (mask == mask_kind::own)
+	{
+		out << " mask=own";
+	}
 	if (coarse)
 	{
 		out << " coarse";
@@ -277,8 +281,15 @@ host_inputs make_inputs(const case_spec &spec)
 	{
 		for (int r = 0; r < R; ++r)
 		{
-			const bool live_transform =
-				spec.mask != mask_kind::fine || random.uniform() < 0.05;
+			bool live_transform = true;
+			if (spec.mask == mask_kind::fine)
+			{
+				live_transform = random.uniform() < 0.05;
+			}
+			else if (spec.mask == mask_kind::own)
+			{
+				live_transform = static_cast<std::int64_t>(r) * I / R == i;
+			}
 			bool live_pair = false;
 			for (int t = 0; t < T; ++t)
 			{
