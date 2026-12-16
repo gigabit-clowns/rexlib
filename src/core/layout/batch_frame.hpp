@@ -13,8 +13,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 /**
  * @brief The batch axes of the operands of a call, broadcast together.
@@ -119,5 +117,4 @@ private:
 	std::vector<batch_prefix> m_operands;
 };
 
-} // namespace cpu
 } // namespace rexlib

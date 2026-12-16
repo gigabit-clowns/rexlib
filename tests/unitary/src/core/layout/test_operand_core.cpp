@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/span.hpp>
@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <vector>
 
-using namespace rexlib::cpu;
+using namespace rexlib;
 
 TEST_CASE(
 	"operand_core default constructs as an empty core",

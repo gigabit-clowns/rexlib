@@ -7,7 +7,7 @@
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 #include <rexlib/core/dispatch/rule_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/meta/type_list.hpp>

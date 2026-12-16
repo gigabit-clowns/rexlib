@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/batch_frame.hpp>
+#include <core/layout/batch_frame.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/span.hpp>
@@ -10,8 +10,6 @@
 #include <cstddef>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 /**
@@ -36,5 +34,4 @@ batch_frame make_accumulation_frame(
 	span<const std::size_t> input_core_ranks
 );
 
-} // namespace cpu
 } // namespace rexlib

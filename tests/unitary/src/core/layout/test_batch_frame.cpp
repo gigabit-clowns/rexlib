@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/loops/layouts/batch_frame.hpp>
+#include <core/layout/batch_frame.hpp>
 
 #include <rexlib/core/layout/broadcast_error.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
@@ -16,7 +16,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {

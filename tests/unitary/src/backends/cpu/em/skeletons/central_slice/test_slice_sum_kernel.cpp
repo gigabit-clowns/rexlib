@@ -11,7 +11,8 @@
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/shift_phases.hpp>
 #include <backends/cpu/em/skeletons/central_slice/summed_slice.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/span.hpp>
 

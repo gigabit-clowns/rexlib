@@ -7,12 +7,12 @@
 #include "slice_insertion_tuning.hpp"
 #include "summed_slice_run.hpp"
 
-#include <backends/cpu/em/skeletons/central_slice/slice_insertion_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/volume_tile.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_tiling.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
+#include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 

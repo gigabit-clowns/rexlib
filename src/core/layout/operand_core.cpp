@@ -9,8 +9,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 operand_core::operand_core() noexcept
 	: m_rank(0)
@@ -115,5 +113,4 @@ operand_core pad_as_row(const operand_core &vector_core) noexcept
 	);
 }
 
-} // namespace cpu
 } // namespace rexlib

@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_frequencies.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>

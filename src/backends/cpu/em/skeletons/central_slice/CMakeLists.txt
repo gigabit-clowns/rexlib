@@ -3,13 +3,12 @@
 target_sources(
 	rexlib-cpu-obj
 	PRIVATE
-		accumulation_frame.cpp
 		prepared_slice_volumes.cpp
 		row_interval.cpp
 		slice_disc.cpp
 		slice_entry.cpp
 		slice_frame.cpp
-		slice_insertion_layout_plan.cpp
+		slice_insertion_operand_cores.cpp
 		slice_insertion_tuning.cpp
 		slice_matching_layout_plan.cpp
 		slice_matching_tuning.cpp

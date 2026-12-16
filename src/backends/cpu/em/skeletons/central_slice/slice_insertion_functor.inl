@@ -6,6 +6,7 @@
 #include "row_insertion_kernel.hpp"
 #include <backends/cpu/em/skeletons/central_slice/tabulated_phase.hpp>
 #include "make_slice_state.hpp"
+#include "slice_insertion_operand_cores.hpp"
 #include "summed_slice_weight.hpp"
 #include "tile_insertion_kernel.hpp"
 
@@ -334,9 +335,9 @@ void slice_insertion_functor<T, SampleWeight>::settle_slices(
 	const auto &kept_layout = m_plan.get_kept_layout();
 	const auto &slice_layout = m_plan.get_slice_layout();
 	const auto radial_stride =
-		m_plan.get_input_core(SampleWeight::radial_index).get_stride(0);
+		get_input_core(m_plan, SampleWeight::radial_index).get_stride(0);
 	const auto shift_stride =
-		m_plan.get_input_core(SampleWeight::shift_index).get_stride(0);
+		get_input_core(m_plan, SampleWeight::shift_index).get_stride(0);
 	const auto *transforms = std::get<SampleWeight::transform_index>(inputs);
 	const auto *shifts = std::get<SampleWeight::shift_index>(inputs);
 	const auto *weights = std::get<SampleWeight::weight_index>(inputs);
@@ -473,7 +474,7 @@ double slice_insertion_functor<T, SampleWeight>::read_transform(
 	std::size_t column
 ) const noexcept
 {
-	const auto &core = m_plan.get_input_core(SampleWeight::transform_index);
+	const auto core = get_input_core(m_plan, SampleWeight::transform_index);
 	return static_cast<double>(transform[
 		static_cast<std::ptrdiff_t>(row) * core.get_stride(0) +
 		static_cast<std::ptrdiff_t>(column) * core.get_stride(1)
@@ -557,12 +558,12 @@ void slice_insertion_functor<T, SampleWeight>::insert_tile(
 			window,
 			phase,
 			m_plan.get_volume_extent(),
-			m_plan.get_output_core(0),
-			m_plan.get_output_core(1)
+			get_output_core(m_plan, 0),
+			get_output_core(m_plan, 1)
 		),
 		m_plan.get_slice_extent(),
-		m_plan.get_input_core(2),
-		m_plan.get_input_core(SampleWeight::radial_index)
+		get_input_core(m_plan, 2),
+		get_input_core(m_plan, SampleWeight::radial_index)
 	);
 	kernel.set_tile(numerator_tile, denominator_tile, tile);
 
@@ -620,8 +621,8 @@ void slice_insertion_functor<T, SampleWeight>::insert_summed_tile(
 			window,
 			phase,
 			m_plan.get_volume_extent(),
-			m_plan.get_output_core(0),
-			m_plan.get_output_core(1)
+			get_output_core(m_plan, 0),
+			get_output_core(m_plan, 1)
 		),
 		n,
 		operand_core(2, {{ n, h, 0 }}, {{ row_stride, 1, 0 }}),
@@ -663,9 +664,9 @@ void slice_insertion_functor<T, SampleWeight>::copy_accumulators(
 	{
 		copy_tile(
 			numerator_tile,
-			m_plan.get_output_core(0),
+			get_output_core(m_plan, 0),
 			numerator_accumulator,
-			m_plan.get_input_core(0),
+			get_input_core(m_plan, 0),
 			tile
 		);
 	}
@@ -676,9 +677,9 @@ void slice_insertion_functor<T, SampleWeight>::copy_accumulators(
 	{
 		copy_tile(
 			denominator_tile,
-			m_plan.get_output_core(1),
+			get_output_core(m_plan, 1),
 			denominator_accumulator,
-			m_plan.get_input_core(1),
+			get_input_core(m_plan, 1),
 			tile
 		);
 	}

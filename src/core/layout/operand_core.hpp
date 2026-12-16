@@ -11,8 +11,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 /**
  * @brief The raw, un-reordered core axes of one operand.
@@ -100,5 +98,4 @@ operand_core pad_as_column(const operand_core &vector_core) noexcept;
  */
 operand_core pad_as_row(const operand_core &vector_core) noexcept;
 
-} // namespace cpu
 } // namespace rexlib

@@ -11,8 +11,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 namespace
 {
@@ -133,5 +131,4 @@ void batch_frame::add_displacement(
 	builder.add_operand(make_span(extents), make_span(strides), 0);
 }
 
-} // namespace cpu
 } // namespace rexlib

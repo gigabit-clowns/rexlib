@@ -10,8 +10,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 batch_prefix::batch_prefix(
 	const operand_core &core,
@@ -37,6 +35,11 @@ std::ptrdiff_t batch_prefix::get_offset() const noexcept
 	return m_offset;
 }
 
+std::size_t batch_prefix::get_extent(std::size_t axis) const noexcept
+{
+	return m_extents[axis];
+}
+
 bool batch_prefix::spans(std::size_t axis) const noexcept
 {
 	return m_extents[axis] > 1;
@@ -54,5 +57,4 @@ std::vector<std::ptrdiff_t> batch_prefix::select_strides(
 	return select_axes(make_span(m_strides), axes);
 }
 
-} // namespace cpu
 } // namespace rexlib

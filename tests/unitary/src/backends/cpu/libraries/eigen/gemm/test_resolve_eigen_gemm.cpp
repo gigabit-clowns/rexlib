@@ -4,14 +4,16 @@
 
 #include <backends/cpu/libraries/eigen/gemm/resolve_eigen_gemm.hpp>
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/skeletons/matrix_product/matrix_product_conjugation.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 
+using namespace rexlib;
 using namespace rexlib::cpu;
 
 namespace
