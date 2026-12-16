@@ -52,8 +52,8 @@ public:
 	 * @param geometry_size The size of a slice's geometry.
 	 */
 	slice_insertion_program(
-		slice_insertion_operands operands,
-		slice_insertion_window window,
+		const slice_insertion_operands &operands,
+		const slice_insertion_window &window,
 		std::vector<unsigned char> parameters,
 		slice_insertion_prepare_launcher prepare,
 		slice_insertion_gather_launcher gather,

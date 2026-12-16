@@ -90,6 +90,7 @@ joint_layout build_group_layout(
 std::vector<std::size_t> core_extents(const operand_core &core)
 {
 	std::vector<std::size_t> result;
+	result.reserve(core.get_rank());
 	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
 	{
 		result.push_back(core.get_extent(axis));
@@ -103,6 +104,7 @@ std::vector<std::size_t> core_extents(const operand_core &core)
 std::vector<std::ptrdiff_t> core_strides(const operand_core &core)
 {
 	std::vector<std::ptrdiff_t> result;
+	result.reserve(core.get_rank());
 	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
 	{
 		result.push_back(core.get_stride(axis));
@@ -163,11 +165,7 @@ slice_insertion_layout_plan::slice_insertion_layout_plan(
 		{
 			kept_axes.push_back(axis);
 		}
-		else if (extent == 0)
-		{
-			slice_axes.push_back(axis);
-		}
-		else if (transforms.steps(axis))
+		else if (extent == 0 || transforms.steps(axis))
 		{
 			slice_axes.push_back(axis);
 		}
