@@ -56,6 +56,7 @@ from ._binding.ndarray import (
 	ArrayDescriptor as ArrayDescriptor,
 	is_initialized as is_initialized,
 	make_contiguous_array_descriptor as make_contiguous_array_descriptor,
+	wait as wait,
 )
 from ._ndarray import from_dlpack as from_dlpack
 from ._functional import (
@@ -364,6 +365,7 @@ __all__ = [
 	"trunc",
 	"vecdot",
 	"vecmat",
+	"wait",
 	"where",
 	"zeros",
 ]

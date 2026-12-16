@@ -4,6 +4,7 @@
 
 #include "array.hpp"
 #include "array_descriptor.hpp"
+#include "array_wait.hpp"
 #include "dlpack.hpp"
 
 namespace rexlib
@@ -19,6 +20,7 @@ void bind_ndarray(nb::module_ &m)
 	define_array(array);
 	define_array_descriptor(array_descriptor, m);
 
+	bind_array_wait(m);
 	bind_dlpack(m);
 }
 

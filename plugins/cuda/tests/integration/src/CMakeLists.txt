@@ -26,6 +26,7 @@ target_sources(
 		test_selection.cpp
 		test_sorting.cpp
 		test_trigonometric.cpp
+		test_wait.cpp
 )
 add_subdirectory(differential)
 add_subdirectory(elementwise)
