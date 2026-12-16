@@ -9,7 +9,8 @@
 #include <backends/cpu/em/skeletons/central_slice/frequency_interval.hpp>
 #include <backends/cpu/em/skeletons/central_slice/tap_range.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_box.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 
@@ -104,8 +105,8 @@ public:
 	 * @brief Get the frequencies a sample may land on and still reach the
 	 * box.
 	 *
-	 * @return const frequency_bounds& The box, widened by the half-width of
-	 * the window.
+	 * @return const frequency_bounds& The box, widened by the reach of the
+	 * window: how far from a sample the voxels it is placed on lie.
 	 */
 	const frequency_bounds& get_reach() const noexcept;
 

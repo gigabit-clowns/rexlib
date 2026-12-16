@@ -2,8 +2,9 @@
 
 #include "matrix_vector_product.hpp"
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 namespace rexlib
 {

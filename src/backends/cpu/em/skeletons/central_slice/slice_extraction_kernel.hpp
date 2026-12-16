@@ -3,8 +3,9 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 

@@ -56,17 +56,22 @@ private:
 /**
  * @brief Clip a row of a slice to the samples that may land in a box.
  *
- * The sample k of the row lands on base + k step. The range returned
- * holds every k in [first, last] whose frequency lies in the box, and may
- * hold one more at each end. A step of 0 along an axis keeps the whole row
- * when the base lies within the bounds of that axis, and nothing otherwise.
- * A base or step that is not finite gives an empty range.
+ * The sample k of the row lands on base + k step, which a kernel computes
+ * in a type of its own and so places within a rounding of it. The range
+ * returned holds every k in [first, last] whose frequency lies in the box
+ * widened along each axis by rounding (|base| + |k step| + 1), and may hold
+ * one more at each end. A step of 0 along an axis keeps the whole row when
+ * the base lies within the widened bounds of that axis, and nothing
+ * otherwise. A base or step that is not finite gives an empty range.
  *
  * @param base The frequency of the sample k = 0.
  * @param step The step of the frequency per sample.
  * @param bounds The box.
  * @param first The first sample of the row.
  * @param last The last sample of the row.
+ * @param rounding How far, relative to the terms it adds, a kernel may
+ * place a frequency from base + k step: a small multiple of the machine
+ * epsilon of its type. Non-negative.
  * @return row_interval The range.
  */
 row_interval clip_row(
@@ -74,7 +79,8 @@ row_interval clip_row(
 	const volume_frequency &step,
 	const frequency_bounds &bounds,
 	std::ptrdiff_t first,
-	std::ptrdiff_t last
+	std::ptrdiff_t last,
+	double rounding
 ) noexcept;
 
 /**
@@ -82,8 +88,8 @@ row_interval clip_row(
  *
  * The sample (k_x, k_y) lands on k_x x_step + k_y y_step. The range
  * returned holds every k_y in [first_y, last_y] for which some k_x in
- * [first_x, last_x] lands in the box, and may hold more. A step that is not
- * finite gives an empty range.
+ * [first_x, last_x] lands in the box widened as clip_row widens it, and may
+ * hold more. A step that is not finite gives an empty range.
  *
  * @param x_step The step of the frequency per unit of k_x.
  * @param y_step The step of the frequency per unit of k_y.
@@ -92,6 +98,7 @@ row_interval clip_row(
  * @param last_x The last sample of a row.
  * @param first_y The first row.
  * @param last_y The last row.
+ * @param rounding As clip_row takes it.
  * @return row_interval The range of rows.
  */
 row_interval bound_rows(
@@ -101,7 +108,8 @@ row_interval bound_rows(
 	std::ptrdiff_t first_x,
 	std::ptrdiff_t last_x,
 	std::ptrdiff_t first_y,
-	std::ptrdiff_t last_y
+	std::ptrdiff_t last_y,
+	double rounding
 ) noexcept;
 
 } // namespace cpu

@@ -9,8 +9,6 @@
 
 namespace rexlib
 {
-namespace cpu
-{
 
 batch_frame make_accumulation_frame(
 	span<const operand_descriptor> output_descriptors,
@@ -41,5 +39,4 @@ batch_frame make_accumulation_frame(
 	return batch_frame(make_span(layouts), make_span(core_ranks));
 }
 
-} // namespace cpu
 } // namespace rexlib

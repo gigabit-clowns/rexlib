@@ -608,6 +608,77 @@ are multiples of 2^-8, off by up to 2.3 2^-8, and the 8 sum to 1 within
 3 2^-8. Its differential case adds 2^-6 |r| sum |V(g)| over the 8 voxels in
 complex64.
 
+`insert_slices`, the builder `slice_insertion_program_builder<Op,
+SampleWeight, PrepareLaunchers>` of `em/skeletons/central_slice/`, runs in
+runs of slices, each a prepare stage and a gather. The prepare stage writes
+each entry of the run, a slice of an accumulator pair, into scratch: its
+samples summed over its images and shifts, `v = sum w r a X P` and
+`d = sum w r b`, in the CPU's order, images then shifts, the translation
+`P` of each shift built once per block into shared memory from `c + t + s`
+summed in double precision; the row bases `(T)(k_y y_step)` from a double
+product, as the CPU rounds them; the shells an image inserts (a shift
+weight that is not 0 and a radial weight that is not), which are the
+CPU's sample set with `get_slice_shell`; and the slice's geometry
+(`slice_insertion_geometry`), which marks a frame that is not finite
+inactive, as the CPU's `clip_row` does. The gather is a block per tile of
+8^3 stored voxels and accumulator pair, 256 threads of 2 voxels: it culls
+the run's entries against its tile, 256 at a time, keeps the hits in
+their order by a ballot, and for each hit sums the slice's terms at each
+voxel and its aliases (`portable::find_voxel_aliases`) from 0 by
+`gather_slice_voxel`, then adds them times the volume's phase to a
+register that started at the accumulator, or at the output after the
+first run, and stores once. `gather_slice_voxel` bounds the candidate
+samples of a voxel by the frame's pseudo-inverse, widened by the rounding
+of `K` in the real type, and lets the window decide: `K` is the CPU's,
+`__fadd_rn(base, __fmul_rn(k_x, x_step))`, so both sides add the same
+terms, those of weight 0 included, which a NaN sample shows. A sample of
+the column `k_x = 0` adds only to the voxels the accumulators store, as on
+the CPU: its terms at `g_x < 0` are the conjugates its mirror in the
+column adds. Each voxel adds its slices in order whatever the runs, so two
+launches give the same bits, and so does a batch cut along its slice or
+accumulator axes into calls made in order; a cut along its images or
+shifts does not, on the CPU either, since those are summed first. The
+runs hold as many slices of each pair as
+`REXLIB_CUDA_SLICE_INSERTION_SCRATCH_BYTES` takes, and at least one. The
+gathers are kept by window kind, real type and parity of `N`
+(`slice_insertion_gather_launchers::find`), shared by the insertions; an
+insertion adds its prepare stages, one per real type, and its sample
+weight, the policy that names its inputs and gives a sample's weights per
+image: `unit_sample_weight`, `spectrum_sample_weight` (W(k) read at the
+stored element) and `ctf_sample_weight` (the portable point form of the
+CTF, built per thread and image from the coefficients the host derives as
+the CPU does), in `em/programs/reconstruction/`. Their differential cases
+bound each element by `(2 Q + 64) eps (|A| + sum kappa |w r a| |X|)` over
+its `Q` terms, whatever order adds them, plus `sum kappa |w r| delta |X|`
+for a CTF, whose two sides lie within the `delta` of `ctf_distance`; the
+bound is infinite where a product either side forms may overflow, since
+the two form them in different orders (see
+`tests/integration/src/em/slice_insertion_tolerance.hpp`). They hold on x86
+hosts, where the CPU's `K` is not contracted.
+
+The gather is register-bound: ptxas gives it 128 registers a thread, and
+what passes them goes to the stack. Its loops over a thread's voxels, the
+cull's boxes and a voxel's aliases are unrolled to their fixed bounds of
+2, with the run-time counts as tests: rolled, their arrays lived on the
+stack, and the gather ran 1.7 to 4.4 times slower on the A500 (the box
+window the most). A count never indexes an array the hot loop reads:
+`find_voxel_aliases` writes both entries of each axis by selects, which
+took 4 to 19 % off. A voxel tests the plane alone (`slice_meets_voxel`)
+before its candidates, 8 to 10 % faster; the cull's box test there, with
+the disc's bounds, spilled and made a batch of one slice twice as slow. A
+thread reads its voxels at the tile's first hit, and a tile that no slice
+of a run meets neither reads nor writes when its voxels start where they
+are stored (after the first run, and in place, which the block finds from
+the pointers and strides, as the CPU does): one slice into a volume of
+256 is 3 times faster, at 4 % for large batches. Building the
+translations once per block and image costs the prepare stage little
+with many shifts (0.1 ns an element, image and shift, as the spike), but
+with one image and one shift its blocks wait on one thread's chain of
+double operations, and it is 5 % of the call. The A500 of the laptop
+runs under a 20 W cap, so its clocks, and every time, move with the load
+before a run: compare variants back to back, and against the spike after
+the same warm-up.
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread

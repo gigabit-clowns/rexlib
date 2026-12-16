@@ -35,6 +35,14 @@ public:
 	std::size_t get_tap_count() const noexcept;
 
 	/**
+	 * @brief Get how far from a sample the voxels it is placed on lie.
+	 *
+	 * @return double 1: a voxel receives the samples within a voxel of
+	 * it.
+	 */
+	double get_reach() const noexcept;
+
+	/**
 	 * @brief Place a run of samples on the voxels of an axis.
 	 *
 	 * @tparam T The type of the positions and the weights.

@@ -5,6 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/tile_insertion_kernel.hpp>
 
+#include <backends/cpu/em/parameters/gridding_window/box_window.hpp>
 #include <backends/cpu/em/parameters/gridding_window/triangle_window.hpp>
 #include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/alternating_sign.hpp>
@@ -13,8 +14,9 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_frame.hpp>
 #include <backends/cpu/em/skeletons/central_slice/tabulated_phase.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_tile.hpp>
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
@@ -22,6 +24,7 @@
 
 #include <complex>
 #include <cstddef>
+#include <cstring>
 #include <vector>
 
 using namespace rexlib;
@@ -175,6 +178,96 @@ insertion_result<double> insert_by_tiles(
 	return insertion_result<double>(numerator, denominator);
 }
 
+/**
+ * @brief Insert, in complex64 and with the box window, a slice of ones
+ * whose rows step along z by y_step and whose samples step along z by
+ * x_tilt, into a volume of the slice's extent, tile by tile.
+ *
+ * @param z_cuts As insert_by_tiles takes them.
+ * @return std::vector<float> The numerator's components, then the
+ * denominator.
+ */
+std::vector<float> insert_ones_by_tiles(
+	double y_step,
+	double x_tilt,
+	const std::vector<std::size_t> &z_cuts
+)
+{
+	using kernel_type = tile_insertion_kernel<
+		float, box_window, alternating_sign<float>, unit_weight
+	>;
+	const std::size_t n = 12;
+	const auto h = n / 2 + 1;
+	const operand_core volume_core(
+		3,
+		{{ n, n, h }},
+		{{ static_cast<std::ptrdiff_t>(n * h),
+			static_cast<std::ptrdiff_t>(h),
+			1 }}
+	);
+	const box_window window;
+	const alternating_sign<float> volume_phase;
+	kernel_type kernel(
+		kernel_type::row_kernel_type(
+			window, volume_phase, n, volume_core, volume_core
+		),
+		n,
+		operand_core(
+			2, {{ n, h, 1 }}, {{ static_cast<std::ptrdiff_t>(h), 1, 0 }}
+		),
+		operand_core(1, {{ h, 1, 1 }}, {{ 1, 0, 0 }})
+	);
+	const std::vector<std::complex<float>> slice(n * h, 1.0f);
+	const std::vector<float> radial(h, 1.0f);
+	const std::vector<std::complex<float>> phases(h + n, 1.0f);
+	const slice_entry entry(
+		slice_frame({{ 1, 0, x_tilt }}, {{ 0, 0, y_step }}, 1.0),
+		static_cast<std::ptrdiff_t>(h) - 1,
+		1.0,
+		0,
+		0,
+		0
+	);
+
+	std::vector<std::complex<float>> numerator(n * n * h);
+	std::vector<float> denominator(n * n * h);
+	std::size_t z_begin = 0;
+	for (const auto z_end : z_cuts)
+	{
+		kernel.set_tile(
+			numerator.data(),
+			denominator.data(),
+			volume_tile(n, z_begin, z_end, 0, n)
+		);
+		kernel.insert(
+			entry,
+			unit_weight::slice_state<float>(),
+			slice.data(),
+			radial.data(),
+			phases.data()
+		);
+		z_begin = z_end;
+	}
+
+	std::vector<float> result;
+	for (const auto &value : numerator)
+	{
+		result.push_back(value.real());
+		result.push_back(value.imag());
+	}
+	result.insert(result.end(), denominator.begin(), denominator.end());
+	return result;
+}
+
+/**
+ * @brief Whether two sequences of floats have the same bits.
+ */
+bool same_bits(const std::vector<float> &a, const std::vector<float> &b)
+{
+	return a.size() == b.size() &&
+		std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -287,4 +380,25 @@ TEST_CASE(
 
 	CHECK( numerator == data.get_numerator() );
 	CHECK( denominator == data.get_denominator() );
+}
+
+TEST_CASE(
+	"tile_insertion_kernel should place a sample whose frequency rounds "
+	"onto the next tile in that tile",
+	"[tile_insertion_kernel]"
+)
+{
+	// The row k_y = 1 lies at z = 2.5 - 1e-9, which rounds to 2.5 in
+	// float. The box window places 2.5 on the voxel 3, in the second tile,
+	// whose reach starts at 2.5. The rows either do not move along z or
+	// move by far less than a rounding of float.
+	const auto y_step = GENERATE(2.5 - 1e-9, 2.5);
+	const auto x_tilt = GENERATE(0.0, 1e-12);
+
+	const auto whole = insert_ones_by_tiles(y_step, x_tilt, { 12 });
+	const auto tiled = insert_ones_by_tiles(y_step, x_tilt, { 3, 12 });
+
+	CHECK( same_bits(tiled, whole) );
+	// The sample (0, 1), alone on the voxel z = 3, y = 0, x = 0.
+	CHECK( tiled[2 * 12 * 12 * 7 + 3 * 12 * 7] == 1.0f );
 }

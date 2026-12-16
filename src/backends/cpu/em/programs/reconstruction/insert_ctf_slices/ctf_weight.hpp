@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/platform/constexpr.hpp>

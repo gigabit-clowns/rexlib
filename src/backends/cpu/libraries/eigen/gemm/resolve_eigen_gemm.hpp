@@ -2,8 +2,9 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
 #include <backends/cpu/skeletons/matrix_product/matrix_product_conjugation.hpp>
+
+#include <core/layout/operand_core.hpp>
 
 namespace rexlib
 {

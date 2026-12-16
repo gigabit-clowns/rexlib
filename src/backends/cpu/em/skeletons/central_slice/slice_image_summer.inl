@@ -3,6 +3,7 @@
 #include "slice_image_summer.hpp"
 
 #include "make_slice_state.hpp"
+#include "slice_insertion_operand_cores.hpp"
 
 namespace rexlib
 {
@@ -19,14 +20,14 @@ slice_image_summer<T, SampleWeight>::slice_image_summer(
 	, m_parameters(parameters)
 	, m_kernel(
 		plan.get_slice_extent(),
-		plan.get_input_core(2),
-		plan.get_input_core(SampleWeight::radial_index)
+		get_input_core(plan, 2),
+		get_input_core(plan, SampleWeight::radial_index)
 	)
 	, m_shifts(
 		plan.get_shift_layout(),
 		plan.get_slice_extent(),
 		SampleWeight::shift_index,
-		plan.get_input_core(SampleWeight::shift_index).get_stride(0),
+		get_input_core(plan, SampleWeight::shift_index).get_stride(0),
 		SampleWeight::weight_index,
 		T(0)
 	)
@@ -45,7 +46,7 @@ void slice_image_summer<T, SampleWeight>::start(
 	const auto image_count = m_plan->get_image_count();
 	const auto *radials = std::get<SampleWeight::radial_index>(inputs);
 	const auto radial_stride =
-		m_plan->get_input_core(SampleWeight::radial_index).get_stride(0);
+		get_input_core(*m_plan, SampleWeight::radial_index).get_stride(0);
 
 	sum.clear();
 	for (std::size_t image = 0; image < image_count; ++image)

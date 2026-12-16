@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/loops/layouts/batch_prefix.hpp>
+#include <core/layout/batch_prefix.hpp>
 
 #include <rexlib/core/span.hpp>
 
@@ -11,7 +11,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 TEST_CASE(
 	"batch_prefix should keep the core and the offset of its operand",
@@ -41,6 +40,19 @@ TEST_CASE(
 	CHECK( prefix.spans(0) );
 	CHECK_FALSE( prefix.spans(1) );
 	CHECK( prefix.spans(2) );
+}
+
+TEST_CASE(
+	"batch_prefix should give the extent of its operand along each axis",
+	"[batch_prefix]"
+)
+{
+	const batch_prefix prefix(operand_core(), { 2, 1, 0 }, { 1, 0, 1 }, 0);
+
+	CHECK( prefix.get_extent(0) == 2 );
+	CHECK( prefix.get_extent(1) == 1 );
+	CHECK( prefix.get_extent(2) == 0 );
+	CHECK_FALSE( prefix.spans(2) );
 }
 
 TEST_CASE(

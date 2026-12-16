@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <backends/cpu/em/parameters/gridding_window/kaiser_bessel_window.hpp>
@@ -134,5 +135,30 @@ TEST_CASE(
 		CHECK( std::isfinite(value) );
 		CHECK( value >= 0.0 );
 		CHECK( value <= 1.0 );
+	}
+}
+
+TEST_CASE(
+	"kaiser_bessel_window should place each sample on voxels within its "
+	"reach",
+	"[kaiser_bessel_window]"
+)
+{
+	const auto half_width = GENERATE(1.0, 1.5, 2.0, 2.25);
+	const kaiser_bessel_window<double> window(half_width, 9);
+	const auto taps = static_cast<double>(window.get_tap_count());
+	const auto reach = window.get_reach();
+
+	CHECK( reach == taps - half_width );
+	CHECK( reach >= half_width );
+	for (int step = -64; step <= 64; ++step)
+	{
+		const auto coordinate = 0.0625 * step;
+		std::int32_t first = 0;
+		std::vector<double> weights(window.get_tap_count());
+		window.place(&coordinate, 1, &first, weights.data(), 1);
+
+		CHECK( coordinate - first <= reach );
+		CHECK( first + taps - 1.0 - coordinate <= reach );
 	}
 }

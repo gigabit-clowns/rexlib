@@ -22,4 +22,5 @@ target_sources(
 		reduction_layout_plan.cpp
 		roll_axis_shift.cpp
 		roll_layout_plan.cpp
+		slice_insertion_layout_plan.cpp
 )

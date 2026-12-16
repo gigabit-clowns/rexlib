@@ -3,7 +3,6 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_accumulation_frame.cpp
 		test_alternating_sign.cpp
 		test_ctf_transfer.cpp
 		test_ctf_transfer_evaluator.cpp
@@ -34,7 +33,6 @@ target_sources(
 		test_slice_image_matcher.cpp
 		test_slice_image_summer.cpp
 		test_slice_insertion_functor.cpp
-		test_slice_insertion_layout_plan.cpp
 		test_slice_insertion_program_builder.cpp
 		test_slice_insertion_tuning.cpp
 		test_slice_match_chunk.cpp

@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/loops/layouts/operand_core.hpp>
+#include <core/layout/operand_core.hpp>
 
 #include "slice_matching_cases.hpp"
 
@@ -174,9 +174,9 @@ public:
 		return m_values.data() + locate(0, 0);
 	}
 
-	cpu::operand_core get_core() const
+	operand_core get_core() const
 	{
-		return cpu::operand_core(
+		return operand_core(
 			2,
 			{{ m_extent, m_extent / 2 + 1, 1 }},
 			{{

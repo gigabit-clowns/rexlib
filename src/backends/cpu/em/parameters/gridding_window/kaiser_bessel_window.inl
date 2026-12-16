@@ -49,6 +49,14 @@ T kaiser_bessel_window<T>::get_half_width() const noexcept
 
 template <typename T>
 inline
+double kaiser_bessel_window<T>::get_reach() const noexcept
+{
+	return static_cast<double>(m_tap_count) -
+		static_cast<double>(m_half_width);
+}
+
+template <typename T>
+inline
 T kaiser_bessel_window<T>::evaluate(T distance) const noexcept
 {
 	return get_point_form().evaluate(distance);
