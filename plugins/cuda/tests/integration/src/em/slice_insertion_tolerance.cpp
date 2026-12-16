@@ -2,6 +2,9 @@
 
 #include "slice_insertion_tolerance.hpp"
 
+#include "ctf_tolerance.hpp"
+
+#include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 #include <rexlib/backends/portable/em/parameters/gridding_window/box_window.hpp> // editorconfig-checker-disable-line
 #include <rexlib/backends/portable/em/parameters/gridding_window/kaiser_bessel_window.hpp> // editorconfig-checker-disable-line
 #include <rexlib/backends/portable/em/parameters/gridding_window/triangle_window.hpp> // editorconfig-checker-disable-line
@@ -12,6 +15,8 @@
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/ndarray/array_descriptor.hpp>
 #include <rexlib/core/ndarray/host_access.hpp>
+#include <rexlib/core/numerical/numerical_type_traits.hpp>
+#include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/parameters/gridding_window/make_kaiser_bessel_table.hpp> // editorconfig-checker-disable-line
 
 #include <algorithm>
@@ -19,7 +24,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace rexlib
 {
@@ -225,35 +232,214 @@ private:
 	}
 };
 
-/// The sums of a stored voxel: the moduli of its terms, bounds on what
-/// either side forms of them, and their count.
+/// The sums of a stored voxel: the moduli of its terms, the distances
+/// between the two sides' weights of its terms, bounds on what either side
+/// forms of them, and their count.
 struct voxel_sums
 {
 	double numerator = 0.0;
 	double denominator = 0.0;
+	double numerator_distance = 0.0;
+	double denominator_distance = 0.0;
 	double numerator_growth = 0.0;
 	double denominator_growth = 0.0;
 	double count = 0.0;
+};
+
+/// The weights a and b of a sample, as the bound sees them: bounds on the
+/// moduli of either side's, and the distances between the sides'.
+class sample_weights
+{
+public:
+	/// Weights of 1 on both sides.
+	sample_weights() noexcept
+		: sample_weights(1.0, 1.0, 0.0, 0.0)
+	{
+	}
+
+	/// Weights of the given moduli and distances.
+	sample_weights(
+		double numerator,
+		double denominator,
+		double numerator_distance,
+		double denominator_distance
+	) noexcept
+		: m_numerator(numerator)
+		, m_denominator(denominator)
+		, m_numerator_distance(numerator_distance)
+		, m_denominator_distance(denominator_distance)
+	{
+	}
+
+	/// Get the bound on the modulus of a.
+	double get_numerator() const noexcept
+	{
+		return m_numerator;
+	}
+
+	/// Get the bound on the modulus of b.
+	double get_denominator() const noexcept
+	{
+		return m_denominator;
+	}
+
+	/// Get the distance between the sides' a.
+	double get_numerator_distance() const noexcept
+	{
+		return m_numerator_distance;
+	}
+
+	/// Get the distance between the sides' b.
+	double get_denominator_distance() const noexcept
+	{
+		return m_denominator_distance;
+	}
+
+private:
+	double m_numerator;
+	double m_denominator;
+	double m_numerator_distance;
+	double m_denominator_distance;
+};
+
+/// The weights of the samples of one image.
+template <typename T>
+class image_weights
+{
+public:
+	/**
+	 * @brief Read what the weights of an image depend on.
+	 *
+	 * @param weighting How the insertion weighs its samples.
+	 * @param extra The weights of the frequencies or the CTF parameters;
+	 * null for insert_slices.
+	 * @param offset Where the image's are in @p extra.
+	 * @param extent The extent n of a slice.
+	 */
+	image_weights(
+		const slice_insertion_weighting &weighting,
+		const host_operand *extra,
+		std::ptrdiff_t offset,
+		std::int32_t extent
+	)
+		: m_kind(weighting.get_kind())
+		, m_extra(extra)
+		, m_offset(offset)
+		, m_extent(extent)
+		, m_function()
+		, m_distance()
+	{
+		if (m_kind != slice_insertion_weighting::kind::ctf)
+		{
+			return;
+		}
+		const auto coefficients = em::make_ctf_phase_coefficients(
+			*weighting.get_optics(),
+			weighting.get_pixel_size(),
+			static_cast<std::size_t>(extent)
+		);
+		std::array<double, 4> values{};
+		for (std::size_t i = 0; i < values.size(); ++i)
+		{
+			values[i] = extra->read_real(
+				offset + static_cast<std::ptrdiff_t>(i) *
+					extra->get_core_stride(0)
+			);
+		}
+		m_function = portable::contrast_transfer_function_2d<T>(
+			coefficients, values[0], values[1], values[2], values[3]
+		);
+		m_distance = std::make_shared<ctf_distance>(
+			numerical_type_of<T>::value, coefficients, 2, values
+		);
+	}
+
+	/// Get the weights of the sample k.
+	sample_weights operator()(std::int32_t k_x, std::int32_t k_y) const
+	{
+		switch (m_kind)
+		{
+		case slice_insertion_weighting::kind::spectrum:
+		{
+			const auto row = k_y < 0 ? k_y + m_extent : k_y;
+			const auto weight = std::abs(m_extra->read_real(
+				m_offset + row * m_extra->get_core_stride(0) +
+				k_x * m_extra->get_core_stride(1)
+			));
+			return sample_weights(1.0, weight, 0.0, 0.0);
+		}
+		case slice_insertion_weighting::kind::ctf:
+		{
+			const auto c = std::abs(static_cast<double>(m_function(
+				static_cast<T>(k_x),
+				static_cast<T>(k_y)
+			)));
+			const auto delta = (*m_distance)(
+				static_cast<double>(k_x),
+				static_cast<double>(k_y)
+			);
+			return sample_weights(
+				c + delta,
+				(c + delta) * (c + delta),
+				delta,
+				delta * (2.0 * c + delta)
+			);
+		}
+		case slice_insertion_weighting::kind::unit:
+		default:
+			return sample_weights();
+		}
+	}
+
+private:
+	/// The insertion.
+	slice_insertion_weighting::kind m_kind;
+	/// The weights of the frequencies or the CTF parameters.
+	const host_operand *m_extra;
+	/// Where the image's are in m_extra.
+	std::ptrdiff_t m_offset;
+	/// The extent n of a slice.
+	std::int32_t m_extent;
+	/// The CTF of the image, as the CPU evaluates it.
+	portable::contrast_transfer_function_2d<T> m_function;
+	/// The distance between the sides' CTFs.
+	std::shared_ptr<const ctf_distance> m_distance;
 };
 
 template <typename T>
 std::vector<double> measure(
 	span<const const_array_ref> inputs,
 	const em::gridding_window &window,
-	std::size_t output
+	std::size_t output,
+	const slice_insertion_weighting &weighting
 )
 {
+	using kind = slice_insertion_weighting::kind;
 	const host_operand numerators(inputs[0], 3);
 	const host_operand denominators(inputs[1], 3);
 	const host_operand slices(inputs[2], 2);
-	const host_operand transforms(inputs[3], 2);
-	const host_operand shifts(inputs[4], 1);
-	const host_operand weights(inputs[5], 0);
-	const host_operand radials(inputs[6], 1);
-	const std::array<const host_operand*, 7> operands = {{
+	const host_operand transforms(inputs[weighting.get_transform_index()], 2);
+	const host_operand shifts(inputs[weighting.get_shift_index()], 1);
+	const host_operand weights(inputs[weighting.get_weight_index()], 0);
+	const host_operand radials(inputs[weighting.get_radial_index()], 1);
+	// The weights of the frequencies, or the CTF parameters.
+	std::unique_ptr<host_operand> extra;
+	if (weighting.get_kind() == kind::spectrum)
+	{
+		extra = std::make_unique<host_operand>(inputs[3], 2);
+	}
+	else if (weighting.get_kind() == kind::ctf)
+	{
+		extra = std::make_unique<host_operand>(inputs[5], 1);
+	}
+	std::vector<const host_operand*> operands = {
 		&numerators, &denominators, &slices, &transforms, &shifts, &weights,
 		&radials
-	}};
+	};
+	if (extra)
+	{
+		operands.push_back(extra.get());
+	}
 	const auto epsilon = static_cast<double>(std::numeric_limits<T>::epsilon());
 
 	const auto accumulator_rank = numerators.get_batch_rank();
@@ -341,6 +527,12 @@ std::vector<double> measure(
 			);
 			const auto slice_offset = slices.locate(batch);
 			const auto radial_offset = radials.locate(batch);
+			const image_weights<T> sample_weighting(
+				weighting,
+				extra.get(),
+				extra ? extra->locate(batch) : 0,
+				n
+			);
 			auto *voxels = sums.data() + find_accumulator(batch) * core_size;
 
 			for (std::int32_t row = 0; row < n; ++row)
@@ -362,10 +554,20 @@ std::vector<double> measure(
 						k_x * slices.get_core_stride(1)
 					);
 					const auto factor = std::abs(weight * r);
+					const auto ab = sample_weighting(k_x, k_y);
+					const auto a_bound = ab.get_numerator();
+					const auto b_bound = ab.get_denominator();
+					const auto a_distance = ab.get_numerator_distance();
+					const auto b_distance = ab.get_denominator_distance();
+					const auto weights_finite =
+						std::isfinite(a_bound) && std::isfinite(b_bound);
 					const auto growth = std::max(1.0, std::abs(weight)) *
 						std::max(1.0, std::abs(r));
 					const auto sample_growth = growth *
+						std::max(1.0, a_bound) *
 						std::max(1.0, parts[0] + parts[1]);
+					const auto weight_growth =
+						growth * std::max(1.0, b_bound);
 
 					// K in T, as the CPU computes it.
 					std::array<T, 3> coordinate{};
@@ -431,19 +633,29 @@ std::vector<double> measure(
 										static_cast<std::size_t>(voxel.x)
 									];
 									// A weight of 0 adds an exact 0, or a
-									// NaN for a sample that is not finite.
+									// NaN for a sample or a weight a or b
+									// that is not finite.
 									const auto scale = kappa * factor;
 									const auto finite =
 										std::isfinite(parts[0]) &&
-										std::isfinite(parts[1]);
+										std::isfinite(parts[1]) &&
+										weights_finite;
 									if (scale != 0.0 || !finite)
 									{
-										sum.numerator += scale * parts[0];
-										sum.numerator += scale * parts[1];
-										sum.denominator += scale;
+										const auto a = scale * a_bound;
+										const auto da = scale * a_distance;
+										sum.numerator += a * parts[0];
+										sum.numerator += a * parts[1];
+										sum.numerator_distance +=
+											da * parts[0];
+										sum.numerator_distance +=
+											da * parts[1];
+										sum.denominator += scale * b_bound;
+										sum.denominator_distance +=
+											scale * b_distance;
 									}
 									sum.numerator_growth += sample_growth;
-									sum.denominator_growth += growth;
+									sum.denominator_growth += weight_growth;
 									sum.count += 1.0;
 								}
 							}
@@ -501,6 +713,9 @@ std::vector<double> measure(
 					const auto &sum = sums[index];
 					const auto terms =
 						output == 0 ? sum.numerator : sum.denominator;
+					const auto distance = output == 0
+						? sum.numerator_distance
+						: sum.denominator_distance;
 					const auto growth = output == 0
 						? sum.numerator_growth
 						: sum.denominator_growth;
@@ -510,7 +725,7 @@ std::vector<double> measure(
 						growth_margin * (start + growth) < maximum;
 					result[index] = bounded
 						? (2.0 * sum.count + term_error) * epsilon *
-							(start + terms)
+							(start + terms) + distance
 						: infinity;
 				}
 			}
@@ -529,33 +744,114 @@ std::vector<double> measure(
 
 } // anonymous namespace
 
+slice_insertion_weighting slice_insertion_weighting::unit()
+{
+	return slice_insertion_weighting(kind::unit, nullptr, 0.0);
+}
+
+slice_insertion_weighting slice_insertion_weighting::spectrum()
+{
+	return slice_insertion_weighting(kind::spectrum, nullptr, 0.0);
+}
+
+slice_insertion_weighting slice_insertion_weighting::ctf(
+	const em::ctf_optics &optics,
+	double pixel_size
+)
+{
+	return slice_insertion_weighting(
+		kind::ctf,
+		std::make_shared<const em::ctf_optics>(optics),
+		pixel_size
+	);
+}
+
+slice_insertion_weighting::slice_insertion_weighting(
+	kind which,
+	std::shared_ptr<const em::ctf_optics> optics,
+	double pixel_size
+)
+	: m_kind(which)
+	, m_optics(std::move(optics))
+	, m_pixel_size(pixel_size)
+{
+}
+
+slice_insertion_weighting::kind
+slice_insertion_weighting::get_kind() const noexcept
+{
+	return m_kind;
+}
+
+std::size_t slice_insertion_weighting::get_input_count() const noexcept
+{
+	return m_kind == kind::unit ? 7 : 8;
+}
+
+std::size_t slice_insertion_weighting::get_transform_index() const noexcept
+{
+	return m_kind == kind::spectrum ? 4 : 3;
+}
+
+std::size_t slice_insertion_weighting::get_shift_index() const noexcept
+{
+	return m_kind == kind::spectrum ? 5 : 4;
+}
+
+std::size_t slice_insertion_weighting::get_weight_index() const noexcept
+{
+	return m_kind == kind::unit ? 5 : 6;
+}
+
+std::size_t slice_insertion_weighting::get_radial_index() const noexcept
+{
+	return m_kind == kind::unit ? 6 : 7;
+}
+
+const em::ctf_optics* slice_insertion_weighting::get_optics() const noexcept
+{
+	return m_optics.get();
+}
+
+double slice_insertion_weighting::get_pixel_size() const noexcept
+{
+	return m_pixel_size;
+}
+
 std::vector<double> measure_slice_insertion_distances(
 	span<const const_array_ref> inputs,
 	const em::gridding_window &window,
-	std::size_t output
+	std::size_t output,
+	const slice_insertion_weighting &weighting
 )
 {
-	if (inputs.size() != 7 || output > 1)
+	if (inputs.size() != weighting.get_input_count() || output > 1)
 	{
 		throw std::invalid_argument(
-			"measure_slice_insertion_distances: An insertion has seven "
-			"inputs and two outputs."
+			"measure_slice_insertion_distances: The inputs are not those of "
+			"the insertion, or the output is not one of its two."
 		);
 	}
 	return inputs[1].get_descriptor().get_data_type() == numerical_type::float32
-		? measure<float>(inputs, window, output)
-		: measure<double>(inputs, window, output);
+		? measure<float>(inputs, window, output, weighting)
+		: measure<double>(inputs, window, output, weighting);
 }
 
 tolerance make_slice_insertion_tolerance(
 	const em::gridding_window &window,
-	std::size_t output
+	std::size_t output,
+	const slice_insertion_weighting &weighting
 )
 {
 	return tolerance::make_within_distances(
-		[window, output] (span<const const_array_ref> inputs)
+		[window, output, weighting] (span<const const_array_ref> inputs)
 		{
-			return measure_slice_insertion_distances(inputs, window, output);
+			return measure_slice_insertion_distances(
+				inputs,
+				window,
+				output,
+				weighting
+			);
 		}
 	).with_unspecified_special_values();
 }

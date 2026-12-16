@@ -644,11 +644,17 @@ gathers are kept by window kind, real type and parity of `N`
 (`slice_insertion_gather_launchers::find`), shared by the insertions; an
 insertion adds its prepare stages, one per real type, and its sample
 weight, the policy that names its inputs and gives a sample's weights per
-image (`em/programs/reconstruction/unit_sample_weight.hpp`). Its
-differential case bounds each element by `(2 Q + 64) eps (|A| + sum kappa
-|w r| |X|)` over its `Q` terms, whatever order adds them (see
-`tests/integration/src/em/slice_insertion_tolerance.hpp`), on x86 hosts,
-where the CPU's `K` is not contracted.
+image: `unit_sample_weight`, `spectrum_sample_weight` (W(k) read at the
+stored element) and `ctf_sample_weight` (the portable point form of the
+CTF, built per thread and image from the coefficients the host derives as
+the CPU does), in `em/programs/reconstruction/`. Their differential cases
+bound each element by `(2 Q + 64) eps (|A| + sum kappa |w r a| |X|)` over
+its `Q` terms, whatever order adds them, plus `sum kappa |w r| delta |X|`
+for a CTF, whose two sides lie within the `delta` of `ctf_distance`; the
+bound is infinite where a product either side forms may overflow, since
+the two form them in different orders (see
+`tests/integration/src/em/slice_insertion_tolerance.hpp`). They hold on x86
+hosts, where the CPU's `K` is not contracted.
 
 The gather is register-bound: ptxas gives it 128 registers a thread, and
 what passes them goes to the stack. Its loops over a thread's voxels, the

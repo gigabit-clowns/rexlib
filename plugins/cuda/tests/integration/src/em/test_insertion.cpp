@@ -22,8 +22,11 @@
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/functional/reconstruction.hpp>
+#include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/reconstruction/insert_ctf_slices_operation.hpp>
 #include <rexlib/em/ops/reconstruction/insert_slices_operation.hpp>
+#include <rexlib/em/ops/reconstruction/insert_weighted_slices_operation.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/transfer.hpp>
 
@@ -88,7 +91,20 @@ struct insertion_shape
 	std::size_t slice_extent;
 	/// The extent N of the volumes.
 	std::size_t volume_extent;
+	/// The batch of the weights of the frequencies or of the CTF
+	/// parameters, when has_extra; that of the slices otherwise.
+	shape_type extra = {};
+	bool has_extra = false;
 };
+
+/// A shape whose weights of the frequencies or CTF parameters have their
+/// own batch.
+insertion_shape with_extra(insertion_shape shape, shape_type batch)
+{
+	shape.extra = std::move(batch);
+	shape.has_extra = true;
+	return shape;
+}
 
 /// Gives the value of an element of an input from its row-major index and
 /// the value drawn for it.
@@ -108,7 +124,91 @@ struct insertion_values
 	value_map transform_map;
 	value_map weight_map;
 	value_map radial_map;
+	/// The insertion, and how it weighs its samples.
+	cuda::slice_insertion_weighting weighting =
+		cuda::slice_insertion_weighting::unit();
+	/// The weights of the frequencies, or the CTF parameters.
+	value_domain extra = value_domain(-1.0, 1.0);
+	value_map extra_map;
 };
+
+/// The values of insert_weighted_slices: weights of the frequencies in
+/// [-1, 1].
+insertion_values make_spectrum_values()
+{
+	insertion_values result;
+	result.weighting = cuda::slice_insertion_weighting::spectrum();
+	return result;
+}
+
+/// The values of insert_ctf_slices: defoci from 5000 to 30000 angstroms,
+/// any angle and a small phase shift, under realistic optics. Without
+/// amplitude contrast and phase shift, c(0) is 0.
+insertion_values make_ctf_values(bool zero_at_origin = false)
+{
+	insertion_values result;
+	result.weighting = cuda::slice_insertion_weighting::ctf(
+		em::ctf_optics(300.0, 2.7, zero_at_origin ? 0.0 : 0.1),
+		2.0
+	);
+	result.extra_map = [zero_at_origin] (std::size_t index, double value)
+	{
+		switch (index % 4)
+		{
+		case 0:
+		case 1:
+			return 17500.0 + 12500.0 * value;
+		case 2:
+			return 3.0 * value;
+		default:
+			return zero_at_origin ? 0.0 : 0.2 * value;
+		}
+	};
+	return result;
+}
+
+/// The values of each sibling of insert_slices.
+std::vector<insertion_values> make_sibling_values()
+{
+	return { make_spectrum_values(), make_ctf_values() };
+}
+
+/// The name of the insertion of some values.
+const char* get_insertion_name(const insertion_values &values)
+{
+	switch (values.weighting.get_kind())
+	{
+	case cuda::slice_insertion_weighting::kind::spectrum:
+		return "insert_weighted_slices";
+	case cuda::slice_insertion_weighting::kind::ctf:
+		return "insert_ctf_slices";
+	case cuda::slice_insertion_weighting::kind::unit:
+	default:
+		return "insert_slices";
+	}
+}
+
+/// The operation of a weighting.
+std::shared_ptr<const operation> make_insertion_operation(
+	const cuda::slice_insertion_weighting &weighting,
+	const em::gridding_window &window
+)
+{
+	switch (weighting.get_kind())
+	{
+	case cuda::slice_insertion_weighting::kind::spectrum:
+		return std::make_shared<em::insert_weighted_slices_operation>(window);
+	case cuda::slice_insertion_weighting::kind::ctf:
+		return std::make_shared<em::insert_ctf_slices_operation>(
+			window,
+			*weighting.get_optics(),
+			weighting.get_pixel_size()
+		);
+	case cuda::slice_insertion_weighting::kind::unit:
+	default:
+		return std::make_shared<em::insert_slices_operation>(window);
+	}
+}
 
 shape_type concatenate(const shape_type &batch, const shape_type &core)
 {
@@ -173,59 +273,97 @@ differential_case make_insertion_case(
 	const auto N = shape.volume_extent;
 	const auto n = shape.slice_extent;
 	const shape_type volume = { N, N, N / 2 + 1 };
+	const auto &weighting = values.weighting;
+	using kind = cuda::slice_insertion_weighting::kind;
+
+	// insert_slices' inputs, then the weights of the frequencies or the
+	// CTF parameters at their place.
+	std::vector<operand_specification> specifications = {
+		operand_specification(
+			concatenate(shape.accumulators, volume),
+			complex_type
+		),
+		operand_specification(concatenate(shape.accumulators, volume), type),
+		operand_specification(
+			concatenate(shape.slices, { n, n / 2 + 1 }),
+			complex_type
+		),
+		operand_specification(concatenate(shape.transforms, { 3, 4 }), type),
+		operand_specification(concatenate(shape.shifts, { 2 }), type),
+		operand_specification(shape.shifts, type),
+		operand_specification(
+			concatenate(shape.radial, { n / 2 + 1 }),
+			type
+		),
+	};
+	std::vector<value_domain> domains = {
+		values.accumulators,
+		values.accumulators,
+		values.slices,
+		values.transforms,
+		values.shifts,
+		values.weights,
+		values.radial,
+	};
+	const auto &extra_batch = shape.has_extra ? shape.extra : shape.slices;
+	std::size_t extra_index = 0;
+	if (weighting.get_kind() == kind::spectrum)
+	{
+		extra_index = 3;
+		specifications.insert(
+			specifications.begin() + 3,
+			operand_specification(
+				concatenate(extra_batch, { n, n / 2 + 1 }),
+				type
+			)
+		);
+		domains.insert(domains.begin() + 3, values.extra);
+	}
+	else if (weighting.get_kind() == kind::ctf)
+	{
+		extra_index = 5;
+		specifications.insert(
+			specifications.begin() + 5,
+			operand_specification(concatenate(extra_batch, { 4 }), type)
+		);
+		domains.insert(domains.begin() + 5, values.extra);
+	}
+
 	differential_case result(
-		std::make_shared<em::insert_slices_operation>(window),
-		{
-			operand_specification(
-				concatenate(shape.accumulators, volume),
-				complex_type
-			),
-			operand_specification(
-				concatenate(shape.accumulators, volume),
-				type
-			),
-			operand_specification(
-				concatenate(shape.slices, { n, n / 2 + 1 }),
-				complex_type
-			),
-			operand_specification(
-				concatenate(shape.transforms, { 3, 4 }),
-				type
-			),
-			operand_specification(concatenate(shape.shifts, { 2 }), type),
-			operand_specification(shape.shifts, type),
-			operand_specification(
-				concatenate(shape.radial, { n / 2 + 1 }),
-				type
-			),
-		},
-		{
-			values.accumulators,
-			values.accumulators,
-			values.slices,
-			values.transforms,
-			values.shifts,
-			values.weights,
-			values.radial,
-		},
+		make_insertion_operation(weighting, window),
+		std::move(specifications),
+		std::move(domains),
 		exact
 			? std::vector<cuda::tolerance>(2)
 			: std::vector<cuda::tolerance>{
-				cuda::make_slice_insertion_tolerance(window, 0),
-				cuda::make_slice_insertion_tolerance(window, 1),
+				cuda::make_slice_insertion_tolerance(window, 0, weighting),
+				cuda::make_slice_insertion_tolerance(window, 1, weighting),
 			}
 	);
 	if (values.transform_map)
 	{
-		result.set_preparation(3, make_mapped(values.transform_map));
+		result.set_preparation(
+			weighting.get_transform_index(),
+			make_mapped(values.transform_map)
+		);
 	}
 	if (values.weight_map)
 	{
-		result.set_preparation(5, make_mapped(values.weight_map));
+		result.set_preparation(
+			weighting.get_weight_index(),
+			make_mapped(values.weight_map)
+		);
 	}
 	if (values.radial_map)
 	{
-		result.set_preparation(6, make_mapped(values.radial_map));
+		result.set_preparation(
+			weighting.get_radial_index(),
+			make_mapped(values.radial_map)
+		);
+	}
+	if (values.extra_map && extra_index != 0)
+	{
+		result.set_preparation(extra_index, make_mapped(values.extra_map));
 	}
 	return result;
 }
@@ -249,6 +387,7 @@ void check_insertions(
 		{
 			for (const auto &shape : shapes)
 			{
+				INFO( get_insertion_name(values) );
 				const auto test =
 					make_insertion_case(type, shape, window, values);
 				const auto assignments = make_assignments(test);
@@ -838,4 +977,313 @@ TEST_CASE(
 			);
 		}
 	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should agree with the CPU "
+	"wherever their operands lie",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	for (const auto &values : make_sibling_values())
+	{
+		check_insertions(
+			runner,
+			{
+				{ {}, { 3 }, { 3 }, { 3 }, {}, 8, 16 },
+				with_extra(
+					{ { 2, 1 }, { 2, 3 }, { 2, 3 }, {}, { 3 }, 7, 9 },
+					{ 3 }
+				),
+			},
+			{ windows[0], windows[3] },
+			values,
+			[] (const differential_case &test)
+			{
+				return cuda::make_layout_sweep(
+					test,
+					make_span(device_memories)
+				);
+			}
+		);
+	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should agree with the CPU "
+	"on slices and volumes of every parity",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	for (const auto &values : make_sibling_values())
+	{
+		check_insertions(
+			runner,
+			{
+				{ {}, { 4 }, { 4 }, {}, {}, 32, 64 },
+				{ {}, { 4 }, { 4 }, {}, {}, 33, 63 },
+				{ {}, { 4 }, { 4 }, {}, {}, 33, 33 },
+				{ {}, { 8 }, { 8 }, {}, {}, 4, 1 },
+				{ {}, { 8 }, { 8 }, {}, {}, 5, 5 },
+				{ {}, { 8 }, { 8 }, {}, {}, 1, 4 },
+				{ {}, { 8 }, { 8 }, {}, {}, 2, 5 },
+			},
+			windows,
+			values,
+			make_contiguous
+		);
+	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should agree with the CPU "
+	"over batches of slices, images and shifts",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	for (const auto &values : make_sibling_values())
+	{
+		check_insertions(
+			runner,
+			{
+				// I images at R transforms under T shifts, each image its
+				// own weights; then one for all.
+				{ {}, { 2, 1, 1 }, { 3, 1 }, { 2, 3, 2 }, {}, 8, 16 },
+				with_extra(
+					{ {}, { 2, 1, 1 }, { 3, 1 }, { 2, 3, 2 }, {}, 8, 16 },
+					{}
+				),
+				// Each pair of image and transform its own weights.
+				with_extra(
+					{ {}, { 2, 1, 1 }, { 3, 1 }, { 2, 3, 2 }, {}, 9, 9 },
+					{ 2, 3, 1 }
+				),
+				// Two volumes, and slices of each.
+				{ { 2, 1 }, { 2, 5 }, { 2, 5 }, { 2, 5 }, { 2, 1 }, 9, 9 },
+				// Many slices.
+				{ {}, { 300 }, { 300 }, { 300 }, { 300 }, 8, 12 },
+				// Many volumes.
+				{ { 70 }, { 70 }, { 70 }, {}, {}, 4, 4 },
+			},
+			{ windows[1], windows[3] },
+			values,
+			make_contiguous
+		);
+	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should agree with the CPU "
+	"written over their accumulators",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto in_place = [] (const differential_case &test)
+	{
+		return cuda::make_in_place_assignments(
+			test,
+			operand_placement(
+				operand_placement::layout::strided,
+				placement_memory::device
+			)
+		);
+	};
+
+	for (const auto &values : make_sibling_values())
+	{
+		check_insertions(
+			runner,
+			{
+				{ {}, { 3 }, { 3 }, {}, {}, 8, 16 },
+				{ { 2, 1 }, { 2, 3 }, { 2, 3 }, {}, {}, 7, 7 },
+			},
+			{ windows[0], windows[3] },
+			values,
+			in_place
+		);
+	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should copy the "
+	"accumulators when they insert nothing",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	for (auto values : make_sibling_values())
+	{
+		check_insertions(
+			runner,
+			{
+				{ {}, { 0 }, { 0 }, {}, {}, 8, 8 },
+				{ { 2, 1 }, { 2, 0 }, { 2, 0 }, {}, {}, 8, 9 },
+			},
+			{ windows[0] },
+			values,
+			make_contiguous
+		);
+		values.weight_map = [] (std::size_t, double) { return 0.0; };
+		check_insertions(
+			runner,
+			{ { {}, { 3 }, { 3 }, { 3 }, {}, 8, 8 } },
+			{ windows[0], windows[3] },
+			values,
+			make_contiguous
+		);
+	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should agree with the CPU "
+	"on notable values",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const std::vector<insertion_shape> shapes = {
+		{ {}, { 4, 1 }, { 4, 1 }, { 4, 2 }, { 4, 1 }, 8, 16 },
+		{ {}, { 4, 1 }, { 4, 1 }, { 4, 2 }, { 4, 1 }, 7, 7 },
+	};
+
+	SECTION( "notable slices and accumulators" )
+	{
+		for (auto values : make_sibling_values())
+		{
+			values.slices = value_domain::make_notable();
+			values.accumulators = value_domain::make_notable();
+			check_insertions(runner, shapes, windows, values, make_contiguous);
+		}
+	}
+	SECTION( "notable weights of the frequencies" )
+	{
+		auto values = make_spectrum_values();
+		values.extra = value_domain::make_notable();
+		check_insertions(runner, shapes, windows, values, make_contiguous);
+	}
+	SECTION( "weights of the frequencies of 0" )
+	{
+		auto values = make_spectrum_values();
+		values.slices = value_domain::make_notable();
+		values.extra_map = [] (std::size_t index, double value)
+		{
+			return index % 2 == 0 ? 0.0 : value;
+		};
+		check_insertions(runner, shapes, windows, values, make_contiguous);
+	}
+	SECTION( "notable CTF parameters" )
+	{
+		auto values = make_ctf_values();
+		values.extra = value_domain::make_notable();
+		values.extra_map = value_map();
+		check_insertions(runner, shapes, windows, values, make_contiguous);
+	}
+	SECTION( "notable slices under a CTF that is 0 at the origin" )
+	{
+		auto values = make_ctf_values(true);
+		values.slices = value_domain::make_notable();
+		check_insertions(runner, shapes, windows, values, make_contiguous);
+	}
+}
+
+TEST_CASE(
+	"insert_weighted_slices and insert_ctf_slices should give the same bits "
+	"on every launch",
+	"[cuda][em][reconstruction]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	// The device against itself, exactly.
+	const differential_run runner(fixture.get_context(), fixture.get_context());
+
+	std::uint64_t seed = 1;
+	std::size_t compared = 0;
+	for (const auto &values : make_sibling_values())
+	{
+		for (const auto type : real_types)
+		{
+			for (const auto &window : { windows[1], windows[3] })
+			{
+				INFO( get_insertion_name(values) );
+				const auto test = make_insertion_case(
+					type,
+					{
+						{ 2, 1, 1 }, { 2, 64, 1 }, { 2, 64, 1 }, { 2, 64, 2 },
+						{}, 16, 17
+					},
+					window,
+					values,
+					true
+				);
+				const auto assignments = make_contiguous(test);
+				compared += cuda::check_agreement(
+					runner,
+					test,
+					make_span(assignments),
+					seed++
+				);
+			}
+		}
+	}
+	CHECK( compared > 0 );
 }
