@@ -15,6 +15,12 @@ std::size_t triangle_window::get_tap_count() const noexcept
 	return tap_count;
 }
 
+inline
+double triangle_window::get_reach() const noexcept
+{
+	return 1.0;
+}
+
 template <typename T>
 inline
 void triangle_window::place(

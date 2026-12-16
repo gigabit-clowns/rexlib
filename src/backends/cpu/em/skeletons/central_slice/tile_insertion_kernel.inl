@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace rexlib
@@ -119,6 +120,11 @@ void tile_insertion_kernel<T, Window, VolumePhase, SampleWeight>::insert_half(
 
 	const std::ptrdiff_t first = negated ? 1 : 0;
 	const auto signed_scale = negated ? -1.0 : 1.0;
+	// The row kernel places a sample at a frequency it computes in T, from
+	// the base and the step rounded to T: within three roundings of T of
+	// the terms, and the window rounds once more as it places it.
+	const auto placement_rounding =
+		4.0 * static_cast<double>(std::numeric_limits<T>::epsilon());
 	const auto &x_frame = entry.get_frame().get_x_step();
 	const auto &y_frame = entry.get_frame().get_y_step();
 	const volume_frequency step = {{
@@ -146,7 +152,14 @@ void tile_insertion_kernel<T, Window, VolumePhase, SampleWeight>::insert_half(
 			continue;
 		}
 		const auto rows = bound_rows(
-			step, y_step, reach, first, widest, first_row, last_row
+			step,
+			y_step,
+			reach,
+			first,
+			widest,
+			first_row,
+			last_row,
+			placement_rounding
 		);
 
 		for (auto k_y = rows.get_begin(); k_y < rows.get_end(); ++k_y)
@@ -171,7 +184,9 @@ void tile_insertion_kernel<T, Window, VolumePhase, SampleWeight>::insert_half(
 				k_y_value * y_step[1],
 				k_y_value * y_step[2]
 			}};
-			const auto interval = clip_row(base, step, reach, first, last);
+			const auto interval = clip_row(
+				base, step, reach, first, last, placement_rounding
+			);
 			if (interval.is_empty())
 			{
 				continue;

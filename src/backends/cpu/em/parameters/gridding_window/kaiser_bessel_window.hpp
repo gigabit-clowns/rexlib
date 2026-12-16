@@ -63,6 +63,16 @@ public:
 	T get_half_width() const noexcept;
 
 	/**
+	 * @brief Get how far from a sample the voxels it is placed on lie.
+	 *
+	 * The first voxel lies within w of the sample, and the last within
+	 * the tap count less w, which is at least w.
+	 *
+	 * @return double The tap count less the half-width.
+	 */
+	double get_reach() const noexcept;
+
+	/**
 	 * @brief Evaluate the window at a distance.
 	 *
 	 * @param distance The signed distance from the sample, in voxels.

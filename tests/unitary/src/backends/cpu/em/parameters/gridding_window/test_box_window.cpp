@@ -22,6 +22,7 @@ TEST_CASE(
 	window.place(coordinates.data(), 3, first.data(), weights.data(), 3);
 
 	CHECK( window.get_tap_count() == 1 );
+	CHECK( window.get_reach() == 0.5 );
 	CHECK( first == std::array<std::int32_t, 3>{{ 2, 3, -2 }} );
 	CHECK( weights == std::array<float, 3>{{ 1, 1, 1 }} );
 }

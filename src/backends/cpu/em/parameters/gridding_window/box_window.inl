@@ -15,6 +15,12 @@ std::size_t box_window::get_tap_count() const noexcept
 	return tap_count;
 }
 
+inline
+double box_window::get_reach() const noexcept
+{
+	return 0.5;
+}
+
 template <typename T>
 inline
 void box_window::place(
