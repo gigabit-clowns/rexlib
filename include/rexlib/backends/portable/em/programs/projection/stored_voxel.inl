@@ -28,7 +28,7 @@ REXLIB_PORTABLE_FUNCTION inline
 std::int32_t unwrap_index(
 	std::int32_t index,
 	std::int32_t extent,
-	std::int32_t *frequencies
+	std::array<std::int32_t, 2> &frequencies
 ) noexcept
 {
 	const auto half = extent / 2;

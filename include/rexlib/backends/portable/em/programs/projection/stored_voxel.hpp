@@ -4,6 +4,7 @@
 
 #include "../../../annotations.hpp"
 
+#include <array>
 #include <cstdint>
 
 namespace rexlib
@@ -69,11 +70,11 @@ stored_voxel find_stored_voxel(
 struct voxel_aliases
 {
 	/// The frequencies along x: the first x_count are used.
-	std::int32_t x[2];
+	std::array<std::int32_t, 2> x;
 	/// The frequencies along y: the first y_count are used.
-	std::int32_t y[2];
+	std::array<std::int32_t, 2> y;
 	/// The frequencies along z: the first z_count are used.
-	std::int32_t z[2];
+	std::array<std::int32_t, 2> z;
 	/// The number of frequencies along x, 1 or 2.
 	std::int32_t x_count;
 	/// The number of frequencies along y, 1 or 2.
