@@ -225,11 +225,14 @@ private:
 	}
 };
 
-/// The sums of a stored voxel: the moduli of its terms and their count.
+/// The sums of a stored voxel: the moduli of its terms, bounds on what
+/// either side forms of them, and their count.
 struct voxel_sums
 {
 	double numerator = 0.0;
 	double denominator = 0.0;
+	double numerator_growth = 0.0;
+	double denominator_growth = 0.0;
 	double count = 0.0;
 };
 
@@ -359,6 +362,10 @@ std::vector<double> measure(
 						k_x * slices.get_core_stride(1)
 					);
 					const auto factor = std::abs(weight * r);
+					const auto growth = std::max(1.0, std::abs(weight)) *
+						std::max(1.0, std::abs(r));
+					const auto sample_growth = growth *
+						std::max(1.0, parts[0] + parts[1]);
 
 					// K in T, as the CPU computes it.
 					std::array<T, 3> coordinate{};
@@ -435,6 +442,8 @@ std::vector<double> measure(
 										sum.numerator += scale * parts[1];
 										sum.denominator += scale;
 									}
+									sum.numerator_growth += sample_growth;
+									sum.denominator_growth += growth;
 									sum.count += 1.0;
 								}
 							}
@@ -456,6 +465,9 @@ std::vector<double> measure(
 
 	// The accumulators.
 	constexpr double term_error = 64.0;
+	constexpr double growth_margin = 8.0;
+	const auto maximum = static_cast<double>(std::numeric_limits<T>::max());
+	const auto infinity = std::numeric_limits<double>::infinity();
 	const auto &accumulators = output == 0 ? numerators : denominators;
 	std::vector<double> result(sums.size());
 	std::vector<std::size_t> position(accumulator_rank, 0);
@@ -489,8 +501,17 @@ std::vector<double> measure(
 					const auto &sum = sums[index];
 					const auto terms =
 						output == 0 ? sum.numerator : sum.denominator;
-					result[index] = (2.0 * sum.count + term_error) *
-						epsilon * (start + terms);
+					const auto growth = output == 0
+						? sum.numerator_growth
+						: sum.denominator_growth;
+					// The distance is infinite where a value either side
+					// forms may overflow.
+					const auto bounded =
+						growth_margin * (start + growth) < maximum;
+					result[index] = bounded
+						? (2.0 * sum.count + term_error) * epsilon *
+							(start + terms)
+						: infinity;
 				}
 			}
 		}

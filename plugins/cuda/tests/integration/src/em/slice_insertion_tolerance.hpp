@@ -29,6 +29,16 @@ namespace cuda
  * sums of both sides, and c for the rounding of each term on both sides.
  * The moduli are bounded by the sums of the moduli of the parts, which do
  * not overflow where the parts are finite.
+ *
+ * The two sides form the products of a term in different orders, and sum
+ * the shift weights apart or not, so where a value either side forms may
+ * overflow they may overflow apart. Every product and partial sum either
+ * side forms at a voxel is below
+ * 8 (|A| + sum_j max(1, |w_j|) max(1, |r_j|) max(1, |X_j|)), the 8 for
+ * the two products of a complex product, the moduli of the parts and the
+ * roundings, since a window weight and a translation are at most 1. Where
+ * that reaches the greatest finite value of the real type, the distance is
+ * infinite. The denominator is the same without |X_j|, and D for A.
  * A term holds three window weights (each within two roundings, and two
  * products), the translation of its image (5 eps a factor, counted as for
  * extraction: the device's, and the CPU's own in complex128), the phase of

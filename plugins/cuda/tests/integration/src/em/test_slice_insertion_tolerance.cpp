@@ -208,3 +208,59 @@ TEST_CASE(
 	CHECK( numerators[empty] == 64.0 * epsilon * 4.0 );
 	CHECK( denominators[empty] == 64.0 * epsilon * 2.0 );
 }
+
+TEST_CASE(
+	"measure_slice_insertion_distances should be infinite where a side may "
+	"overflow",
+	"[cuda][em][reconstruction]"
+)
+{
+	// The identity places the sample k on the voxel (k_x, k_y, 0) with the
+	// box window. Samples of a quarter of the greatest float may overflow
+	// in the products either side forms, so the voxels they reach are not
+	// bounded, and the others are.
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const std::size_t n = 4;
+	const std::size_t N = 4;
+	const std::vector<std::size_t> volume = { N, N, N / 2 + 1 };
+	const auto numerator = make_floats(
+		volume,
+		numerical_type::complex_float32,
+		2.0F,
+		context
+	);
+	const auto denominator =
+		make_floats(volume, numerical_type::float32, 2.0F, context);
+	const auto slice = make_floats(
+		{ n, n / 2 + 1 },
+		numerical_type::complex_float32,
+		std::numeric_limits<float>::max() / 4.0F,
+		context
+	);
+	auto transform =
+		make_floats({ 3, 4 }, numerical_type::float32, 0.0F, context);
+	get_floats(transform)[0] = 1.0F;
+	get_floats(transform)[5] = 1.0F;
+	get_floats(transform)[10] = 1.0F;
+	const auto shift =
+		make_floats({ 2 }, numerical_type::float32, 0.0F, context);
+	const auto weight = make_floats({}, numerical_type::float32, 0.5F, context);
+	const auto radial =
+		make_floats({ n / 2 + 1 }, numerical_type::float32, 1.0F, context);
+	const std::vector<const_array_ref> inputs = {
+		numerator, denominator, slice, transform, shift, weight, radial
+	};
+
+	const auto numerators = cuda::measure_slice_insertion_distances(
+		make_span(inputs), em::gridding_window::nearest(), 0
+	);
+	const auto denominators = cuda::measure_slice_insertion_distances(
+		make_span(inputs), em::gridding_window::nearest(), 1
+	);
+	const std::size_t inserted = 1 * (N / 2 + 1);
+	const std::size_t empty = N * (N / 2 + 1) + inserted;
+	CHECK( std::isinf(numerators[inserted]) );
+	CHECK( std::isfinite(denominators[inserted]) );
+	CHECK( std::isfinite(numerators[empty]) );
+}
