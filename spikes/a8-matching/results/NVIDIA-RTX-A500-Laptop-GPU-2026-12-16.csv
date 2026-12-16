@@ -1,0 +1,481 @@
+group,case,variant,median_ms,best_ms,worst_ms,work,unit,ns_per_unit,differing,error_eps
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","E exact",15.0405,14.7261,15.3743,6.72973e+06,slice sample,2.23494,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","E coarse",7.93498,7.90221,8.17562,6.72973e+06,slice sample,1.17909,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","Q image side",0.03584,0.034816,0.036864,262880,row sample,0.136336,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","L live lists",0.03584,0.034816,0.036864,262144,hypothesis,0.136719,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","P power",2.01322,2.00397,2.06848,5.38378e+07,pair sample,0.0373941,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M0 floor",0.636928,0.635904,0.638976,6.7823e+06,row sample,0.0939103,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","F fold",0.053248,0.052224,0.054272,262144,hypothesis,0.203125,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","Q p into scratch",0.309248,0.3072,0.310272,1.68243e+06,row sample,0.18381,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores 8x128",25.4884,24.9078,26.8718,1.72281e+09,hypothesis sample,0.0147947,0,1.43367
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 8x128",34.5651,33.8104,36.4227,1.72281e+09,hypothesis sample,0.0200632,0,18.7334
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 TF32 8x128",30.2141,29.4984,30.8983,1.72281e+09,hypothesis sample,0.0175377,0,315.353
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores 32x128",6.5065,6.39078,6.97453,1.72281e+09,hypothesis sample,0.00377668,0,1.43367
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 32x128",5.85114,5.70675,6.20134,1.72281e+09,hypothesis sample,0.00339627,0,18.7334
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 TF32 32x128",7.27245,6.93043,8.02714,1.72281e+09,hypothesis sample,0.00422127,0,315.353
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores 64x128",4.67456,4.59059,4.71142,1.72281e+09,hypothesis sample,0.00271333,0,1.43367
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 64x128",4.31923,4.28749,4.3561,1.72281e+09,hypothesis sample,0.00250708,0,18.7334
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 TF32 64x128",2.53645,2.51699,2.56,1.72281e+09,hypothesis sample,0.00147227,0,315.353
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores 128x64",3.8953,3.82362,3.9127,1.72281e+09,hypothesis sample,0.00226101,0,1.43367
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores 128x64, Q p in scratch",3.99872,3.96902,4.01408,1.72281e+09,hypothesis sample,0.00232104,0,1.43367
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 128x64",3.52477,3.50106,3.56147,1.72281e+09,hypothesis sample,0.00204594,0,18.7334
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 128x64, Q p in scratch",3.79802,3.72941,3.83795,1.72281e+09,hypothesis sample,0.00220455,0,18.7334
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 TF32 128x64",2.40867,2.39923,2.41971,1.72281e+09,hypothesis sample,0.00139811,0,315.353
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 TF32 128x64, Q p in scratch",3.50106,3.42733,3.59424,1.72281e+09,hypothesis sample,0.00203218,0,315.353
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores 256x64",4.53837,4.46362,4.67456,1.72281e+09,hypothesis sample,0.00263428,0,1.43367
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 256x64",4.78106,4.74419,4.81075,1.72281e+09,hypothesis sample,0.00277515,0,18.7334
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 TF32 256x64",2.99213,2.96653,3.03718,1.72281e+09,hypothesis sample,0.00173677,0,315.353
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores per 64 then double",5.75078,5.72928,5.85552,1.72281e+09,hypothesis sample,0.00333802,0,0.115499
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 per 64 then double",7.56122,7.49261,7.59808,1.72281e+09,hypothesis sample,0.00438888,0,0.225105
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores per 256 then double",4.39194,4.352,4.44826,1.72281e+09,hypothesis sample,0.00254929,0,0.274764
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 per 256 then double",4.15642,4.13594,4.18099,1.72281e+09,hypothesis sample,0.00241258,0,0.837698
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores per 1024 then double",4.11238,4.09395,4.15642,1.72281e+09,hypothesis sample,0.00238702,0,0.409313
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M3 3xTF32 per 1024 then double",3.36282,3.29523,3.77037,1.72281e+09,hypothesis sample,0.00195194,0,2.73636
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M2 cores, double products",101.241,100.841,101.535,1.72281e+09,hypothesis sample,0.0587649,0,0.0833663
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M1 fused",142.479,141.448,143.016,1.72281e+09,hypothesis sample,0.0827017,0,163.991
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M1t fused, tables",157.852,157.171,158.329,1.72281e+09,hypothesis sample,0.0916245,0,0.480401
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","M1 fused, coarse",85.1927,82.6798,87.3236,1.72281e+09,hypothesis sample,0.0494498,0,3461.46
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","T' materialised",0.310272,0.309248,0.311296,1.68243e+06,row sample,0.184419,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","cuBLAS sgemm",3.16314,2.40026,5.6576,1.72281e+09,hypothesis sample,0.00183603,-1,-1
+base,"n=128 N=256 linear c64 I=8 R=1024 T=32","cuBLAS sgemm, TF32 allowed",0.925696,0.918528,0.932864,1.72281e+09,hypothesis sample,0.000537317,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","E exact",55.169,54.5823,56.3743,2.66506e+07,slice sample,2.07008,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","Q image side",0.139264,0.137216,0.140288,1.04104e+06,row sample,0.133774,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","L live lists",0.036864,0.03584,0.038912,262144,hypothesis,0.140625,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","P power",8.34355,8.32102,8.35789,2.13205e+08,pair sample,0.0391339,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M0 floor",2.50573,2.50266,2.50778,2.68588e+07,row sample,0.0932925,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","F fold",0.053248,0.053248,0.055296,262144,hypothesis,0.203125,-1,-1
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores 8x128",166.707,139.417,173.123,6.82256e+09,hypothesis sample,0.0244347,0,2.11764
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 8x128",161.287,159.498,172.34,6.82256e+09,hypothesis sample,0.0236403,0,40.5328
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 TF32 8x128",138.702,137.197,141.362,6.82256e+09,hypothesis sample,0.0203299,0,198.122
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores 32x128",27.0623,26.2042,28.4191,6.82256e+09,hypothesis sample,0.00396659,0,2.11764
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 32x128",27.9142,25.2703,29.3294,6.82256e+09,hypothesis sample,0.00409146,0,40.5328
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 TF32 32x128",42.3404,41.258,44.4324,6.82256e+09,hypothesis sample,0.00620593,0,198.122
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores 64x128",20.1236,19.9434,20.5527,6.82256e+09,hypothesis sample,0.00294957,0,2.11764
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 64x128",17.8843,17.6845,18.0818,6.82256e+09,hypothesis sample,0.00262135,0,40.5328
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 TF32 64x128",10.3946,10.366,10.7479,6.82256e+09,hypothesis sample,0.00152357,0,198.122
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores 128x64",15.9754,15.7635,16.2776,6.82256e+09,hypothesis sample,0.00234156,0,2.11764
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 128x64",14.6493,14.5019,14.8152,6.82256e+09,hypothesis sample,0.00214719,0,40.5328
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 TF32 128x64",9.856,9.73926,10.1069,6.82256e+09,hypothesis sample,0.00144462,0,198.122
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores 256x64",18.8498,18.6726,18.9297,6.82256e+09,hypothesis sample,0.00276286,0,2.11764
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 256x64",20.5926,20.48,20.8077,6.82256e+09,hypothesis sample,0.00301832,0,40.5328
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 TF32 256x64",12.4518,12.1119,12.7406,6.82256e+09,hypothesis sample,0.0018251,0,198.122
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores per 64 then double",22.9663,22.7994,23.1209,6.82256e+09,hypothesis sample,0.00336623,0,0.0553717
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 per 64 then double",31.8177,31.5709,31.9887,6.82256e+09,hypothesis sample,0.00466361,0,0.112741
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores per 256 then double",18.518,18.4873,18.9143,6.82256e+09,hypothesis sample,0.00271423,0,0.113654
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 per 256 then double",17.108,16.9984,18.4433,6.82256e+09,hypothesis sample,0.00250756,0,0.413877
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores per 1024 then double",17.3853,17.2728,17.6394,6.82256e+09,hypothesis sample,0.00254821,0,0.17303
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M3 3xTF32 per 1024 then double",15.5177,14.8634,15.9396,6.82256e+09,hypothesis sample,0.00227447,0,1.54047
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M2 cores, double products",369.627,368.036,370.116,6.82256e+09,hypothesis sample,0.0541772,0,0.0284546
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M1 fused",635.158,633.185,640.583,6.82256e+09,hypothesis sample,0.0930967,0,738.8
+size,"n=256 N=512 linear c64 I=8 R=1024 T=32","M1t fused, tables",673.46,671.465,675.386,6.82256e+09,hypothesis sample,0.0987108,0,0.733126
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","E exact",2.5815,2.56,2.64294,6.72973e+06,slice sample,0.383597,-1,-1
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","Q image side",0.036864,0.03584,0.037888,262880,row sample,0.140231,-1,-1
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","L live lists",0.037888,0.03584,0.039936,262144,hypothesis,0.144531,-1,-1
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","P power",2.03981,2.00704,2.09306,5.38378e+07,pair sample,0.037888,-1,-1
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","M0 floor",0.636928,0.635904,0.638976,6.7823e+06,row sample,0.0939103,-1,-1
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","F fold",0.054272,0.053248,0.054272,262144,hypothesis,0.207031,-1,-1
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","M2 cores 128x64",3.8871,3.87072,3.93114,1.72281e+09,hypothesis sample,0.00225626,0,1.6235
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","M3 3xTF32 128x64",3.59526,3.54714,3.61472,1.72281e+09,hypothesis sample,0.00208686,0,19.0482
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","M3 TF32 128x64",2.41984,2.4105,2.42893,1.72281e+09,hypothesis sample,0.00140459,0,300.113
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","M1 fused",50.4197,46.5019,53.2982,1.72281e+09,hypothesis sample,0.029266,0,98.7073
+size,"n=128 N=128 linear c64 I=8 R=1024 T=32","M1t fused, tables",68.9306,68.0253,74.0567,1.72281e+09,hypothesis sample,0.0400105,0,0.727052
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","E exact",14.5736,13.5936,14.9555,6.76557e+06,slice sample,2.15408,-1,-1
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","Q image side",0.036864,0.033792,0.038912,264280,row sample,0.139488,-1,-1
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","L live lists",0.036,0.03584,0.038912,262144,hypothesis,0.137329,-1,-1
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","P power",2.04186,2.01523,2.09306,5.41245e+07,pair sample,0.0377251,-1,-1
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","M0 floor",0.641024,0.64,0.644096,6.81842e+06,row sample,0.0940135,-1,-1
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","F fold",0.053248,0.053248,0.055296,262144,hypothesis,0.203125,-1,-1
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","M2 cores 128x64",3.90042,3.88096,3.9127,1.73199e+09,hypothesis sample,0.00225199,0,1.55863
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","M3 3xTF32 128x64",3.56762,3.51232,3.5881,1.73199e+09,hypothesis sample,0.00205984,0,18.4016
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","M3 TF32 128x64",2.43405,2.39206,2.45555,1.73199e+09,hypothesis sample,0.00140535,0,319.019
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","M1 fused",142.677,141.97,144.24,1.73199e+09,hypothesis sample,0.0823777,0,151.32
+size,"n=129 N=257 linear c64 I=8 R=1024 T=32","M1t fused, tables",159.14,157.175,161.164,1.73199e+09,hypothesis sample,0.0918829,0,0.522579
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","E exact",0.128,0.125952,0.135168,399360,slice sample,0.320513,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","Q image side",0.01024,0.009216,0.011264,15600,row sample,0.65641,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","L live lists",0.034688,0.032768,0.03584,262144,hypothesis,0.132324,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","P power",0.096256,0.095232,0.099328,3.19488e+06,pair sample,0.0301282,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","M0 floor",0.043008,0.041984,0.0432,402480,row sample,0.106857,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","F fold",0.052224,0.052224,0.054272,262144,hypothesis,0.199219,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","M2 cores 128x64",0.257024,0.25088,0.26624,1.02236e+08,hypothesis sample,0.00251402,0,1.25129
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","M3 3xTF32 128x64",0.256,0.252928,0.264192,1.02236e+08,hypothesis sample,0.00250401,0,4.33614
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","M3 TF32 128x64",0.196608,0.19584,0.2048,1.02236e+08,hypothesis sample,0.00192308,0,1143.73
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","M1 fused",1.27386,1.26771,1.34349,1.02236e+08,hypothesis sample,0.0124599,0,13.9888
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=15","M1t fused, tables",1.65376,1.60973,1.77357,1.02236e+08,hypothesis sample,0.0161759,0,0.410402
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","E exact",2.80883,2.72384,2.84467,1.72954e+06,slice sample,1.62404,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","Q image side",0.01536,0.014336,0.017408,67560,row sample,0.227353,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","L live lists",0.036864,0.03584,0.039936,262144,hypothesis,0.140625,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","P power",0.489472,0.483328,0.494592,1.38363e+07,pair sample,0.035376,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","M0 floor",0.167936,0.166912,0.16816,1.74305e+06,row sample,0.0963462,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","F fold",0.053248,0.053248,0.055296,262144,hypothesis,0.203125,-1,-1
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","M2 cores 128x64",1.00659,1.00045,1.02298,4.42761e+08,hypothesis sample,0.00227344,0,1.31002
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","M3 3xTF32 128x64",0.932864,0.92672,0.94208,4.42761e+08,hypothesis sample,0.00210692,0,10.3391
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","M3 TF32 128x64",0.654336,0.651264,0.658432,4.42761e+08,hypothesis sample,0.00147785,0,626.088
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","M1 fused",22.0754,21.0649,22.2966,4.42761e+08,hypothesis sample,0.0498585,0,43.008
+shell,"n=128 N=256 linear c64 I=8 R=1024 T=32 shell<=32","M1t fused, tables",24.8125,24.1797,26.7991,4.42761e+08,hypothesis sample,0.0560405,0,0.455593
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","E exact",14.2039,13.2311,14.7651,6.72973e+06,slice sample,2.11062,-1,-1
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","Q image side",0.027648,0.026624,0.028672,216876,row sample,0.127483,-1,-1
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","L live lists",0.021504,0.02048,0.022528,32768,hypothesis,0.65625,-1,-1
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","P power",2.02957,2.00602,2.05517,6.72973e+06,pair sample,0.301582,-1,-1
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M0 floor",0.633856,0.631808,0.635904,6.7363e+06,row sample,0.0940956,-1,-1
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","F fold",0.013312,0.012288,0.014336,32768,hypothesis,0.40625,-1,-1
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores 32x128",2.93283,2.82931,2.95936,2.15351e+08,hypothesis sample,0.0136188,0,1.37877
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 32x128",2.92557,2.85594,2.95014,2.15351e+08,hypothesis sample,0.0135851,0,18.8171
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 TF32 32x128",1.69779,1.61792,1.7193,2.15351e+08,hypothesis sample,0.00788383,0,339.78
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores K/4 parts",1.34144,1.28205,1.40493,2.15351e+08,hypothesis sample,0.00622908,0,0.549595
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 K/4 parts",1.44179,1.39469,1.51142,2.15351e+08,hypothesis sample,0.00669507,0,4.44033
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores K/4 atomicAdd",1.35578,1.28205,1.39059,2.15351e+08,hypothesis sample,0.00629565,587,0.549595
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 K/4 atomicAdd",1.4592,1.42038,1.52986,2.15351e+08,hypothesis sample,0.00677591,138,4.44033
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores K/16 parts",1.30253,1.26464,1.31686,2.15351e+08,hypothesis sample,0.00604839,0,0.293276
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 K/16 parts",1.46432,1.44589,1.4807,2.15351e+08,hypothesis sample,0.00679968,0,1.09379
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores K/16 atomicAdd",1.29843,1.27984,1.37728,2.15351e+08,hypothesis sample,0.00602937,5852,0.27634
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 K/16 atomicAdd",1.45715,1.44794,1.47763,2.15351e+08,hypothesis sample,0.0067664,3658,1.09379
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores K/64 parts",1.15814,1.14586,1.20218,2.15351e+08,hypothesis sample,0.00537793,0,0.14336
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 K/64 parts",1.3783,1.34656,1.39373,2.15351e+08,hypothesis sample,0.00640026,0,0.297984
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M2 cores K/64 atomicAdd",1.19296,1.17146,1.20934,2.15351e+08,hypothesis sample,0.0055396,8528,0.148625
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M3 3xTF32 K/64 atomicAdd",1.36909,1.3527,1.38771,2.15351e+08,hypothesis sample,0.00635746,8372,0.348306
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M1 fused",11.8723,11.8139,11.9798,2.15351e+08,hypothesis sample,0.0551297,0,179.13
+images,"n=128 N=256 linear c64 I=1 R=1024 T=32","M1t fused, tables",14.3821,13.7165,15.1398,2.15351e+08,hypothesis sample,0.0667843,0,0.624368
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","E exact",14.2049,13.7124,14.9259,6.72973e+06,slice sample,2.11077,-1,-1
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","Q image side",0.073728,0.070656,0.075776,420608,row sample,0.175289,-1,-1
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","L live lists",0.095232,0.09216,0.104448,1.04858e+06,hypothesis,0.0908203,-1,-1
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","P power",2.07565,2.05722,2.10842,2.15351e+08,pair sample,0.00963843,-1,-1
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","M0 floor",0.654336,0.653312,0.657408,6.94003e+06,row sample,0.0942843,-1,-1
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","F fold",0.193536,0.192768,0.198656,1.04858e+06,hypothesis,0.18457,-1,-1
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","M2 cores 128x64",15.7401,15.5156,15.8566,6.89124e+09,hypothesis sample,0.00228407,0,1.75546
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","M3 3xTF32 128x64",14.679,13.4154,15.0794,6.89124e+09,hypothesis sample,0.0021301,0,21.9708
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","M3 TF32 128x64",9.22829,9.0665,10.1396,6.89124e+09,hypothesis sample,0.00133913,0,391.907
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","M1 fused",607.115,601.271,607.958,6.89124e+09,hypothesis sample,0.0880995,0,182.733
+images,"n=128 N=256 linear c64 I=32 R=1024 T=32","M1t fused, tables",669.214,665.14,685.613,6.89124e+09,hypothesis sample,0.0971108,0,0.570808
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","E exact",1.14074,1.08339,1.2073,657200,slice sample,1.73575,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","Q image side",0.035904,0.034816,0.037888,262880,row sample,0.136579,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","L live lists",0.02048,0.019456,0.021504,25600,hypothesis,0.8,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","P power",1.03341,1.02093,1.04858,5.2576e+06,pair sample,0.196555,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M0 floor",0.07168,0.069632,0.074752,709776,row sample,0.10099,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","F fold",0.011264,0.011264,0.012288,25600,hypothesis,0.44,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores 128x64",2.47296,2.45248,2.52211,1.68243e+08,hypothesis sample,0.0146987,0,1.53099
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 128x64",2.46784,2.43098,2.50061,1.68243e+08,hypothesis sample,0.0146683,0,18.5731
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 TF32 128x64",1.75718,1.74189,1.77152,1.68243e+08,hypothesis sample,0.0104443,0,359.416
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores K/4 parts",0.659456,0.653312,0.668672,1.68243e+08,hypothesis sample,0.00391966,0,0.656745
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 K/4 parts",0.68608,0.674816,0.698368,1.68243e+08,hypothesis sample,0.00407791,0,4.44219
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores K/4 atomicAdd",0.664576,0.656384,0.675936,1.68243e+08,hypothesis sample,0.00395009,174,0.656745
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 K/4 atomicAdd",0.687104,0.683008,0.69632,1.68243e+08,hypothesis sample,0.00408399,1687,4.44219
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores K/16 parts",0.502784,0.497664,0.508928,1.68243e+08,hypothesis sample,0.00298844,0,0.288444
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 K/16 parts",0.473088,0.463872,0.47616,1.68243e+08,hypothesis sample,0.00281193,0,1.12386
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores K/16 atomicAdd",0.484544,0.478208,0.490496,1.68243e+08,hypothesis sample,0.00288002,5514,0.288444
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 K/16 atomicAdd",0.458752,0.454848,0.462848,1.68243e+08,hypothesis sample,0.00272672,5583,1.12386
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores K/64 parts",0.571392,0.564224,0.5888,1.68243e+08,hypothesis sample,0.00339623,0,0.132823
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 K/64 parts",0.811008,0.806912,0.817152,1.68243e+08,hypothesis sample,0.00482045,0,0.316624
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M2 cores K/64 atomicAdd",0.545792,0.535552,0.5632,1.68243e+08,hypothesis sample,0.00324407,8473,0.167109
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M3 3xTF32 K/64 atomicAdd",0.678912,0.672768,0.690176,1.68243e+08,hypothesis sample,0.0040353,9165,0.356553
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M1 fused",3.9209,3.87891,4.04992,1.68243e+08,hypothesis sample,0.0233049,0,159.626
+transforms,"n=128 N=256 linear c64 I=8 R=100 T=32","M1t fused, tables",4.67763,4.3817,4.85274,1.68243e+08,hypothesis sample,0.0278028,0,0.532715
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","E exact",75.8159,72.9027,77.484,3.286e+07,slice sample,2.30724,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","Q image side",0.037888,0.03584,0.041984,262880,row sample,0.144127,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","L live lists",0.124928,0.119808,0.154624,1.28e+06,hypothesis,0.0976,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","P power",8.06093,7.9792,8.47565,2.6288e+08,pair sample,0.0306639,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","M0 floor",3.06995,3.0679,3.07302,3.29126e+07,row sample,0.093276,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","F fold",0.241664,0.236544,0.246784,1.28e+06,hypothesis,0.1888,-1,-1
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","M2 cores 128x64",27.8016,27.4534,28.6833,8.41216e+09,hypothesis sample,0.00330493,0,1.66013
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","M3 3xTF32 128x64",22.5618,21.0637,22.8741,8.41216e+09,hypothesis sample,0.00268205,0,17.3069
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","M3 TF32 128x64",14.207,13.6724,14.9094,8.41216e+09,hypothesis sample,0.00168886,0,338.86
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","M1 fused",753.776,751.66,756.414,8.41216e+09,hypothesis sample,0.0896055,0,165.153
+transforms,"n=128 N=256 linear c64 I=8 R=5000 T=32","M1t fused, tables",829.078,825.429,831.662,8.41216e+09,hypothesis sample,0.098557,0,0.515678
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","E exact",15.148,14.4681,15.6979,6.72973e+06,slice sample,2.25091,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","Q image side",0.019456,0.018432,0.02048,59148,row sample,0.328938,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","L live lists",0.02048,0.02048,0.022528,8192,hypothesis,2.5,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","P power",2.0265,2.01114,2.04698,5.38378e+07,pair sample,0.0376407,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M0 floor",0.636928,0.635904,0.64,6.7823e+06,row sample,0.0939103,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","F fold",0.007168,0.006144,0.008192,8192,hypothesis,0.875,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores 8x128",1.39674,1.38854,1.42362,5.38378e+07,hypothesis sample,0.0259434,0,1.94606
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 8x128",1.36704,1.35373,1.37933,5.38378e+07,hypothesis sample,0.0253918,0,22.0888
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 TF32 8x128",0.812032,0.809984,0.8192,5.38378e+07,hypothesis sample,0.0150829,0,365.486
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores 32x128",2.0521,2.02035,2.07667,5.38378e+07,hypothesis sample,0.0381162,0,1.94606
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 32x128",1.99475,1.95994,2.01421,5.38378e+07,hypothesis sample,0.0370511,0,22.0888
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 TF32 32x128",1.48582,1.45306,1.58003,5.38378e+07,hypothesis sample,0.0275981,0,365.486
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores 64x128",3.52563,3.50515,3.56147,5.38378e+07,hypothesis sample,0.0654862,0,1.94606
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 64x128",3.59834,3.54816,3.61882,5.38378e+07,hypothesis sample,0.0668366,0,22.0888
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 TF32 64x128",2.17702,2.16678,2.19341,5.38378e+07,hypothesis sample,0.0404367,0,365.486
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores 128x64",3.26246,3.20922,3.31469,5.38378e+07,hypothesis sample,0.060598,0,1.94606
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 128x64",3.34323,3.30342,3.40275,5.38378e+07,hypothesis sample,0.0620982,0,22.0888
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 TF32 128x64",2.69005,2.6624,2.7177,5.38378e+07,hypothesis sample,0.0499658,0,365.486
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores 256x64",3.05869,3.00339,3.08224,5.38378e+07,hypothesis sample,0.056813,0,1.94606
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 256x64",3.29318,3.25939,3.31469,5.38378e+07,hypothesis sample,0.0611686,0,22.0888
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 TF32 256x64",2.68698,2.63782,2.72282,5.38378e+07,hypothesis sample,0.0499087,0,365.486
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores K/4 parts",1.2288,1.21754,1.24214,5.38378e+07,hypothesis sample,0.0228241,0,0.884786
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 K/4 parts",1.24109,1.22982,1.25338,5.38378e+07,hypothesis sample,0.0230523,0,5.54901
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores K/4 atomicAdd",1.24314,1.23187,1.25766,5.38378e+07,hypothesis sample,0.0230904,19,0.884786
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 K/4 atomicAdd",1.24723,1.24006,1.25338,5.38378e+07,hypothesis sample,0.0231665,53,5.56153
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores K/16 parts",0.949248,0.941056,0.96256,5.38378e+07,hypothesis sample,0.0176316,0,0.25915
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 K/16 parts",1.05267,1.03526,1.06394,5.38378e+07,hypothesis sample,0.0195526,0,1.16677
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores K/16 atomicAdd",0.958464,0.943104,0.964832,5.38378e+07,hypothesis sample,0.0178028,1335,0.25915
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 K/16 atomicAdd",1.05062,1.04448,1.07008,5.38378e+07,hypothesis sample,0.0195146,1576,1.15425
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores K/64 parts",0.956416,0.945152,0.96768,5.38378e+07,hypothesis sample,0.0177648,0,0.155355
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 K/64 parts",1.03936,1.03014,1.0496,5.38378e+07,hypothesis sample,0.0193054,0,0.316018
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M2 cores K/64 atomicAdd",0.958464,0.95232,0.966656,5.38378e+07,hypothesis sample,0.0178028,2827,0.168259
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M3 3xTF32 K/64 atomicAdd",1.02912,1.0169,1.03731,5.38378e+07,hypothesis sample,0.0191152,2915,0.362777
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M1 fused",146.914,145.951,148.837,5.38378e+07,hypothesis sample,2.72883,0,47.6103
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1","M1t fused, tables",149.673,148.755,151,5.38378e+07,hypothesis sample,2.78007,0,0.231414
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","E exact",15.3692,13.5014,15.6631,6.72973e+06,slice sample,2.28378,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","Q image side",0.023552,0.022528,0.026624,111724,row sample,0.210805,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","L live lists",0.023552,0.022528,0.024576,73728,hypothesis,0.319444,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","P power",2.03674,2.01933,2.09408,5.38378e+07,pair sample,0.0378309,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M0 floor",0.637952,0.635904,0.64,6.7823e+06,row sample,0.0940613,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","F fold",0.02048,0.019456,0.021504,73728,hypothesis,0.277778,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores 8x128",5.07085,4.6848,5.57056,4.8454e+08,hypothesis sample,0.0104653,0,1.60462
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 8x128",7.66259,7.24992,7.91347,4.8454e+08,hypothesis sample,0.0158141,0,20.6552
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 TF32 8x128",6.73382,6.55258,7.13318,4.8454e+08,hypothesis sample,0.0138973,0,307.251
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores 32x128",3.21741,3.05459,3.29933,4.8454e+08,hypothesis sample,0.00664012,0,1.60462
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 32x128",2.29786,2.27328,2.31834,4.8454e+08,hypothesis sample,0.00474234,0,20.6552
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 TF32 32x128",1.57286,1.55955,1.80122,4.8454e+08,hypothesis sample,0.00324609,0,307.251
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores 64x128",3.64442,3.61779,3.67923,4.8454e+08,hypothesis sample,0.00752139,0,1.60462
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 64x128",3.68845,3.66797,3.73043,4.8454e+08,hypothesis sample,0.00761226,0,20.6552
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 TF32 64x128",2.37261,2.34915,2.38899,4.8454e+08,hypothesis sample,0.00489662,0,307.251
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores 128x64",3.64134,3.6137,3.66694,4.8454e+08,hypothesis sample,0.00751505,0,1.60462
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 128x64",3.73658,3.70893,3.7591,4.8454e+08,hypothesis sample,0.00771159,0,20.6552
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 TF32 128x64",3.0208,2.99827,3.03309,4.8454e+08,hypothesis sample,0.00623436,0,307.251
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores 256x64",3.61984,3.54918,3.67616,4.8454e+08,hypothesis sample,0.00747067,0,1.60462
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 256x64",3.66797,3.64544,3.72634,4.8454e+08,hypothesis sample,0.00756999,0,20.6552
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 TF32 256x64",3.072,3.04845,3.09658,4.8454e+08,hypothesis sample,0.00634003,0,307.251
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores K/4 parts",2.37568,2.3255,2.41562,4.8454e+08,hypothesis sample,0.00490296,0,0.667861
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 K/4 parts",2.43712,2.24154,2.46067,4.8454e+08,hypothesis sample,0.00502976,0,4.50351
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores K/4 atomicAdd",2.39616,2.32448,2.44122,4.8454e+08,hypothesis sample,0.00494522,2909,0.674237
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 K/4 atomicAdd",2.12787,2.06541,2.14528,4.8454e+08,hypothesis sample,0.00439153,2736,4.52278
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores K/16 parts",2.4576,2.31322,2.50163,4.8454e+08,hypothesis sample,0.00507202,0,0.255401
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 K/16 parts",2.98803,2.90509,3.00646,4.8454e+08,hypothesis sample,0.00616673,0,1.11801
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores K/16 atomicAdd",2.40947,2.22925,2.49344,4.8454e+08,hypothesis sample,0.0049727,8794,0.255401
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 K/16 atomicAdd",2.42893,2.38285,2.46682,4.8454e+08,hypothesis sample,0.00501285,8558,1.16772
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores K/64 parts",2.472,2.38899,2.52211,4.8454e+08,hypothesis sample,0.00510174,0,0.133747
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 K/64 parts",4.41549,4.38477,4.43392,4.8454e+08,hypothesis sample,0.00911273,0,0.307999
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M2 cores K/64 atomicAdd",2.32243,2.26406,2.39411,4.8454e+08,hypothesis sample,0.00479306,11295,0.191255
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M3 3xTF32 K/64 atomicAdd",3.75091,3.7079,3.79085,4.8454e+08,hypothesis sample,0.00774117,13272,0.357183
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M1 fused",146.995,145.006,147.905,4.8454e+08,hypothesis sample,0.30337,0,52.5961
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=9","M1t fused, tables",150.598,149.231,152.304,4.8454e+08,hypothesis sample,0.310805,0,0.241641
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","E exact",15.1183,14.7845,15.3928,6.72973e+06,slice sample,2.2465,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","Q image side",0.13824,0.13824,0.141312,1.36698e+06,row sample,0.101128,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","L live lists",0.155648,0.1536,0.162816,1.6384e+06,hypothesis,0.095,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","P power",2.01933,2.00704,2.03878,5.38378e+07,pair sample,0.0375076,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M0 floor",0.637952,0.636928,0.64,6.7823e+06,row sample,0.0940613,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","F fold",0.301056,0.295936,0.303072,1.6384e+06,hypothesis,0.18375,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M2 cores 8x128",229.588,228.062,238.1,1.07676e+10,hypothesis sample,0.0213222,0,1.44119
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 3xTF32 8x128",255.564,254.789,256.761,1.07676e+10,hypothesis sample,0.0237346,0,19.2347
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 TF32 8x128",228.985,227.318,230.109,1.07676e+10,hypothesis sample,0.0212662,0,338.918
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M2 cores 32x128",90.0331,85.7723,96.8468,1.07676e+10,hypothesis sample,0.00836151,0,1.44119
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 3xTF32 32x128",91.8221,89.0993,93.868,1.07676e+10,hypothesis sample,0.00852766,0,19.2347
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 TF32 32x128",78.5306,76.8379,84.0407,1.07676e+10,hypothesis sample,0.00729325,0,338.918
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M2 cores 64x128",33.239,33.0701,35.627,1.07676e+10,hypothesis sample,0.00308696,0,1.44119
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 3xTF32 64x128",30.6063,30.2715,30.9402,1.07676e+10,hypothesis sample,0.00284246,0,19.2347
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 TF32 64x128",38.9212,36.2875,41.6266,1.07676e+10,hypothesis sample,0.00361467,0,338.918
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M2 cores 128x64",31.3795,30.9627,32.8448,1.07676e+10,hypothesis sample,0.00291426,0,1.44119
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 3xTF32 128x64",28.1467,27.6285,28.6341,1.07676e+10,hypothesis sample,0.00261403,0,19.2347
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 TF32 128x64",20.2364,18.6102,21.2388,1.07676e+10,hypothesis sample,0.00187938,0,338.918
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M2 cores 256x64",34.5201,34.006,36.2537,1.07676e+10,hypothesis sample,0.00320593,0,1.44119
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 3xTF32 256x64",37.0053,36.8456,37.375,1.07676e+10,hypothesis sample,0.00343674,0,19.2347
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M3 TF32 256x64",25.6891,25.4875,25.7976,1.07676e+10,hypothesis sample,0.00238578,0,338.918
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M1 fused",187.67,184.783,189.745,1.07676e+10,hypothesis sample,0.0174292,0,610.568
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=200","M1t fused, tables",403.309,389.522,425.357,1.07676e+10,hypothesis sample,0.0374559,0,1.72238
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","E exact",13.867,13.3212,15.7501,6.72973e+06,slice sample,2.06056,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","Q image side",0.019456,0.018432,0.02048,59148,row sample,0.328938,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","L live lists",0.02048,0.02048,0.022592,8192,hypothesis,2.5,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","P power",2.03776,2.01933,2.05312,5.38378e+07,pair sample,0.03785,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","M0 floor",0.637952,0.636928,0.641024,6.7823e+06,row sample,0.0940613,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","F fold",0.007168,0.007168,0.008192,8192,hypothesis,0.875,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","M2 cores 8x128",3.31878,3.1191,3.49491,5.38378e+07,hypothesis sample,0.0616441,0,1.94606
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","M3 3xTF32 8x128",6.12352,5.65658,6.30989,5.38378e+07,hypothesis sample,0.11374,0,22.0888
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","M3 TF32 8x128",3.7632,3.328,4.59571,5.38378e+07,hypothesis sample,0.0698988,0,365.486
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","M1 fused",147.514,146.231,148.171,5.38378e+07,hypothesis sample,2.73998,0,47.6103
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=1 own-lists","M1t fused, tables",145.092,143.707,147.909,5.38378e+07,hypothesis sample,2.69497,0,0.231414
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","E exact",14.4189,13.9366,15.53,6.72973e+06,slice sample,2.14257,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","Q image side",0.036864,0.034816,0.038912,262880,row sample,0.140231,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","L live lists",0.03584,0.034816,0.037888,262144,hypothesis,0.136719,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","P power",2.02854,2.00397,2.06438,5.38378e+07,pair sample,0.0376788,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","M0 floor",0.637952,0.636928,0.638976,6.7823e+06,row sample,0.0940613,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","F fold",0.054272,0.052224,0.05504,262144,hypothesis,0.207031,-1,-1
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","M2 cores 32x128",5.3689,5.28896,5.67501,1.72281e+09,hypothesis sample,0.00311636,0,1.43367
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","M3 3xTF32 32x128",5.51834,5.19885,5.60435,1.72281e+09,hypothesis sample,0.0032031,0,18.7334
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","M3 TF32 32x128",7.63802,6.30374,7.9616,1.72281e+09,hypothesis sample,0.00443346,0,315.353
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","M1 fused",143.611,143.033,144.889,1.72281e+09,hypothesis sample,0.0833585,0,163.991
+shifts,"n=128 N=256 linear c64 I=8 R=1024 T=32 own-lists","M1t fused, tables",159.003,157.85,160.006,1.72281e+09,hypothesis sample,0.0922926,0,0.480401
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","E exact",14.3053,13.3857,14.4927,6.72973e+06,slice sample,2.12568,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","Q image side",0.03584,0.034816,0.038912,262880,row sample,0.136336,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","L live lists",0.039936,0.038912,0.039936,262144,hypothesis,0.152344,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","P power",2.02035,2.00294,2.04083,5.38378e+07,pair sample,0.0375266,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","M0 floor",0.637952,0.635904,0.64,6.7823e+06,row sample,0.0940613,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","F fold",0.045056,0.044032,0.046208,262144,hypothesis,0.171875,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","M2 cores 32x128",5.15584,4.71757,5.21523,8.61458e+07,hypothesis sample,0.0598502,0,1.86599
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","M3 3xTF32 32x128",4.88448,4.4585,5.04013,8.61458e+07,hypothesis sample,0.0567002,0,18.4577
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","M3 TF32 32x128",6.21376,5.57363,6.29677,8.61458e+07,hypothesis sample,0.0721308,0,327.265
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","M1 fused",114.668,113.928,115.946,8.61458e+07,hypothesis sample,1.33109,0,163.979
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=uniform","M1t fused, tables",126.526,125.186,127.559,8.61458e+07,hypothesis sample,1.46875,0,0.519186
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","E exact",3.74374,3.71302,4.75648,2.24105e+06,slice sample,1.67053,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","Q image side",0.03584,0.034816,0.037888,262880,row sample,0.136336,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","L live lists",0.037888,0.036896,0.038976,262144,hypothesis,0.144531,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","P power",1.05062,1.03936,1.07008,5.38378e+07,pair sample,0.0195146,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M0 floor",0.637952,0.635904,0.64,6.7823e+06,row sample,0.0940613,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","F fold",0.026624,0.0256,0.027648,262144,hypothesis,0.101562,-1,-1
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores 32x128",1.86061,1.84029,2.50266,4.23828e+07,hypothesis sample,0.0439,0,1.64484
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 32x128",1.4295,1.39469,2.14221,4.23828e+07,hypothesis sample,0.0337284,0,19.0859
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 TF32 32x128",1.42336,1.40595,1.47354,4.23828e+07,hypothesis sample,0.0335834,0,308.229
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores K/4 parts",0.631808,0.612352,0.646144,4.23828e+07,hypothesis sample,0.0149072,0,0.656383
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 K/4 parts",0.571392,0.560128,0.580608,4.23828e+07,hypothesis sample,0.0134817,0,5.04526
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores K/4 atomicAdd",0.649216,0.636928,0.66048,4.23828e+07,hypothesis sample,0.0153179,672,0.6299
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 K/4 atomicAdd",0.581632,0.567296,0.598016,4.23828e+07,hypothesis sample,0.0137233,447,5.05556
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores K/16 parts",0.490496,0.487424,0.502784,4.23828e+07,hypothesis sample,0.011573,0,0.257666
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 K/16 parts",0.414848,0.4096,0.428032,4.23828e+07,hypothesis sample,0.00978812,0,1.19395
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores K/16 atomicAdd",0.504832,0.495616,0.515072,4.23828e+07,hypothesis sample,0.0119112,1228,0.243327
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 K/16 atomicAdd",0.425984,0.41984,0.432128,4.23828e+07,hypothesis sample,0.0100509,1070,1.14661
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores K/64 parts",0.528384,0.521216,0.539776,4.23828e+07,hypothesis sample,0.0124669,0,0.131068
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 K/64 parts",0.52224,0.518144,0.531456,4.23828e+07,hypothesis sample,0.012322,0,0.278857
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M2 cores K/64 atomicAdd",0.529408,0.52224,0.545792,4.23828e+07,hypothesis sample,0.0124911,1400,0.153522
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M3 3xTF32 K/64 atomicAdd",0.526336,0.52224,0.530432,4.23828e+07,hypothesis sample,0.0124186,1038,0.304023
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M1 fused",4.9879,4.69811,5.59923,4.23828e+07,hypothesis sample,0.117687,0,177.474
+mask,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","M1t fused, tables",6.48806,5.8071,6.7328,4.23828e+07,hypothesis sample,0.153082,0,0.545551
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","E exact",4.94899,4.83328,4.97766,6.72973e+06,slice sample,0.735393,-1,-1
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","Q image side",0.036864,0.03584,0.036864,262880,row sample,0.140231,-1,-1
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","L live lists",0.03584,0.03584,0.039936,262144,hypothesis,0.136719,-1,-1
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","P power",2.02342,2.00192,2.048,5.38378e+07,pair sample,0.0375837,-1,-1
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","M0 floor",0.637152,0.636928,0.638976,6.7823e+06,row sample,0.0939433,-1,-1
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","F fold",0.054272,0.053248,0.054272,262144,hypothesis,0.207031,-1,-1
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","M2 cores 128x64",3.85024,3.83283,3.90966,1.72281e+09,hypothesis sample,0.00223486,0,1.45549
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","M3 3xTF32 128x64",3.49082,3.43859,3.53997,1.72281e+09,hypothesis sample,0.00202623,0,17.148
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","M3 TF32 128x64",2.39821,2.39514,2.41357,1.72281e+09,hypothesis sample,0.00139203,0,302.841
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","M1 fused",36.8425,35.2584,38.2228,1.72281e+09,hypothesis sample,0.0213851,0,79.8839
+window,"n=128 N=256 box c64 I=8 R=1024 T=32","M1t fused, tables",58.2748,57.26,58.6015,1.72281e+09,hypothesis sample,0.0338254,0,0.763434
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","E exact",39.5837,38.6488,39.9411,6.72973e+06,slice sample,5.88192,-1,-1
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","Q image side",0.036864,0.03584,0.038048,262880,row sample,0.140231,-1,-1
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","L live lists",0.037888,0.036864,0.038912,262144,hypothesis,0.144531,-1,-1
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","P power",2.04083,2.01216,2.08691,5.38378e+07,pair sample,0.037907,-1,-1
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","M0 floor",0.637984,0.636928,0.641024,6.7823e+06,row sample,0.094066,-1,-1
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","F fold",0.054272,0.053248,0.05632,262144,hypothesis,0.207031,-1,-1
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","M2 cores 128x64",3.84,3.82464,3.91373,1.72281e+09,hypothesis sample,0.00222892,0,1.54109
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","M3 3xTF32 128x64",3.50208,3.4775,3.51949,1.72281e+09,hypothesis sample,0.00203277,0,17.7161
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","M3 TF32 128x64",2.39718,2.3593,2.41766,1.72281e+09,hypothesis sample,0.00139144,0,322.029
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","M1 fused",494.623,494.086,496.529,1.72281e+09,hypothesis sample,0.287102,0,71.7367
+window,"n=128 N=256 kb1.5 c64 I=8 R=1024 T=32","M1t fused, tables",460.288,458.419,461.13,1.72281e+09,hypothesis sample,0.267173,0,0.825147
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","E exact",36.8323,36.3346,37.4088,6.72973e+06,slice sample,5.47307,-1,-1
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","Q image side",0.038912,0.036864,0.038912,262880,row sample,0.148022,-1,-1
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","L live lists",0.038912,0.038912,0.045056,262144,hypothesis,0.148437,-1,-1
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","P power",2.0256,2.01216,2.07462,5.38378e+07,pair sample,0.0376241,-1,-1
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","M0 floor",0.637952,0.636928,0.638976,6.7823e+06,row sample,0.0940613,-1,-1
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","F fold",0.055296,0.053248,0.05632,262144,hypothesis,0.210938,-1,-1
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","M2 cores 128x64",3.90451,3.82566,3.92909,1.72281e+09,hypothesis sample,0.00226636,0,1.37759
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","M3 3xTF32 128x64",3.51232,3.47955,3.52666,1.72281e+09,hypothesis sample,0.00203872,0,17.1143
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","M3 TF32 128x64",2.40026,2.39411,2.41664,1.72281e+09,hypothesis sample,0.00139322,0,326.536
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","M1 fused",931.566,929.046,934.296,1.72281e+09,hypothesis sample,0.540724,0,66.4425
+window,"n=128 N=256 kb2 c64 I=8 R=1024 T=32","M1t fused, tables",938.723,935.743,940.432,1.72281e+09,hypothesis sample,0.544879,0,0.895003
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","E exact",16.1833,16.0061,16.6595,6.72973e+06,slice sample,2.40475,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","E coarse",8.1449,8.12851,8.47667,6.72973e+06,slice sample,1.21029,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","Q image side",0.036864,0.03584,0.037888,262880,row sample,0.140231,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","L live lists",0.03584,0.03584,0.037888,262144,hypothesis,0.136719,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","P power",2.02138,2.01114,2.06131,5.38378e+07,pair sample,0.0375456,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M0 floor",0.636928,0.635904,0.637952,6.7823e+06,row sample,0.0939103,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","F fold",0.053248,0.053248,0.054336,262144,hypothesis,0.203125,-1,-1
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M2 cores 128x64",3.83488,3.82669,3.85638,1.72281e+09,hypothesis sample,0.00222594,0,1.96034
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M3 3xTF32 128x64",3.51744,3.45907,3.53059,1.72281e+09,hypothesis sample,0.00204169,0,22.6166
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M3 TF32 128x64",2.40333,2.39002,2.42198,1.72281e+09,hypothesis sample,0.001395,0,323.398
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M1 fused",146.306,144.989,146.941,1.72281e+09,hypothesis sample,0.0849229,0,147.675
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M1t fused, tables",157.61,156.676,160.637,1.72281e+09,hypothesis sample,0.0914842,0,0.79437
+packing,"n=128 N=256 linear c64 I=8 R=1024 T=32 by-shell","M1 fused, coarse",76.716,74.0383,77.5404,1.72281e+09,hypothesis sample,0.0445296,0,3473.52
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","E exact",72.2084,71.1148,73.6942,3.286e+07,slice sample,2.19746,-1,-1
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","Q image side",0.012288,0.011264,0.012288,13144,row sample,0.934875,-1,-1
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","L live lists",0.019456,0.018432,0.02048,5000,hypothesis,3.8912,-1,-1
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","P power",7.9616,7.93088,8.05683,3.286e+07,pair sample,0.242288,-1,-1
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","M0 floor",3.06381,3.06278,3.07098,3.28666e+07,row sample,0.0932196,-1,-1
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","F fold",0.007168,0.006144,0.008192,5000,hypothesis,1.4336,-1,-1
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","M2 cores 8x128",5.24493,5.1927,5.28998,3.286e+07,hypothesis sample,0.159614,0,1.75797
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","M3 3xTF32 8x128",5.47334,5.40672,5.54803,3.286e+07,hypothesis sample,0.166566,0,19.1158
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","M3 TF32 8x128",3.8359,3.80723,3.87379,3.286e+07,hypothesis sample,0.116735,0,388.339
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","M1 fused",87.3308,86.7154,88.3753,3.286e+07,hypothesis sample,2.65766,0,56.6775
+crossing,"n=128 N=256 linear c64 I=1 R=5000 T=1","M1t fused, tables",87.5325,86.2515,88.8136,3.286e+07,hypothesis sample,2.6638,0,0.288936
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","E exact",1.37318,1.34349,1.40186,657200,slice sample,2.08945,-1,-1
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","Q image side",0.176128,0.17408,0.1792,1.5247e+06,row sample,0.115516,-1,-1
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","L live lists",0.058368,0.055296,0.06144,640000,hypothesis,0.0912,-1,-1
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","P power",1.05165,1.04448,1.06496,2.10304e+07,pair sample,0.0500061,-1,-1
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","M0 floor",0.086016,0.08512,0.08704,867504,row sample,0.0991534,-1,-1
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","F fold",0.120832,0.118784,0.12288,640000,hypothesis,0.1888,-1,-1
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","M2 cores 128x64",14.2111,13.269,14.3913,4.20608e+09,hypothesis sample,0.0033787,0,1.50452
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","M3 3xTF32 128x64",11.5376,11.2732,11.8518,4.20608e+09,hypothesis sample,0.00274308,0,19.9137
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","M3 TF32 128x64",8.18586,7.60627,8.43264,4.20608e+09,hypothesis sample,0.0019462,0,319.102
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","M1 fused",56.8064,52.6725,60.1047,4.20608e+09,hypothesis sample,0.0135058,0,836.284
+crossing,"n=128 N=256 linear c64 I=32 R=100 T=200","M1t fused, tables",152.697,147.332,154.644,4.20608e+09,hypothesis sample,0.0363038,0,2.03071
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","E exact",5.86445,5.77331,5.97606,3.33133e+06,slice sample,1.76039,-1,-1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","Q image side",0.034816,0.032768,0.03584,260260,row sample,0.133774,-1,-1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","L live lists",0.013312,0.011424,0.013312,1152,hypothesis,11.5556,-1,-1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","P power",4.24038,4.20454,4.31514,3.33133e+06,pair sample,1.27288,-1,-1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M0 floor",0.318464,0.316608,0.32256,3.35735e+06,row sample,0.0948557,-1,-1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","F fold",0.006144,0.00512,0.006176,1152,hypothesis,5.33333,-1,-1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores 32x128",5.87776,5.80506,5.98938,2.9982e+07,hypothesis sample,0.196043,0,1.53693
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 32x128",5.64634,5.58899,5.85626,2.9982e+07,hypothesis sample,0.188324,0,34.3624
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 TF32 32x128",4.41651,4.32845,4.49638,2.9982e+07,hypothesis sample,0.147306,0,199.542
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores K/4 parts",1.48397,1.47046,1.50016,2.9982e+07,hypothesis sample,0.0494954,0,0.549308
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 K/4 parts",1.51859,1.45715,1.54726,2.9982e+07,hypothesis sample,0.0506502,0,8.48463
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores K/4 atomicAdd",1.54317,1.52371,1.55546,2.9982e+07,hypothesis sample,0.0514699,126,0.560709
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 K/4 atomicAdd",1.5319,1.51142,1.54112,2.9982e+07,hypothesis sample,0.0510942,0,8.48534
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores K/16 parts",0.86016,0.837632,0.884768,2.9982e+07,hypothesis sample,0.0286893,0,0.212028
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 K/16 parts",0.841728,0.807936,0.896,2.9982e+07,hypothesis sample,0.0280745,0,2.22047
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores K/16 atomicAdd",0.866304,0.838656,0.896,2.9982e+07,hypothesis sample,0.0288942,305,0.212028
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 K/16 atomicAdd",0.845824,0.828416,0.862208,2.9982e+07,hypothesis sample,0.0282111,288,2.22473
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores K/64 parts",0.751616,0.73216,0.759808,2.9982e+07,hypothesis sample,0.0250689,0,0.106529
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 K/64 parts",0.777216,0.755712,0.802816,2.9982e+07,hypothesis sample,0.0259228,0,0.499062
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M2 cores K/64 atomicAdd",0.741376,0.724992,0.768,2.9982e+07,hypothesis sample,0.0247274,485,0.10929
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M3 3xTF32 K/64 atomicAdd",0.75776,0.751616,0.784384,2.9982e+07,hypothesis sample,0.0252739,482,0.521782
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M1 fused",9.77219,9.44128,10.0209,2.9982e+07,hypothesis sample,0.325936,0,146.1
+split,"n=256 N=512 linear c64 I=1 R=128 T=9","M1t fused, tables",9.2713,9.20269,9.40032,2.9982e+07,hypothesis sample,0.309229,0,0.20392
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","E exact",23.5684,23.3062,23.8643,6.72973e+06,slice sample,3.50213,-1,-1
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","Q image side",0.10752,0.098304,0.119808,262880,row sample,0.409008,-1,-1
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","L live lists",0.049152,0.048128,0.052224,262144,hypothesis,0.1875,-1,-1
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","P power",4.16666,3.99258,4.44928,5.38378e+07,pair sample,0.0773927,-1,-1
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","M0 floor",1.36704,1.31789,1.46138,6.7823e+06,row sample,0.20156,-1,-1
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","F fold",0.072704,0.07168,0.072704,262144,hypothesis,0.277344,-1,-1
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","M2 cores 32x64",82.7986,82.5477,83.4714,1.72281e+09,hypothesis sample,0.0480602,0,2.01841
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","M3d FP64 MMA 32x64",89.1054,87.9022,91.0909,1.72281e+09,hypothesis sample,0.051721,0,2.01841
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","M1 fused",555.975,551.027,562.659,1.72281e+09,hypothesis sample,0.322714,0,144.462
+type,"n=128 N=256 linear c128 I=8 R=1024 T=32","M1t fused, tables",486.955,475.889,491.036,1.72281e+09,hypothesis sample,0.282652,0,1.56514
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","E exact",23.2765,22.7553,23.7937,6.66266e+06,slice sample,3.49358,-1,-1
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","Q image side",0.4096,0.371712,0.452608,1.04104e+06,row sample,0.393453,-1,-1
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","L live lists",0.023552,0.02048,0.0256,65536,hypothesis,0.359375,-1,-1
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","P power",15.787,14.7026,16.3389,5.33012e+07,pair sample,0.296185,-1,-1
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","M0 floor",1.37421,1.34656,1.42029,6.87086e+06,row sample,0.200005,-1,-1
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","F fold",0.019456,0.018432,0.021504,65536,hypothesis,0.296875,-1,-1
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","M2 cores 32x64",81.1756,80.5048,81.5084,1.70564e+09,hypothesis sample,0.0475924,0,3.15446
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","M3d FP64 MMA 32x64",84.7237,83.6485,88.3866,1.70564e+09,hypothesis sample,0.0496727,0,3.15446
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","M1 fused",525.839,523.679,528.195,1.70564e+09,hypothesis sample,0.308294,0,643.66
+type,"n=256 N=512 linear c128 I=8 R=256 T=32","M1t fused, tables",460.583,458.219,463.928,1.70564e+09,hypothesis sample,0.270035,0,1.96027
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","L live lists",0.04096,0.034816,0.044032,262144,hypothesis,0.15625,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","K1 samples, atomicAdd",1.23597,1.15712,1.28205,4.23828e+07,hypothesis sample,0.029162,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","K2 samples, owner",2.10739,2.09613,2.13709,4.23828e+07,hypothesis sample,0.0497228,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","shells, segments",0.067584,0.06656,0.068608,52576,image sample,1.28545,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","K1 whole",1.18989,1.14893,1.20832,4.23828e+07,hypothesis sample,0.0280748,492,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","K2 whole",2.17088,2.15962,2.18342,4.23828e+07,hypothesis sample,0.0512207,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine by-shell","K3 whole",14.5428,14.0278,14.9781,4.23828e+07,hypothesis sample,0.343131,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","L live lists",0.038912,0.03584,0.045056,262144,hypothesis,0.148437,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","K1 samples, atomicAdd",1.19309,1.10093,1.32403,4.23828e+07,hypothesis sample,0.0281503,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","K2 samples, owner",2.11456,2.10534,2.14016,4.23828e+07,hypothesis sample,0.0498919,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","shells, segments",0.477184,0.473088,0.48128,52576,image sample,9.07608,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","K1 whole",1.44794,1.39878,1.46739,4.23828e+07,hypothesis sample,0.0341633,53,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","K2 whole",2.57331,2.56102,2.5897,4.23828e+07,hypothesis sample,0.0607159,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair by-shell","K3 whole",14.5306,14.0544,14.9197,4.23828e+07,hypothesis sample,0.342841,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","L live lists",0.0256,0.022528,0.028672,32768,hypothesis,0.78125,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","K1 samples, atomicAdd",4.19738,3.63213,5.22752,2.15351e+08,hypothesis sample,0.0194908,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","K2 samples, owner",7.12602,6.95091,7.85818,2.15351e+08,hypothesis sample,0.0330902,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","shells, segments",0.07168,0.069632,0.072704,52576,image sample,1.36336,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","K1 whole",3.82874,3.39866,3.92192,2.15351e+08,hypothesis sample,0.017779,516,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","K2 whole",7.08813,6.70413,7.16493,2.15351e+08,hypothesis sample,0.0329143,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32 by-shell","K3 whole",39.8684,38.398,40.3814,2.15351e+08,hypothesis sample,0.185132,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","L live lists",0.03584,0.034816,0.049152,262144,hypothesis,0.136719,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","K1 samples, atomicAdd",1.12435,1.08954,1.24928,4.23828e+07,hypothesis sample,0.0265285,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","K2 samples, owner",2.10534,2.09613,2.12582,4.23828e+07,hypothesis sample,0.0496745,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","shells, owner walk",0.084992,0.083968,0.08704,52576,image sample,1.61656,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","K1 whole",1.22266,1.17658,1.24826,4.23828e+07,hypothesis sample,0.0288479,482,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine","K2 whole",2.19034,2.18112,2.20992,4.23828e+07,hypothesis sample,0.0516798,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair","L live lists",0.03584,0.034816,0.04608,262144,hypothesis,0.136719,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair","K1 samples, atomicAdd",1.13766,1.09056,1.25952,4.23828e+07,hypothesis sample,0.0268426,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair","K2 samples, owner",2.11354,2.09613,2.13299,4.23828e+07,hypothesis sample,0.0498677,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair","shells, owner walk",0.125952,0.123904,0.132096,52576,image sample,2.39562,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair","K1 whole",1.23597,1.21651,1.29024,4.23828e+07,hypothesis sample,0.029162,53,-1
+correlate,"n=128 N=256 linear c64 I=8 R=1024 T=32 mask=fine one-pair","K2 whole",2.2313,2.22618,2.25894,4.23828e+07,hypothesis sample,0.0526462,0,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32","L live lists",0.021504,0.019456,0.03072,32768,hypothesis,0.65625,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32","K1 samples, atomicAdd",3.64544,3.51232,4.18509,2.15351e+08,hypothesis sample,0.0169279,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32","K2 samples, owner",6.87002,6.2505,7.28166,2.15351e+08,hypothesis sample,0.0319014,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32","shells, owner walk",0.093184,0.088064,0.095232,52576,image sample,1.77237,-1,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32","K1 whole",3.6608,3.54406,4.00179,2.15351e+08,hypothesis sample,0.0169992,525,-1
+correlate,"n=128 N=256 linear c64 I=8 R=128 T=32","K2 whole",7.0144,6.5792,7.14957,2.15351e+08,hypothesis sample,0.0325719,0,-1
