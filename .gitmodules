@@ -21,7 +21,7 @@
 [submodule "third_party/trompeloeil"]
 	path = third_party/trompeloeil
 	url = https://github.com/rollbear/trompeloeil.git
-	branch = v49
+	branch = v50
 	shallow = true
 [submodule "third_party/dlpack"]
 	path = third_party/dlpack
@@ -41,7 +41,7 @@
 [submodule "plugins/cuda/third_party/trompeloeil"]
 	path = plugins/cuda/third_party/trompeloeil
 	url = https://github.com/rollbear/trompeloeil.git
-	branch = v49
+	branch = v50
 	shallow = true
 [submodule "third_party/boost/libs/align"]
 	path = third_party/boost/libs/align
