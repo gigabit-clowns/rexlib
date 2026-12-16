@@ -7,6 +7,7 @@ target_sources(
 		array.cpp
 		array_descriptor.cpp
 		array_ref.cpp
+		array_wait.cpp
 		const_array.cpp
 		const_array_ref.cpp
 		content_stamp_source.cpp

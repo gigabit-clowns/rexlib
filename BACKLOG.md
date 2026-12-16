@@ -195,36 +195,38 @@ vector form, which all of the above call.
   function within 1 ULP but is a second library beside Highway.
 - The bits of every operation that moves over change once.
 
-## 9. The examples on any device
+## 9. The expectation-maximization example on any device
 
-Both examples run only on a device whose memory is the host's. They pass
-`rexlib.from_dlpack` of a NumPy array straight to an operation and read a
+`reconstruct.py` takes `-d`, `--device`. The expectation-maximization
+example runs only on a device whose memory is the host's. It passes
+`rexlib.from_dlpack` of a NumPy array straight to an operation and reads a
 result with `np.asarray`, and no transfer is written between the two. On
-a CUDA device neither holds. What changes, in `reconstruct.py` and in
-`expectation_maximization.py`:
+a CUDA device neither holds. What changes in `expectation_maximization.py`,
+following `reconstruct.py`:
 
 - **A device option.** `-d`, `--device`, with `cpu` as its default, in
-  place of the literal `rexlib.device("cpu")`.
+  place of the literal `rexlib.device("cpu")`, and a second context of the
+  same device on a queue of its own for the copies.
 - **Transfers are written.** What the host makes goes through
   `rexlib.to_device` before an operation takes it: the images, the
   transforms, the CTF parameters, the weights of the shells, the search
   grids, the reference. What the host reads goes through `rexlib.to_host`
   before `np.asarray`: the poses, the sums per shell, the map.
-- **Host data is written into memory of the device.** An array the host
-  fills is made under the device with `rexlib.empty` and
-  `rexlib.hardware.MemoryResourceAffinity.host`, filled through its
-  buffer, and given to `to_device`. Where the device shares the memory of
-  the host, as the CPU does, that is an alias and nothing is copied.
-  Elsewhere it is the memory the device copies from fastest. For the
-  images it means vitrio reads into such arrays: its `DataLoader` takes
-  an `allocator` and its `read` an `out`.
+- **Host data is written into memory of the device.** The images are read
+  by vitrio into arrays made with `rexlib.empty` and
+  `rexlib.hardware.MemoryResourceAffinity.host`, through the `StagingAllocator`
+  of `reconstruct.py`, and given to `to_device`. Where the device shares the
+  memory of the host, as the CPU does, that is an alias and nothing is
+  copied.
 - **Accumulators and constants are made on the device**, with
   `rexlib.zeros`, `rexlib.full` and `rexlib.arange`, not as NumPy arrays:
-  the numerator and the denominator, the priors of the matching, the sums
-  of `correlate_ctf_slices`, the constants of `scalar`.
+  the priors of the matching, the sums of `correlate_ctf_slices`, the
+  constants of `scalar`.
 - **Nothing comes back to the host inside the loop over the batches.**
   The sums of a run stay on the device (entries 5 and 7), and the poses
-  of the batches are read after the loop.
+  of the batches are read after the loop. The loop waits for the batch a
+  few places behind the one it enqueues, with `rexlib.wait`, as
+  `reconstruct.py` does.
 
 Entries 3 and 4 of [python/BACKLOG.md](python/BACKLOG.md) are part of it.
 
