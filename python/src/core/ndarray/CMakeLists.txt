@@ -5,6 +5,7 @@ target_sources(
 	PRIVATE
 		array.cpp
 		array_descriptor.cpp
+		array_wait.cpp
 		dlpack.cpp
 		dlpack_buffer.cpp
 		main.cpp

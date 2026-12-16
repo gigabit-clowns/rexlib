@@ -22,6 +22,11 @@ Three rules follow for anything that touches the memory of an array:
   not ordered against each other.
 - The host reaches an array through `get_host_data`, which waits for the
   commands in its way. `buffer::get_host_ptr` waits for nothing.
+- A caller that needs the commands on an array finished, and no pointer,
+  asks `wait`: it blocks for the same commands, serves memory the host cannot
+  address and revokes no stamp. It bounds the work a thread enqueues ahead of
+  the device, since a backend that runs commands later returns from `submit`
+  before they are done.
 - Memory an allocator hands out comes with a token. Whoever allocates gives it
   to the tracker of the new array, or to the dependencies of the command when
   the buffer belongs to no array.
