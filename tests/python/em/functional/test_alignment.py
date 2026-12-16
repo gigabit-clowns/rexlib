@@ -93,6 +93,52 @@ def test_match_ctf_slices_uses_the_active_context():
 	assert numpy.asarray(result) == 3.0
 
 @pytest.mark.parametrize(
+	"precision", ["exact", rexlib.em.WeightPrecision.exact]
+)
+def test_match_ctf_slices_weighs_exactly_unless_told_otherwise(
+	precision, __setup_context
+):
+	n = 8
+	operands = __setup_operands(n, numpy.float64)
+	log_prior = numpy.zeros((2, 3, 2))
+
+	default = __match(log_prior, operands, __setup_context)
+	named = __match(
+		log_prior, operands, __setup_context, weight_precision=precision
+	)
+
+	assert numpy.array_equal(numpy.asarray(default), numpy.asarray(named))
+
+@pytest.mark.parametrize(
+	"precision", ["coarse", rexlib.em.WeightPrecision.coarse]
+)
+def test_match_ctf_slices_accepts_coarse_weights(precision, __setup_context):
+	n = 8
+	operands = __setup_operands(n, numpy.float64)
+	log_prior = numpy.zeros((2, 3, 2))
+
+	exact = __match(log_prior, operands, __setup_context)
+	coarse = __match(
+		log_prior, operands, __setup_context, weight_precision=precision
+	)
+
+	# The CPU weighs every voxel exactly, which the contract allows.
+	assert numpy.array_equal(numpy.asarray(exact), numpy.asarray(coarse))
+
+def test_match_ctf_slices_rejects_an_unknown_weight_precision(
+	__setup_context
+):
+	operands = __setup_operands(8, numpy.float64)
+
+	with pytest.raises(KeyError):
+		__match(
+			numpy.zeros((2, 3, 2)),
+			operands,
+			__setup_context,
+			weight_precision="fine"
+		)
+
+@pytest.mark.parametrize(
 	("name", "value"),
 	[
 		("images", numpy.zeros((8, 4), dtype=numpy.complex128)),
@@ -277,6 +323,76 @@ def test_correlate_ctf_slices_uses_the_active_context():
 	assert numpy.all(numpy.asarray(power) == 5.0)
 
 @pytest.mark.parametrize(
+	"precision", ["exact", rexlib.em.WeightPrecision.exact]
+)
+def test_correlate_ctf_slices_weighs_exactly_unless_told_otherwise(
+	precision, __setup_context
+):
+	n = 8
+	operands = __setup_operands(n, numpy.float64)
+	zeros = __zero_sums(n)
+	weights = numpy.ones((2, 3, 2))
+
+	default = __correlate(zeros, zeros, weights, operands, __setup_context)
+	named = __correlate(
+		zeros,
+		zeros,
+		weights,
+		operands,
+		__setup_context,
+		weight_precision=precision
+	)
+
+	for expected, actual in zip(default, named, strict=True):
+		assert numpy.array_equal(
+			numpy.asarray(expected), numpy.asarray(actual)
+		)
+
+@pytest.mark.parametrize(
+	"precision", ["coarse", rexlib.em.WeightPrecision.coarse]
+)
+def test_correlate_ctf_slices_accepts_coarse_weights(
+	precision, __setup_context
+):
+	n = 8
+	operands = __setup_operands(n, numpy.float64)
+	zeros = __zero_sums(n)
+	weights = numpy.ones((2, 3, 2))
+
+	exact = __correlate(zeros, zeros, weights, operands, __setup_context)
+	coarse = __correlate(
+		zeros,
+		zeros,
+		weights,
+		operands,
+		__setup_context,
+		weight_precision=precision
+	)
+
+	# The CPU weighs every voxel exactly, which the contract allows.
+	for expected, actual in zip(exact, coarse, strict=True):
+		assert numpy.array_equal(
+			numpy.asarray(expected), numpy.asarray(actual)
+		)
+
+def test_correlate_ctf_slices_rejects_an_unknown_weight_precision(
+	__setup_context
+):
+	n = 8
+	operands = __setup_operands(n, numpy.float64)
+	zeros = __zero_sums(n)
+
+	with pytest.raises(KeyError):
+		__correlate(
+			zeros,
+			zeros,
+			numpy.ones((2, 3, 2)),
+			operands,
+			__setup_context,
+			weight_precision="fine"
+		)
+
+@pytest.mark.parametrize(
 	("name", "value"),
 	[
 		("power", numpy.zeros(4)),
@@ -342,10 +458,13 @@ def __setup_operands(n, dtype):
 		"radial_weights": radial.astype(dtype),
 	}
 
+def __zero_sums(n):
+	return numpy.zeros((2, 3, 2, n // 2 + 1))
+
 def __setup_optics():
 	return rexlib.em.CtfOptics(300, 2.7, 0.1)
 
-def __match(log_prior, operands, context, out=None):
+def __match(log_prior, operands, context, out=None, **options):
 	if not isinstance(log_prior, rexlib.Array):
 		log_prior = rexlib.from_dlpack(log_prior)
 	return rexlib.em.match_ctf_slices(
@@ -355,11 +474,19 @@ def __match(log_prior, operands, context, out=None):
 		__setup_optics(),
 		PIXEL_SIZE,
 		context,
-		out=out
+		out=out,
+		**options
 	)
 
 def __correlate(
-	cross, power, weights, operands, context, cross_out=None, power_out=None
+	cross,
+	power,
+	weights,
+	operands,
+	context,
+	cross_out=None,
+	power_out=None,
+	**options
 ):
 	arrays = [
 		cross,
@@ -383,7 +510,8 @@ def __correlate(
 		PIXEL_SIZE,
 		context,
 		cross_out=cross_out,
-		power_out=power_out
+		power_out=power_out,
+		**options
 	)
 
 def __scores(n, operands, context):

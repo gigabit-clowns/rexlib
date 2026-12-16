@@ -30,6 +30,39 @@ array match_ctf_slices(
 	array *out
 )
 {
+	return match_ctf_slices(
+		log_prior,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		radial_weights,
+		window,
+		optics,
+		pixel_size,
+		weight_precision::exact,
+		context,
+		out
+	);
+}
+
+array match_ctf_slices(
+	const_array_ref log_prior,
+	const_array_ref images,
+	const_array_ref volumes,
+	const_array_ref transforms,
+	const_array_ref shifts,
+	const_array_ref ctf,
+	const_array_ref radial_weights,
+	const gridding_window &window,
+	const ctf_optics &optics,
+	double pixel_size,
+	weight_precision precision,
+	const execution_context &context,
+	array *out
+)
+{
 	const std::array<const_array_ref, 7> inputs = {
 		log_prior,
 		images,
@@ -40,7 +73,7 @@ array match_ctf_slices(
 		radial_weights
 	};
 	return execute(
-		match_ctf_slices_operation(window, optics, pixel_size),
+		match_ctf_slices_operation(window, optics, pixel_size, precision),
 		make_span(inputs),
 		context,
 		out
@@ -60,6 +93,45 @@ std::pair<array, array> correlate_ctf_slices(
 	const gridding_window &window,
 	const ctf_optics &optics,
 	double pixel_size,
+	const execution_context &context,
+	array *cross_out,
+	array *power_out
+)
+{
+	return correlate_ctf_slices(
+		cross,
+		power,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		weights,
+		radial_weights,
+		window,
+		optics,
+		pixel_size,
+		weight_precision::exact,
+		context,
+		cross_out,
+		power_out
+	);
+}
+
+std::pair<array, array> correlate_ctf_slices(
+	const_array_ref cross,
+	const_array_ref power,
+	const_array_ref images,
+	const_array_ref volumes,
+	const_array_ref transforms,
+	const_array_ref shifts,
+	const_array_ref ctf,
+	const_array_ref weights,
+	const_array_ref radial_weights,
+	const gridding_window &window,
+	const ctf_optics &optics,
+	double pixel_size,
+	weight_precision precision,
 	const execution_context &context,
 	array *cross_out,
 	array *power_out
@@ -87,7 +159,7 @@ std::pair<array, array> correlate_ctf_slices(
 		radial_weights
 	};
 	execute(
-		correlate_ctf_slices_operation(window, optics, pixel_size),
+		correlate_ctf_slices_operation(window, optics, pixel_size, precision),
 		make_span(outputs),
 		make_span(inputs),
 		context

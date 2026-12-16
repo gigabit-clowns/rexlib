@@ -40,6 +40,17 @@ bool has_window(
 }
 
 /**
+ * @brief Whether @p op is an operation of type Op carrying the given
+ * precision.
+ */
+template <typename Op>
+bool has_precision(const operation &op, weight_precision precision)
+{
+	const auto *typed = dynamic_cast<const Op*>(&op);
+	return typed && typed->get_weight_precision() == precision;
+}
+
+/**
  * @brief Whether @p op is an operation of type Op carrying the given optics
  * and pixel size.
  */
@@ -104,6 +115,12 @@ TEST_CASE_METHOD(
 				1.5
 			)
 		)
+		.WITH(
+			has_precision<match_ctf_slices_operation>(
+				_1,
+				weight_precision::exact
+			)
+		)
 		.WITH( _2.size() == 1 )
 		.WITH( _3.size() == 7 )
 		.LR_WITH( in_session(_4) )
@@ -127,6 +144,68 @@ TEST_CASE_METHOD(
 		gridding_window::kaiser_bessel(2.0, 10.0),
 		ctf_optics(300, 2.7, 0.1),
 		1.5,
+		context
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"match_ctf_slices dispatches the weight precision it is given",
+	"[em_alignment]"
+)
+{
+	std::array<std::shared_ptr<mock_buffer>, 7> storages;
+	const array log_prior = make_operand(storages[0]);
+	const array images = make_operand(
+		storages[1],
+		numerical_type::complex_float32
+	);
+	const array volumes = make_operand(
+		storages[2],
+		numerical_type::complex_float32
+	);
+	const array transforms = make_operand(storages[3]);
+	const array shifts = make_operand(storages[4]);
+	const array ctf = make_operand(storages[5]);
+	const array radial_weights = make_operand(storages[6]);
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH(
+			has_precision<match_ctf_slices_operation>(
+				_1,
+				weight_precision::coarse
+			)
+		)
+		.WITH(
+			has_window<match_ctf_slices_operation>(
+				_1,
+				gridding_profile::triangle,
+				1.0
+			)
+		)
+		.WITH(
+			has_ctf_parameters<match_ctf_slices_operation>(
+				_1,
+				300,
+				2.7,
+				0.1,
+				1.5
+			)
+		)
+		.LR_WITH( in_session(_4) );
+
+	match_ctf_slices(
+		log_prior,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		radial_weights,
+		gridding_window::linear(),
+		ctf_optics(300, 2.7, 0.1),
+		1.5,
+		weight_precision::coarse,
 		context
 	);
 }
@@ -257,6 +336,12 @@ TEST_CASE_METHOD(
 				1.5
 			)
 		)
+		.WITH(
+			has_precision<correlate_ctf_slices_operation>(
+				_1,
+				weight_precision::exact
+			)
+		)
 		.WITH( _2.size() == 2 )
 		.WITH( _3.size() == 9 )
 		.LR_WITH( in_session(_4) )
@@ -285,6 +370,72 @@ TEST_CASE_METHOD(
 		gridding_window::kaiser_bessel(2.0, 10.0),
 		ctf_optics(300, 2.7, 0.1),
 		1.5,
+		context
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"correlate_ctf_slices dispatches the weight precision it is given",
+	"[em_alignment]"
+)
+{
+	std::array<std::shared_ptr<mock_buffer>, 9> storages;
+	const array cross = make_operand(storages[0]);
+	const array power = make_operand(storages[1]);
+	const array images = make_operand(
+		storages[2],
+		numerical_type::complex_float32
+	);
+	const array volumes = make_operand(
+		storages[3],
+		numerical_type::complex_float32
+	);
+	const array transforms = make_operand(storages[4]);
+	const array shifts = make_operand(storages[5]);
+	const array ctf = make_operand(storages[6]);
+	const array weights = make_operand(storages[7]);
+	const array radial_weights = make_operand(storages[8]);
+
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH(
+			has_precision<correlate_ctf_slices_operation>(
+				_1,
+				weight_precision::coarse
+			)
+		)
+		.WITH(
+			has_window<correlate_ctf_slices_operation>(
+				_1,
+				gridding_profile::triangle,
+				1.0
+			)
+		)
+		.WITH(
+			has_ctf_parameters<correlate_ctf_slices_operation>(
+				_1,
+				300,
+				2.7,
+				0.1,
+				1.5
+			)
+		)
+		.LR_WITH( in_session(_4) );
+
+	correlate_ctf_slices(
+		cross,
+		power,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		ctf,
+		weights,
+		radial_weights,
+		gridding_window::linear(),
+		ctf_optics(300, 2.7, 0.1),
+		1.5,
+		weight_precision::coarse,
 		context
 	);
 }
