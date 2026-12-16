@@ -59,7 +59,8 @@ memories. Of the EM operations, it runs the contrast transfer functions
 `radial_half_spectrum_3d`, `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d`, the gridding correction
 `correct_gridding_3d`, the extraction of slices `extract_slices`, and their
-insertion `insert_slices`.
+insertions `insert_slices`, `insert_weighted_slices` and
+`insert_ctf_slices`.
 
 Every other operation is still the CPU's alone. The integration tests check,
 on a GPU, that each of them agrees with the CPU over random values and every

@@ -4,10 +4,12 @@
 
 #include "../differential/tolerance.hpp"
 
+#include <rexlib/backends/portable/em/parameters/ctf_optics/ctf_phase_coefficients.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -15,6 +17,62 @@ namespace rexlib
 {
 namespace cuda
 {
+
+/**
+ * @brief The distance a CTF of one image may lie from its value on the
+ * other backend, at each frequency, as @ref measure_ctf_distances works it
+ * out.
+ */
+class ctf_distance
+{
+public:
+	/**
+	 * @brief Derive what the distance depends on from the parameters of an
+	 * image.
+	 *
+	 * @param type The element type, float32 or float64.
+	 * @param coefficients The coefficients of the optics and the sampling.
+	 * @param rank The rank of the CTF: 1 or 2.
+	 * @param values The parameters of the image, as doubles: the defocus
+	 * and the phase shift in one dimension; the two defoci, the angle and
+	 * the phase shift in two.
+	 * @throws std::invalid_argument If the type is not float32 or float64.
+	 */
+	ctf_distance(
+		numerical_type type,
+		const portable::ctf_phase_coefficients &coefficients,
+		std::size_t rank,
+		const std::array<double, 4> &values
+	);
+
+	/**
+	 * @brief Get the distance at a frequency.
+	 *
+	 * @param k_x The frequency along x, in samples.
+	 * @param k_y The frequency along y, in samples: 0 in one dimension.
+	 * @return double The distance; infinite where the phase may not be
+	 * finite.
+	 */
+	double operator()(double k_x, double k_y) const noexcept;
+
+private:
+	/// The relative error of a phase on one side, gamma(c).
+	double m_gamma;
+	/// The machine epsilon of the type.
+	double m_epsilon;
+	/// The greatest finite value of the type.
+	double m_maximum;
+	/// The coefficient of s.
+	double m_defocus;
+	/// The coefficient of s^2.
+	double m_aberration;
+	/// The constant term of the phase.
+	double m_phase;
+	/// The coefficient of k_x^2 - k_y^2.
+	double m_axial;
+	/// The coefficient of k_x k_y.
+	double m_diagonal;
+};
 
 /**
  * @brief Measure the distance each element of a CTF may lie from its value

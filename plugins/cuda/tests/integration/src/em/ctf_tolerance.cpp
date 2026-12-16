@@ -7,6 +7,7 @@
 #include <rexlib/core/ndarray/host_access.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -68,6 +69,52 @@ double get_frequency(std::size_t index, std::size_t extent)
 
 } // anonymous namespace
 
+ctf_distance::ctf_distance(
+	numerical_type type,
+	const portable::ctf_phase_coefficients &coefficients,
+	std::size_t rank,
+	const std::array<double, 4> &values
+)
+{
+	const auto limits = get_limits(type);
+	const double roundings = rank == 1 ? 4.0 : 6.0;
+	m_gamma = roundings * limits.roundoff /
+		(1.0 - roundings * limits.roundoff);
+	m_epsilon = 2.0 * limits.roundoff;
+	m_maximum = limits.maximum;
+
+	const double scale = coefficients.get_defocus_scale();
+	m_defocus = rank == 1
+		? scale * values[0]
+		: scale * 0.5 * (values[0] + values[1]);
+	m_aberration = coefficients.get_aberration();
+	m_phase = (rank == 1 ? values[1] : values[3]) +
+		coefficients.get_amplitude_phase();
+	const double half_difference = rank == 1
+		? 0.0
+		: scale * 0.5 * (values[0] - values[1]);
+	m_axial = rank == 1
+		? 0.0
+		: half_difference * std::cos(2.0 * values[2]);
+	m_diagonal = rank == 1
+		? 0.0
+		: 2.0 * half_difference * std::sin(2.0 * values[2]);
+}
+
+double ctf_distance::operator()(double k_x, double k_y) const noexcept
+{
+	const double s = k_x * k_x + k_y * k_y;
+	const double cast = std::abs(m_axial * (k_x * k_x - k_y * k_y)) +
+		std::abs(m_diagonal * k_x * k_y);
+	const double terms = std::abs(m_defocus * s) +
+		std::abs(m_aberration * s * s) + std::abs(m_phase) + cast;
+	if (!(terms * (1.0 + m_gamma) < m_maximum))
+	{
+		return std::numeric_limits<double>::infinity();
+	}
+	return 2.0 * m_gamma * terms + m_epsilon * cast + 3.0 * m_epsilon;
+}
+
 std::vector<double> measure_ctf_distances(
 	numerical_type type,
 	const_array_ref parameters,
@@ -77,7 +124,8 @@ std::vector<double> measure_ctf_distances(
 	double pixel_size
 )
 {
-	const auto limits = get_limits(type);
+	// Throws for a type that is not float32 or float64.
+	get_limits(type);
 	if (rank != 1 && rank != 2)
 	{
 		throw std::invalid_argument(
@@ -100,13 +148,6 @@ std::vector<double> measure_ctf_distances(
 
 	const auto coefficients =
 		em::make_ctf_phase_coefficients(optics, pixel_size, extent);
-	const double roundings = rank == 1 ? 4.0 : 6.0;
-	const double gamma = roundings * limits.roundoff /
-		(1.0 - roundings * limits.roundoff);
-	const double epsilon = 2.0 * limits.roundoff;
-	const double sine = 3.0 * epsilon;
-	const double infinity = std::numeric_limits<double>::infinity();
-
 	const auto *const base =
 		static_cast<const unsigned char*>(get_host_data(parameters));
 	const auto element_size =
@@ -130,7 +171,7 @@ std::vector<double> measure_ctf_distances(
 		{
 			offset += static_cast<std::ptrdiff_t>(index[axis]) * strides[axis];
 		}
-		double values[4] = {};
+		std::array<double, 4> values{};
 		for (std::size_t i = 0; i < count; ++i)
 		{
 			values[i] = read_parameter(
@@ -139,42 +180,14 @@ std::vector<double> measure_ctf_distances(
 					strides.back()) * element_size
 			);
 		}
-
-		const double scale = coefficients.get_defocus_scale();
-		const double defocus = rank == 1
-			? scale * values[0]
-			: scale * 0.5 * (values[0] + values[1]);
-		const double aberration = coefficients.get_aberration();
-		const double phase = (rank == 1 ? values[1] : values[3]) +
-			coefficients.get_amplitude_phase();
-		const double half_difference = rank == 1
-			? 0.0
-			: scale * 0.5 * (values[0] - values[1]);
-		const double axial = rank == 1
-			? 0.0
-			: half_difference * std::cos(2.0 * values[2]);
-		const double diagonal = rank == 1
-			? 0.0
-			: 2.0 * half_difference * std::sin(2.0 * values[2]);
-
+		const ctf_distance distance(type, coefficients, rank, values);
 		for (std::size_t row = 0; row < rows; ++row)
 		{
 			const double k_y = rank == 1 ? 0.0 : get_frequency(row, extent);
 			for (std::size_t column = 0; column < columns; ++column)
 			{
-				const auto k_x = static_cast<double>(column);
-				const double s = k_x * k_x + k_y * k_y;
-				const double cast = std::abs(axial * (k_x * k_x - k_y * k_y))
-					+ std::abs(diagonal * k_x * k_y);
-				const double terms = std::abs(defocus * s) +
-					std::abs(aberration * s * s) + std::abs(phase) + cast;
-				if (!(terms * (1.0 + gamma) < limits.maximum))
-				{
-					result.push_back(infinity);
-					continue;
-				}
 				result.push_back(
-					2.0 * gamma * terms + epsilon * cast + sine
+					distance(static_cast<double>(column), k_y)
 				);
 			}
 		}
