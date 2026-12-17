@@ -763,7 +763,8 @@ with their own orientations pay for each slice three times, written once
 and read by the power and by the product: 8 images with 1024 orientations
 each and 32 shifts take 51 ms (24.7, 18.2 and 11.1), and 4096 images with
 one orientation each and 8 shifts take 105, of which 62 in the product,
-whose tiles then hold one column of 128. What a slice or an image shares
+whose tiles then hold one column of 128: these, and the tile of images
+with few shifts, are BACKLOG entry 20. What a slice or an image shares
 is worked out by a thread of its own, never by each thread of a sample
 nor by one thread its block waits for: the frame and the translation of
 a slice, in double, made the extraction of the first case take 26.6 ms a

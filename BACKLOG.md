@@ -544,6 +544,54 @@ counter (`portable/random/`). What it changes: the reduce-map skeleton,
 which runs one pass today, and the CPU's moments kernel. The measure is
 time per image stack against a copy, and the draws compared exactly.
 
+## 20. Few shifts and images with their own orientations in the CUDA matching of slices
+
+`match_ctf_slices` on CUDA (see
+[CUDA conventions](docs/agents/cuda-conventions.md)) is tuned for images
+that share many orientations and have many shifts each. Three cases fall
+behind it. On an RTX A500 with CUDA 12.9, slices and a volume of 128, the
+linear window and complex64, where 8 images against 1024 orientations
+they share and 32 shifts take 11.0 ms, 6.1 of them in the product:
+
+- **Few shifts an image.** The tile of the product is the smallest with a
+  row for each shift of an image, so 8 shifts or fewer take the tile of 8
+  rows by 128 columns, which multiplies half as fast as that of 32 by
+  128: 12.6 ms against 6.0 for the product of the case above. Filling
+  the rows of 32 by 128 with more images took the product of 8 images
+  and 8 shifts from 3.2 to 1.6 ms, and that of 64 images and 4 shifts
+  from 12.4 to 5.7. The images of a row group share the list of the
+  orientations any of them keeps, so where each keeps different ones the
+  larger group multiplies pairs nobody keeps: at one shift, with each
+  image keeping its own eighth of the orientations, 1.5 ms against 1.2.
+  The host does not know what the scores to add to hold, so the choice is
+  by the shapes, images and shifts together, or made on the device.
+- **Images with their own orientations.** Each slice is then read by one
+  image, and it is written once and read twice, by the power and by the
+  product: 8 images with 1024 orientations each and 32 shifts take 51 ms,
+  24.7 extracting, 18.2 in the power and 11.1 in the product. The product
+  holds the samples of its columns in shared memory already. With the
+  weights of an image as one more row it would give the power too, which
+  now leaves a sample past the last shell of an image unread, where a
+  shared part would multiply it by 0.
+- **One orientation an image.** 4096 images with an orientation each and
+  8 shifts take 105 ms, 62 of them in the product and 26 in the power,
+  for an eighth of the pairs of the case above: every image is a tile of
+  its own, 8 rows by one column of 128, in a block per part. A product
+  for few columns would split the samples of a part among its threads
+  instead of the pairs. The order in which a part is summed would then
+  be another one, fixed by the shapes as the tile is, which the bound of
+  the differential cases allows.
+
+What it changes: the tile and the row groups of `slice_matching_layout`
+for the first, the product and the power kernels of
+`slice_matching_launch_table.cu` for the second, and a product of its
+own, with its choice in the layout, for the third. The measure is the
+time of the product and of the call in the cases above, with scores that
+keep every orientation, the same eighth and a different eighth an image,
+against the shipped program; the shared case must not lose. The tile
+timings above were taken before a thread of the product that owns no sum
+to write stopped adding, and are to be taken again.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.
