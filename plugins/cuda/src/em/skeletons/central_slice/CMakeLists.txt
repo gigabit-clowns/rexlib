@@ -15,5 +15,7 @@ target_sources(
 		slice_insertion_offsets.cpp
 		slice_insertion_program.cpp
 		slice_insertion_program_builder.cpp
+		slice_samples.cpp
+		slice_window_arguments.cpp
 		volume_texture.cpp
 )

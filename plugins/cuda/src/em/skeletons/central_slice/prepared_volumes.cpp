@@ -7,10 +7,14 @@
 #include "../../../hardware/event.hpp"
 #include "../../../logger.hpp"
 
+#include <rexlib/core/dispatch/program_cache.hpp>
+
 #include <boost/container_hash/hash.hpp>
 
 #include <atomic>
+#include <cstdint>
 #include <exception>
+#include <memory>
 #include <stdexcept>
 
 namespace rexlib
@@ -191,6 +195,35 @@ bool prepared_volumes_key::equals(
 	// The cache compares only keys of the same type.
 	return m_ordinal ==
 		static_cast<const prepared_volumes_key&>(other).m_ordinal;
+}
+
+bool can_prepare_volumes(std::size_t extent) noexcept
+{
+	const auto shape = volume_texture::get_shape(extent);
+	const auto limit = std::uint64_t(1) << 32;
+	return static_cast<std::uint64_t>(shape[0]) * shape[1] * shape[2] < limit;
+}
+
+std::shared_ptr<prepared_volumes> find_prepared_volumes(
+	program_cache *cache,
+	int ordinal
+)
+{
+	if (cache != nullptr)
+	{
+		const prepared_volumes_key key(ordinal);
+		if (const auto found = cache->touch(key))
+		{
+			return std::static_pointer_cast<prepared_volumes>(found);
+		}
+	}
+
+	auto result = std::make_shared<prepared_volumes>(ordinal);
+	if (cache != nullptr)
+	{
+		cache->store(std::make_unique<prepared_volumes_key>(ordinal), result);
+	}
+	return result;
 }
 
 } // namespace cuda

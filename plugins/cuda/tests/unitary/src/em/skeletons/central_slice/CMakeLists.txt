@@ -11,6 +11,8 @@ target_sources(
 		test_slice_extraction_program.cpp
 		test_slice_insertion_geometry.cpp
 		test_slice_insertion_offsets.cpp
+		test_slice_samples.cpp
 		test_slice_voxel_gather.cpp
+		test_slice_window_arguments.cpp
 		test_volume_texture.cpp
 )

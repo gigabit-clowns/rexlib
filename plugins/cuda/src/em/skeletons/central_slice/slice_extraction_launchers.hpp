@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "slice_window_arguments.hpp"
+
 #include "../../../skeletons/core_map/core_map_launcher.hpp"
 
 #include <rexlib/em/ops/parameters/gridding_profile.hpp>
@@ -15,23 +17,6 @@ namespace cuda
 {
 
 /**
- * @brief What the kernels of a slice extraction take besides the operands:
- * the Kaiser-Bessel window, unused by the box and the triangle.
- */
-struct slice_extraction_arguments
-{
-	/// The table of the window in the element type of the transforms, on
-	/// the device.
-	const void *window_table;
-	/// The steps of the table, as kaiser_bessel_table gives them.
-	std::int32_t step_count;
-	/// Steps per voxel.
-	double scale;
-	/// The half-width of the window, in voxels.
-	double half_width;
-};
-
-/**
  * @brief The kernels that extract slices from prepared volumes.
  *
  * Each is a core map over the slices. Its operands are the slice, then the
@@ -43,7 +28,7 @@ struct slice_extraction_arguments
 struct slice_extraction_launchers
 {
 	/// The window.
-	using arguments_type = slice_extraction_arguments;
+	using arguments_type = slice_window_arguments;
 
 	/// One output, the slice; three inputs.
 	using table_type = core_map_binder_table<arguments_type, 1, 3>;

@@ -55,5 +55,19 @@ std::shared_ptr<const coarse_weight_probe> find_coarse_weight_probe(
 	return result;
 }
 
+bool can_use_coarse_weights(
+	em::weight_precision precision,
+	em::gridding_profile profile,
+	numerical_type real_type,
+	program_cache *cache,
+	int ordinal
+)
+{
+	return precision == em::weight_precision::coarse &&
+		profile == em::gridding_profile::triangle &&
+		real_type == numerical_type::float32 &&
+		find_coarse_weight_probe(cache, ordinal)->passes;
+}
+
 } // namespace cuda
 } // namespace rexlib

@@ -4,6 +4,9 @@
 
 #include <rexlib/core/dispatch/program_cache.hpp>
 #include <rexlib/core/dispatch/program_cache_key.hpp>
+#include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/em/ops/parameters/gridding_profile.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -84,6 +87,29 @@ private:
  * @throws As probe_coarse_weights.
  */
 std::shared_ptr<const coarse_weight_probe> find_coarse_weight_probe(
+	program_cache *cache,
+	int ordinal
+);
+
+/**
+ * @brief Tell whether a program can read a volume with the weights of the
+ * hardware's linear filter.
+ *
+ * It can when it is asked for coarse weights with the linear window in
+ * complex64 and the device passed the probe. Probes the device the first
+ * time, for a cache.
+ *
+ * @param precision The precision of the weights the operation asks for.
+ * @param profile The profile of its window.
+ * @param real_type The real type of its volume.
+ * @param cache The cache that keeps the probe, or null.
+ * @param ordinal The device.
+ * @return bool Whether it can.
+ */
+bool can_use_coarse_weights(
+	em::weight_precision precision,
+	em::gridding_profile profile,
+	numerical_type real_type,
 	program_cache *cache,
 	int ordinal
 );
