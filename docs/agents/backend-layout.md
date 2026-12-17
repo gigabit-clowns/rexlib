@@ -113,7 +113,9 @@ plugins/cuda/src/
                   indexing/  linalg/  logical/  power/  random/  reduction/
                   rounding/  selection/  sorting/  trigonometric/
   em/
-    programs/     optics/  reconstruction/
+    skeletons/    central_slice/  half_spectrum_radial/
+    programs/     alignment/  optics/  projection/  reconstruction/
+                  spectrum/
 ```
 
 ## Rules
