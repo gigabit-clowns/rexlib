@@ -129,6 +129,26 @@
 	#define REXLIB_CUDA_SLICE_INSERTION_SCRATCH_BYTES (256UL << 20)
 #endif
 
+/// Bytes of device scratch past which a matching of slices takes its
+/// hypotheses in runs (`em/skeletons/central_slice/`): the slices of a
+/// run, the prepared images, and per hypothesis and part of a slice a
+/// partial sum. A guess, as that of the insertion. A run holds at least a
+/// tile of orientations with a row group of images, so with many shifts it
+/// takes more than this.
+#ifndef REXLIB_CUDA_SLICE_MATCHING_SCRATCH_BYTES
+	#define REXLIB_CUDA_SLICE_MATCHING_SCRATCH_BYTES (256UL << 20)
+#endif
+
+/// Samples of a slice a block of a matching of slices sums in the real
+/// type of the operands before the sums are added in double, a multiple
+/// of 16. The scores depend on it, and not on the device. On an A500, with
+/// 8 images, 1024 orientations and slices of 128, the product took 7.3 ms
+/// with 512, 5.9 with 1024, 5.5 with 2048 and 6.6 with a slice whole at 32
+/// shifts an image, and 1.15, 1.19, 1.25 and 1.73 at one.
+#ifndef REXLIB_CUDA_SLICE_MATCHING_PART_SAMPLES
+	#define REXLIB_CUDA_SLICE_MATCHING_PART_SAMPLES 1024UL
+#endif
+
 /// Elements of a line at most for which one warp selects the line whole,
 /// sorting it in registers, at most 256: the warp sorts 32, 64, 128 or 256
 /// slots, the fewest that hold the line. A guess: a line this short gives

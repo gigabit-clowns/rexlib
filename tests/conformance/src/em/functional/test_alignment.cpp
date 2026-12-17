@@ -55,8 +55,12 @@ TEST_CASE_METHOD(
 
 	const auto reference = compute_reference(data, window);
 
-	CHECK( measure_gap(match_case<double>(data, window), reference) < 1e-11 );
-	CHECK( measure_gap(match_case<float>(data, window), reference) < 1e-4 );
+	// Outside the assertions, which a device without the operation skips.
+	const auto wide = match_case<double>(data, window);
+	const auto single = match_case<float>(data, window);
+
+	CHECK( measure_gap(wide, reference) < 1e-11 );
+	CHECK( measure_gap(single, reference) < 1e-4 );
 }
 
 TEST_CASE_METHOD(
@@ -804,16 +808,12 @@ TEST_CASE_METHOD(
 		start
 	);
 
-	CHECK(
-		measure_shell_gap(
-			correlate_case<double>(data, batch, start, window), expected
-		) < 1e-11
-	);
-	CHECK(
-		measure_shell_gap(
-			correlate_case<float>(data, batch, start, window), expected
-		) < 1e-4
-	);
+	// Outside the assertions, which a device without the operation skips.
+	const auto wide = correlate_case<double>(data, batch, start, window);
+	const auto single = correlate_case<float>(data, batch, start, window);
+
+	CHECK( measure_shell_gap(wide, expected) < 1e-11 );
+	CHECK( measure_shell_gap(single, expected) < 1e-4 );
 }
 
 TEST_CASE_METHOD(
