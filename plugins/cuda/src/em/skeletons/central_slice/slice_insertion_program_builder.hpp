@@ -73,7 +73,7 @@ bool can_insert_slices(
  * @brief Build the program of an insertion, for its real type.
  *
  * @param window The window.
- * @param build The operands and the offsets, moved from.
+ * @param build The operands and the offsets.
  * @param real_type The real type of the operands.
  * @param prepare The prepare stage of the insertion, for that type.
  * @param parameters The parameters of its sample weight, as bytes.
@@ -83,7 +83,7 @@ bool can_insert_slices(
  */
 std::shared_ptr<program> make_slice_insertion_program(
 	const em::gridding_window &window,
-	slice_insertion_build &build,
+	const slice_insertion_build &build,
 	numerical_type real_type,
 	slice_insertion_prepare_launcher prepare,
 	std::vector<unsigned char> parameters,

@@ -5,5 +5,6 @@ target_sources(
 	PRIVATE
 		cuda_program_builder.cpp
 		cuda_program_builder_registry.cpp
+		device_table_values_key.cpp
 		memory_reach.cpp
 )
