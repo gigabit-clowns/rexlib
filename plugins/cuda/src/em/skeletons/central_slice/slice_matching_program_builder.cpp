@@ -11,7 +11,6 @@
 #include "../../../config.hpp"
 #include "../../../dispatch/find_device_table.hpp"
 #include "../../../hardware/cuda_command_queue.hpp"
-#include "../../../hardware/device_table.hpp"
 
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/layout/joint_cursor.hpp>
@@ -49,20 +48,6 @@ std::vector<std::int64_t> list_element_offsets(
 			static_cast<std::int64_t>(element_size);
 	}
 	return result;
-}
-
-/// The table of a host array on a device.
-template <typename T>
-std::shared_ptr<const device_table> make_table(
-	int ordinal,
-	const std::vector<T> &values
-)
-{
-	return std::make_shared<const device_table>(
-		ordinal,
-		values.data(),
-		values.size() * sizeof(T)
-	);
 }
 
 } // anonymous namespace
@@ -267,7 +252,13 @@ std::shared_ptr<program> make_slice_matching_program(
 	}
 
 	slice_matching_tables tables;
-	tables.offsets = make_table(ordinal, build.offsets);
+	// A table made here would die with the program, after every eager call,
+	// and its destructor waits for the kernels that read it.
+	tables.offsets = find_device_table(
+		cache,
+		ordinal,
+		make_span(std::as_const(build.offsets))
+	);
 	slice_window_arguments window_arguments{};
 	const auto volume_type = build.volume.get_data_type();
 	slice_matching_volumes volumes{
@@ -282,7 +273,11 @@ std::shared_ptr<program> make_slice_matching_program(
 	};
 	if (!build.runs.empty())
 	{
-		tables.radial_offsets = make_table(ordinal, build.radial_offsets);
+		tables.radial_offsets = find_device_table(
+			cache,
+			ordinal,
+			make_span(std::as_const(build.radial_offsets))
+		);
 
 		const auto extent =
 			static_cast<std::size_t>(build.operands.slice_extent);
