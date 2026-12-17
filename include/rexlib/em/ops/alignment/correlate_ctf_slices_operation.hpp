@@ -8,6 +8,7 @@
 #include <rexlib/em/ops/alignment/slice_matching_rules.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 
 namespace rexlib
 {
@@ -88,6 +89,19 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * The image is not read at the shells after the last one whose radial
  * weight is not 0.
  *
+ * @par Weight precision
+ * The operation names a weight_precision, exact by default. With coarse and
+ * the linear window, the slice S of a hypothesis may differ from the one
+ * match_ctf_slices_operation names, within the bound it states: an element
+ * of P = c S by up to |c| 2^-6 times the sum of |V(g)| over the 8 voxels
+ * around its sample. The sums differ as such a P makes them: with dP the
+ * difference of an element, its term of cross changes by
+ * w r m |dP| |X| at most, and its term of power by
+ * w r m (2 |P| |dP| + |dP|^2). Which weights are used is the backend's and
+ * the device's: such results need not agree between backends, devices or
+ * driver versions. Every other window, and exact, weigh each voxel by
+ * kappa(g - K).
+ *
  * @par Skipped hypotheses
  * A hypothesis whose weight is 0 adds nothing, whatever the other
  * operands hold.
@@ -97,6 +111,7 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * @see ctf_2d_operation
  * @see ctf_optics
  * @see gridding_window
+ * @see weight_precision
  */
 REXLIB_BEGIN_TEMPLATE_BASE
 class REXLIB_API correlate_ctf_slices_operation final
@@ -112,6 +127,7 @@ public:
 	 * @param window The window that weighs the voxels around a sample.
 	 * @param optics The optics of the microscope.
 	 * @param pixel_size The size of a pixel of the images, in angstroms.
+	 * @param precision How exactly the window weighs the voxels.
 	 *
 	 * @throws std::invalid_argument When the pixel size is not finite and
 	 * positive.
@@ -119,7 +135,8 @@ public:
 	correlate_ctf_slices_operation(
 		const gridding_window &window,
 		const ctf_optics &optics,
-		double pixel_size
+		double pixel_size,
+		weight_precision precision = weight_precision::exact
 	);
 
 	/**
@@ -143,10 +160,18 @@ public:
 	 */
 	double get_pixel_size() const noexcept;
 
+	/**
+	 * @brief Get how exactly the window weighs the voxels.
+	 *
+	 * @return weight_precision The precision.
+	 */
+	weight_precision get_weight_precision() const noexcept;
+
 private:
 	gridding_window m_window;
 	ctf_optics m_optics;
 	double m_pixel_size;
+	weight_precision m_weight_precision;
 };
 REXLIB_END_TEMPLATE_BASE
 

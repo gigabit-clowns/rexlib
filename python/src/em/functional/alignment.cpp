@@ -7,6 +7,7 @@
 #include <rexlib/em/functional/alignment.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
 
@@ -22,21 +23,56 @@ namespace nb = nanobind;
 void bind_alignment(nb::module_ &m)
 {
 	m.def(
-		"match_ctf_slices", &match_ctf_slices,
+		"match_ctf_slices",
+		nb::overload_cast<
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const gridding_window&,
+			const ctf_optics&,
+			double,
+			weight_precision,
+			const execution_context&,
+			array*
+		>(&match_ctf_slices),
 		nb::arg("log_prior"), nb::arg("images"), nb::arg("volumes"),
 		nb::arg("transforms"), nb::arg("shifts"), nb::arg("ctf"),
 		nb::arg("radial_weights"),
 		nb::arg("window"), nb::arg("optics"), nb::arg("pixel_size"),
+		nb::arg("weight_precision"),
 		nb::arg("context"),
 		nb::arg("out").none() = nb::none()
 	);
 	m.def(
-		"correlate_ctf_slices", &correlate_ctf_slices,
+		"correlate_ctf_slices",
+		nb::overload_cast<
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const gridding_window&,
+			const ctf_optics&,
+			double,
+			weight_precision,
+			const execution_context&,
+			array*,
+			array*
+		>(&correlate_ctf_slices),
 		nb::arg("cross"), nb::arg("power"),
 		nb::arg("images"), nb::arg("volumes"), nb::arg("transforms"),
 		nb::arg("shifts"), nb::arg("ctf"), nb::arg("weights"),
 		nb::arg("radial_weights"),
 		nb::arg("window"), nb::arg("optics"), nb::arg("pixel_size"),
+		nb::arg("weight_precision"),
 		nb::arg("context"),
 		nb::arg("cross_out").none() = nb::none(),
 		nb::arg("power_out").none() = nb::none()

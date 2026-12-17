@@ -38,7 +38,9 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 	pixel_size: float,
 	context: ExecutionContext | None = None,
 	cross_out: Array | None = None,
-	power_out: Array | None = None
+	power_out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
 ) -> tuple[Array, Array]:
 	"""Correlate images with the slices of volumes, shell by shell.
 
@@ -88,10 +90,20 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 		context: The execution context. Defaults to the active one.
 		cross_out: An array to write the first result into.
 		power_out: An array to write the second result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -6` of its weight where
+			the backend has a faster way to, as in `extract_slices`; the
+			results may then differ between backends and devices. Every
+			other window is exact.
 
 	Returns:
 		`cross` and `power` plus the sums of the hypotheses.
 	"""
+	precision = (
+		weight_precision
+		if isinstance(weight_precision, WeightPrecision)
+		else WeightPrecision[weight_precision]
+	)
 	return _raw.correlate_ctf_slices(
 		cross,
 		power,
@@ -105,6 +117,7 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 		window,
 		optics,
 		pixel_size,
+		precision,
 		_resolve_context(context),
 		cross_out,
 		power_out
@@ -122,7 +135,9 @@ def match_ctf_slices(  # noqa: PLR0913, PLR0917
 	optics: CtfOptics,
 	pixel_size: float,
 	context: ExecutionContext | None = None,
-	out: Array | None = None
+	out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
 ) -> Array:
 	"""Score images against the slices of volumes, seen through their CTF.
 
@@ -170,10 +185,20 @@ def match_ctf_slices(  # noqa: PLR0913, PLR0917
 		pixel_size: The size of a pixel of the images, in angstroms.
 		context: The execution context. Defaults to the active one.
 		out: An array to write the result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -6` of its weight where
+			the backend has a faster way to, as in `extract_slices`; the
+			scores may then differ between backends and devices. Every
+			other window is exact.
 
 	Returns:
 		The prior plus the scores, of the shape of `log_prior`.
 	"""
+	precision = (
+		weight_precision
+		if isinstance(weight_precision, WeightPrecision)
+		else WeightPrecision[weight_precision]
+	)
 	return _raw.match_ctf_slices(
 		log_prior,
 		images,
@@ -185,6 +210,7 @@ def match_ctf_slices(  # noqa: PLR0913, PLR0917
 		window,
 		optics,
 		pixel_size,
+		precision,
 		_resolve_context(context),
 		out
 	)

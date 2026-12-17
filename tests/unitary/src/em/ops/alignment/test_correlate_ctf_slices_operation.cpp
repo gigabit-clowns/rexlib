@@ -111,6 +111,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"correlate_ctf_slices_operation should weigh exactly unless told "
+	"otherwise",
+	"[correlate_ctf_slices_operation]"
+)
+{
+	const correlate_ctf_slices_operation exact(
+		gridding_window::linear(),
+		make_optics(),
+		1.5
+	);
+	const correlate_ctf_slices_operation coarse(
+		gridding_window::linear(),
+		make_optics(),
+		1.5,
+		weight_precision::coarse
+	);
+
+	CHECK( exact.get_weight_precision() == weight_precision::exact );
+	CHECK( coarse.get_weight_precision() == weight_precision::coarse );
+}
+
+TEST_CASE(
 	"correlate_ctf_slices_operation should belong to the em component",
 	"[correlate_ctf_slices_operation]"
 )

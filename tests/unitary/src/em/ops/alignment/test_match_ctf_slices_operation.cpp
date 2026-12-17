@@ -92,6 +92,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"match_ctf_slices_operation should weigh exactly unless told "
+	"otherwise",
+	"[match_ctf_slices_operation]"
+)
+{
+	const match_ctf_slices_operation exact(
+		gridding_window::linear(),
+		make_optics(),
+		1.5
+	);
+	const match_ctf_slices_operation coarse(
+		gridding_window::linear(),
+		make_optics(),
+		1.5,
+		weight_precision::coarse
+	);
+
+	CHECK( exact.get_weight_precision() == weight_precision::exact );
+	CHECK( coarse.get_weight_precision() == weight_precision::coarse );
+}
+
+TEST_CASE(
 	"match_ctf_slices_operation should belong to the em component",
 	"[match_ctf_slices_operation]"
 )
