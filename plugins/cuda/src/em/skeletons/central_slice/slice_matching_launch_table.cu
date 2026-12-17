@@ -1826,6 +1826,12 @@ slice_matching_extract_launcher slice_matching_launchers::find_extract(
 	}
 }
 
+slice_matching_extract_launcher
+slice_matching_launchers::get_coarse_extract() noexcept
+{
+	return &launch_extract<float, em::gridding_profile::triangle, 2, true>;
+}
+
 span<const slice_matching_tile> slice_matching_launchers::get_tiles(
 	numerical_type real_type
 ) noexcept

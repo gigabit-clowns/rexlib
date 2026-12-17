@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "slice_matching_program_builder.hpp"
+#include "coarse_weight_probe.hpp"
 #include "prepare_slice_volume.hpp"
 #include "prepared_volumes.hpp"
 #include "slice_extraction_keys.hpp"
@@ -228,6 +229,7 @@ bool can_match_slices(
 
 std::shared_ptr<program> make_slice_matching_program(
 	const em::gridding_window &window,
+	em::weight_precision precision,
 	slice_matching_build &build,
 	slice_matching_rows_launcher rows,
 	std::vector<unsigned char> parameters,
@@ -237,13 +239,23 @@ std::shared_ptr<program> make_slice_matching_program(
 {
 	const auto real_type = build.real_type;
 	const auto ordinal = cuda_command_queue::cast(queue).get_ordinal();
+	// Without slices nothing is extracted, and the device is not probed.
+	const auto coarse = !build.runs.empty() && can_use_coarse_weights(
+		precision,
+		window.get_profile(),
+		real_type,
+		cache,
+		ordinal
+	);
 	const slice_matching_program_launchers launchers{
 		slice_matching_launchers::find(real_type),
-		slice_matching_launchers::find_extract(
-			real_type,
-			window.get_profile(),
-			get_window_tap_count(window)
-		),
+		coarse
+			? slice_matching_launchers::get_coarse_extract()
+			: slice_matching_launchers::find_extract(
+				real_type,
+				window.get_profile(),
+				get_window_tap_count(window)
+			),
 		rows
 	};
 	if (launchers.stages == nullptr || launchers.extract == nullptr)

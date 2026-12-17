@@ -42,6 +42,7 @@
 #include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/transfer.hpp>
 
@@ -344,6 +345,7 @@ made_program make_program(
 	const auto real_type = build.real_type;
 	result.matching = cuda::make_slice_matching_program(
 		window,
+		em::weight_precision::exact,
 		build,
 		cuda::match_ctf_slices_rows_launchers::find(real_type),
 		std::move(bytes),

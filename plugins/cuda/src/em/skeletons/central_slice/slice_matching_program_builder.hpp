@@ -16,6 +16,7 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -116,7 +117,12 @@ bool can_match_slices(
 /**
  * @brief Make the program of a matching.
  *
+ * The slices are extracted with the weights of the hardware's linear
+ * filter when can_use_coarse_weights says the device can, and with those
+ * of the window otherwise.
+ *
  * @param window The window the slices are extracted with.
+ * @param precision The precision of the weights the operation asks for.
  * @param build The build of the batch.
  * @param rows The row side of the matching, which holds its transfer.
  * @param parameters What the host derived from the operation for the
@@ -128,6 +134,7 @@ bool can_match_slices(
  */
 std::shared_ptr<program> make_slice_matching_program(
 	const em::gridding_window &window,
+	em::weight_precision precision,
 	slice_matching_build &build,
 	slice_matching_rows_launcher rows,
 	std::vector<unsigned char> parameters,
@@ -140,7 +147,8 @@ std::shared_ptr<program> make_slice_matching_program(
  * every hypothesis of a batch, an image with an orientation and a shift,
  * by how the image matches the slice of the orientation.
  *
- * @tparam Op The operation, which has a window (get_window).
+ * @tparam Op The operation, which has a window (get_window) and the
+ * precision of its weights (get_weight_precision).
  * @tparam Transfer The transfer of an image: which input is which
  * (inputs), what the host derives from the operation (parameters_type,
  * make_parameters) and what gives c at a frequency for an image

@@ -24,6 +24,7 @@
 #include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
+#include <rexlib/em/ops/parameters/weight_precision.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/transfer.hpp>
 
@@ -109,6 +110,8 @@ struct matching_values
 {
 	value_map prior_map;
 	value_map radial_map;
+	/// The precision of the weights of the window.
+	em::weight_precision precision = em::weight_precision::exact;
 };
 
 shape_type concatenate(const shape_type &batch, const shape_type &core)
@@ -193,7 +196,8 @@ differential_case make_matching_case(
 		std::make_shared<em::match_ctf_slices_operation>(
 			window,
 			optics,
-			pixel_size
+			pixel_size,
+			values.precision
 		),
 		{
 			operand_specification(shape.priors, type),
@@ -228,7 +232,9 @@ differential_case make_matching_case(
 			value_domain(0.25, 2.0),
 		},
 		{
-			cuda::make_slice_matching_tolerance(window, optics, pixel_size)
+			cuda::make_slice_matching_tolerance(
+				window, optics, pixel_size, values.precision
+			)
 		}
 	);
 	result.set_preparation(5, make_mapped(&map_transfer));
@@ -375,6 +381,43 @@ TEST_CASE(
 		{
 			return cuda::make_layout_sweep(test, make_span(device_memories));
 		}
+	);
+}
+
+TEST_CASE(
+	"match_ctf_slices with coarse weights should agree with the CPU "
+	"within what they allow",
+	"[cuda][em][alignment]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	// The linear window reads with the hardware's weights in single
+	// precision; every other window, and double precision, weigh exactly,
+	// within the exact bound. n = N reaches the voxel -N / 2 with mirrored
+	// samples, which take the exact loop.
+	matching_values values;
+	values.precision = em::weight_precision::coarse;
+	check_matchings(
+		runner,
+		{
+			make_shared(2, 1, 5, 3, 32, 64),
+			make_shared(2, 2, 5, 3, 33, 63),
+			make_shared(2, 1, 5, 3, 32, 32),
+			make_paired(3, 4, 16, 24),
+			make_paired(3, 4, 7, 7),
+		},
+		windows,
+		values,
+		&make_contiguous
 	);
 }
 

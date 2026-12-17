@@ -218,6 +218,15 @@ struct slice_matching_launchers
 	) noexcept;
 
 	/**
+	 * @brief Get the extraction of the linear window with coarse weights,
+	 * in single precision.
+	 *
+	 * It reads the volume with the weights of the hardware's linear
+	 * filter: only for a device that passed coarse_weight_probe.
+	 */
+	static slice_matching_extract_launcher get_coarse_extract() noexcept;
+
+	/**
 	 * @brief Get the tiles of the product of a real type, by ascending
 	 * rows.
 	 */

@@ -133,6 +133,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"the extraction of a slice matching with coarse weights should be "
+	"one of its own",
+	"[alignment][launch_table]"
+)
+{
+	using em::gridding_profile;
+	const auto coarse = slice_matching_launchers::get_coarse_extract();
+
+	REQUIRE( coarse != nullptr );
+	CHECK(
+		coarse != slice_matching_launchers::find_extract(
+			numerical_type::float32, gridding_profile::triangle, 2
+		)
+	);
+	CHECK(
+		coarse != slice_matching_launchers::find_extract(
+			numerical_type::float64, gridding_profile::triangle, 2
+		)
+	);
+}
+
+TEST_CASE(
 	"the tiles of a slice matching should be those of its real type, by "
 	"ascending rows",
 	"[alignment][launch_table]"

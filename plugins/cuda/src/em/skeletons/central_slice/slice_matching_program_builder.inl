@@ -124,6 +124,7 @@ slice_matching_program_builder<Op, Transfer, RowsLaunchers>::make_program(
 
 	return make_slice_matching_program(
 		operation.get_window(),
+		operation.get_weight_precision(),
 		plan,
 		rows,
 		std::move(bytes),
