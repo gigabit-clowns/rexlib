@@ -23,5 +23,6 @@ target_sources(
 		test_rule_program_builder.cpp
 		test_scan_layout_plan.cpp
 		test_slice_insertion_layout_plan.cpp
+		test_slice_matching_layout_plan.cpp
 		test_typed_program_cache_key.cpp
 )

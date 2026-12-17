@@ -4,8 +4,8 @@
 
 #include <backends/cpu/em/skeletons/central_slice/shift_selection.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/span.hpp>
 

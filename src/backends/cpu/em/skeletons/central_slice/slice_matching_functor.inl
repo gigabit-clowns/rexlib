@@ -2,6 +2,8 @@
 
 #include "slice_matching_functor.hpp"
 
+#include "slice_matching_operand_cores.hpp"
+
 #include <backends/cpu/em/skeletons/central_slice/shell_weights.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_task.hpp>
@@ -50,8 +52,8 @@ slice_matching_functor<T, Transfer, Statistic>::slice_matching_functor(
 				0
 			}}
 		),
-		m_plan.get_input_core(Statistic::volume_index),
-		m_plan.get_input_core(Statistic::transform_index)
+		get_input_core(m_plan, Statistic::volume_index),
+		get_input_core(m_plan, Statistic::transform_index)
 	)
 	, m_parameters(parameters)
 	, m_tuning(tuning)
@@ -78,7 +80,7 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 	const loop_schedule schedule(pool, 1);
 	const auto table = Transfer::make_table(
 		m_parameters,
-		m_plan.get_input_core(Statistic::transfer_index),
+		get_input_core(m_plan, Statistic::transfer_index),
 		m_plan.get_input_layout(Statistic::transfer_index),
 		std::get<Statistic::transfer_index>(inputs),
 		disc,
@@ -167,7 +169,7 @@ slice_matching_functor<T, Transfer, Statistic>::find_widest_shell(
 ) const
 {
 	const auto &layout = m_plan.get_input_layout(Statistic::radial_index);
-	const auto &core = m_plan.get_input_core(Statistic::radial_index);
+	const auto core = get_input_core(m_plan, Statistic::radial_index);
 	const auto count = layout.compute_element_count();
 	std::ptrdiff_t widest = -1;
 	joint_cursor cursor;

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "slice_matching_layout_plan.hpp"
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 
 #include <core/layout/accumulation_frame.hpp>
-
 #include <core/layout/batch_frame.hpp>
 #include <core/layout/batch_prefix.hpp>
+#include <core/layout/operand_core.hpp>
 
 #include <rexlib/core/layout/counter_layout.hpp>
 #include <rexlib/core/layout/joint_layout_build_flags.hpp>
@@ -13,11 +13,11 @@
 #include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
+#include <vector>
 
 namespace rexlib
-{
-namespace cpu
 {
 
 namespace
@@ -200,6 +200,34 @@ std::size_t count_samples(const operand_core &core)
 }
 
 /**
+ * @brief Get the extents of the axes of a core.
+ */
+std::vector<std::size_t> core_extents(const operand_core &core)
+{
+	std::vector<std::size_t> result;
+	result.reserve(core.get_rank());
+	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
+	{
+		result.push_back(core.get_extent(axis));
+	}
+	return result;
+}
+
+/**
+ * @brief Get the strides of the axes of a core.
+ */
+std::vector<std::ptrdiff_t> core_strides(const operand_core &core)
+{
+	std::vector<std::ptrdiff_t> result;
+	result.reserve(core.get_rank());
+	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
+	{
+		result.push_back(core.get_stride(axis));
+	}
+	return result;
+}
+
+/**
  * @brief Build the layout of one operand of a frame placed over a group
  * of axes, traversed with the last axis fastest.
  */
@@ -245,17 +273,20 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	);
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
-		m_input_cores.push_back(frame.get_operand(i).get_core());
+		const auto &core = frame.get_operand(i).get_core();
+		m_input_core_extents.push_back(core_extents(core));
+		m_input_core_strides.push_back(core_strides(core));
 	}
 	for (std::size_t i = 0; i < output_count; ++i)
 	{
 		const auto &core = frame.get_operand(input_count + i).get_core();
-		m_output_cores.push_back(core);
+		m_output_core_extents.push_back(core_extents(core));
+		m_output_core_strides.push_back(core_strides(core));
 		m_element_size += count_samples(core);
 	}
 
-	m_volume_extent = m_input_cores[volume_input].get_extent(0);
-	m_slice_extent = m_input_cores[image_input].get_extent(0);
+	m_volume_extent = m_input_core_extents[volume_input][0];
+	m_slice_extent = m_input_core_extents[image_input][0];
 
 	const auto image_inputs = find_image_inputs(
 		input_count,
@@ -339,19 +370,27 @@ std::size_t slice_matching_layout_plan::get_slice_extent() const noexcept
 
 std::size_t slice_matching_layout_plan::get_input_count() const noexcept
 {
-	return m_input_cores.size();
+	return m_input_core_extents.size();
 }
 
 std::size_t slice_matching_layout_plan::get_output_count() const noexcept
 {
-	return m_output_cores.size();
+	return m_output_core_extents.size();
 }
 
-const operand_core& slice_matching_layout_plan::get_output_core(
+span<const std::size_t> slice_matching_layout_plan::get_output_core_extents(
 	std::size_t output
 ) const noexcept
 {
-	return m_output_cores[output];
+	return make_span(m_output_core_extents[output]);
+}
+
+span<const std::ptrdiff_t>
+slice_matching_layout_plan::get_output_core_strides(
+	std::size_t output
+) const noexcept
+{
+	return make_span(m_output_core_strides[output]);
 }
 
 std::size_t slice_matching_layout_plan::get_element_size() const noexcept
@@ -359,11 +398,18 @@ std::size_t slice_matching_layout_plan::get_element_size() const noexcept
 	return m_element_size;
 }
 
-const operand_core& slice_matching_layout_plan::get_input_core(
+span<const std::size_t> slice_matching_layout_plan::get_input_core_extents(
 	std::size_t input
 ) const noexcept
 {
-	return m_input_cores[input];
+	return make_span(m_input_core_extents[input]);
+}
+
+span<const std::ptrdiff_t> slice_matching_layout_plan::get_input_core_strides(
+	std::size_t input
+) const noexcept
+{
+	return make_span(m_input_core_strides[input]);
 }
 
 const joint_layout&
@@ -412,20 +458,19 @@ std::size_t slice_matching_layout_plan::get_output_operand(
 	std::size_t output
 ) const noexcept
 {
-	return m_input_cores.size() + output;
+	return get_input_count() + output;
 }
 
 std::size_t slice_matching_layout_plan::get_element_operand() const noexcept
 {
-	return m_input_cores.size() + m_output_cores.size();
+	return get_input_count() + get_output_count();
 }
 
 std::size_t slice_matching_layout_plan::get_index_operand(
 	std::size_t input
 ) const noexcept
 {
-	return m_input_cores.size() + m_output_cores.size() + 1 + input;
+	return get_input_count() + get_output_count() + 1 + input;
 }
 
-} // namespace cpu
 } // namespace rexlib

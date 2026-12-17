@@ -2,6 +2,8 @@
 
 #include "slice_score_tally.hpp"
 
+#include "slice_matching_operand_cores.hpp"
+
 #include <rexlib/core/platform/assert.hpp>
 
 namespace rexlib
@@ -15,7 +17,7 @@ slice_score_tally<T>::slice_score_tally(
 	const slice_matching_layout_plan &plan,
 	std::size_t image_input
 )
-	: m_kernel(plan.get_slice_extent(), plan.get_input_core(image_input))
+	: m_kernel(plan.get_slice_extent(), get_input_core(plan, image_input))
 	, m_element_operand(plan.get_element_operand())
 	, m_cross(plan.get_shift_layout().compute_element_count())
 {

@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/layout/broadcast_error.hpp>
@@ -18,7 +18,6 @@
 #include <vector>
 
 using namespace rexlib;
-using namespace rexlib::cpu;
 
 namespace
 {
@@ -135,14 +134,14 @@ TEST_CASE(
 	CHECK( plan.get_volume_extent() == 8 );
 	CHECK( plan.get_slice_extent() == 4 );
 	CHECK( plan.get_input_count() == 7 );
-	CHECK( plan.get_input_core(0).get_rank() == 0 );
-	CHECK( plan.get_input_core(1).get_rank() == 2 );
-	CHECK( plan.get_input_core(1).get_stride(0) == 3 );
-	CHECK( plan.get_input_core(2).get_stride(0) == 40 );
-	CHECK( plan.get_input_core(3).get_extent(1) == 4 );
-	CHECK( plan.get_input_core(4).get_extent(0) == 2 );
-	CHECK( plan.get_input_core(5).get_extent(0) == 4 );
-	CHECK( plan.get_input_core(6).get_extent(0) == 3 );
+	CHECK( plan.get_input_core_extents(0).empty() );
+	CHECK( plan.get_input_core_extents(1).size() == 2 );
+	CHECK( plan.get_input_core_strides(1)[0] == 3 );
+	CHECK( plan.get_input_core_strides(2)[0] == 40 );
+	CHECK( plan.get_input_core_extents(3)[1] == 4 );
+	CHECK( plan.get_input_core_extents(4)[0] == 2 );
+	CHECK( plan.get_input_core_extents(5)[0] == 4 );
+	CHECK( plan.get_input_core_extents(6)[0] == 3 );
 }
 
 TEST_CASE(
@@ -220,8 +219,8 @@ TEST_CASE(
 	CHECK( plan.get_image_layout().get_strides(1)[0] == 24 );
 	CHECK( plan.get_shift_layout().get_offset(4) == 0 );
 	CHECK( plan.get_shift_layout().get_strides(4)[0] == -2 );
-	CHECK( plan.get_input_core(1).get_stride(0) == 6 );
-	CHECK( plan.get_input_core(1).get_stride(1) == 2 );
+	CHECK( plan.get_input_core_strides(1)[0] == 6 );
+	CHECK( plan.get_input_core_strides(1)[1] == 2 );
 }
 
 TEST_CASE(
@@ -508,9 +507,9 @@ TEST_CASE(
 
 	CHECK( plan.get_output_count() == 2 );
 	CHECK( plan.get_element_size() == 6 );
-	CHECK( plan.get_output_core(0).get_extent(0) == 3 );
-	CHECK( plan.get_output_core(0).get_stride(0) == 1 );
-	CHECK( plan.get_output_core(1).get_stride(0) == 2 );
+	CHECK( plan.get_output_core_extents(0)[0] == 3 );
+	CHECK( plan.get_output_core_strides(0)[0] == 1 );
+	CHECK( plan.get_output_core_strides(1)[0] == 2 );
 	CHECK( plan.get_output_operand(0) == 9 );
 	CHECK( plan.get_output_operand(1) == 10 );
 	CHECK( plan.get_element_operand() == 11 );
@@ -542,7 +541,7 @@ TEST_CASE(
 	const auto plan = make_plan(make_search_inputs());
 
 	CHECK( plan.get_element_size() == 1 );
-	CHECK( plan.get_output_core(0).get_rank() == 0 );
+	CHECK( plan.get_output_core_extents(0).empty() );
 }
 
 TEST_CASE(
