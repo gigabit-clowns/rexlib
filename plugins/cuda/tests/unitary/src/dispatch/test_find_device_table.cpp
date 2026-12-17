@@ -9,6 +9,7 @@
 #include <rexlib/core/dispatch/program_cache.hpp>
 #include <rexlib/core/dispatch/typed_program_cache_key.hpp>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -74,6 +75,51 @@ TEST_CASE(
 		cuda::find_device_table<double>(nullptr, make_key(1), 0, make_values);
 	const auto second =
 		cuda::find_device_table<double>(nullptr, make_key(1), 0, make_values);
+
+	CHECK( first != second );
+	CHECK( first.use_count() == 1 );
+}
+
+TEST_CASE(
+	"find_device_table should find a table by its values",
+	"[find_device_table]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	program_cache cache(4);
+	const std::vector<std::int64_t> values = { 0, 48, 96 };
+	const std::vector<std::int64_t> same = values;
+	const std::vector<std::int64_t> other = { 0, 48, 104 };
+
+	const auto first = cuda::find_device_table(&cache, 0, make_span(values));
+	const auto second = cuda::find_device_table(&cache, 0, make_span(same));
+	const auto third = cuda::find_device_table(&cache, 0, make_span(other));
+
+	CHECK( first == second );
+	CHECK( third != first );
+	CHECK( first->get_size() == 3 * sizeof(std::int64_t) );
+}
+
+TEST_CASE(
+	"find_device_table should make a table of its own by values without a "
+	"cache",
+	"[find_device_table]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	const std::vector<std::int64_t> values = { 1 };
+
+	const auto first = cuda::find_device_table(nullptr, 0, make_span(values));
+	const auto second =
+		cuda::find_device_table(nullptr, 0, make_span(values));
 
 	CHECK( first != second );
 	CHECK( first.use_count() == 1 );

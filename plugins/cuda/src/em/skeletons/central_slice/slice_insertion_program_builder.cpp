@@ -241,7 +241,7 @@ bool can_insert_slices(
 
 std::shared_ptr<program> make_slice_insertion_program(
 	const em::gridding_window &window,
-	slice_insertion_build &build,
+	const slice_insertion_build &build,
 	numerical_type real_type,
 	slice_insertion_prepare_launcher prepare,
 	std::vector<unsigned char> parameters,
@@ -265,11 +265,11 @@ std::shared_ptr<program> make_slice_insertion_program(
 
 	const auto ordinal = cuda_command_queue::cast(queue).get_ordinal();
 	std::vector<std::shared_ptr<const device_table>> tables;
-	tables.push_back(std::make_shared<const device_table>(
-		ordinal,
-		build.offsets.data(),
-		build.offsets.size() * sizeof(std::int64_t)
-	));
+	// A table made here would die with the program, after every eager call,
+	// and its destructor waits for the kernels that read it.
+	tables.push_back(
+		find_device_table(cache, ordinal, make_span(build.offsets))
+	);
 	const auto window_arguments =
 		make_window(window, real_type, ordinal, cache, tables);
 

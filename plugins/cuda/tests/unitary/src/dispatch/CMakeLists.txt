@@ -4,6 +4,7 @@ target_sources(
 	rexlib-cuda-unitary-tests
 	PRIVATE
 		test_cuda_program_builder.cpp
+		test_device_table_values_key.cpp
 		test_find_device_table.cpp
 		test_memory_reach.cpp
 )

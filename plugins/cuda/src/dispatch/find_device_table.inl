@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "find_device_table.hpp"
+#include "device_table_values_key.hpp"
 
 #include <rexlib/core/platform/assert.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace rexlib
 {
@@ -40,6 +42,26 @@ std::shared_ptr<const device_table> find_device_table(
 		cache->store(std::move(key), result);
 	}
 	return result;
+}
+
+template <typename T>
+inline
+std::shared_ptr<const device_table> find_device_table(
+	program_cache *cache,
+	int ordinal,
+	span<const T> values
+)
+{
+	return find_device_table<T>(
+		cache,
+		std::make_unique<device_table_values_key>(
+			ordinal,
+			values.data(),
+			values.size() * sizeof(T)
+		),
+		ordinal,
+		[values] { return std::vector<T>(values.begin(), values.end()); }
+	);
 }
 
 } // namespace cuda
