@@ -742,7 +742,14 @@ holds for a `device_table`, values derived on the host, such as the factors
 of an axis or a window's table, copied once into memory of the device when
 the program is built and only read after: the copy goes through a stream of
 its own, waited for before the table is stored, so a launch never waits
-and a table from the cache is complete on every stream. A resource
+and a table from the cache is complete on every stream. A builder handed a
+cache never makes a table outside it: an eager call builds a program and
+drops it, and the table's destructor waits for the kernels that read it, so
+the host would block on every call. Values a build derives on every call
+anyway, such as an insertion's offsets, are found by the values themselves,
+`find_device_table(cache, ordinal, values)`, under a
+`device_table_values_key` of the device and their bytes, a key that misses
+nothing they depend on. A resource
 of one device that queues share holds a mutex across everything it is told
 for one launch, such as cuFFT's stream and work area and the execution
 itself, and records an event after each use, through
