@@ -151,7 +151,9 @@ axis_list find_stepped_axes(const batch_frame &frame, std::size_t operand)
 	axis_list result;
 	for (std::size_t axis = 0; axis < frame.get_rank(); ++axis)
 	{
-		if (frame.get_operand(operand).steps(axis))
+		// An operand without elements along an axis has none at all.
+		const auto &prefix = frame.get_operand(operand);
+		if (prefix.steps(axis) || prefix.get_extent(axis) == 0)
 		{
 			result.push_back(axis);
 		}
@@ -305,13 +307,17 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	axis_list element_axes;
 	for (std::size_t axis = 0; axis < frame.get_rank(); ++axis)
 	{
-		if (frame.get_extent(axis) < 2)
+		const auto extent = frame.get_extent(axis);
+		if (extent == 1)
 		{
 			continue;
 		}
 
-		const auto kept = accumulators.spans(axis);
-		if (volumes.steps(axis) || transforms.steps(axis))
+		// An axis without elements is one of the slices, whatever steps
+		// along it: no slice is matched.
+		const auto kept =
+			accumulators.spans(axis) || accumulators.get_extent(axis) == 0;
+		if (extent == 0 || volumes.steps(axis) || transforms.steps(axis))
 		{
 			(kept ? kept_slice_axes : reduced_slice_axes).push_back(axis);
 			continue;

@@ -625,3 +625,97 @@ TEST_CASE(
 		CHECK( make_plan(inputs).reduces_images() );
 	}
 }
+
+TEST_CASE(
+	"slice_matching_layout_plan should make an axis without elements one "
+	"of the slices, whatever steps along it",
+	"[slice_matching_layout_plan]"
+)
+{
+	auto inputs = make_search_inputs();
+
+	SECTION( "kept, of the transforms" )
+	{
+		inputs[0] = make_descriptor({ 5, 0, 2 });
+		inputs[3] = make_descriptor({ 0, 1, 3, 4 });
+
+		const auto plan = make_plan(inputs);
+
+		CHECK( plan.get_kept_slice_layout().compute_element_count() == 0 );
+		CHECK( plan.get_reduced_slice_layout().compute_element_count() == 1 );
+		CHECK( plan.get_image_layout().compute_element_count() == 5 );
+		CHECK( plan.get_shift_layout().compute_element_count() == 2 );
+	}
+
+	SECTION( "kept, of the images" )
+	{
+		inputs[0] = make_descriptor({ 0, 3, 2 });
+		inputs[1] = make_descriptor({ 0, 1, 1, 4, 3 });
+		inputs[5] = make_descriptor({ 0, 1, 1, 4 });
+
+		const auto plan = make_plan(inputs);
+
+		const auto &kept = plan.get_kept_slice_layout();
+		REQUIRE( kept.get_rank() == 2 );
+		CHECK( kept.compute_element_count() == 0 );
+		CHECK( plan.get_image_layout().get_rank() == 0 );
+		CHECK_FALSE( plan.reduces_images() );
+	}
+
+	SECTION( "reduced, of the transforms" )
+	{
+		inputs[0] = make_descriptor({ 5, 1, 2 });
+		inputs[3] = make_descriptor({ 0, 1, 3, 4 });
+
+		const auto plan = make_plan(inputs);
+
+		CHECK( plan.get_kept_slice_layout().compute_element_count() == 1 );
+		CHECK( plan.get_reduced_slice_layout().compute_element_count() == 0 );
+		CHECK( plan.get_image_layout().compute_element_count() == 5 );
+	}
+
+	SECTION( "reduced, of the images" )
+	{
+		inputs[0] = make_descriptor({ 1, 3, 2 });
+		inputs[1] = make_descriptor({ 0, 1, 1, 4, 3 });
+		inputs[5] = make_descriptor({ 0, 1, 1, 4 });
+
+		const auto plan = make_plan(inputs);
+
+		CHECK( plan.get_kept_slice_layout().compute_element_count() == 3 );
+		CHECK( plan.get_reduced_slice_layout().compute_element_count() == 0 );
+		CHECK( plan.get_image_layout().get_rank() == 0 );
+		CHECK_FALSE( plan.reduces_images() );
+	}
+
+	SECTION( "reduced, of the shifts" )
+	{
+		inputs[0] = make_descriptor({ 5, 3, 1 });
+		inputs[4] = make_descriptor({ 0, 2 });
+
+		const auto plan = make_plan(inputs);
+
+		CHECK( plan.get_reduced_slice_layout().compute_element_count() == 0 );
+		CHECK( plan.get_shift_layout().get_rank() == 0 );
+	}
+}
+
+TEST_CASE(
+	"slice_matching_layout_plan should give no element to an input that "
+	"has none along an axis",
+	"[slice_matching_layout_plan]"
+)
+{
+	auto inputs = make_search_inputs();
+	inputs[0] = make_descriptor({ 1, 3, 2 });
+	inputs[1] = make_descriptor({ 0, 1, 1, 4, 3 });
+	inputs[5] = make_descriptor({ 0, 1, 1, 4 });
+
+	const auto plan = make_plan(inputs);
+
+	CHECK( plan.get_input_layout(1).compute_element_count() == 0 );
+	CHECK( plan.get_input_layout(5).compute_element_count() == 0 );
+	CHECK( plan.get_input_layout(0).compute_element_count() == 6 );
+	CHECK( plan.get_input_layout(3).compute_element_count() == 3 );
+	CHECK( plan.get_input_layout(6).compute_element_count() == 1 );
+}

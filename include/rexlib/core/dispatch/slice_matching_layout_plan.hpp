@@ -25,8 +25,8 @@ namespace rexlib
  * broadcast together into a frame.
  *
  * An axis of the frame is kept when the first accumulator has more than
- * one element along it, and reduced into the accumulators otherwise. The
- * axes with more than one element split into four groups:
+ * one element along it, or none, and reduced into the accumulators
+ * otherwise. The axes with other than one element split into four groups:
  *
  * - the kept slices: the kept axes along which a volume or a transform
  *   steps;
@@ -34,6 +34,11 @@ namespace rexlib
  * - the images: the other axes along which an image or one of the rest
  *   steps;
  * - the shifts: the axes left.
+ *
+ * An axis without elements is among the slices, whatever steps along it:
+ * a batch without hypotheses has no kept slice, when it has no
+ * accumulator either, or kept slices without a reduced one, whose
+ * accumulators nothing is added to.
  *
  * Each group has a layout. The layout of the kept slices places the
  * operands at their offsets, and the other three displace a pointer it has
@@ -46,7 +51,8 @@ namespace rexlib
  * shifts add up to the position of the element in that traversal.
  *
  * The elements of an input are its positions along the axes it steps
- * along. The layout of an input traverses them. The offsets of the index
+ * along, and it has none if it has none along an axis. The layout of an
+ * input traverses them. The offsets of the index
  * of an input in the four group layouts add up to the position of its
  * element in that traversal.
  *
