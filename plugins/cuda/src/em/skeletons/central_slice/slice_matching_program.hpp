@@ -143,7 +143,7 @@ public:
 
 private:
 	/// The arrays of the scratch.
-	static constexpr std::size_t scratch_array_count = 19;
+	static constexpr std::size_t scratch_array_count = 21;
 
 	slice_matching_operands m_operands;
 	slice_matching_inputs m_inputs;

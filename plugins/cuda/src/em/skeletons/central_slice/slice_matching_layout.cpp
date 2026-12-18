@@ -340,7 +340,8 @@ std::size_t slice_matching_scratch_sizes::get_run_bytes() const noexcept
 {
 	return used + slice_states + slices + row_states + row_samples +
 		row_weights + row_ends + phases + live + flags + lists + counts +
-		power_parts + cross_parts + column_sums + terms + unit_shells;
+		power_parts + cross_parts + column_sums + marks + mark_sums + terms +
+		unit_shells;
 }
 
 slice_matching_layout::slice_matching_layout(

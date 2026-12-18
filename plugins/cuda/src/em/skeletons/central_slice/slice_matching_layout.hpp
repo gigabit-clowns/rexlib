@@ -165,10 +165,11 @@ struct slice_matching_scratch_sizes
 	/// Per row group and column of a run: whether an image of the group
 	/// has a live hypothesis.
 	std::size_t flags;
-	/// Per row group and column of a run: the lists of live columns.
+	/// Per row group and column of a run: the lists of live columns. For
+	/// the shells, per unit and column.
 	std::size_t lists;
 	/// Per row group and chunk of columns of a run: the counts of live
-	/// columns, and the total.
+	/// columns, and the total. For the shells, per unit.
 	std::size_t counts;
 	/// Per image, column and part: the parts of the power.
 	std::size_t power_parts;
@@ -178,6 +179,10 @@ struct slice_matching_scratch_sizes
 	/// None when no axis of the slices is reduced.
 	std::size_t column_sums;
 	/// The arrays of the shells, which their statistic measures.
+	/// Per unit, column and reduced shift of a run: the mark.
+	std::size_t marks;
+	/// Per unit and column of a run: the sum of its live marks, in double.
+	std::size_t mark_sums;
 	/// Per unit of a run and sample: the cross term and the power its
 	/// hypotheses add.
 	std::size_t terms;

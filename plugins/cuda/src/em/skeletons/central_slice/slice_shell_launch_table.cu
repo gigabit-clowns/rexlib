@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 
 #include <cuda_runtime.h>
 
@@ -39,6 +40,8 @@ struct shell_units
 	kept_range columns;
 	std::int64_t shifts;
 	std::int64_t count;
+	/// The most columns of the run a unit has.
+	std::int64_t unit_columns;
 
 	__device__ shell_units(
 		const slice_matching_operands &operands,
@@ -55,6 +58,12 @@ struct shell_units
 		)
 		, count(
 			run.pairing_count * run.image_count * columns.count * shifts
+		)
+		, unit_columns(
+			reduced_count_of(operands, slice_matching_group::columns) <
+				run.column_count
+				? reduced_count_of(operands, slice_matching_group::columns)
+				: run.column_count
 		)
 	{
 	}
@@ -76,17 +85,173 @@ struct shell_units
 	}
 };
 
+/// A unit of a run: its slots, kept column and kept shift.
+struct shell_unit
+{
+	std::int64_t pairing_slot;
+	std::int64_t image_slot;
+	std::int64_t kept_column;
+	std::int64_t kept_shift;
+
+	__device__ shell_unit(
+		const shell_units &units,
+		const slice_matching_device_run &run,
+		std::int64_t unit
+	) noexcept
+		: kept_shift(unit % units.shifts)
+	{
+		unit /= units.shifts;
+		kept_column = units.columns.first + unit % units.columns.count;
+		unit /= units.columns.count;
+		image_slot = unit % run.image_count;
+		pairing_slot = unit / run.image_count;
+	}
+
+	/// Its reduced columns in the run.
+	__device__ kept_range get_columns(
+		const slice_matching_operands &operands,
+		const slice_matching_device_run &run
+	) const noexcept
+	{
+		return clip_reduced(
+			kept_column,
+			reduced_count_of(operands, slice_matching_group::columns),
+			run.first_column,
+			run.column_count
+		);
+	}
+};
+
+/// The warps of a block.
+constexpr std::int32_t block_warps = element_block_size / 32;
+
+/**
+ * A block per unit of a run: the marks of its reduced columns and shifts,
+ * a column after the other; for each column the sum of its live marks, in
+ * double and in the order of the shifts; and the list of its columns with
+ * a live mark, in order.
+ */
+template <typename T>
+__global__ void __launch_bounds__(element_block_size) live_columns_kernel(
+	const slice_matching_operands operands,
+	const slice_matching_device_run run
+)
+{
+	const shell_units units(operands, run);
+	const auto unit_index = static_cast<std::int64_t>(blockIdx.x);
+	const shell_unit unit(units, run, unit_index);
+	const auto columns = unit.get_columns(operands, run);
+	const auto reduced_shifts =
+		reduced_count_of(operands, slice_matching_group::shifts);
+	const auto *pairing_row = get_row(
+		operands,
+		slice_matching_group::pairing,
+		run.first_pairing + unit.pairing_slot
+	);
+	const auto *image_row = get_row(
+		operands,
+		slice_matching_group::images,
+		run.first_image + unit.image_slot
+	);
+	const auto first_slot = unit_index * units.unit_columns;
+	auto *list = run.lists + first_slot;
+	const auto lane = static_cast<std::int32_t>(threadIdx.x % 32);
+	const auto warp = static_cast<std::int32_t>(threadIdx.x / 32);
+
+	__shared__ std::int32_t warp_counts[block_warps];
+	__shared__ std::int32_t listed;
+	if (threadIdx.x == 0)
+	{
+		listed = 0;
+	}
+	for (
+		std::int64_t first = 0;
+		first < columns.count;
+		first += element_block_size
+	)
+	{
+		const auto local = first + threadIdx.x;
+		bool live = false;
+		if (local < columns.count)
+		{
+			const auto *column_row = get_row(
+				operands, slice_matching_group::columns, columns.first + local
+			);
+			auto *marks = reinterpret_cast<T*>(run.marks) +
+				(first_slot + local) * reduced_shifts;
+			double sum = 0.0;
+			for (std::int64_t r = 0; r < reduced_shifts; ++r)
+			{
+				const auto mark = get_mark<T>(
+					operands,
+					pairing_row,
+					column_row,
+					image_row,
+					get_row(
+						operands,
+						slice_matching_group::shifts,
+						unit.kept_shift * reduced_shifts + r
+					)
+				);
+				marks[r] = mark;
+				if (is_live_mark(operands, mark))
+				{
+					live = true;
+					sum += static_cast<double>(mark);
+				}
+			}
+			run.mark_sums[first_slot + local] = sum;
+		}
+		const auto ballot = __ballot_sync(0xffffffffu, live);
+		if (lane == 0)
+		{
+			warp_counts[warp] = __popc(ballot);
+		}
+		__syncthreads();
+		if (live)
+		{
+			auto position = listed + __popc(ballot & ((1u << lane) - 1u));
+			for (std::int32_t before = 0; before < warp; ++before)
+			{
+				position += warp_counts[before];
+			}
+			list[position] = static_cast<std::int32_t>(local);
+		}
+		__syncthreads();
+		if (threadIdx.x == 0)
+		{
+			for (std::int32_t each = 0; each < block_warps; ++each)
+			{
+				listed += warp_counts[each];
+			}
+		}
+		__syncthreads();
+	}
+	if (threadIdx.x == 0)
+	{
+		run.counts[unit_index] = listed;
+	}
+}
+
+/// A complex value of the real type, as the phase tables hold it.
+template <typename T>
+using complex_pair = typename std::conditional<
+	std::is_same<T, float>::value,
+	float2,
+	double2
+>::type;
+
 /**
  * A thread per unit of a run and sample: what the hypotheses of the unit
  * add at the sample, to the cross term and to the power, each in double
  * and in the order of the columns.
  *
- * For each reduced column, the factors of its live shifts are summed
- * first, in T and in the order of the shifts, each times its weight, as
- * the CPU's shift_phases::sum_factors does: F = sum of w p. The column
- * then adds Re(conj(S) Q F), and w(k) |S|^2 times the sum of its weights
- * in double. A column without a live shift is not read. A sample past the
- * last shell of the image adds nothing.
+ * For each live column of the unit, the factors of its live shifts are
+ * summed first, in T and in the order of the shifts, each times its
+ * weight, as the CPU's shift_phases::sum_factors does: F = sum of w p. The
+ * column then adds Re(conj(S) Q F), and w(k) |S|^2 times the sum of its
+ * weights in double. A sample past the last shell of the image adds
+ * nothing.
  */
 template <typename T>
 __global__ void __launch_bounds__(element_block_size) terms_kernel(
@@ -103,29 +268,18 @@ __global__ void __launch_bounds__(element_block_size) terms_kernel(
 		return;
 	}
 
-	auto unit = index / samples;
+	const auto unit_index = index / samples;
 	const auto k = static_cast<std::int32_t>(index % samples);
-	const auto kept_shift = unit % units.shifts;
-	unit /= units.shifts;
-	const auto kept_column = units.columns.first + unit % units.columns.count;
-	unit /= units.columns.count;
-	const auto image_slot = unit % run.image_count;
-	const auto pairing_slot = unit / run.image_count;
+	const shell_unit unit(units, run, unit_index);
 
 	auto *term = reinterpret_cast<double2*>(run.terms) + index;
-	const auto slot = get_image_slot(run, pairing_slot, image_slot);
+	const auto slot = get_image_slot(run, unit.pairing_slot, unit.image_slot);
 	if (k >= run.row_ends[slot])
 	{
 		*term = make_double2(0.0, 0.0);
 		return;
 	}
 
-	const auto n = operands.slice_extent;
-	const auto h = n / 2 + 1;
-	const auto sample = operands.samples[k];
-	const auto x_index = 2 * static_cast<std::int64_t>(sample.k_x);
-	const auto k_y = sample.k_y < 0 ? sample.k_y + n : sample.k_y;
-	const auto y_index = 2 * static_cast<std::int64_t>(k_y);
 	const auto *q = reinterpret_cast<const T*>(run.row_samples) +
 		2 * (slot * samples + k);
 	const auto q_real = q[0];
@@ -133,84 +287,73 @@ __global__ void __launch_bounds__(element_block_size) terms_kernel(
 	const auto weight =
 		reinterpret_cast<const T*>(run.row_weights)[slot * samples + k];
 
-	const auto shift_count = count_of(operands, slice_matching_group::shifts);
-	const auto reduced_shifts =
-		reduced_count_of(operands, slice_matching_group::shifts);
-	const auto *pairing_row = get_row(
-		operands,
-		slice_matching_group::pairing,
-		run.first_pairing + pairing_slot
+	// The factors of the first reduced shift of the unit at the sample;
+	// those of the next shifts follow a table apart.
+	const auto n = operands.slice_extent;
+	const auto h = n / 2 + 1;
+	const auto sample = operands.samples[k];
+	const auto k_y = sample.k_y < 0 ? sample.k_y + n : sample.k_y;
+	const auto reduced_shifts = static_cast<std::int32_t>(
+		reduced_count_of(operands, slice_matching_group::shifts)
 	);
-	const auto *image_row = get_row(
-		operands, slice_matching_group::images, run.first_image + image_slot
-	);
-	const auto columns = clip_reduced(
-		kept_column,
-		reduced_count_of(operands, slice_matching_group::columns),
-		run.first_column,
-		run.column_count
-	);
+	const auto first_shift = unit.kept_shift * reduced_shifts;
+	const auto first_table = operands.row_phases != 0
+		? slot * count_of(operands, slice_matching_group::shifts) +
+			first_shift
+		: first_shift;
+	const auto table_size = static_cast<std::int64_t>(h + n);
+	const auto *x_factors =
+		reinterpret_cast<const complex_pair<T>*>(run.phases) +
+		first_table * table_size + sample.k_x;
+	const auto *y_factors = x_factors - sample.k_x + h + k_y;
+
+	const auto columns = unit.get_columns(operands, run);
 	const auto column_step =
 		mark_step_of(operands, slice_matching_group::columns);
+	const auto skipping_mark = static_cast<T>(operands.skipping_mark);
+	const auto first_slot = unit_index * units.unit_columns;
+	const auto *list = run.lists + first_slot;
+	const auto count = run.counts[unit_index];
 
 	T factor_real = T(0);
 	T factor_imaginary = T(0);
-	double weights = 0.0;
-	bool live = false;
 	double cross = 0.0;
 	double power = 0.0;
-	const auto column_end = columns.first + columns.count;
-	for (auto column = columns.first; column < column_end; ++column)
+	for (std::int32_t position = 0; position < count; ++position)
 	{
-		const auto *column_row =
-			get_row(operands, slice_matching_group::columns, column);
-		if (column == columns.first || column % column_step == 0)
+		const auto local = list[position];
+		const auto column = columns.first + local;
+		if (
+			position == 0 ||
+			column / column_step !=
+				(columns.first + list[position - 1]) / column_step
+		)
 		{
-			// The weights of the shifts may differ from those of the
-			// column before.
+			// The marks may differ from those of the column before.
 			factor_real = T(0);
 			factor_imaginary = T(0);
-			weights = 0.0;
-			live = false;
-			for (std::int64_t r = 0; r < reduced_shifts; ++r)
+			const auto *marks = reinterpret_cast<const T*>(run.marks) +
+				(first_slot + local) * reduced_shifts;
+			for (std::int32_t r = 0; r < reduced_shifts; ++r)
 			{
-				const auto shift = kept_shift * reduced_shifts + r;
-				const auto mark = get_mark<T>(
-					operands,
-					pairing_row,
-					column_row,
-					image_row,
-					get_row(operands, slice_matching_group::shifts, shift)
-				);
-				if (!is_live_mark(operands, mark))
+				const auto mark = marks[r];
+				const auto x = x_factors[r * table_size];
+				const auto y = y_factors[r * table_size];
+				if (mark != skipping_mark)
 				{
-					continue;
+					const auto y_real = mark * y.x;
+					const auto y_imaginary = mark * y.y;
+					factor_real += y_real * x.x - y_imaginary * x.y;
+					factor_imaginary += y_real * x.y + y_imaginary * x.x;
 				}
-				live = true;
-				weights += static_cast<double>(mark);
-				const auto table = operands.row_phases != 0
-					? slot * shift_count + shift
-					: shift;
-				const auto *x = reinterpret_cast<const T*>(run.phases) +
-					2 * (table * (h + n));
-				const auto *y = x + 2 * h;
-				const auto y_real = mark * y[y_index];
-				const auto y_imaginary = mark * y[y_index + 1];
-				factor_real +=
-					y_real * x[x_index] - y_imaginary * x[x_index + 1];
-				factor_imaginary +=
-					y_real * x[x_index + 1] + y_imaginary * x[x_index];
 			}
-		}
-		if (!live)
-		{
-			continue;
 		}
 
 		const auto *s = reinterpret_cast<const T*>(run.slices) +
 			2 * (
-				get_slice_slot(run, pairing_slot, column - run.first_column) *
-				samples + k
+				get_slice_slot(
+					run, unit.pairing_slot, column - run.first_column
+				) * samples + k
 			);
 		const auto s_real = s[0];
 		const auto s_imaginary = s[1];
@@ -222,7 +365,7 @@ __global__ void __launch_bounds__(element_block_size) terms_kernel(
 		);
 		power += static_cast<double>(
 			weight * (s_real * s_real + s_imaginary * s_imaginary)
-		) * weights;
+		) * run.mark_sums[first_slot + local];
 	}
 	*term = make_double2(cross, power);
 }
@@ -521,6 +664,11 @@ void launch_run(
 	const auto shells =
 		static_cast<std::int64_t>(operands.slice_extent / 2 + 1);
 	const auto units = count_units(operands, run);
+	live_columns_kernel<T>
+		<<<check_grid_width(profile, units), element_block_size, 0, stream>>>(
+			operands, run
+		);
+	REXLIB_CUDA_CHECK( cudaGetLastError() );
 	terms_kernel<T>
 		<<<
 			count_element_blocks(profile, units * operands.padded_sample_count),

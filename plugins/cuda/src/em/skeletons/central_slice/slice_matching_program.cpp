@@ -89,6 +89,8 @@ slice_matching_program::slice_matching_program(
 		scratch.power_parts,
 		scratch.cross_parts,
 		scratch.column_sums,
+		scratch.marks,
+		scratch.mark_sums,
 		scratch.terms,
 		scratch.unit_shells,
 		scratch.last_shells,
@@ -293,6 +295,8 @@ slice_matching_device_run slice_matching_program::place(
 	run.power_parts = static_cast<char*>(next());
 	run.cross_parts = static_cast<char*>(next());
 	run.column_sums = static_cast<double*>(next());
+	run.marks = static_cast<char*>(next());
+	run.mark_sums = static_cast<double*>(next());
 	run.terms = static_cast<double*>(next());
 	run.unit_shells = static_cast<double*>(next());
 	run.last_shells = static_cast<std::int32_t*>(next());

@@ -23,11 +23,14 @@ namespace cuda
  *
  * A unit of a run is an element of its pairing and an image of it, with a
  * kept element of the columns and one of the shifts. Its stages are the
- * terms, a thread per unit and sample: what the reduced columns and shifts
- * of the unit add at the sample, the shifts first summed into one factor
- * as the CPU does; the sums of the terms of each unit by shell; and a fold
- * of the units of each element of the outputs, a thread per element and
- * shell. Every sum is in an order that the shapes alone set.
+ * live columns, a block per unit: the marks of its reduced columns and
+ * shifts, the sum of the live ones of each column, and the list of its
+ * columns with a live mark, in order; the terms, a thread per unit and
+ * sample: what the listed columns and their shifts add at the sample, the
+ * shifts first summed into one factor as the CPU does; the sums of the
+ * terms of each unit by shell; and a fold of the units of each element of
+ * the outputs, a thread per element and shell. Every sum is in an order
+ * that the shapes alone set.
  *
  * @see em::correlate_ctf_slices_operation
  */

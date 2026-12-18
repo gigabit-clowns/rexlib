@@ -1379,6 +1379,25 @@ TEST_CASE(
 			[] (std::size_t, double) { return -0.0; }
 		);
 	}
+	SECTION( "most, among the orientations of an image past a block" )
+	{
+		// 600 orientations, whose live ones each image lists in order.
+		correlation_values values;
+		values.weight_map = [] (std::size_t index, double value)
+		{
+			return index * 2654435761u % 11 < 9 ? 0.0 : value;
+		};
+		check_correlations(
+			runner,
+			{
+				make_shell_shared(3, 1, 600, 2, 8, 8),
+				with_accumulators(make_shell_shared(3, 1, 600, 2, 8, 8), {}),
+			},
+			linear_window,
+			values,
+			make_contiguous
+		);
+	}
 }
 
 TEST_CASE(

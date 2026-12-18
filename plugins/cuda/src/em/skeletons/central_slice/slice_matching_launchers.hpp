@@ -135,6 +135,8 @@ struct slice_matching_device_run
 	char *power_parts;
 	char *cross_parts;
 	double *column_sums;
+	char *marks;
+	double *mark_sums;
 	double *terms;
 	double *unit_shells;
 	std::int32_t *last_shells;
