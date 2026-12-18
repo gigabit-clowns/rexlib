@@ -15,7 +15,6 @@
 
 #include <cstdint>
 #include <exception>
-#include <type_traits>
 #include <utility>
 
 #include <cuda_runtime_api.h>
@@ -267,30 +266,28 @@ slice_matching_device_run slice_matching_program::place(
 ) const noexcept
 {
 	std::size_t array = 0;
-	auto run = ranges;
-	// Points a field at the next array of the scratch, as its own type.
-	const auto point = [this, scratch, &array] (auto *&field)
+	const auto next = [this, scratch, &array] () -> void*
 	{
-		void *const bytes = scratch + m_scratch_offsets[array++];
-		field = static_cast<std::remove_reference_t<decltype(field)>>(bytes);
+		return scratch + m_scratch_offsets[array++];
 	};
-	point(run.used);
-	point(run.slice_states);
-	point(run.slices);
-	point(run.row_states);
-	point(run.row_samples);
-	point(run.row_weights);
-	point(run.row_ends);
-	point(run.phases);
-	point(run.live);
-	point(run.flags);
-	point(run.lists);
-	point(run.counts);
-	point(run.power_parts);
-	point(run.cross_parts);
-	point(run.column_sums);
-	point(run.last_shells);
-	point(run.sums);
+	auto run = ranges;
+	run.used = static_cast<std::uint8_t*>(next());
+	run.slice_states = static_cast<char*>(next());
+	run.slices = static_cast<char*>(next());
+	run.row_states = static_cast<char*>(next());
+	run.row_samples = static_cast<char*>(next());
+	run.row_weights = static_cast<char*>(next());
+	run.row_ends = static_cast<std::int32_t*>(next());
+	run.phases = static_cast<char*>(next());
+	run.live = static_cast<std::uint8_t*>(next());
+	run.flags = static_cast<std::uint8_t*>(next());
+	run.lists = static_cast<std::int32_t*>(next());
+	run.counts = static_cast<std::int32_t*>(next());
+	run.power_parts = static_cast<char*>(next());
+	run.cross_parts = static_cast<char*>(next());
+	run.column_sums = static_cast<double*>(next());
+	run.last_shells = static_cast<std::int32_t*>(next());
+	run.sums = static_cast<double*>(next());
 	return run;
 }
 
