@@ -2,111 +2,37 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <cuda_plugin.hpp>
-#include <em/programs/alignment/ctf_transfer.hpp>
-#include <em/programs/alignment/match_ctf_slices_launchers.hpp>
+#include "slice_matching_test_support.hpp"
+
 #include <em/skeletons/central_slice/prepared_volumes.hpp>
-#include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_matching_program_builder.hpp>
-#include <hardware/caching_allocator/cuda_buffer.hpp>
-#include <hardware/error.hpp>
+#include <em/skeletons/central_slice/slice_score_statistic.hpp>
 
 #include "../../../hardware/test_driver.hpp"
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/operand_descriptor.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/command.hpp>
-#include <rexlib/core/hardware/command_queue.hpp>
-#include <rexlib/core/hardware/command_token.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
-#include <rexlib/core/hardware/memory_allocator.hpp>
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
-#include <rexlib/core/hardware/program.hpp>
 #include <rexlib/core/ndarray/array.hpp>
-#include <rexlib/core/ndarray/array_descriptor.hpp>
-#include <rexlib/core/ndarray/array_ref.hpp>
 #include <rexlib/core/ndarray/array_wait.hpp>
-#include <rexlib/core/ndarray/const_array_ref.hpp>
-#include <rexlib/core/ndarray/host_access.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
-#include <rexlib/core/service_catalog.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/functional/alignment.hpp>
 #include <rexlib/em/functional/projection.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
-#include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
-#include <rexlib/em/ops/parameters/weight_precision.hpp>
-#include <rexlib/functional/creation.hpp>
-#include <rexlib/functional/transfer.hpp>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <limits>
-#include <memory>
 #include <random>
-#include <utility>
 #include <vector>
-
-#include <cuda_runtime.h>
 
 using namespace rexlib;
 
 namespace
 {
 
-using shape_type = std::vector<std::size_t>;
-
-/// The size of a pixel of the cases, in angstroms.
-const double pixel_size = 2.0;
-
-em::ctf_optics make_optics()
-{
-	return em::ctf_optics(300.0, 2.7, 0.1);
-}
-
-/// A device context of the plugin, through an eager dispatcher.
-class matching_context
-{
-public:
-	matching_context()
-		: m_catalog()
-		, m_context(make_context(m_catalog))
-	{
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-
-	static execution_context make_context(service_catalog &catalog)
-	{
-		cuda::cuda_plugin().register_at(catalog);
-		return execution_context(
-			device_context(
-				catalog.get_service<device_service>()->create_device_session(
-					device_index("cuda", 0)
-				)
-			),
-			make_eager_dispatcher(catalog.get_service<program_service>())
-		);
-	}
-};
+using namespace cuda::matching_test;
 
 /// A matching: the batches of its operands and its extents.
 struct matching_shape
@@ -121,66 +47,6 @@ struct matching_shape
 	/// The extent N of the volume.
 	std::size_t volume_extent;
 };
-
-shape_type concatenate(const shape_type &batch, const shape_type &core)
-{
-	auto result = batch;
-	result.insert(result.end(), core.begin(), core.end());
-	return result;
-}
-
-bool is_single(numerical_type type) noexcept
-{
-	return type == numerical_type::float32 ||
-		type == numerical_type::complex_float32;
-}
-
-/**
- * @brief Make an array in device memory with values a function gives, each
- * from its index among the real values of the array and a draw in [-1, 1).
- */
-template <typename Map>
-array make_operand(
-	const shape_type &extents,
-	numerical_type type,
-	std::mt19937 &generator,
-	const execution_context &context,
-	Map map
-)
-{
-	auto host = empty(
-		make_contiguous_array_descriptor(make_span(extents), type),
-		memory_resource_affinity::host,
-		context
-	);
-	const auto is_complex =
-		type == numerical_type::complex_float32 ||
-		type == numerical_type::complex_float64;
-	std::size_t count = is_complex ? 2 : 1;
-	for (const auto extent : extents)
-	{
-		count *= extent;
-	}
-	std::uniform_real_distribution<double> unit(-1.0, 1.0);
-	auto *data = get_host_data(array_ref(host));
-	for (std::size_t i = 0; i < count; ++i)
-	{
-		const auto value = map(i, unit(generator));
-		if (is_single(type))
-		{
-			static_cast<float*>(data)[i] = static_cast<float>(value);
-		}
-		else
-		{
-			static_cast<double*>(data)[i] = value;
-		}
-	}
-
-	auto result =
-		transfer_copy(host, memory_resource_affinity::device, context);
-	wait(result);
-	return result;
-}
 
 /**
  * @brief Make the inputs of a matching in device memory, in the order of
@@ -263,22 +129,8 @@ std::vector<array> make_inputs(
 	return inputs;
 }
 
-/// A program made by hand and what its build says of it.
-struct made_program
-{
-	std::shared_ptr<program> matching;
-	std::size_t run_count;
-	/// The runs that extract their slices.
-	std::size_t extraction_count;
-	bool accumulates;
-	/// The scratch of the largest run.
-	std::size_t run_bytes;
-};
-
-/**
- * @brief Make the program of match_ctf_slices for some operands, cut by
- * the limits given instead of those of the configuration.
- */
+/// The program of match_ctf_slices for some operands, cut by the limits
+/// given instead of those of the configuration.
 made_program make_program(
 	const std::vector<array> &inputs,
 	const em::gridding_window &window,
@@ -286,238 +138,15 @@ made_program make_program(
 	const execution_context &context
 )
 {
-	std::vector<operand_descriptor> input_descriptors;
-	for (const auto &input : inputs)
-	{
-		input_descriptors.emplace_back(input.get_descriptor());
-	}
-	const std::array<operand_descriptor, 1> output_descriptors = {{
-		input_descriptors[0]
-	}};
 	const std::array<std::size_t, 7> core_ranks = {{ 0, 2, 3, 2, 1, 1, 1 }};
-	const auto matching_inputs = cuda::ctf_transfer::inputs;
-	const std::array<std::size_t, 2> shift_inputs = {{
-		matching_inputs.shift,
-		matching_inputs.prior
-	}};
-	const slice_matching_layout_plan plan(
-		make_span(output_descriptors),
-		make_span(input_descriptors),
+	return cuda::matching_test::make_program(
+		inputs,
 		make_span(core_ranks),
-		matching_inputs.image,
-		matching_inputs.volume,
-		matching_inputs.transform,
-		make_span(shift_inputs)
-	);
-	auto build = cuda::make_slice_matching_build(
-		plan,
-		matching_inputs,
-		make_span(output_descriptors),
-		make_span(input_descriptors),
-		limits
-	);
-	REQUIRE( cuda::can_match_slices(window, build) );
-
-	made_program result{};
-	result.run_count = build.runs.size();
-	result.extraction_count = static_cast<std::size_t>(
-		std::count_if(
-			build.runs.begin(),
-			build.runs.end(),
-			[] (const cuda::slice_matching_program_run &run)
-			{
-				return run.extracts;
-			}
-		)
-	);
-	result.accumulates = build.operands.accumulates != 0;
-	result.run_bytes = build.scratch.get_run_bytes();
-
-	const em::match_ctf_slices_operation operation(
-		window, make_optics(), pixel_size
-	);
-	const auto parameters = cuda::ctf_transfer::make_parameters(
-		operation,
-		static_cast<std::size_t>(build.operands.slice_extent)
-	);
-	std::vector<unsigned char> bytes(sizeof(parameters));
-	std::memcpy(bytes.data(), &parameters, sizeof(parameters));
-	const auto real_type = build.real_type;
-	result.matching = cuda::make_slice_matching_program(
+		make_statistic<cuda::slice_score_statistic>(),
 		window,
-		em::weight_precision::exact,
-		build,
-		cuda::match_ctf_slices_rows_launchers::find(real_type),
-		std::move(bytes),
-		*context.get_device_context().get_active_queue(),
-		nullptr
-	);
-	return result;
-}
-
-/// The bits of the elements of an array, from the device.
-std::vector<unsigned char> read_bits(
-	const array &values,
-	const execution_context &context
-)
-{
-	const auto host = to_host_copy(values, context);
-	shape_type extents;
-	host.get_descriptor().get_layout().get_extents(extents);
-	std::size_t size =
-		is_single(host.get_descriptor().get_data_type()) ? 4 : 8;
-	for (const auto extent : extents)
-	{
-		size *= extent;
-	}
-	const auto *data = static_cast<const unsigned char*>(
-		get_host_data(const_array_ref(host))
-	);
-	return std::vector<unsigned char>(data, data + size);
-}
-
-/**
- * @brief Launch a program by hand and wait for it.
- *
- * @param matching The program.
- * @param inputs The inputs, which nothing writes.
- * @param output The scores, which nothing uses. May be the first input.
- * @param fill What to write over the scratch before the launch.
- * @param context The context of the device.
- * @return std::vector<unsigned char> The bits of the scores.
- */
-std::vector<unsigned char> launch(
-	const std::shared_ptr<program> &matching,
-	const std::vector<array> &inputs,
-	const array &output,
-	int fill,
-	const execution_context &context
-)
-{
-	const auto &device = context.get_device_context();
-	const auto &queue = device.get_active_queue();
-
-	std::vector<std::shared_ptr<const buffer>> input_buffers;
-	for (const auto &input : inputs)
-	{
-		input_buffers.push_back(const_array_ref(input).share_storage());
-	}
-	// The storage of an array of the test, which is not const.
-	std::vector<std::shared_ptr<buffer>> output_buffers = {
-		std::const_pointer_cast<buffer>(
-			const_array_ref(output).share_storage()
-		)
-	};
-	std::vector<std::shared_ptr<buffer>> scratch;
-	for (const auto &requirement : matching->get_scratch_requirements())
-	{
-		command_token pending;
-		scratch.push_back(
-			device.get_allocator(requirement.get_affinity())->allocate(
-				requirement.get_size(),
-				requirement.get_alignment(),
-				queue.get(),
-				pending
-			)
-		);
-		if (!pending.is_empty())
-		{
-			pending.wait();
-		}
-		REXLIB_CUDA_CHECK(
-			cudaMemset(
-				cuda::cuda_buffer::cast(*scratch.back()).get_device_ptr(),
-				fill,
-				requirement.get_size()
-			)
-		);
-	}
-
-	command launched(matching);
-	launched.bind_outputs(std::move(output_buffers))
-		.bind_inputs(std::move(input_buffers))
-		.bind_scratch(std::move(scratch));
-	queue->submit(std::move(launched)).wait();
-	return read_bits(output, context);
-}
-
-/// An array of the device with the shape and the type of another.
-array make_output(const array &like, const execution_context &context)
-{
-	auto result = empty(
-		like.get_descriptor(),
-		memory_resource_affinity::device,
+		limits,
 		context
 	);
-	wait(result);
-	return result;
-}
-
-/// A copy of an array of the device.
-array copy(const array &values, const execution_context &context)
-{
-	auto result =
-		transfer_copy(values, memory_resource_affinity::device, context);
-	wait(result);
-	return result;
-}
-
-/// The scores of some bits.
-std::vector<double> to_scores(
-	const std::vector<unsigned char> &bits,
-	numerical_type type
-)
-{
-	const std::size_t size = is_single(type) ? 4 : 8;
-	std::vector<double> result(bits.size() / size);
-	for (std::size_t i = 0; i < result.size(); ++i)
-	{
-		if (is_single(type))
-		{
-			float value;
-			std::memcpy(&value, bits.data() + i * size, size);
-			result[i] = static_cast<double>(value);
-		}
-		else
-		{
-			std::memcpy(&result[i], bits.data() + i * size, size);
-		}
-	}
-	return result;
-}
-
-/**
- * @brief Check that two launches gave the same scores but for rounding:
- * minus infinity where the other has it, and otherwise within a part of
- * the largest score.
- */
-void check_close(
-	const std::vector<unsigned char> &bits,
-	const std::vector<unsigned char> &expected_bits,
-	numerical_type type,
-	double relative
-)
-{
-	const auto scores = to_scores(bits, type);
-	const auto expected = to_scores(expected_bits, type);
-	REQUIRE( scores.size() == expected.size() );
-	double scale = 1.0;
-	for (const auto value : expected)
-	{
-		if (std::isfinite(value))
-		{
-			scale = std::max(scale, std::abs(value));
-		}
-	}
-	std::size_t far = 0;
-	for (std::size_t i = 0; i < scores.size(); ++i)
-	{
-		const auto same = std::isfinite(expected[i])
-			? std::abs(scores[i] - expected[i]) <= relative * scale
-			: scores[i] == expected[i];
-		far += same ? 0 : 1;
-	}
-	CHECK( far == 0 );
 }
 
 /// The scores of the operation itself.
@@ -535,11 +164,6 @@ std::vector<unsigned char> match(
 		context
 	);
 }
-
-const std::array<numerical_type, 2> real_types = {{
-	numerical_type::float32,
-	numerical_type::float64
-}};
 
 /// How far the scores of a type may lie when their sums are kept across
 /// runs, which adds them in double in another order.
@@ -610,8 +234,8 @@ cut_result match_cut(
 	CHECK( result.whole_bits == match(inputs, window, context) );
 
 	// Every score is scored, but those that are minus infinity.
-	const auto priors = to_scores(read_bits(inputs[0], context), type);
-	const auto scores = to_scores(result.whole_bits, type);
+	const auto priors = to_values(read_bits(inputs[0], context), type);
+	const auto scores = to_values(result.whole_bits, type);
 	REQUIRE( scores.size() == priors.size() );
 	std::size_t scored = 0;
 	std::size_t kept = 0;

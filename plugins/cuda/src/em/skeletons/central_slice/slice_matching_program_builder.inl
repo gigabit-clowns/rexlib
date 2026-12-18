@@ -16,10 +16,20 @@ namespace rexlib
 namespace cuda
 {
 
-template <typename Op, typename Transfer, typename RowsLaunchers>
+template <
+	typename Op,
+	typename Transfer,
+	typename Statistic,
+	typename RowsLaunchers
+>
 inline
 backend_priority
-slice_matching_program_builder<Op, Transfer, RowsLaunchers>::get_suitability(
+slice_matching_program_builder<
+	Op,
+	Transfer,
+	Statistic,
+	RowsLaunchers
+>::get_suitability(
 	const operation &operation,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
@@ -49,10 +59,20 @@ slice_matching_program_builder<Op, Transfer, RowsLaunchers>::get_suitability(
 		: backend_priority::unsupported;
 }
 
-template <typename Op, typename Transfer, typename RowsLaunchers>
+template <
+	typename Op,
+	typename Transfer,
+	typename Statistic,
+	typename RowsLaunchers
+>
 inline
 slice_matching_build
-slice_matching_program_builder<Op, Transfer, RowsLaunchers>::make_plan(
+slice_matching_program_builder<
+	Op,
+	Transfer,
+	Statistic,
+	RowsLaunchers
+>::make_plan(
 	const Op& /*operation*/,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors
@@ -68,11 +88,11 @@ slice_matching_program_builder<Op, Transfer, RowsLaunchers>::make_plan(
 		core_ranks[i] = cores[i].get_slots().size();
 	}
 
-	// The scores to add to mark the hypotheses that are not scored.
-	const slice_matching_inputs inputs = Transfer::inputs;
+	// The marks belong to a hypothesis, as the shifts do.
+	const slice_matching_inputs inputs = Statistic::inputs;
 	const std::array<std::size_t, 2> shift_inputs = {{
 		inputs.shift,
-		inputs.prior
+		inputs.mark
 	}};
 	const slice_matching_layout_plan plan(
 		output_descriptors,
@@ -83,19 +103,34 @@ slice_matching_program_builder<Op, Transfer, RowsLaunchers>::make_plan(
 		inputs.transform,
 		make_span(shift_inputs)
 	);
+	const slice_matching_statistic statistic{
+		inputs,
+		Statistic::skipping_mark,
+		&Statistic::find
+	};
 	return make_slice_matching_build(
 		plan,
-		inputs,
+		statistic,
 		output_descriptors,
 		input_descriptors
 	);
 }
 
-template <typename Op, typename Transfer, typename RowsLaunchers>
+template <
+	typename Op,
+	typename Transfer,
+	typename Statistic,
+	typename RowsLaunchers
+>
 template <typename... Outs, typename... Ins>
 inline
 std::shared_ptr<program>
-slice_matching_program_builder<Op, Transfer, RowsLaunchers>::make_program(
+slice_matching_program_builder<
+	Op,
+	Transfer,
+	Statistic,
+	RowsLaunchers
+>::make_program(
 	const Op &operation,
 	slice_matching_build &plan,
 	type_list<Outs...> /*output_element_types*/,
@@ -104,7 +139,7 @@ slice_matching_program_builder<Op, Transfer, RowsLaunchers>::make_program(
 	program_cache *cache
 ) const
 {
-	// The scores are of the real type.
+	// The outputs are of the real type.
 	using real_type = typename type_list_element<0, type_list<Outs...>>::type;
 	const auto rows = RowsLaunchers::find(numerical_type_of<real_type>::value);
 	if (rows == nullptr)

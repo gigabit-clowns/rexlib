@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ctf_transfer.hpp"
-#include "match_ctf_slices_launchers.hpp"
+#include "ctf_transfer_rows_launchers.hpp"
 
 #include "../../skeletons/central_slice/slice_matching_rows_launch.hpp"
 
@@ -10,7 +10,7 @@ namespace rexlib
 namespace cuda
 {
 
-slice_matching_rows_launcher match_ctf_slices_rows_launchers::find(
+slice_matching_rows_launcher ctf_transfer_rows_launchers::find(
 	numerical_type real_type
 ) noexcept
 {
