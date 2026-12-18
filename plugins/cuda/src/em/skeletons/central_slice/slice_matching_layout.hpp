@@ -43,33 +43,45 @@ constexpr std::size_t slice_matching_group_count = 4;
 /**
  * @brief The columns of the table of offsets of a matching.
  *
- * The first seven count samples of an operand from its start. The last two
+ * The first ten count samples of an operand from its start. The last two
  * count elements of an input.
  */
 enum class slice_matching_column
 {
-	/// The scores to add to.
-	prior = 0,
-	/// The scores.
-	output = 1,
+	/// The marks of the hypotheses.
+	mark = 0,
+	/// The first accumulator.
+	accumulator_0 = 1,
+	/// The first output.
+	output_0 = 2,
+	/// The second accumulator, if there is one.
+	accumulator_1 = 3,
+	/// The second output, if there is one.
+	output_1 = 4,
 	/// The images.
-	image = 2,
+	image = 5,
 	/// The parameters of the transfer of an image, if it has any.
-	transfer = 3,
+	transfer = 6,
 	/// The radial weights.
-	radial = 4,
+	radial = 7,
 	/// The shifts.
-	shift = 5,
+	shift = 8,
 	/// The transforms.
-	transform = 6,
+	transform = 9,
 	/// The position of the volume among the volumes of its operand.
-	volume_index = 7,
+	volume_index = 10,
 	/// The position of the radial weights among those of their operand.
-	radial_index = 8
+	radial_index = 11
 };
 
 /// The columns of the table of offsets.
-constexpr std::size_t slice_matching_column_count = 9;
+constexpr std::size_t slice_matching_column_count = 12;
+
+/// The columns that count samples, from the first.
+constexpr std::size_t slice_matching_sample_column_count = 10;
+
+/// The accumulators, and the outputs, a matching has at most.
+constexpr std::size_t slice_matching_max_outputs = 2;
 
 /**
  * @brief Which input of a matching is which.
@@ -79,8 +91,13 @@ struct slice_matching_inputs
 	/// Stands for the input an operation does not have.
 	static constexpr std::size_t none = static_cast<std::size_t>(-1);
 
-	/// The scores to add to, which the output has the shape of.
-	std::size_t prior;
+	/// The accumulators, which the outputs have the shapes of, the first
+	/// ones of the inputs: none past the last.
+	std::array<std::size_t, slice_matching_max_outputs> accumulators;
+	/// The marks of the hypotheses: a hypothesis whose mark is the
+	/// skipping mark of the statistic adds nothing. It may be an
+	/// accumulator.
+	std::size_t mark;
 	std::size_t image;
 	std::size_t volume;
 	std::size_t transform;
@@ -142,6 +159,7 @@ struct slice_matching_scratch_sizes
 	std::size_t row_ends;
 	/// The phase tables of the shifts.
 	std::size_t phases;
+	/// The arrays of the score, which its statistic measures.
 	/// Per image and column of a run: whether a hypothesis is live.
 	std::size_t live;
 	/// Per row group and column of a run: whether an image of the group
@@ -161,7 +179,8 @@ struct slice_matching_scratch_sizes
 	std::size_t column_sums;
 	/// Per element of the radial weights, its last shell; then the widest.
 	std::size_t last_shells;
-	/// Per element of the output: its sum across runs.
+	/// Per element of the outputs: its sums across runs, a value per
+	/// sample of the outputs.
 	std::size_t sums;
 
 	/**
@@ -171,6 +190,43 @@ struct slice_matching_scratch_sizes
 	 * @return std::size_t The bytes.
 	 */
 	std::size_t get_run_bytes() const noexcept;
+};
+
+/**
+ * @brief The ranges of a run of a matching, as counts.
+ */
+struct slice_matching_run_extents
+{
+	std::int64_t pairing_count;
+	std::int64_t column_count;
+	std::int64_t row_group_count;
+};
+
+class slice_matching_layout;
+
+/**
+ * @brief Adds the bytes of the arrays of a statistic to the scratch of a
+ * run.
+ */
+using slice_matching_scratch_measure = void (*)(
+	const slice_matching_layout &layout,
+	const slice_matching_run_extents &extents,
+	slice_matching_scratch_sizes &sizes
+);
+
+/**
+ * @brief What the statistic of a matching asks of its runs.
+ */
+struct slice_matching_run_rules
+{
+	/// The tiles of its product, by ascending rows: rows of images and
+	/// shifts by columns of slices. At least one.
+	span<const slice_matching_tile> tiles;
+	/// Whether the least run holds the columns of a kept element, rather
+	/// than a tile of them.
+	bool takes_kept_columns;
+	/// Measures the arrays of the statistic.
+	slice_matching_scratch_measure measure;
 };
 
 /**
@@ -205,8 +261,15 @@ struct slice_matching_scratch_sizes
  * arrays of samples are padded to whole strides of sample_stride, which a
  * block reads at once.
  *
- * **Runs.** A run fits the scratch given, unless its smallest form, a row
- * group against a tile of columns, does not. A range of slices is cut
+ * **Marks.** A hypothesis whose mark is that of the statistic's skipped
+ * hypotheses adds nothing. Where the marks do not step along the reduced
+ * axes of a group, as the scores to add to, any reduced element of a kept
+ * one reads the mark of all (get_mark_step()).
+ *
+ * **Runs.** A run fits the scratch given, the statistic's arrays included,
+ * unless its smallest form does not: a row group against a tile of
+ * columns, or against the columns of a kept element where the statistic
+ * takes those. A range of slices is cut
  * first, since extracting them is dear, and then its row groups. A cut
  * falls between kept elements where a run can hold a whole one; where
  * none can, the sums of an element are kept across runs (accumulates()).
@@ -242,8 +305,7 @@ public:
 	 * @param plan The plan of its operands.
 	 * @param inputs Which input is which.
 	 * @param real_size The bytes of the real type of the samples.
-	 * @param tiles The tiles of the product, by ascending rows. At least
-	 * one.
+	 * @param rules What the statistic asks of the runs.
 	 * @param part_samples The samples of a part: whole strides, and at
 	 * least one.
 	 * @param scratch_bytes The scratch a run may take.
@@ -255,7 +317,7 @@ public:
 		const slice_matching_layout_plan &plan,
 		const slice_matching_inputs &inputs,
 		std::size_t real_size,
-		span<const slice_matching_tile> tiles,
+		const slice_matching_run_rules &rules,
 		std::size_t part_samples,
 		std::size_t scratch_bytes
 	);
@@ -404,6 +466,23 @@ public:
 	 */
 	std::int64_t get_volume_count() const noexcept;
 
+	/**
+	 * @brief Get the bytes of the real type of the samples.
+	 *
+	 * @return std::int64_t The size.
+	 */
+	std::int64_t get_real_size() const noexcept;
+
+	/**
+	 * @brief Get the step between the reduced elements of a group whose
+	 * marks may differ.
+	 *
+	 * @param group The group.
+	 * @return std::int64_t The reduced count of the group where the marks
+	 * do not step along any of its reduced axes, and 1 otherwise.
+	 */
+	std::int64_t get_mark_step(slice_matching_group group) const noexcept;
+
 private:
 	slice_matching_scratch_sizes measure(
 		std::int64_t pairing_count,
@@ -416,6 +495,7 @@ private:
 	std::array<std::int64_t, slice_matching_group_count> m_counts;
 	std::array<std::int64_t, slice_matching_group_count> m_reduced_counts;
 	std::array<std::int64_t, slice_matching_group_count> m_starts;
+	std::array<std::int64_t, slice_matching_group_count> m_mark_steps;
 	std::vector<std::int64_t> m_offsets;
 	slice_matching_tile m_tile;
 	std::int64_t m_image_span;
@@ -428,6 +508,10 @@ private:
 	std::int64_t m_radial_count;
 	std::int64_t m_volume_count;
 	std::int64_t m_output_count;
+	/// The samples of the outputs per element.
+	std::int64_t m_element_size;
+	slice_matching_scratch_measure m_measure;
+	bool m_takes_kept_columns;
 	bool m_row_phases;
 	bool m_accumulates;
 	std::vector<slice_matching_run> m_runs;

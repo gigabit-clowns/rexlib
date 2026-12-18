@@ -126,15 +126,20 @@ void slice_matching_program::launch(
 {
 	if (m_runs.empty() && m_operands.accumulates == 0)
 	{
-		// No score to give.
+		// No output to give.
 		return;
 	}
 
 	auto operands = m_operands;
-	operands.prior = get_input(input_operands, m_inputs.prior);
-	operands.output = static_cast<char*>(
-		cuda_buffer::cast(*output_operands[0]).get_device_ptr()
-	);
+	operands.mark = get_input(input_operands, m_inputs.mark);
+	for (std::size_t output = 0; output < output_operands.size(); ++output)
+	{
+		operands.accumulators[output] =
+			get_input(input_operands, m_inputs.accumulators[output]);
+		operands.outputs[output] = static_cast<char*>(
+			cuda_buffer::cast(*output_operands[output]).get_device_ptr()
+		);
+	}
 	operands.image = get_input(input_operands, m_inputs.image);
 	operands.transfer = get_input(input_operands, m_inputs.transfer);
 	operands.radial = get_input(input_operands, m_inputs.radial);
@@ -300,6 +305,7 @@ void slice_matching_program::issue(
 	const auto stream = context.get_stream();
 	const auto &profile = context.get_profile();
 	const auto &stages = *m_launchers.stages;
+	const auto &statistic = *m_launchers.statistic;
 	const auto whole = place(slice_matching_device_run{}, scratch);
 
 	if (operands.accumulates != 0)
@@ -326,20 +332,17 @@ void slice_matching_program::issue(
 			stages.uses(stream, profile, operands, run);
 			m_launchers.extract(stream, profile, operands, run, m_window);
 		}
-		stages.mark(stream, profile, operands, run);
 		if (operands.row_phases != 0)
 		{
 			stages.phases(stream, profile, operands, run);
 		}
 		m_launchers.rows(stream, profile, operands, run, m_parameters.data());
-		stages.power(stream, profile, operands, run);
-		stages.product(stream, profile, operands, run);
-		stages.fold(stream, profile, operands, run);
+		statistic.run(stream, profile, operands, run);
 	}
 
 	if (operands.accumulates != 0)
 	{
-		stages.finish(stream, profile, operands, whole);
+		statistic.finish(stream, profile, operands, whole);
 	}
 }
 

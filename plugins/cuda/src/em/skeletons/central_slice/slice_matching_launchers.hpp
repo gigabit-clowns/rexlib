@@ -29,16 +29,19 @@ class device_profile;
  * tables and the layout of the matching.
  *
  * The pointers of the operands and of the textures are set at each launch.
- * The offsets of the table are in bytes for its first seven columns.
+ * The offsets of the table are in bytes for its first
+ * slice_matching_sample_column_count columns.
  *
  * @see slice_matching_layout
  */
 struct slice_matching_operands
 {
-	/// The scores to add to.
-	const char *prior;
-	/// The scores.
-	char *output;
+	/// The marks of the hypotheses.
+	const char *mark;
+	/// The accumulators, null past the last.
+	const char *accumulators[slice_matching_max_outputs];
+	/// The outputs, null past the last.
+	char *outputs[slice_matching_max_outputs];
 	const char *image;
 	/// The parameters of the transfer of an image, or null.
 	const char *transfer;
@@ -49,6 +52,8 @@ struct slice_matching_operands
 	/// linear.
 	const cudaTextureObject_t *textures;
 
+	device_core accumulator_cores[slice_matching_max_outputs];
+	device_core output_cores[slice_matching_max_outputs];
 	device_core image_core;
 	device_core transfer_core;
 	device_core radial_core;
@@ -71,6 +76,11 @@ struct slice_matching_operands
 	std::int64_t counts[4];
 	/// The reduced elements of each group per kept one.
 	std::int64_t reduced_counts[4];
+	/// The step between the reduced elements of each group whose marks may
+	/// differ.
+	std::int64_t mark_steps[4];
+	/// The mark of a hypothesis that adds nothing.
+	double skipping_mark;
 	std::int64_t radial_count;
 	/// The images among which row groups form.
 	std::int64_t image_span;
@@ -162,8 +172,8 @@ using slice_matching_rows_launcher = void (*)(
 );
 
 /**
- * @brief The stages of a matching that do not depend on the transfer or on
- * the window, for a real type.
+ * @brief The stages of a matching that its statistic, its transfer and its
+ * window do not change, for a real type.
  */
 struct slice_matching_stages
 {
@@ -172,20 +182,43 @@ struct slice_matching_stages
 	slice_matching_stage_launcher shells;
 	/// The slices of the run a hypothesis uses, over every row.
 	slice_matching_stage_launcher uses;
-	/// The live hypotheses of the run and the lists of its row groups.
-	slice_matching_stage_launcher mark;
 	/// The phase tables: of the shifts, once a launch, or of the rows of
 	/// the run.
 	slice_matching_stage_launcher phases;
-	/// The parts of the power of the slices.
-	slice_matching_stage_launcher power;
-	/// The parts of the cross terms.
-	slice_matching_stage_launcher product;
-	/// The scores of the elements of the run, or their sums.
-	slice_matching_stage_launcher fold;
-	/// The scores from the sums kept across runs. Reads no range of the
+};
+
+/**
+ * @brief The stages of the statistic of a matching, for a real type: what
+ * turns the slices and the rows of a run into the outputs.
+ */
+struct slice_matching_statistic_stages
+{
+	/// What the statistic asks of the runs.
+	slice_matching_run_rules runs;
+	/// What the hypotheses of a run add, once its slices, its rows and its
+	/// phase tables are ready: the outputs of the elements of the run, or
+	/// their sums.
+	slice_matching_stage_launcher run;
+	/// The outputs from the sums kept across runs. Reads no range of the
 	/// run.
 	slice_matching_stage_launcher finish;
+};
+
+/**
+ * @brief A statistic of a slice matching, as its skeleton takes it.
+ *
+ * @see slice_score_statistic
+ */
+struct slice_matching_statistic
+{
+	/// Which input is which.
+	slice_matching_inputs inputs;
+	/// The mark of a hypothesis that adds nothing.
+	double skipping_mark;
+	/// Finds the stages of a real type: null for a type without them.
+	const slice_matching_statistic_stages* (*find)(
+		numerical_type real_type
+	) noexcept;
 };
 
 /**
@@ -225,14 +258,6 @@ struct slice_matching_launchers
 	 * filter: only for a device that passed coarse_weight_probe.
 	 */
 	static slice_matching_extract_launcher get_coarse_extract() noexcept;
-
-	/**
-	 * @brief Get the tiles of the product of a real type, by ascending
-	 * rows.
-	 */
-	static span<const slice_matching_tile> get_tiles(
-		numerical_type real_type
-	) noexcept;
 };
 
 } // namespace cuda

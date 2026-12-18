@@ -8,6 +8,7 @@
 #include <em/skeletons/central_slice/prepared_volumes.hpp>
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_matching_program_builder.hpp>
+#include <em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <hardware/caching_allocator/cuda_buffer.hpp>
 #include <hardware/error.hpp>
 
@@ -295,10 +296,10 @@ made_program make_program(
 		input_descriptors[0]
 	}};
 	const std::array<std::size_t, 7> core_ranks = {{ 0, 2, 3, 2, 1, 1, 1 }};
-	const auto matching_inputs = cuda::ctf_transfer::inputs;
+	const auto matching_inputs = cuda::slice_score_statistic::inputs;
 	const std::array<std::size_t, 2> shift_inputs = {{
 		matching_inputs.shift,
-		matching_inputs.prior
+		matching_inputs.mark
 	}};
 	const slice_matching_layout_plan plan(
 		make_span(output_descriptors),
@@ -309,9 +310,14 @@ made_program make_program(
 		matching_inputs.transform,
 		make_span(shift_inputs)
 	);
+	const cuda::slice_matching_statistic statistic{
+		matching_inputs,
+		cuda::slice_score_statistic::skipping_mark,
+		&cuda::slice_score_statistic::find
+	};
 	auto build = cuda::make_slice_matching_build(
 		plan,
-		matching_inputs,
+		statistic,
 		make_span(output_descriptors),
 		make_span(input_descriptors),
 		limits

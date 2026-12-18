@@ -55,32 +55,45 @@ std::vector<std::int64_t> list_element_offsets(
 
 slice_matching_build make_slice_matching_build(
 	const slice_matching_layout_plan &plan,
-	const slice_matching_inputs &inputs,
+	const slice_matching_statistic &statistic,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
 	const slice_matching_limits &limits
 )
 {
-	if (output_descriptors.size() != 1)
+	if (
+		output_descriptors.empty() ||
+		output_descriptors.size() > slice_matching_max_outputs
+	)
 	{
 		throw std::invalid_argument(
-			"make_slice_matching_build: A matching has one output."
+			"make_slice_matching_build: A matching has one or two outputs."
 		);
 	}
 
+	const auto &inputs = statistic.inputs;
 	const auto real_type = output_descriptors[0].get_data_type();
 	const auto real_size = get_size(real_type);
+	const auto *stages = statistic.find(real_type);
+	if (stages == nullptr)
+	{
+		throw std::invalid_argument(
+			"make_slice_matching_build: The statistic has no stages for the "
+			"element types of the operands."
+		);
+	}
 	const slice_matching_layout layout(
 		plan,
 		inputs,
 		real_size,
-		slice_matching_launchers::get_tiles(real_type),
+		stages->runs,
 		limits.part_samples,
 		limits.scratch_bytes
 	);
 
 	slice_matching_build result{};
 	result.inputs = inputs;
+	result.statistic = stages;
 	result.real_type = real_type;
 	result.volume = input_descriptors[inputs.volume];
 	const auto size_of = [&input_descriptors] (std::size_t input)
@@ -103,9 +116,20 @@ slice_matching_build make_slice_matching_build(
 	// The table counts samples; the kernels read bytes.
 	const auto values = layout.get_offsets();
 	result.offsets.assign(values.begin(), values.end());
-	const std::array<std::size_t, 7> sizes = {{
-		size_of(inputs.prior),
-		real_size,
+	const auto output_size = [&output_descriptors] (std::size_t output)
+	{
+		return output < output_descriptors.size()
+			? get_size(output_descriptors[output].get_data_type())
+			: std::size_t(0);
+	};
+	using column_sizes =
+		std::array<std::size_t, slice_matching_sample_column_count>;
+	const column_sizes sizes = {{
+		size_of(inputs.mark),
+		size_of(inputs.accumulators[0]),
+		output_size(0),
+		size_of(inputs.accumulators[1]),
+		output_size(1),
 		size_of(inputs.image),
 		size_of(inputs.transfer),
 		size_of(inputs.radial),
@@ -127,6 +151,17 @@ slice_matching_build make_slice_matching_build(
 	result.volume_core = core_of(inputs.volume);
 
 	auto &operands = result.operands;
+	for (std::size_t output = 0; output < output_descriptors.size(); ++output)
+	{
+		operands.accumulator_cores[output] =
+			core_of(inputs.accumulators[output]);
+		operands.output_cores[output] = make_device_core(
+			plan.get_output_core_extents(output),
+			plan.get_output_core_strides(output),
+			output_size(output)
+		);
+	}
+	operands.skipping_mark = statistic.skipping_mark;
 	operands.image_core = core_of(inputs.image);
 	operands.transfer_core = core_of(inputs.transfer);
 	operands.radial_core = core_of(inputs.radial);
@@ -145,6 +180,7 @@ slice_matching_build make_slice_matching_build(
 		operands.starts[index] = layout.get_start(group);
 		operands.counts[index] = layout.get_count(group);
 		operands.reduced_counts[index] = layout.get_reduced_count(group);
+		operands.mark_steps[index] = layout.get_mark_step(group);
 	}
 	const auto tile = layout.get_tile();
 	const auto padded_sample_count = layout.get_padded_sample_count();
@@ -236,6 +272,7 @@ std::shared_ptr<program> make_slice_matching_program(
 	);
 	const slice_matching_program_launchers launchers{
 		slice_matching_launchers::find(real_type),
+		build.statistic,
 		coarse
 			? slice_matching_launchers::get_coarse_extract()
 			: slice_matching_launchers::find_extract(
@@ -245,7 +282,11 @@ std::shared_ptr<program> make_slice_matching_program(
 			),
 		rows
 	};
-	if (launchers.stages == nullptr || launchers.extract == nullptr)
+	if (
+		launchers.stages == nullptr ||
+		launchers.statistic == nullptr ||
+		launchers.extract == nullptr
+	)
 	{
 		throw std::logic_error(
 			"make_slice_matching_program: No stages for the window and the "

@@ -20,6 +20,8 @@ target_sources(
 		slice_matching_program.cpp
 		slice_matching_program_builder.cpp
 		slice_samples.cpp
+		slice_score_launch_table.cu
+		slice_score_statistic.cpp
 		slice_window_arguments.cpp
 		volume_texture.cpp
 )

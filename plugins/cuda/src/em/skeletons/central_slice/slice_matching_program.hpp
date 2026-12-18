@@ -31,6 +31,8 @@ struct slice_matching_program_launchers
 {
 	/// The stages of the real type.
 	const slice_matching_stages *stages;
+	/// The stages of the statistic for the real type.
+	const slice_matching_statistic_stages *statistic;
 	/// The extraction of the window.
 	slice_matching_extract_launcher extract;
 	/// The row side, which holds the transfer.
@@ -87,7 +89,7 @@ struct slice_matching_program_run
 /**
  * @brief The program of a slice matching: for every hypothesis, an image
  * with an orientation and a shift, what the match of the image with the
- * slice of the orientation adds to its score.
+ * slice of the orientation adds to its outputs, as its statistic says.
  *
  * It issues its stages on the stream of the launch, run after run, and
  * waits for none. The slices of a run are extracted once from the
@@ -107,7 +109,7 @@ public:
 	 * tables.
 	 * @param inputs Which input of the matching is which.
 	 * @param runs The runs, in the order they are issued. Without runs
-	 * the program gives each score its score to add to, if @p operands
+	 * the program gives each output its accumulator, if @p operands
 	 * accumulates, and does nothing otherwise.
 	 * @param scratch The scratch of the largest run and of the launch.
 	 * @param launchers The launchers of the stages.

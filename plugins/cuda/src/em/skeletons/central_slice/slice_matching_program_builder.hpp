@@ -56,6 +56,8 @@ struct slice_matching_build
 	slice_matching_operands operands;
 	/// Which input of the matching is which.
 	slice_matching_inputs inputs;
+	/// The stages of the statistic for the real type.
+	const slice_matching_statistic_stages *statistic;
 	/// The offsets of every group, in bytes for the columns that count
 	/// samples.
 	std::vector<std::int64_t> offsets;
@@ -84,16 +86,19 @@ struct slice_matching_build
  * the scores to add to.
  *
  * @param plan The plan of the batch.
- * @param inputs Which input of the matching is which.
+ * @param statistic The statistic of the matching.
  * @param output_descriptors The descriptor of the scores.
  * @param input_descriptors The descriptors of the inputs.
  * @param limits What cuts the matching: those of the configuration, but
  * in a test.
  * @return slice_matching_build The build.
+ *
+ * @throws std::invalid_argument If there is no output, more than two, or
+ * the statistic has no stages for the real type of the first.
  */
 slice_matching_build make_slice_matching_build(
 	const slice_matching_layout_plan &plan,
-	const slice_matching_inputs &inputs,
+	const slice_matching_statistic &statistic,
 	span<const operand_descriptor> output_descriptors,
 	span<const operand_descriptor> input_descriptors,
 	const slice_matching_limits &limits = slice_matching_limits()
@@ -143,24 +148,32 @@ std::shared_ptr<program> make_slice_matching_program(
 );
 
 /**
- * @brief Builds the program of a slice matching: an operation that scores
- * every hypothesis of a batch, an image with an orientation and a shift,
- * by how the image matches the slice of the orientation.
+ * @brief Builds the program of a slice matching: an operation that adds,
+ * for every hypothesis of a batch, an image with an orientation and a
+ * shift, a statistic of how the image matches the slice of the
+ * orientation.
  *
  * @tparam Op The operation, which has a window (get_window) and the
  * precision of its weights (get_weight_precision).
- * @tparam Transfer The transfer of an image: which input is which
- * (inputs), what the host derives from the operation (parameters_type,
- * make_parameters) and what gives c at a frequency for an image
- * (image_state). See ctf_transfer.
+ * @tparam Transfer The transfer of an image: what the host derives from
+ * the operation (parameters_type, make_parameters) and what gives c at a
+ * frequency for an image (image_state). See ctf_transfer.
+ * @tparam Statistic Which input is which (inputs), the mark of a
+ * hypothesis that adds nothing (skipping_mark) and what finds its stages
+ * (find). See slice_score_statistic.
  * @tparam RowsLaunchers Finds the row side of a real type, which the
  * launch table of the operation instantiates with the transfer. See
  * launch_slice_matching_rows.
  */
-template <typename Op, typename Transfer, typename RowsLaunchers>
+template <
+	typename Op,
+	typename Transfer,
+	typename Statistic,
+	typename RowsLaunchers
+>
 class slice_matching_program_builder final
 	: public rule_program_builder<
-		slice_matching_program_builder<Op, Transfer, RowsLaunchers>,
+		slice_matching_program_builder<Op, Transfer, Statistic, RowsLaunchers>,
 		cuda_program_builder,
 		Op
 	>
@@ -199,7 +212,7 @@ public:
 
 private:
 	using base_type = rule_program_builder<
-		slice_matching_program_builder<Op, Transfer, RowsLaunchers>,
+		slice_matching_program_builder<Op, Transfer, Statistic, RowsLaunchers>,
 		cuda_program_builder,
 		Op
 	>;
