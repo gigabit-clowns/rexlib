@@ -5,6 +5,7 @@
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_samples.hpp>
 #include <em/skeletons/central_slice/slice_score_statistic.hpp>
+#include <em/skeletons/central_slice/slice_shell_statistic.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
@@ -631,6 +632,59 @@ TEST_CASE(
 		sizes.phases + sizes.live + sizes.flags + sizes.lists +
 		sizes.counts + sizes.power_parts + sizes.cross_parts
 	);
+}
+
+TEST_CASE(
+	"slice_matching_layout should measure the scratch of the shells by "
+	"their units",
+	"[slice_matching_layout]"
+)
+{
+	// Three images, five orientations, four shifts, in float32, with an
+	// image of a row group and 5 shells.
+	const std::array<slice_matching_tile, 1> shell_tiles = {{ { 1, 1 } }};
+	const slice_matching_run_rules shell_rules = {
+		make_span(shell_tiles), true, &measure_shell_scratch
+	};
+	const auto sample_count = static_cast<std::size_t>(
+		(count_slice_samples(slice_extent) + 15) / 16 * 16
+	);
+	const auto measure = [&] (const std::vector<std::size_t> &sums)
+	{
+		const auto plan = make_plan({{
+			sums, { 3, 1, 1 }, {}, { 5, 1 }, { 4 }, { 3, 1, 1 }, {}
+		}});
+		return slice_matching_layout(
+			plan, inputs, 4, shell_rules, 16, no_limit
+		).get_scratch_sizes();
+	};
+
+	SECTION( "sums of each image: a unit an image, folded by nothing" )
+	{
+		const auto sizes = measure({ 3, 1, 1 });
+		CHECK( sizes.lists == 3 * 5 * 4 );
+		CHECK( sizes.counts == 3 * 4 );
+		CHECK( sizes.marks == 3 * 5 * 4 * 4 );
+		CHECK( sizes.mark_sums == 3 * 5 * 8 );
+		CHECK( sizes.terms == 3 * sample_count * 2 * 8 );
+		CHECK( sizes.unit_shells == 0 );
+		CHECK( sizes.live == 0 );
+		CHECK( sizes.cross_parts == 0 );
+	}
+	SECTION( "one sum: the units of the images folded by shell" )
+	{
+		const auto sizes = measure({});
+		CHECK( sizes.terms == 3 * sample_count * 2 * 8 );
+		CHECK( sizes.unit_shells == 3 * 2 * 5 * 8 );
+	}
+	SECTION( "sums of each orientation and shift: a unit each" )
+	{
+		const auto sizes = measure({ 1, 5, 4 });
+		CHECK( sizes.counts == 3 * 5 * 4 * 4 );
+		CHECK( sizes.marks == 3 * 5 * 4 * 1 * 1 * 4 );
+		CHECK( sizes.terms == 3 * 5 * 4 * sample_count * 2 * 8 );
+		CHECK( sizes.unit_shells == 3 * 5 * 4 * 2 * 5 * 8 );
+	}
 }
 
 TEST_CASE(

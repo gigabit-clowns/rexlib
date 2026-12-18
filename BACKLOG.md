@@ -644,6 +644,40 @@ extraction in the cases above, with neighbourhoods of 1.5 to 24 steps and
 orientations at random, volumes of 128 and 512, on the A500 and on a card
 with a larger cache; orientations at random must not lose.
 
+## 22. Sums of each orientation in the CUDA correlation of slices
+
+`correlate_ctf_slices` on CUDA (see
+[CUDA conventions](docs/agents/cuda-conventions.md)) is tuned for sums of
+each image or class: a unit, whose terms the shells add, is then an image
+and all the orientations it is matched against. Where the sums are kept
+per orientation, a unit is an image and one orientation, and the units
+outnumber the live hypotheses of a sparse search. On an RTX A500 with
+CUDA 12.9, slices of 128 from a volume of 256, the linear window and
+complex64, 8 images against 1024 orientations they share and 32 shifts:
+
+- **Units without a live hypothesis.** With 6665 hypotheses live, sums
+  of each orientation take 15.9 ms against 5.7 for sums of each image.
+  The terms take 53 % of the call: a unit without a live column writes
+  nothing, but its threads, one a sample, are launched and read its
+  count. The scratch of the terms, 16 bytes a unit and sample, also cuts
+  the call into runs. A grid over the live units only, compacted as the
+  columns of a unit are, would launch for what is live.
+- **The walk of the shells.** With 128 orientations and every hypothesis
+  live, sums of each orientation take 12.1 ms against 5.1, 42 % of the
+  call adding the samples of each unit by shell: a thread a unit and
+  shell walks a segment of its own, so the threads of a warp read
+  nothing that the others do. A warp a unit, its threads splitting the
+  samples of a shell and adding them in a fixed order, would read
+  coalesced; the order would then be another one, fixed by the shapes,
+  which the bound of the differential cases allows.
+
+What it changes: the terms, segments and fold kernels of
+`slice_shell_launch_table.cu`, and the measure of `slice_shell_statistic`
+if the terms are kept only for live units. The measure is the time of
+the call in the cases above, with sums of each orientation, of each image
+and orientation, of each image and one for all, against the shipped
+program; the sums of each image must not lose.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.
