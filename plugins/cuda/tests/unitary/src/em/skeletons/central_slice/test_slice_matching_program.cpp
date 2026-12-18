@@ -4,7 +4,7 @@
 
 #include <cuda_plugin.hpp>
 #include <em/programs/alignment/ctf_transfer.hpp>
-#include <em/programs/alignment/match_ctf_slices_launchers.hpp>
+#include <em/programs/alignment/ctf_transfer_rows_launchers.hpp>
 #include <em/skeletons/central_slice/prepared_volumes.hpp>
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_matching_program_builder.hpp>
@@ -353,7 +353,7 @@ made_program make_program(
 		window,
 		em::weight_precision::exact,
 		build,
-		cuda::match_ctf_slices_rows_launchers::find(real_type),
+		cuda::ctf_transfer_rows_launchers::find(real_type),
 		std::move(bytes),
 		*context.get_device_context().get_active_queue(),
 		nullptr

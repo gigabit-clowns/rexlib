@@ -124,15 +124,9 @@ __device__ inline std::int64_t mark_step_of(
 	return operands.mark_steps[static_cast<int>(group)];
 }
 
-/**
- * @brief Tell whether a hypothesis adds anything: whether its mark is not
- * the skipping mark.
- *
- * The comparison is that of the real type: a mark of -0 is 0, and NaN is
- * no mark but itself.
- */
+/// The mark of a hypothesis.
 template <typename T>
-__device__ inline bool is_live(
+__device__ inline T get_mark(
 	const slice_matching_operands &operands,
 	const std::int64_t *pairing_row,
 	const std::int64_t *column_row,
@@ -144,8 +138,39 @@ __device__ inline bool is_live(
 	const auto *mark = operands.mark +
 		at(pairing_row, column) + at(column_row, column) +
 		at(image_row, column) + at(shift_row, column);
-	return *reinterpret_cast<const T*>(mark) !=
-		static_cast<T>(operands.skipping_mark);
+	return *reinterpret_cast<const T*>(mark);
+}
+
+/**
+ * @brief Tell whether a mark is not the skipping mark: whether its
+ * hypothesis adds anything.
+ *
+ * The comparison is that of the real type: a mark of -0 is 0, and NaN is
+ * no mark but itself.
+ */
+template <typename T>
+__device__ inline bool is_live_mark(
+	const slice_matching_operands &operands,
+	T mark
+) noexcept
+{
+	return mark != static_cast<T>(operands.skipping_mark);
+}
+
+/// Whether a hypothesis adds anything. See is_live_mark.
+template <typename T>
+__device__ inline bool is_live(
+	const slice_matching_operands &operands,
+	const std::int64_t *pairing_row,
+	const std::int64_t *column_row,
+	const std::int64_t *image_row,
+	const std::int64_t *shift_row
+) noexcept
+{
+	return is_live_mark(
+		operands,
+		get_mark<T>(operands, pairing_row, column_row, image_row, shift_row)
+	);
 }
 
 /**
@@ -286,6 +311,61 @@ __device__ inline kept_range clip_reduced(
 	const auto end = high < first + count ? high : first + count;
 	return { begin, end - begin };
 }
+
+/**
+ * @brief An element of the outputs: the kept element of each group, where
+ * its accumulators and its outputs are, and its position among the
+ * elements.
+ */
+struct kept_element
+{
+	std::int64_t pairing;
+	std::int64_t column;
+	std::int64_t image;
+	std::int64_t shift;
+	/// Its position among all the elements of the outputs.
+	std::int64_t index;
+
+	__device__ kept_element(
+		const slice_matching_operands &operands,
+		std::int64_t kept_pairing,
+		std::int64_t kept_column,
+		std::int64_t kept_image,
+		std::int64_t kept_shift
+	) noexcept
+		: pairing(kept_pairing)
+		, column(kept_column)
+		, image(kept_image)
+		, shift(kept_shift)
+		, index(0)
+		, m_rows{}
+	{
+		const std::int64_t kept[slice_matching_group_count] = {
+			kept_pairing, kept_column, kept_image, kept_shift
+		};
+		for (int group = 0; group < 4; ++group)
+		{
+			const auto which = static_cast<slice_matching_group>(group);
+			const auto reduced = reduced_count_of(operands, which);
+			m_rows[group] = get_row(operands, which, kept[group] * reduced);
+			index = index * (count_of(operands, which) / reduced) +
+				kept[group];
+		}
+	}
+
+	/// The offset of the element in the operand of a column of the table.
+	__device__ std::int64_t offset_of(
+		slice_matching_column which
+	) const noexcept
+	{
+		return at(m_rows[0], which) + at(m_rows[1], which) +
+			at(m_rows[2], which) + at(m_rows[3], which);
+	}
+
+private:
+	/// The row of the first reduced element of each group.
+	const std::int64_t *m_rows[slice_matching_group_count];
+};
 
 /// The element of a thread of a grid of element blocks.
 __device__ inline std::int64_t get_thread_element() noexcept

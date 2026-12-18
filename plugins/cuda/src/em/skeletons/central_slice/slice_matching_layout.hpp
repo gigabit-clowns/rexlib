@@ -177,6 +177,13 @@ struct slice_matching_scratch_sizes
 	/// Per kept element and reduced column of a run: the sums of the rows.
 	/// None when no axis of the slices is reduced.
 	std::size_t column_sums;
+	/// The arrays of the shells, which their statistic measures.
+	/// Per unit of a run and sample: the cross term and the power its
+	/// hypotheses add.
+	std::size_t terms;
+	/// Per unit of a run, output and shell: the sum of its terms. None
+	/// when an element of the outputs is one unit.
+	std::size_t unit_shells;
 	/// Per element of the radial weights, its last shell; then the widest.
 	std::size_t last_shells;
 	/// Per element of the outputs: its sums across runs, a value per
@@ -391,6 +398,13 @@ public:
 	 * @return std::int64_t The image, or the count of images.
 	 */
 	std::int64_t get_first_image(std::int64_t row_group) const noexcept;
+
+	/**
+	 * @brief Get the extent of a slice.
+	 *
+	 * @return std::int64_t The extent n along each axis.
+	 */
+	std::int64_t get_slice_extent() const noexcept;
 
 	/**
 	 * @brief Get the number of samples of a slice.

@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <config.hpp>
-#include <em/programs/alignment/match_ctf_slices_launchers.hpp>
+#include <em/programs/alignment/ctf_transfer_rows_launchers.hpp>
 #include <em/skeletons/central_slice/slice_matching_launchers.hpp>
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_score_statistic.hpp>
@@ -202,22 +202,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"the row sides of match_ctf_slices should be those of the two real "
+	"the row sides of the CTF transfer should be those of the two real "
 	"types",
 	"[alignment][launch_table]"
 )
 {
-	using cuda::match_ctf_slices_rows_launchers;
+	using cuda::ctf_transfer_rows_launchers;
 	for (const auto type : real_types)
 	{
-		CHECK( match_ctf_slices_rows_launchers::find(type) != nullptr );
+		CHECK( ctf_transfer_rows_launchers::find(type) != nullptr );
 	}
 	CHECK(
-		match_ctf_slices_rows_launchers::find(numerical_type::float32) !=
-		match_ctf_slices_rows_launchers::find(numerical_type::float64)
+		ctf_transfer_rows_launchers::find(numerical_type::float32) !=
+		ctf_transfer_rows_launchers::find(numerical_type::float64)
 	);
 	for (const auto type : other_types)
 	{
-		CHECK( match_ctf_slices_rows_launchers::find(type) == nullptr );
+		CHECK( ctf_transfer_rows_launchers::find(type) == nullptr );
 	}
 }

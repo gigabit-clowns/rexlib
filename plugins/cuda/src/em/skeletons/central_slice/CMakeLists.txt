@@ -22,6 +22,8 @@ target_sources(
 		slice_samples.cpp
 		slice_score_launch_table.cu
 		slice_score_statistic.cpp
+		slice_shell_launch_table.cu
+		slice_shell_statistic.cpp
 		slice_window_arguments.cpp
 		volume_texture.cpp
 )

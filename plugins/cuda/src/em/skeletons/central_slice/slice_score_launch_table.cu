@@ -582,19 +582,14 @@ __global__ void __launch_bounds__(Product::threads) product_kernel(
 	}
 }
 
-/// An element of the output among those a run touches: the kept element
-/// of each group, and whether its score to add to is scored.
+/// An element of the output among those a run touches, and whether its
+/// score to add to is scored.
 template <typename T>
 struct fold_element
+	: kept_element
 {
-	std::int64_t pairing;
-	std::int64_t column;
-	std::int64_t image;
-	std::int64_t shift;
 	const char *prior;
 	char *output;
-	/// Its position among all the elements of the output.
-	std::int64_t index;
 
 	__device__ fold_element(
 		const slice_matching_operands &operands,
@@ -603,52 +598,17 @@ struct fold_element
 		std::int64_t kept_image,
 		std::int64_t kept_shift
 	) noexcept
-		: pairing(kept_pairing)
-		, column(kept_column)
-		, image(kept_image)
-		, shift(kept_shift)
+		: kept_element(
+			operands, kept_pairing, kept_column, kept_image, kept_shift
+		)
+		, prior(
+			operands.accumulators[0] +
+			offset_of(slice_matching_column::accumulator_0)
+		)
+		, output(
+			operands.outputs[0] + offset_of(slice_matching_column::output_0)
+		)
 	{
-		const auto reduced = [&] (slice_matching_group group)
-		{
-			return reduced_count_of(operands, group);
-		};
-		const auto kept = [&] (slice_matching_group group)
-		{
-			return count_of(operands, group) / reduced(group);
-		};
-		const auto *pairing_row = get_row(
-			operands,
-			slice_matching_group::pairing,
-			pairing * reduced(slice_matching_group::pairing)
-		);
-		const auto *column_row = get_row(
-			operands,
-			slice_matching_group::columns,
-			column * reduced(slice_matching_group::columns)
-		);
-		const auto *image_row = get_row(
-			operands,
-			slice_matching_group::images,
-			image * reduced(slice_matching_group::images)
-		);
-		const auto *shift_row = get_row(
-			operands,
-			slice_matching_group::shifts,
-			shift * reduced(slice_matching_group::shifts)
-		);
-		const auto offset = [&] (slice_matching_column which)
-		{
-			return at(pairing_row, which) + at(column_row, which) +
-				at(image_row, which) + at(shift_row, which);
-		};
-		prior = operands.accumulators[0] +
-			offset(slice_matching_column::accumulator_0);
-		output = operands.outputs[0] +
-			offset(slice_matching_column::output_0);
-		index =
-			((pairing * kept(slice_matching_group::columns) + column) *
-				kept(slice_matching_group::images) + image) *
-			kept(slice_matching_group::shifts) + shift;
 	}
 
 	__device__ T get_prior() const noexcept

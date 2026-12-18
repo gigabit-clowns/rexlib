@@ -84,7 +84,7 @@ __global__ void __launch_bounds__(element_block_size) uses_kernel(
 		run.first_column + slot % run.column_count
 	);
 	const auto image_count = count_of(operands, slice_matching_group::images);
-	const auto step = reduced_count_of(operands, slice_matching_group::images);
+	const auto step = mark_step_of(operands, slice_matching_group::images);
 	bool used = false;
 	for (std::int64_t image = 0; image < image_count && !used; image += step)
 	{

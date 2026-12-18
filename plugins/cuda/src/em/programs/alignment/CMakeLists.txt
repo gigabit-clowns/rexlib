@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-cuda-objects
 	PRIVATE
-		match_ctf_slices_launch_table.cu
+		correlate_ctf_slices_program.cpp
+		ctf_transfer_rows_launch_table.cu
 		match_ctf_slices_program.cpp
 )

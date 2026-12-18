@@ -135,6 +135,8 @@ struct slice_matching_device_run
 	char *power_parts;
 	char *cross_parts;
 	double *column_sums;
+	double *terms;
+	double *unit_shells;
 	std::int32_t *last_shells;
 	double *sums;
 };
@@ -208,6 +210,7 @@ struct slice_matching_statistic_stages
  * @brief A statistic of a slice matching, as its skeleton takes it.
  *
  * @see slice_score_statistic
+ * @see slice_shell_statistic
  */
 struct slice_matching_statistic
 {

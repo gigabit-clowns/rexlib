@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "ctf_transfer.hpp"
-#include "match_ctf_slices_launchers.hpp"
+#include "ctf_transfer_rows_launchers.hpp"
 
 #include "../../../dispatch/program_builder_registration_macros.hpp"
 #include "../../skeletons/central_slice/slice_matching_program_builder.hpp" // editorconfig-checker-disable-line
@@ -21,7 +21,7 @@ using match_ctf_slices_program_builder = slice_matching_program_builder<
 	em::match_ctf_slices_operation,
 	ctf_transfer,
 	slice_score_statistic,
-	match_ctf_slices_rows_launchers
+	ctf_transfer_rows_launchers
 >;
 
 } // anonymous namespace

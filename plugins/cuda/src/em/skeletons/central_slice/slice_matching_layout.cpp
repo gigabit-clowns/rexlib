@@ -340,7 +340,7 @@ std::size_t slice_matching_scratch_sizes::get_run_bytes() const noexcept
 {
 	return used + slice_states + slices + row_states + row_samples +
 		row_weights + row_ends + phases + live + flags + lists + counts +
-		power_parts + cross_parts + column_sums;
+		power_parts + cross_parts + column_sums + terms + unit_shells;
 }
 
 slice_matching_layout::slice_matching_layout(
@@ -561,6 +561,11 @@ std::int64_t slice_matching_layout::get_first_image(
 	const auto span_index = row_group / m_span_row_groups;
 	const auto in_span = row_group % m_span_row_groups;
 	return span_index * m_image_span + in_span * m_row_group_images;
+}
+
+std::int64_t slice_matching_layout::get_slice_extent() const noexcept
+{
+	return m_slice_extent;
 }
 
 std::int64_t slice_matching_layout::get_sample_count() const noexcept
