@@ -214,7 +214,7 @@ following `reconstruct.py`:
   before `np.asarray`: the poses, the sums per shell, the map.
 - **Host data is written into memory of the device.** The images are read
   by vitrio into arrays made with `rexlib.empty` and
-  `rexlib.hardware.MemoryResourceAffinity.host`, through the `StagingAllocator`
+  `rexlib.hardware.MemoryResourceAffinity.host`, through the allocator
   of `reconstruct.py`, and given to `to_device`. Where the device shares the
   memory of the host, as the CPU does, that is an alias and nothing is
   copied.

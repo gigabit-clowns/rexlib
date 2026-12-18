@@ -188,7 +188,7 @@ def make_ctf(particles) -> np.ndarray:
 
 def make_batches(
 	particles, pixel_size: float, root: Path, arguments: argparse.Namespace,
-	staging: StagingAllocator
+	copy: rexlib.dispatch.ExecutionContext,
 ) -> vitrio.data.DataLoader:
 	"""Make the loader of the batches of images, transforms and CTFs."""
 	dataset = vitrio.data.Dataset({
@@ -207,7 +207,7 @@ def make_batches(
 			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
 		),
 		prefetch=arguments.prefetch,
-		allocator=staging,
+		allocator=make_staging_allocator(copy),
 	)
 
 
@@ -238,41 +238,21 @@ def make_copy_context(compute: rexlib.dispatch.ExecutionContext):
 	return compute.with_device_context(device_context.on_queue(queue))
 
 
-class StagingAllocator:
-	"""Make the arrays vitrio reads into out of memory of the host affinity.
+def make_staging_allocator(context: rexlib.dispatch.ExecutionContext):
+	"""Make the allocator of the arrays vitrio reads into.
 
-	On a device with memory of its own that memory is page locked, which the
+	They are `rexlib.Array`s in memory of the host affinity of a context. On
+	a device with memory of its own that memory is page locked, which the
 	device copies from asynchronously and at the speed of the bus. On the CPU
 	it is the memory the computation uses, and the copy is an alias.
-
-	vitrio hands the arrays out as NumPy arrays over that memory, and a copy
-	to the device needs the `rexlib.Array` they view: `take` gives them back.
 	"""
-
-	def __init__(self, context: rexlib.dispatch.ExecutionContext) -> None:
-		"""Allocate in the host memory of a context."""
-		self._context = context
-		self._arrays: dict[int, rexlib.Array] = {}
-
-	def __call__(self, shape: tuple[int, ...], dtype: np.dtype) -> np.ndarray:
-		"""Allocate an array of a shape and a type."""
-		array = rexlib.empty(
+	def allocate(shape: tuple[int, ...], dtype: np.dtype) -> rexlib.Array:
+		return rexlib.empty(
 			list(shape), NUMERICAL_TYPES[np.dtype(dtype)],
-			affinity=HOST, context=self._context,
+			affinity=HOST, context=context,
 		)
-		view = np.asarray(array)
-		self._arrays[view.ctypes.data] = array
-		return view
 
-	def take(self, batch: dict[str, np.ndarray]) -> dict[str, rexlib.Array]:
-		"""Take the arrays that the NumPy arrays of a batch view.
-
-		The allocator keeps nothing of the batch afterwards.
-		"""
-		return {
-			name: self._arrays.pop(view.ctypes.data)
-			for name, view in batch.items()
-		}
+	return allocate
 
 
 def to_device_array(
@@ -348,7 +328,6 @@ class Inserter:
 		self,
 		arguments: argparse.Namespace,
 		group,
-		staging: StagingAllocator,
 		copy: rexlib.dispatch.ExecutionContext,
 	) -> None:
 		"""Make the accumulators of a run and what its batches share."""
@@ -362,7 +341,6 @@ class Inserter:
 			float(group["rlnSphericalAberration"]),
 			float(group["rlnAmplitudeContrast"]),
 		)
-		self.staging = staging
 		self.copy = copy
 
 		self.radial = to_device_array(
@@ -377,15 +355,14 @@ class Inserter:
 		self.numerator = rexlib.zeros(shape, COMPLEX64)
 		self.denominator = rexlib.zeros(shape, FLOAT32)
 
-	def insert(self, batch: dict[str, np.ndarray]) -> rexlib.Array:
+	def insert(self, batch: dict[str, rexlib.Array]) -> rexlib.Array:
 		"""Enqueue the insertion of a batch and return its spectra.
 
 		The spectra are the last array the batch's commands use, so waiting
 		for them is waiting for the batch.
 		"""
-		arrays = self.staging.take(batch)
 		images, transforms, ctf = (
-			rexlib.to_device(arrays[name], self.copy)
+			rexlib.to_device(batch[name], self.copy)
 			for name in ("image", "transform", "ctf")
 		)
 		slices = rexlib.rfft2(images)
@@ -486,9 +463,8 @@ def main() -> None:
 
 	with open_device(arguments) as compute:
 		copy = make_copy_context(compute)
-		staging = StagingAllocator(copy)
-		batches = make_batches(particles, pixel_size, root, arguments, staging)
-		inserter = Inserter(arguments, group, staging, copy)
+		batches = make_batches(particles, pixel_size, root, arguments, copy)
+		inserter = Inserter(arguments, group, copy)
 		insert_batches(batches, inserter, arguments, len(particles))
 
 		begin = time.perf_counter()
