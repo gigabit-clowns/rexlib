@@ -1113,7 +1113,7 @@ examples = [
     { name = "pandas", specifier = "==3.1.2" },
     { name = "starfile", specifier = "==0.5.13" },
     { name = "tqdm", specifier = "==4.70.1" },
-    { name = "vitrio", specifier = "==0.3.1" },
+    { name = "vitrio", specifier = "==0.3.2" },
 ]
 lint = [
     { name = "clang-tidy", specifier = "==23.1.6" },
@@ -1241,18 +1241,18 @@ wheels = [
 
 [[package]]
 name = "vitrio"
-version = "0.3.1"
+version = "0.3.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/62/70/19e113667d86862e9d39d7dc1f09c635287340cff010e575117357e2724e/vitrio-0.3.1.tar.gz", hash = "sha256:ecaca95d7fc1e9e42375e0884d7041537ef301d0248762d59cb729102efce1c6", size = 1911417, upload-time = "2026-11-29T16:35:48.243Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/51/6bd1cfcfb8723fd4cb5c5eb7ed74f335a39020c487aa0e0c008f84882353/vitrio-0.3.2.tar.gz", hash = "sha256:cae436be9d524d02579f70e9df76968bc09ffe2186522756c7afd865aa04476a", size = 13448320, upload-time = "2026-12-17T22:02:32.431Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/18/2c/ca493b5d7610dcde7f746dbd0aabba1f05580993cec6fb8c615c90d075ca/vitrio-0.3.1-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:ce8c89c6561838c39c478a47dc532e587edc0befbba62ea2a48448027e527463", size = 1318208, upload-time = "2026-11-29T16:35:33.093Z" },
-    { url = "https://files.pythonhosted.org/packages/ee/08/5284d1c747edb5b752ecbe953158a46d8a7851c8ba2c8934b3999b62c771/vitrio-0.3.1-cp311-cp311-macosx_11_0_x86_64.whl", hash = "sha256:c4047ae635ab652a4c7dfd6fa429afa923ecf2ced65eb196208a2c17618f9f15", size = 1679293, upload-time = "2026-11-29T16:35:34.525Z" },
-    { url = "https://files.pythonhosted.org/packages/44/a1/0d0606075862e897f6e77b57c5845ab635744f32507a08362c25e91b3e80/vitrio-0.3.1-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:0d2d3af0b2b80d4c68be8aea426217fd7ed4b1d3f5b30f8ed6305e19c3387f5b", size = 2816612, upload-time = "2026-11-29T16:35:35.84Z" },
-    { url = "https://files.pythonhosted.org/packages/7b/e6/a0105b3c3d9155a7fe21744d6676ac1030dfdd19f1acd89b24d3e330f675/vitrio-0.3.1-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:dc083deac3c86f24a9a52fe346d8ad268ff706c71eb1764680ec189a687f378a", size = 2803856, upload-time = "2026-11-29T16:35:37.636Z" },
-    { url = "https://files.pythonhosted.org/packages/f1/48/d8f3828069f310a0b1f437a656d19c7fbaa76918a72d2b0465d3d440bbc7/vitrio-0.3.1-cp311-cp311-win_amd64.whl", hash = "sha256:b122a4216683b65db2c840bf65134d316576d0270cc4971e4c4643fa4fbdf88d", size = 1563724, upload-time = "2026-11-29T16:35:38.949Z" },
-    { url = "https://files.pythonhosted.org/packages/a3/47/3bd25224ac0f7e9cb97c43ab2e1175389c25949c71b1f0afe91f50c467d6/vitrio-0.3.1-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:4e28965c6d4e8d3b88ab52dbd25dba8b10ee79ec1e4cc3e59f9eaafa841ea0df", size = 1316029, upload-time = "2026-11-29T16:35:40.344Z" },
-    { url = "https://files.pythonhosted.org/packages/57/53/12c0001caab447e1ae4cce9c00897061cb3e14d5951c79cdd0827233fc19/vitrio-0.3.1-cp312-abi3-macosx_11_0_x86_64.whl", hash = "sha256:0d486eaf3170492c204f2b56ce70c238ebf36e0497f1d9eb8483e4b12ec0933d", size = 1677266, upload-time = "2026-11-29T16:35:42.838Z" },
-    { url = "https://files.pythonhosted.org/packages/27/ff/98fb38cbbcbff1bb4d01d1b1a657abdf908b97f5900279c21d19f09d2364/vitrio-0.3.1-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:09a10f7a0bdf27539ac63e8f5949e6f9fe3297b92bbc2f13119a125ab922abf7", size = 2811604, upload-time = "2026-11-29T16:35:44.098Z" },
-    { url = "https://files.pythonhosted.org/packages/fd/34/e318a1df7cb61ac2aea1b2fd73aab10d02ce5c7aab7bbeb174c9ae696ee4/vitrio-0.3.1-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:2388b153752eefd3b9e81d972c2f831a0d01fb5ce1a49ea41968cb518d53db66", size = 2799154, upload-time = "2026-11-29T16:35:45.462Z" },
-    { url = "https://files.pythonhosted.org/packages/02/db/3166d97aa85c6a2f33f472406527bf3fe174f0c79312bbbbef201147b946/vitrio-0.3.1-cp312-abi3-win_amd64.whl", hash = "sha256:e34d48301270531b07088a977ad2aa5207ce00231fe97dcdc7bb23281af9cfbe", size = 1563026, upload-time = "2026-11-29T16:35:46.856Z" },
+    { url = "https://files.pythonhosted.org/packages/15/93/a0248a6ea41fef8d134c8de201fc7d948205cea7a9cf56288f558e8eed1b/vitrio-0.3.2-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:d36d92e34da70069fb92dc68236dffe07a8c4ebba57ee6e53047de3e3c1a55b3", size = 1307048, upload-time = "2026-12-17T22:02:17.718Z" },
+    { url = "https://files.pythonhosted.org/packages/90/38/f1a0d043b2f75de2642e6a61280c174b574e0df5bb49b5ed1abb0a095a2d/vitrio-0.3.2-cp311-cp311-macosx_11_0_x86_64.whl", hash = "sha256:76d4ea980ab2e9fc22ab6ea08737e05df1f6517190bbc7f1c6be10bebc7ae744", size = 1679540, upload-time = "2026-12-17T22:02:19.451Z" },
+    { url = "https://files.pythonhosted.org/packages/da/62/81ce3f02995c96bebc83e3b29bd97a1702d953df12b2a95e129aa0143e73/vitrio-0.3.2-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:160b1c88df02ebb52e3d715a47acebeca74562521fa7b71716eedc2edfc9301a", size = 2816932, upload-time = "2026-12-17T22:02:21Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/50/23a87675c0af1280c08fcae59fd9ea17ca56ad5bba01812aae1b3cd35607/vitrio-0.3.2-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:40958af2ec5b988f303a0ff55b97f457d9d7e2ef7e92d8355695b83e8297e281", size = 2804159, upload-time = "2026-12-17T22:02:22.286Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/e8/c29845f7cb3200dc426d3ba38c664bce747970036b08d92258dfea451ac9/vitrio-0.3.2-cp311-cp311-win_amd64.whl", hash = "sha256:caaf54af02f748caf2e8fc811a651d1423a7029567372bca0bf83c180bbc664f", size = 1583494, upload-time = "2026-12-17T22:02:23.702Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/a7/6c19342b9f6b34613869f6b0e78761c6830b2a22e27998ecfe5a5df03a25/vitrio-0.3.2-cp312-abi3-macosx_11_0_arm64.whl", hash = "sha256:813022573819d6d0d1991b0a8c26e24dba8ab65f0f140f1ac3e7994418e9c190", size = 1304913, upload-time = "2026-12-17T22:02:25.069Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/1f/ab57665bc9787e062e97b9a1dbf20ff2c3dbb0091732483d3c39bbf87471/vitrio-0.3.2-cp312-abi3-macosx_11_0_x86_64.whl", hash = "sha256:ab01b38a79538b703c65b72cce66287cf6d8b74258b45cedbf2425739900e9d7", size = 1677494, upload-time = "2026-12-17T22:02:26.574Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/59/f68557f5929155649dd3532b8548335dcf6660ca2f0414cf67728291732d/vitrio-0.3.2-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:27c00de8f99fa96a25acb2bd5a5fdee36b0aa13e05903545ce7d6300644b081d", size = 2811920, upload-time = "2026-12-17T22:02:27.865Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/eb/c64716540d5c143b7c5c90dcae05124c41b3c7ced02ecfeb47082b056630/vitrio-0.3.2-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:0592ca1770b35ea03443e63db511a98ad609490cc2622aaabba8d0fa4620ee5b", size = 2799461, upload-time = "2026-12-17T22:02:29.343Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/f3/31a38c5ec55f7f2dd07fed1b6cb19b3e8d2d564e9d69e28b8882108d53eb/vitrio-0.3.2-cp312-abi3-win_amd64.whl", hash = "sha256:49b31d30b2194a4ec3b380f23f11397e85d5fd81b6fef1c4bc191b397e95bbf9", size = 1582822, upload-time = "2026-12-17T22:02:30.718Z" },
 ]
