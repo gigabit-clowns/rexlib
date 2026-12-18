@@ -37,6 +37,22 @@ public:
 	std::size_t get_extent(std::size_t axis) const noexcept;
 	std::ptrdiff_t get_stride(std::size_t axis) const noexcept;
 
+	/**
+	 * @brief Get the extents of the axes, what make_operand_core takes.
+	 *
+	 * @return span<const std::size_t> One extent per axis. Valid while the
+	 * core lives.
+	 */
+	span<const std::size_t> get_extents() const noexcept;
+
+	/**
+	 * @brief Get the strides of the axes, what make_operand_core takes.
+	 *
+	 * @return span<const std::ptrdiff_t> One stride per axis. Valid while
+	 * the core lives.
+	 */
+	span<const std::ptrdiff_t> get_strides() const noexcept;
+
 private:
 	std::size_t m_rank;
 	std::array<std::size_t, 3> m_extents;

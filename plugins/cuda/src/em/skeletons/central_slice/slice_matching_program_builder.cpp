@@ -17,6 +17,7 @@
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
 
+#include <array>
 #include <stdexcept>
 #include <utility>
 
@@ -102,7 +103,7 @@ slice_matching_build make_slice_matching_build(
 	// The table counts samples; the kernels read bytes.
 	const auto values = layout.get_offsets();
 	result.offsets.assign(values.begin(), values.end());
-	const std::size_t sizes[] = {
+	const std::array<std::size_t, 7> sizes = {{
 		size_of(inputs.prior),
 		real_size,
 		size_of(inputs.image),
@@ -110,11 +111,11 @@ slice_matching_build make_slice_matching_build(
 		size_of(inputs.radial),
 		size_of(inputs.shift),
 		size_of(inputs.transform)
-	};
+	}};
 	for (std::size_t i = 0; i < result.offsets.size(); ++i)
 	{
 		const auto column = i % slice_matching_column_count;
-		if (column < sizeof(sizes) / sizeof(sizes[0]))
+		if (column < sizes.size())
 		{
 			result.offsets[i] *= static_cast<std::int64_t>(sizes[column]);
 		}
@@ -131,12 +132,13 @@ slice_matching_build make_slice_matching_build(
 	operands.radial_core = core_of(inputs.radial);
 	operands.shift_core = core_of(inputs.shift);
 	operands.transform_core = core_of(inputs.transform);
-	const slice_matching_group groups[4] = {
-		slice_matching_group::pairing,
-		slice_matching_group::columns,
-		slice_matching_group::images,
-		slice_matching_group::shifts
-	};
+	const std::array<slice_matching_group, slice_matching_group_count>
+		groups = {{
+			slice_matching_group::pairing,
+			slice_matching_group::columns,
+			slice_matching_group::images,
+			slice_matching_group::shifts
+		}};
 	for (const auto group : groups)
 	{
 		const auto index = static_cast<std::size_t>(group);

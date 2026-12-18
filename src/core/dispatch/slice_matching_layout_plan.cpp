@@ -202,34 +202,6 @@ std::size_t count_samples(const operand_core &core)
 }
 
 /**
- * @brief Get the extents of the axes of a core.
- */
-std::vector<std::size_t> core_extents(const operand_core &core)
-{
-	std::vector<std::size_t> result;
-	result.reserve(core.get_rank());
-	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
-	{
-		result.push_back(core.get_extent(axis));
-	}
-	return result;
-}
-
-/**
- * @brief Get the strides of the axes of a core.
- */
-std::vector<std::ptrdiff_t> core_strides(const operand_core &core)
-{
-	std::vector<std::ptrdiff_t> result;
-	result.reserve(core.get_rank());
-	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
-	{
-		result.push_back(core.get_stride(axis));
-	}
-	return result;
-}
-
-/**
  * @brief Build the layout of one operand of a frame placed over a group
  * of axes, traversed with the last axis fastest.
  */
@@ -276,14 +248,18 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
 		const auto &core = frame.get_operand(i).get_core();
-		m_input_core_extents.push_back(core_extents(core));
-		m_input_core_strides.push_back(core_strides(core));
+		const auto extents = core.get_extents();
+		const auto strides = core.get_strides();
+		m_input_core_extents.emplace_back(extents.begin(), extents.end());
+		m_input_core_strides.emplace_back(strides.begin(), strides.end());
 	}
 	for (std::size_t i = 0; i < output_count; ++i)
 	{
 		const auto &core = frame.get_operand(input_count + i).get_core();
-		m_output_core_extents.push_back(core_extents(core));
-		m_output_core_strides.push_back(core_strides(core));
+		const auto extents = core.get_extents();
+		const auto strides = core.get_strides();
+		m_output_core_extents.emplace_back(extents.begin(), extents.end());
+		m_output_core_strides.emplace_back(strides.begin(), strides.end());
 		m_element_size += count_samples(core);
 	}
 

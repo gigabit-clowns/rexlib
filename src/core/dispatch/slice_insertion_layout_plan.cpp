@@ -84,34 +84,6 @@ joint_layout build_group_layout(
 	return builder.build(joint_layout_build_flags());
 }
 
-/**
- * @brief Get the extents of the axes of a core.
- */
-std::vector<std::size_t> core_extents(const operand_core &core)
-{
-	std::vector<std::size_t> result;
-	result.reserve(core.get_rank());
-	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
-	{
-		result.push_back(core.get_extent(axis));
-	}
-	return result;
-}
-
-/**
- * @brief Get the strides of the axes of a core.
- */
-std::vector<std::ptrdiff_t> core_strides(const operand_core &core)
-{
-	std::vector<std::ptrdiff_t> result;
-	result.reserve(core.get_rank());
-	for (std::size_t axis = 0; axis < core.get_rank(); ++axis)
-	{
-		result.push_back(core.get_stride(axis));
-	}
-	return result;
-}
-
 } // anonymous namespace
 
 slice_insertion_layout_plan::slice_insertion_layout_plan(
@@ -134,14 +106,18 @@ slice_insertion_layout_plan::slice_insertion_layout_plan(
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
 		const auto &core = frame.get_operand(i).get_core();
-		m_input_core_extents.push_back(core_extents(core));
-		m_input_core_strides.push_back(core_strides(core));
+		const auto extents = core.get_extents();
+		const auto strides = core.get_strides();
+		m_input_core_extents.emplace_back(extents.begin(), extents.end());
+		m_input_core_strides.emplace_back(strides.begin(), strides.end());
 	}
 	for (std::size_t o = 0; o < output_count; ++o)
 	{
 		const auto &core = frame.get_operand(input_count + o).get_core();
-		m_output_core_extents.push_back(core_extents(core));
-		m_output_core_strides.push_back(core_strides(core));
+		const auto extents = core.get_extents();
+		const auto strides = core.get_strides();
+		m_output_core_extents.emplace_back(extents.begin(), extents.end());
+		m_output_core_strides.emplace_back(strides.begin(), strides.end());
 	}
 
 	m_volume_extent = frame.get_operand(0).get_core().get_extent(0);

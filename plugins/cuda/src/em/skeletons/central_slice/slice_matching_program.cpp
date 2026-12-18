@@ -15,6 +15,7 @@
 
 #include <cstdint>
 #include <exception>
+#include <type_traits>
 #include <utility>
 
 #include <cuda_runtime_api.h>
@@ -266,28 +267,30 @@ slice_matching_device_run slice_matching_program::place(
 ) const noexcept
 {
 	std::size_t array = 0;
-	const auto next = [this, scratch, &array]
-	{
-		return scratch + m_scratch_offsets[array++];
-	};
 	auto run = ranges;
-	run.used = reinterpret_cast<std::uint8_t*>(next());
-	run.slice_states = next();
-	run.slices = next();
-	run.row_states = next();
-	run.row_samples = next();
-	run.row_weights = next();
-	run.row_ends = reinterpret_cast<std::int32_t*>(next());
-	run.phases = next();
-	run.live = reinterpret_cast<std::uint8_t*>(next());
-	run.flags = reinterpret_cast<std::uint8_t*>(next());
-	run.lists = reinterpret_cast<std::int32_t*>(next());
-	run.counts = reinterpret_cast<std::int32_t*>(next());
-	run.power_parts = next();
-	run.cross_parts = next();
-	run.column_sums = reinterpret_cast<double*>(next());
-	run.last_shells = reinterpret_cast<std::int32_t*>(next());
-	run.sums = reinterpret_cast<double*>(next());
+	// Points a field at the next array of the scratch, as its own type.
+	const auto point = [this, scratch, &array] (auto *&field)
+	{
+		void *const bytes = scratch + m_scratch_offsets[array++];
+		field = static_cast<std::remove_reference_t<decltype(field)>>(bytes);
+	};
+	point(run.used);
+	point(run.slice_states);
+	point(run.slices);
+	point(run.row_states);
+	point(run.row_samples);
+	point(run.row_weights);
+	point(run.row_ends);
+	point(run.phases);
+	point(run.live);
+	point(run.flags);
+	point(run.lists);
+	point(run.counts);
+	point(run.power_parts);
+	point(run.cross_parts);
+	point(run.column_sums);
+	point(run.last_shells);
+	point(run.sums);
 	return run;
 }
 

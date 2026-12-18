@@ -37,6 +37,9 @@ enum class slice_matching_group
 	shifts = 3
 };
 
+/// The groups of axes of a matching.
+constexpr std::size_t slice_matching_group_count = 4;
+
 /**
  * @brief The columns of the table of offsets of a matching.
  *
@@ -410,9 +413,9 @@ private:
 
 	void plan_runs(std::size_t scratch_bytes);
 
-	std::array<std::int64_t, 4> m_counts;
-	std::array<std::int64_t, 4> m_reduced_counts;
-	std::array<std::int64_t, 4> m_starts;
+	std::array<std::int64_t, slice_matching_group_count> m_counts;
+	std::array<std::int64_t, slice_matching_group_count> m_reduced_counts;
+	std::array<std::int64_t, slice_matching_group_count> m_starts;
 	std::vector<std::int64_t> m_offsets;
 	slice_matching_tile m_tile;
 	std::int64_t m_image_span;

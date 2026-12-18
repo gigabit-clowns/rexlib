@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace rexlib
 {
@@ -67,6 +68,22 @@ std::int64_t count_elements(const axis_list &axes) noexcept
 /// slice_matching_inputs::none.
 using column_operands = std::array<std::size_t, slice_matching_column_count>;
 
+/// The offset of an operand at a position of some axes.
+std::int64_t offset_at(
+	const axis_list &axes,
+	const std::vector<std::int64_t> &position,
+	std::size_t operand
+) noexcept
+{
+	std::int64_t result = 0;
+	for (std::size_t axis = 0; axis < axes.size(); ++axis)
+	{
+		result += position[axis] *
+			static_cast<std::int64_t>(axes[axis].strides[operand]);
+	}
+	return result;
+}
+
 /**
  * @brief Append the rows of a group: for each of its elements, the offset
  * of each column, counted from a base.
@@ -91,11 +108,7 @@ void append_rows(
 			const auto operand = columns[column];
 			if (operand != slice_matching_inputs::none)
 			{
-				for (std::size_t axis = 0; axis < axes.size(); ++axis)
-				{
-					offset += position[axis] *
-						static_cast<std::int64_t>(axes[axis].strides[operand]);
-				}
+				offset += offset_at(axes, position, operand);
 			}
 			values.push_back(offset);
 		}
@@ -109,6 +122,157 @@ void append_rows(
 			position[axis] = 0;
 		}
 	}
+}
+
+/// The index of a group in the arrays that hold a value per group.
+constexpr std::size_t index_of(slice_matching_group group) noexcept
+{
+	return static_cast<std::size_t>(group);
+}
+
+/// The axes of each group, and whether they hold any hypothesis.
+struct group_axes
+{
+	std::array<axis_list, slice_matching_group_count> kept;
+	std::array<axis_list, slice_matching_group_count> reduced;
+	bool has_hypotheses;
+};
+
+/// Tell whether an operand of the plan's layouts steps along an axis.
+bool steps_along(const frame_axis &axis, std::size_t operand) noexcept
+{
+	return operand != slice_matching_inputs::none &&
+		axis.strides[operand] != 0;
+}
+
+/// The group of an axis of the slices: the pairing if an operand of the
+/// rows steps along it, the columns otherwise.
+std::size_t find_slice_group(
+	const frame_axis &axis,
+	span<const std::size_t> row_operands
+) noexcept
+{
+	const auto steps = std::any_of(
+		row_operands.begin(),
+		row_operands.end(),
+		[&axis] (std::size_t operand) { return steps_along(axis, operand); }
+	);
+	return index_of(
+		steps ? slice_matching_group::pairing : slice_matching_group::columns
+	);
+}
+
+/**
+ * @brief Sort the axes of the plan's layouts into the groups.
+ *
+ * An axis the scores sum that has no element belongs to no group: nothing
+ * is summed along it, and the result holds no hypothesis.
+ *
+ * @param plan The plan of the matching.
+ * @param row_operands The operands of the rows in the plan's layouts, or
+ * slice_matching_inputs::none.
+ */
+group_axes sort_axes(
+	const slice_matching_layout_plan &plan,
+	span<const std::size_t> row_operands
+)
+{
+	group_axes result{};
+	result.has_hypotheses = true;
+	for (auto &axis : list_axes(plan.get_kept_slice_layout()))
+	{
+		const auto group = find_slice_group(axis, row_operands);
+		result.kept[group].push_back(std::move(axis));
+	}
+	for (auto &axis : list_axes(plan.get_reduced_slice_layout()))
+	{
+		if (axis.extent == 0)
+		{
+			result.has_hypotheses = false;
+			continue;
+		}
+		const auto group = find_slice_group(axis, row_operands);
+		result.reduced[group].push_back(std::move(axis));
+	}
+
+	const auto element = plan.get_element_operand();
+	const auto images = index_of(slice_matching_group::images);
+	for (auto &axis : list_axes(plan.get_image_layout()))
+	{
+		auto &lists = steps_along(axis, element) ? result.kept : result.reduced;
+		lists[images].push_back(std::move(axis));
+	}
+	const auto shifts = index_of(slice_matching_group::shifts);
+	for (auto &axis : list_axes(plan.get_shift_layout()))
+	{
+		auto &lists = steps_along(axis, element) ? result.kept : result.reduced;
+		lists[shifts].push_back(std::move(axis));
+	}
+	return result;
+}
+
+/// Tell whether an operand steps along any axis of a group.
+bool steps_in_group(
+	const group_axes &axes,
+	slice_matching_group group,
+	std::size_t operand
+) noexcept
+{
+	const auto steps = [operand] (const frame_axis &axis)
+	{
+		return steps_along(axis, operand);
+	};
+	const auto &kept = axes.kept[index_of(group)];
+	const auto &reduced = axes.reduced[index_of(group)];
+	return std::any_of(kept.begin(), kept.end(), steps) ||
+		std::any_of(reduced.begin(), reduced.end(), steps);
+}
+
+/**
+ * @brief Find the offset of each column at the first element of a layout.
+ *
+ * @return std::array<std::int64_t, slice_matching_column_count> The
+ * offsets, 0 for a column without operand or a layout without elements.
+ */
+std::array<std::int64_t, slice_matching_column_count> find_base(
+	const joint_layout &layout,
+	const column_operands &columns
+)
+{
+	std::array<std::int64_t, slice_matching_column_count> result{};
+	if (layout.compute_element_count() == 0)
+	{
+		return result;
+	}
+
+	joint_cursor cursor;
+	layout.seek(cursor, 0);
+	const auto offsets = cursor.get_offsets();
+	for (std::size_t column = 0; column < columns.size(); ++column)
+	{
+		if (columns[column] != slice_matching_inputs::none)
+		{
+			result[column] = static_cast<std::int64_t>(offsets[columns[column]]);
+		}
+	}
+	return result;
+}
+
+/// Choose the smallest tile with a row per shift, or the largest one.
+slice_matching_tile choose_tile(
+	span<const slice_matching_tile> tiles,
+	std::int64_t shift_count
+) noexcept
+{
+	const auto *match = std::find_if(
+		tiles.begin(),
+		tiles.end(),
+		[shift_count] (const slice_matching_tile &tile)
+		{
+			return static_cast<std::int64_t>(tile.rows) >= shift_count;
+		}
+	);
+	return match == tiles.end() ? tiles[tiles.size() - 1] : *match;
 }
 
 /// Round a count up to whole units.
@@ -217,82 +381,27 @@ slice_matching_layout::slice_matching_layout(
 		);
 	}
 
-	const auto index_of = [&plan] (std::size_t input)
+	const auto operand_of = [&plan] (std::size_t input)
 	{
 		return input == slice_matching_inputs::none
 			? slice_matching_inputs::none
 			: plan.get_index_operand(input);
 	};
-	const std::array<std::size_t, 4> row_indices = {{
-		index_of(inputs.image),
-		index_of(inputs.transfer),
-		index_of(inputs.radial),
-		index_of(inputs.shift)
+	const std::array<std::size_t, 4> row_operands = {{
+		operand_of(inputs.image),
+		operand_of(inputs.transfer),
+		operand_of(inputs.radial),
+		operand_of(inputs.shift)
 	}};
-	const auto steps_with_a_row = [&row_indices] (const frame_axis &axis)
-	{
-		return std::any_of(
-			row_indices.begin(),
-			row_indices.end(),
-			[&axis] (std::size_t operand)
-			{
-				return operand != slice_matching_inputs::none &&
-					axis.strides[operand] != 0;
-			}
-		);
-	};
+	const auto axes = sort_axes(plan, make_span(row_operands));
+	const auto pairing = index_of(slice_matching_group::pairing);
+	const auto images = index_of(slice_matching_group::images);
+	const auto shifts = index_of(slice_matching_group::shifts);
 
-	// The axes of each group: the kept ones and then the reduced ones.
-	std::array<axis_list, 4> kept;
-	std::array<axis_list, 4> reduced;
-	const auto pairing = static_cast<std::size_t>(slice_matching_group::pairing);
-	const auto columns = static_cast<std::size_t>(slice_matching_group::columns);
-	const auto images = static_cast<std::size_t>(slice_matching_group::images);
-	const auto shifts = static_cast<std::size_t>(slice_matching_group::shifts);
-	for (auto &axis : list_axes(plan.get_kept_slice_layout()))
-	{
-		kept[steps_with_a_row(axis) ? pairing : columns].push_back(
-			std::move(axis)
-		);
-	}
-	auto has_hypotheses = true;
-	for (auto &axis : list_axes(plan.get_reduced_slice_layout()))
-	{
-		if (axis.extent == 0)
-		{
-			// Nothing is summed along it, and no group counts it.
-			has_hypotheses = false;
-			continue;
-		}
-		reduced[steps_with_a_row(axis) ? pairing : columns].push_back(
-			std::move(axis)
-		);
-	}
-	const auto element = plan.get_element_operand();
-	for (auto &axis : list_axes(plan.get_image_layout()))
-	{
-		(axis.strides[element] != 0 ? kept : reduced)[images].push_back(
-			std::move(axis)
-		);
-	}
-	for (auto &axis : list_axes(plan.get_shift_layout()))
-	{
-		(axis.strides[element] != 0 ? kept : reduced)[shifts].push_back(
-			std::move(axis)
-		);
-	}
-
-	const auto shift_index = index_of(inputs.shift);
-	for (const auto group : { pairing, images })
-	{
-		for (const auto *axes : { &kept[group], &reduced[group] })
-		{
-			for (const auto &axis : *axes)
-			{
-				m_row_phases = m_row_phases || axis.strides[shift_index] != 0;
-			}
-		}
-	}
+	const auto shift_operand = operand_of(inputs.shift);
+	m_row_phases =
+		steps_in_group(axes, slice_matching_group::pairing, shift_operand) ||
+		steps_in_group(axes, slice_matching_group::images, shift_operand);
 
 	// The table.
 	const column_operands sources = {{
@@ -303,36 +412,31 @@ slice_matching_layout::slice_matching_layout(
 		inputs.radial,
 		inputs.shift,
 		inputs.transform,
-		index_of(inputs.volume),
-		index_of(inputs.radial)
+		operand_of(inputs.volume),
+		operand_of(inputs.radial)
 	}};
-	std::array<std::int64_t, slice_matching_column_count> base{};
-	const auto &placed = plan.get_kept_slice_layout();
-	if (placed.compute_element_count() != 0)
-	{
-		joint_cursor cursor;
-		placed.seek(cursor, 0);
-		const auto offsets = cursor.get_offsets();
-		for (std::size_t column = 0; column < sources.size(); ++column)
-		{
-			if (sources[column] != slice_matching_inputs::none)
-			{
-				base[column] =
-					static_cast<std::int64_t>(offsets[sources[column]]);
-			}
-		}
-	}
+	const auto base = find_base(plan.get_kept_slice_layout(), sources);
 	const std::array<std::int64_t, slice_matching_column_count> no_base{};
-	for (std::size_t group = 0; group < 4; ++group)
+	for (std::size_t group = 0; group < slice_matching_group_count; ++group)
 	{
-		m_reduced_counts[group] = count_elements(reduced[group]);
-		m_counts[group] = count_elements(kept[group]) * m_reduced_counts[group];
-		m_output_count *= count_elements(kept[group]);
+		const auto kept_count = count_elements(axes.kept[group]);
+		m_reduced_counts[group] = count_elements(axes.reduced[group]);
+		m_counts[group] = kept_count * m_reduced_counts[group];
+		m_output_count *= kept_count;
 		m_starts[group] = static_cast<std::int64_t>(m_offsets.size());
 
-		auto axes = kept[group];
-		axes.insert(axes.end(), reduced[group].begin(), reduced[group].end());
-		append_rows(axes, sources, group == pairing ? base : no_base, m_offsets);
+		auto ordered = axes.kept[group];
+		ordered.insert(
+			ordered.end(),
+			axes.reduced[group].begin(),
+			axes.reduced[group].end()
+		);
+		append_rows(
+			ordered,
+			sources,
+			group == pairing ? base : no_base,
+			m_offsets
+		);
 	}
 
 	m_radial_count = static_cast<std::int64_t>(
@@ -344,15 +448,7 @@ slice_matching_layout::slice_matching_layout(
 
 	// The tile and the row groups.
 	const auto shift_count = m_counts[shifts];
-	m_tile = tiles[tiles.size() - 1];
-	for (const auto &tile : tiles)
-	{
-		if (static_cast<std::int64_t>(tile.rows) >= shift_count)
-		{
-			m_tile = tile;
-			break;
-		}
-	}
+	m_tile = choose_tile(tiles, shift_count);
 	m_image_span =
 		m_reduced_counts[images] > 1 ? m_reduced_counts[images] : m_counts[images];
 	m_row_group_images = std::min(
@@ -372,7 +468,7 @@ slice_matching_layout::slice_matching_layout(
 	{
 		return;
 	}
-	if (!has_hypotheses || m_sample_count == 0)
+	if (!axes.has_hypotheses || m_sample_count == 0)
 	{
 		// The scores are those to add to: the sum of no run.
 		m_accumulates = true;
@@ -588,7 +684,10 @@ void slice_matching_layout::plan_runs(std::size_t scratch_bytes)
 	);
 	auto column_count = find_largest(
 		column_limit,
-		[&] (std::int64_t count) { return fits(1, count, row_group_total); }
+		[&fits, row_group_total] (std::int64_t count)
+		{
+			return fits(1, count, row_group_total);
+		}
 	);
 	std::int64_t pairing_count = 1;
 	auto row_group_count = row_group_total;
@@ -601,7 +700,7 @@ void slice_matching_layout::plan_runs(std::size_t scratch_bytes)
 				std::int64_t(1),
 				find_largest(
 					pairing_total,
-					[&] (std::int64_t count)
+					[&fits, column_total, row_group_total] (std::int64_t count)
 					{
 						return fits(count, column_total, row_group_total);
 					}
@@ -618,7 +717,10 @@ void slice_matching_layout::plan_runs(std::size_t scratch_bytes)
 			std::int64_t(1),
 			find_largest(
 				row_group_total,
-				[&] (std::int64_t count) { return fits(1, least_columns, count); }
+				[&fits, least_columns] (std::int64_t count)
+				{
+					return fits(1, least_columns, count);
+				}
 			)
 		);
 		if (reduces_images)
