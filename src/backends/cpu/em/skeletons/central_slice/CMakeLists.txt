@@ -10,7 +10,7 @@ target_sources(
 		slice_frame.cpp
 		slice_insertion_operand_cores.cpp
 		slice_insertion_tuning.cpp
-		slice_matching_layout_plan.cpp
+		slice_matching_operand_cores.cpp
 		slice_matching_tuning.cpp
 		slice_shell_map.cpp
 		tile_claim_order.cpp

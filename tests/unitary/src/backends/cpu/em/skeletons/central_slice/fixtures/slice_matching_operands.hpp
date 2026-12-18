@@ -7,7 +7,6 @@
 #include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
@@ -16,6 +15,7 @@
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
@@ -612,7 +612,7 @@ prepare_matched_volumes(
  * @brief Plan operands laid out as the inputs of match_ctf_slices.
  */
 inline
-cpu::slice_matching_layout_plan make_matching_plan(
+slice_matching_layout_plan make_matching_plan(
 	span<const operand_descriptor> outputs,
 	span<const operand_descriptor> inputs
 )
@@ -626,7 +626,7 @@ cpu::slice_matching_layout_plan make_matching_plan(
 		statistic_type::shift_index,
 		statistic_type::mark_index
 	}};
-	return cpu::slice_matching_layout_plan(
+	return slice_matching_layout_plan(
 		outputs,
 		inputs,
 		make_span(core_ranks),
@@ -641,7 +641,7 @@ cpu::slice_matching_layout_plan make_matching_plan(
  * @brief Plan the operands of a case, with the scores as the output.
  */
 template <typename T>
-cpu::slice_matching_layout_plan make_matching_plan(
+slice_matching_layout_plan make_matching_plan(
 	const matching_case<T> &data
 )
 {

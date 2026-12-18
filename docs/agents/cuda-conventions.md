@@ -679,6 +679,115 @@ runs under a 20 W cap, so its clocks, and every time, move with the load
 before a run: compare variants back to back, and against the spike after
 the same warm-up.
 
+`match_ctf_slices`, the builder `slice_matching_program_builder<Op,
+Transfer, Launchers>` of `em/skeletons/central_slice/`, is a product of
+four groups of axes cut into tiles. Core's `slice_matching_layout_plan`,
+which the CPU uses too, sorts the axes of the frame into slices, images
+and shifts, and `slice_matching_layout` splits the slice axes in two: the
+pairing, along which an input of a row steps (the image, its transfer, the
+radial weights, the shift), and the columns, the slices that the rows
+share. For each element of the pairing the hypotheses are a matrix, a row
+per image and shift and a column per slice. Images that share their
+orientations have one such element and images with their own have one
+each, so classes by orientations or the tilts of a particle need no code
+of their own. Within a group the kept axes, those of the scores, are major
+and the reduced ones minor. One table of offsets, a row per element of
+each group and a column per operand, gives where anything of a hypothesis
+is as a sum of four entries. The samples of a slice are those of the
+CPU's `slice_disc` sorted by shell (`slice_samples`, a device table per
+extent, with the samples up to each shell), so that a block stops at the
+last shell with a radial weight, which only the device knows: every grid
+is sized by the shapes alone and nothing is read back. A launch issues the
+last shell of each element of the radial weights and then, per run: the
+slices that a hypothesis uses, one whose score to add to is not minus
+infinity; what the samples of each share, its frame and the translation
+of its transform, in double precision as on the CPU, a thread a slice; the
+slices, a thread a sample, read from the prepared volumes of
+`extract_slices` by its gathers (`slice_sample_gather.hpp`, which both
+launch tables include), so that a volume either has read is filled once
+for both; the live hypotheses and, per row group, the columns that any of
+its images keeps, compacted in order into a list; the phase factors of
+each shift along each axis, in double; the state of the transfer of each
+image, a thread an image, and per image `Q = m r c X` and `w = m r c^2`
+up to its last shell (`slice_matching_rows_launch.hpp`, which the
+operation instantiates with its transfer, `ctf_transfer`); the power `sum w |S|^2` per live image and column; the product
+`Re sum conj(S) Q p_x p_y`, a block per tile of rows and of listed
+columns, with its operands in shared memory and its inner product a piece
+of its own (`core_tile_product`); and the fold, which adds `2 X - P` in
+double in the CPU's order, the slices of a score in order and the rows of
+a slice in order, and writes the score to add to plus the sum. A score
+that reduces slices folds in two launches, a thread a slice for its rows
+and a thread a score for its slices.
+
+The tile of the product follows from the shifts of an image alone: the
+smallest of 8 by 128, 32 by 128 and 128 by 64, rows by columns, with a row
+for each (32 by 64 for complex128), and a row group is the images that
+fill its rows, never those of two kept images. The samples are cut into
+parts of `REXLIB_CUDA_SLICE_MATCHING_PART_SAMPLES`, which a block sums in
+the real type from 0 in the order of the samples, and the parts are added
+in double: no sum is atomic, so two launches give the same bits, and the
+bits do not depend on the device. A part that the rows of a tile share
+ends at the widest of their last shells, and each row adds only the parts
+up to its own: where the images of a tile end at different shells, a
+sample of a slice past the end of one, in the part where it ends, is
+multiplied by 0 rather than left unread, so a NaN there shows where the
+CPU does not read it. The runs are planned at build from the shapes
+alone, under `REXLIB_CUDA_SLICE_MATCHING_SCRATCH_BYTES`: a range of slices
+is cut first, since extracting is the dear stage, and its row groups next,
+between kept elements wherever a run holds a whole one. A score is then
+read and written by one run, which makes the matching safe in place, the
+uses of a range being worked out before its first fold. Only where the
+hypotheses of one score pass a run are its sums kept in double across the
+runs and written by a last launch, and only then do the bits depend on
+the budget, through the order of those sums. A reduced axis of the slices
+without elements leaves no hypothesis, and the scores are those to add
+to; a kept one leaves no score and nothing is launched.
+`weight_precision::coarse` changes the extraction alone, under the rule
+of `extract_slices` (`can_use_coarse_weights`). The differential cases
+bound a score by what the two sides' samples and transfers may differ by,
+carried through `2 Re(conj(P) X) - |P|^2`, plus the rounding of the
+terms and of their sums (see
+`tests/integration/src/em/slice_matching_tolerance.hpp`).
+
+On the A500, with slices and a volume of 128, the linear window and
+complex64, 8 images against 1024 orientations they share and 32 shifts
+take 11.0 ms: 2.3 the extraction, 1.6 the power, 6.1 the product and 0.35
+the fold. One shift takes 5.0 ms and 8 take 7.7; radial weights that end
+at shell 32 take 3.6 and at shell 16, 1.6; scores that keep an eighth of
+the orientations take 2.0 when the images keep the same ones and 5.6 when
+each keeps its own; the nearest window takes 10.2, Kaiser-Bessel of half
+width 1.5, 15.3 and of 2.0, 21.9, of which 14.2 extracting; coarse weights
+take what exact ones do, the extraction being 2.3 ms either way; and
+complex128, which is not tuned, 106, of which 81 in the product. Images
+with their own orientations pay for each slice three times, written once
+and read by the power and by the product: 8 images with 1024 orientations
+each and 32 shifts take 51 ms (24.7, 18.2 and 11.1), and 4096 images with
+one orientation each and 8 shifts take 105, of which 62 in the product,
+whose tiles then hold one column of 128: these, and the tile of images
+with few shifts, are BACKLOG entry 20. What a slice or an image shares
+is worked out by a thread of its own, never by each thread of a sample
+nor by one thread its block waits for: the frame and the translation of
+a slice, in double, made the extraction of the first case take 26.6 ms a
+thread a sample and 5.7 a block, and the sine and cosine of a CTF made
+the rows of 4096 images take 51 ms where they take 8.7. A thread of the
+product that owns no sum to write adds nothing, which took the 4096
+images from 78 to 62 ms. A thread that folds 1024 reduced slices waits
+for the parts of each in turn, 4.4 ms where the two launches take 0.6.
+Of the tiles, at 32 shifts 32 by 128 took 6.0 ms in the product against
+12.6 for 8 by 128 and 7.2 for 128 by 64; at one shift 8 by 128 took 1.2
+against 1.5 and 2.6. A tile of 128 by 64 filled with images whatever
+their shifts was never the fastest, and took 4.1 ms against 1.6 where
+the images keep different orientations, so there is no second grid.
+The grid of the extraction has the slices fastest, so that the blocks in
+flight are the same samples of consecutive slices: where consecutive
+slices have neighbouring orientations, as those of an image in a local
+search, they read the same voxels while the cache holds them. With slices
+of 256 from a volume of 512, 5 images with 205 orientations each within 3
+steps of a pixel at Nyquist and 32 shifts take 19.5 ms, and 71.5 with
+orientations in no order, the extraction taking 0.44 ns a sample against
+2.5. What this leaves open is BACKLOG entry 21.
+
+
 The radial averages `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d` are the builder of
 `em/skeletons/half_spectrum_radial/`, which gives the CPU's bits: a thread

@@ -37,6 +37,22 @@ public:
 	std::size_t get_extent(std::size_t axis) const noexcept;
 	std::ptrdiff_t get_stride(std::size_t axis) const noexcept;
 
+	/**
+	 * @brief Get the extents of the axes, what make_operand_core takes.
+	 *
+	 * @return span<const std::size_t> One extent per axis. Valid while the
+	 * core lives.
+	 */
+	span<const std::size_t> get_extents() const noexcept;
+
+	/**
+	 * @brief Get the strides of the axes, what make_operand_core takes.
+	 *
+	 * @return span<const std::ptrdiff_t> One stride per axis. Valid while
+	 * the core lives.
+	 */
+	span<const std::ptrdiff_t> get_strides() const noexcept;
+
 private:
 	std::size_t m_rank;
 	std::array<std::size_t, 3> m_extents;
@@ -50,6 +66,22 @@ private:
  * @param strides The strides of the axes, one per extent.
  * @return operand_core The core.
  */
+/**
+ * @brief Append the extents and the strides of a core to those of a list
+ * of cores.
+ *
+ * @param core The core.
+ * @param extents The extents of the cores of the list, to which those of
+ * the core are appended.
+ * @param strides The strides of the cores of the list, to which those of
+ * the core are appended.
+ */
+void append_operand_core(
+	const operand_core &core,
+	std::vector<std::vector<std::size_t>> &extents,
+	std::vector<std::vector<std::ptrdiff_t>> &strides
+);
+
 operand_core make_operand_core(
 	span<const std::size_t> extents,
 	span<const std::ptrdiff_t> strides

@@ -2,6 +2,8 @@
 
 #include "slice_sum_writer.hpp"
 
+#include "slice_matching_operand_cores.hpp"
+
 #include <backends/cpu/loops/layout_run_walk.hpp>
 
 namespace rexlib
@@ -29,10 +31,10 @@ slice_sum_writer<T>::slice_sum_writer(const slice_matching_layout_plan &plan)
 	for (std::size_t output = 0; output < output_count; ++output)
 	{
 		m_sample_counts.push_back(
-			append_core_offsets(plan.get_output_core(output), m_output_offsets)
+			append_core_offsets(get_output_core(plan, output), m_output_offsets)
 		);
 		append_core_offsets(
-			plan.get_input_core(output),
+			get_input_core(plan, output),
 			m_accumulator_offsets
 		);
 	}

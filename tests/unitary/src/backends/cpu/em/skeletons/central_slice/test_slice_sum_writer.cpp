@@ -4,9 +4,8 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_sum_writer.hpp>
 
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
-
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>

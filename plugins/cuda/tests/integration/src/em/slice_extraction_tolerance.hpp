@@ -53,6 +53,41 @@ std::vector<double> measure_slice_extraction_distances(
 );
 
 /**
+ * @brief What bounds the elements of some slices: how far each may lie
+ * from the CPU's, and its modulus.
+ */
+struct slice_bounds
+{
+	/// The distance of each element, as
+	/// @ref measure_slice_extraction_distances works it out.
+	std::vector<double> distances;
+	/// A bound of the modulus of each element as its terms are exact,
+	/// sum |kappa(g - K)| |V(g)|; either side's lies within its distance
+	/// of it.
+	std::vector<double> moduli;
+};
+
+/**
+ * @brief Work out the bounds of the slices a matching extracts: those of
+ * an extraction with a weight of 1 on every shell.
+ *
+ * @param volume The volumes.
+ * @param transform The transforms.
+ * @param extent The extent n of the slices.
+ * @param window The window.
+ * @param precision The precision of the weights.
+ * @return slice_bounds The bounds of each element of the slices of the
+ * broadcast batch of the volumes and the transforms, in row-major order.
+ */
+slice_bounds measure_unweighted_slice_bounds(
+	const_array_ref volume,
+	const_array_ref transform,
+	std::size_t extent,
+	const em::gridding_window &window,
+	em::weight_precision precision = em::weight_precision::exact
+);
+
+/**
  * @brief Make the tolerance of an extraction of slices.
  *
  * @param extent The extent n of the slices.

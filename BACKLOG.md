@@ -544,6 +544,106 @@ counter (`portable/random/`). What it changes: the reduce-map skeleton,
 which runs one pass today, and the CPU's moments kernel. The measure is
 time per image stack against a copy, and the draws compared exactly.
 
+## 20. Few shifts and images with their own orientations in the CUDA matching of slices
+
+`match_ctf_slices` on CUDA (see
+[CUDA conventions](docs/agents/cuda-conventions.md)) is tuned for images
+that share many orientations and have many shifts each. Three cases fall
+behind it. On an RTX A500 with CUDA 12.9, slices and a volume of 128, the
+linear window and complex64, where 8 images against 1024 orientations
+they share and 32 shifts take 11.0 ms, 6.1 of them in the product:
+
+- **Few shifts an image.** The tile of the product is the smallest with a
+  row for each shift of an image, so 8 shifts or fewer take the tile of 8
+  rows by 128 columns, which multiplies half as fast as that of 32 by
+  128: 12.6 ms against 6.0 for the product of the case above. Filling
+  the rows of 32 by 128 with more images took the product of 8 images
+  and 8 shifts from 3.2 to 1.6 ms, and that of 64 images and 4 shifts
+  from 12.4 to 5.7. The images of a row group share the list of the
+  orientations any of them keeps, so where each keeps different ones the
+  larger group multiplies pairs nobody keeps: at one shift, with each
+  image keeping its own eighth of the orientations, 1.5 ms against 1.2.
+  The host does not know what the scores to add to hold, so the choice is
+  by the shapes, images and shifts together, or made on the device.
+- **Images with their own orientations.** Each slice is then read by one
+  image, and it is written once and read twice, by the power and by the
+  product: 8 images with 1024 orientations each and 32 shifts take 51 ms,
+  24.7 extracting, 18.2 in the power and 11.1 in the product. The product
+  holds the samples of its columns in shared memory already. With the
+  weights of an image as one more row it would give the power too, which
+  now leaves a sample past the last shell of an image unread, where a
+  shared part would multiply it by 0.
+- **One orientation an image.** 4096 images with an orientation each and
+  8 shifts take 105 ms, 62 of them in the product and 26 in the power,
+  for an eighth of the pairs of the case above: every image is a tile of
+  its own, 8 rows by one column of 128, in a block per part. A product
+  for few columns would split the samples of a part among its threads
+  instead of the pairs. The order in which a part is summed would then
+  be another one, fixed by the shapes as the tile is, which the bound of
+  the differential cases allows.
+
+What it changes: the tile and the row groups of `slice_matching_layout`
+for the first, the product and the power kernels of
+`slice_matching_launch_table.cu` for the second, and a product of its
+own, with its choice in the layout, for the third. The measure is the
+time of the product and of the call in the cases above, with scores that
+keep every orientation, the same eighth and a different eighth an image,
+against the shipped program; the shared case must not lose. The tile
+timings above were taken before a thread of the product that owns no sum
+to write stopped adding, and are to be taken again.
+
+## 21. Neighbouring orientations in the CUDA extraction of slices
+
+Slices of neighbouring orientations read the same voxels: where the
+orientations of a batch lie a few angular steps apart, as those of an
+image in a local search, a sample of every slice lands within a few
+voxels of the same place. The device finds those voxels in its cache only
+if its blocks in flight, which share one, read little else in between.
+The extraction of `match_ctf_slices` (see
+[CUDA conventions](docs/agents/cuda-conventions.md)) launches the slices
+fastest, so its blocks in flight are the same samples of consecutive
+slices. `extract_slices` runs as a core map, whose blocks each take a run
+of slices of their own and so stand at as many places of the volume.
+
+On an RTX A500 with CUDA 12.9, slices of 256 from a volume of 512, the
+linear window and complex64, 5 images with 205 orientations each and 32
+shifts, the orientations of an image being one at random turned by
+rotation vectors of up to 3 steps an axis, a step moving the Nyquist
+frequency by a pixel:
+
+- `match_ctf_slices` takes 19.5 ms, and 71.5 with every orientation at
+  random. Its extraction takes 0.44 ns a sample against 2.5.
+- Wider neighbourhoods lose it gradually: 24, 26, 29, 36 and 48 ms at
+  1.5, 3, 6, 12 and 24 steps, against 76 at random in that session.
+- `extract_slices` takes 49 ms for the same 1025 slices and 56 at random:
+  four times the extraction of the matching for the first.
+- A volume of 128 shows no difference in either.
+
+Three things are open:
+
+- **`extract_slices` does not gain.** No caller extracts slices of
+  neighbouring orientations today, the searches going through the
+  matching, so this waits for one.
+- **Orientations in no order pay for it in the matching.** In a patched
+  copy of the A8 matching spike, a block a slice and 256 samples, the
+  extraction took 2.3 to 2.4 ns a sample with the slices fastest against
+  1.8 to 2.2 with the samples fastest. A block of several slices by fewer
+  samples was not measured.
+- **Only the A500 was measured**, whose cache is 1 MB. A card with a
+  larger one may hold the voxels of a neighbourhood in either order, and
+  a Kaiser-Bessel window reads more voxels a sample.
+
+What it changes: for `extract_slices`, a stage that works out what the
+samples of each slice share and a grid as the matching's, in
+`slice_extraction_program` and its launch table, or a regime of
+`core_map_schedule` whose blocks in flight hold consecutive batch elements
+at one span, their maps kept from a stage of their own instead of built
+once a block; for the matching, the grid of `launch_extract` in
+`slice_matching_launch_table.cu`. The measure is the time of the
+extraction in the cases above, with neighbourhoods of 1.5 to 24 steps and
+orientations at random, volumes of 128 and 512, on the A500 and on a card
+with a larger cache; orientations at random must not lose.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.

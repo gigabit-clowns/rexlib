@@ -5,12 +5,13 @@
 
 #include <backends/cpu/em/skeletons/central_slice/reduced_slice_matcher.hpp>
 
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/prepared_slice_volume_set.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_shell_statistic.hpp>
@@ -65,8 +66,8 @@ public:
 		, m_extractor(
 			gridding,
 			make_matched_slice_core(data.get_slice_extent()),
-			m_plan.get_input_core(Statistic::volume_index),
-			m_plan.get_input_core(Statistic::transform_index)
+			get_input_core(m_plan, Statistic::volume_index),
+			get_input_core(m_plan, Statistic::transform_index)
 		)
 		, m_volumes(prepare_matched_volumes(data, m_extractor))
 		, m_table(
@@ -74,7 +75,7 @@ public:
 				make_ctf_phase_coefficients(
 					make_optics(), case_pixel_size, data.get_slice_extent()
 				),
-				m_plan.get_input_core(Statistic::transfer_index),
+				get_input_core(m_plan, Statistic::transfer_index),
 				m_plan.get_input_layout(Statistic::transfer_index),
 				data.get_parameters().data(),
 				m_disc,
