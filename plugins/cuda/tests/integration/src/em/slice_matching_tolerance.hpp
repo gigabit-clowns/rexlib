@@ -10,6 +10,7 @@
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 #include <rexlib/em/ops/parameters/weight_precision.hpp>
 
+#include <cstddef>
 #include <vector>
 
 namespace rexlib
@@ -82,6 +83,68 @@ std::vector<double> measure_slice_matching_distances(
  * specified: a score that is not scored is minus infinity on both sides.
  */
 tolerance make_slice_matching_tolerance(
+	const em::gridding_window &window,
+	const em::ctf_optics &optics,
+	double pixel_size,
+	em::weight_precision precision = em::weight_precision::exact
+);
+
+/**
+ * @brief Work out how far each sum of correlate_ctf_slices may lie from
+ * the CPU's, at each shell of an output.
+ *
+ * An output is its accumulator plus, for each hypothesis with a weight w
+ * other than 0, w sum_k m r Re(conj(P) X) for the cross term and
+ * w sum_k m r |P|^2 for the power, over the samples k of the shell, with
+ * m, r, X and P those of @ref measure_slice_matching_distances. As there,
+ * the P of the two sides lie within dP of each other, so that the term of
+ * a sample lies within m |r| |w| dP |X| for the cross term and within
+ * m |r| |w| (2 |P| dP + dP^2) for the power.
+ *
+ * The rest is rounding, relative to the moduli of the terms,
+ * m |r| |w| |P| |X| and m |r| |w| |P|^2: 32 eps for the products of a
+ * term, as for a score, and for the cross term the sum in the real type of
+ * the factors of the shifts of an image with a slice that add to one
+ * element, q eps / 2 for q of them, each within the modulus of its
+ * weight. Both sides add the terms in double, at most one per sample of
+ * the shell and hypothesis, and round the output to the real type, which
+ * adds an eps of the moduli and of the accumulator.
+ *
+ * |S| and |P| are bounded as for a score. A distance that is not finite
+ * is infinite.
+ *
+ * @param inputs The inputs of the correlation, as the operation takes
+ * them.
+ * @param output The output: 0 for the cross terms, 1 for the power.
+ * @param window The window.
+ * @param optics The optics.
+ * @param pixel_size The size of a pixel, in angstroms.
+ * @param precision The precision of the weights of the window.
+ * @return std::vector<double> One distance per element of the output and
+ * shell, in row-major order.
+ */
+std::vector<double> measure_slice_correlation_distances(
+	span<const const_array_ref> inputs,
+	std::size_t output,
+	const em::gridding_window &window,
+	const em::ctf_optics &optics,
+	double pixel_size,
+	em::weight_precision precision = em::weight_precision::exact
+);
+
+/**
+ * @brief Make the tolerance of an output of correlate_ctf_slices.
+ *
+ * @param output The output: 0 for the cross terms, 1 for the power.
+ * @param window The window.
+ * @param optics The optics.
+ * @param pixel_size The size of a pixel, in angstroms.
+ * @param precision The precision of the weights of the window.
+ * @return tolerance The distances of
+ * @ref measure_slice_correlation_distances.
+ */
+tolerance make_slice_correlation_tolerance(
+	std::size_t output,
 	const em::gridding_window &window,
 	const em::ctf_optics &optics,
 	double pixel_size,
