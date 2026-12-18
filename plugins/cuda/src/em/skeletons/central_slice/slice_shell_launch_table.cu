@@ -251,7 +251,7 @@ using complex_pair = typename std::conditional<
  * weight, as the CPU's shift_phases::sum_factors does: F = sum of w p. The
  * column then adds Re(conj(S) Q F), and w(k) |S|^2 times the sum of its
  * weights in double. A sample past the last shell of the image adds
- * nothing.
+ * nothing, and a unit without a live column writes nothing.
  */
 template <typename T>
 __global__ void __launch_bounds__(element_block_size) terms_kernel(
@@ -272,6 +272,11 @@ __global__ void __launch_bounds__(element_block_size) terms_kernel(
 	const auto k = static_cast<std::int32_t>(index % samples);
 	const shell_unit unit(units, run, unit_index);
 
+	const auto count = run.counts[unit_index];
+	if (count == 0)
+	{
+		return;
+	}
 	auto *term = reinterpret_cast<double2*>(run.terms) + index;
 	const auto slot = get_image_slot(run, unit.pairing_slot, unit.image_slot);
 	if (k >= run.row_ends[slot])
@@ -313,7 +318,6 @@ __global__ void __launch_bounds__(element_block_size) terms_kernel(
 	const auto skipping_mark = static_cast<T>(operands.skipping_mark);
 	const auto first_slot = unit_index * units.unit_columns;
 	const auto *list = run.lists + first_slot;
-	const auto count = run.counts[unit_index];
 
 	T factor_real = T(0);
 	T factor_imaginary = T(0);
@@ -370,7 +374,8 @@ __global__ void __launch_bounds__(element_block_size) terms_kernel(
 	*term = make_double2(cross, power);
 }
 
-/// The sums of the terms of a unit over the samples of a shell, in order.
+/// The sums of the terms of a unit over the samples of a shell, in order:
+/// 0 for a unit without a live column, whose terms are not written.
 __device__ inline double2 sum_shell(
 	const slice_matching_operands &operands,
 	const slice_matching_device_run &run,
@@ -378,6 +383,10 @@ __device__ inline double2 sum_shell(
 	std::int32_t shell
 ) noexcept
 {
+	if (run.counts[unit] == 0)
+	{
+		return make_double2(0.0, 0.0);
+	}
 	const auto first = shell == 0 ? 0 : operands.shell_ends[shell - 1];
 	const auto end = operands.shell_ends[shell];
 	const auto *terms = reinterpret_cast<const double2*>(run.terms) +
