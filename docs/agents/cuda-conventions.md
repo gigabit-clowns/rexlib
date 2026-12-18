@@ -778,6 +778,14 @@ Of the tiles, at 32 shifts 32 by 128 took 6.0 ms in the product against
 against 1.5 and 2.6. A tile of 128 by 64 filled with images whatever
 their shifts was never the fastest, and took 4.1 ms against 1.6 where
 the images keep different orientations, so there is no second grid.
+The grid of the extraction has the slices fastest, so that the blocks in
+flight are the same samples of consecutive slices: where consecutive
+slices have neighbouring orientations, as those of an image in a local
+search, they read the same voxels while the cache holds them. With slices
+of 256 from a volume of 512, 5 images with 205 orientations each within 3
+steps of a pixel at Nyquist and 32 shifts take 19.5 ms, and 71.5 with
+orientations in no order, the extraction taking 0.44 ns a sample against
+2.5. What this leaves open is BACKLOG entry 21.
 
 
 The radial averages `half_spectrum_radial_average_2d` and

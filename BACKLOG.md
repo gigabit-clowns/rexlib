@@ -592,6 +592,58 @@ against the shipped program; the shared case must not lose. The tile
 timings above were taken before a thread of the product that owns no sum
 to write stopped adding, and are to be taken again.
 
+## 21. Neighbouring orientations in the CUDA extraction of slices
+
+Slices of neighbouring orientations read the same voxels: where the
+orientations of a batch lie a few angular steps apart, as those of an
+image in a local search, a sample of every slice lands within a few
+voxels of the same place. The device finds those voxels in its cache only
+if its blocks in flight, which share one, read little else in between.
+The extraction of `match_ctf_slices` (see
+[CUDA conventions](docs/agents/cuda-conventions.md)) launches the slices
+fastest, so its blocks in flight are the same samples of consecutive
+slices. `extract_slices` runs as a core map, whose blocks each take a run
+of slices of their own and so stand at as many places of the volume.
+
+On an RTX A500 with CUDA 12.9, slices of 256 from a volume of 512, the
+linear window and complex64, 5 images with 205 orientations each and 32
+shifts, the orientations of an image being one at random turned by
+rotation vectors of up to 3 steps an axis, a step moving the Nyquist
+frequency by a pixel:
+
+- `match_ctf_slices` takes 19.5 ms, and 71.5 with every orientation at
+  random. Its extraction takes 0.44 ns a sample against 2.5.
+- Wider neighbourhoods lose it gradually: 24, 26, 29, 36 and 48 ms at
+  1.5, 3, 6, 12 and 24 steps, against 76 at random in that session.
+- `extract_slices` takes 49 ms for the same 1025 slices and 56 at random:
+  four times the extraction of the matching for the first.
+- A volume of 128 shows no difference in either.
+
+Three things are open:
+
+- **`extract_slices` does not gain.** No caller extracts slices of
+  neighbouring orientations today, the searches going through the
+  matching, so this waits for one.
+- **Orientations in no order pay for it in the matching.** In a patched
+  copy of the A8 matching spike, a block a slice and 256 samples, the
+  extraction took 2.3 to 2.4 ns a sample with the slices fastest against
+  1.8 to 2.2 with the samples fastest. A block of several slices by fewer
+  samples was not measured.
+- **Only the A500 was measured**, whose cache is 1 MB. A card with a
+  larger one may hold the voxels of a neighbourhood in either order, and
+  a Kaiser-Bessel window reads more voxels a sample.
+
+What it changes: for `extract_slices`, a stage that works out what the
+samples of each slice share and a grid as the matching's, in
+`slice_extraction_program` and its launch table, or a regime of
+`core_map_schedule` whose blocks in flight hold consecutive batch elements
+at one span, their maps kept from a stage of their own instead of built
+once a block; for the matching, the grid of `launch_extract` in
+`slice_matching_launch_table.cu`. The measure is the time of the
+extraction in the cases above, with neighbourhoods of 1.5 to 24 steps and
+orientations at random, volumes of 128 and 512, on the A500 and on a card
+with a larger cache; orientations at random must not lose.
+
 ## Not shaped yet
 
 Steps of a refinement that have no contract yet.
