@@ -66,6 +66,22 @@ private:
  * @param strides The strides of the axes, one per extent.
  * @return operand_core The core.
  */
+/**
+ * @brief Append the extents and the strides of a core to those of a list
+ * of cores.
+ *
+ * @param core The core.
+ * @param extents The extents of the cores of the list, to which those of
+ * the core are appended.
+ * @param strides The strides of the cores of the list, to which those of
+ * the core are appended.
+ */
+void append_operand_core(
+	const operand_core &core,
+	std::vector<std::vector<std::size_t>> &extents,
+	std::vector<std::vector<std::ptrdiff_t>> &strides
+);
+
 operand_core make_operand_core(
 	span<const std::size_t> extents,
 	span<const std::ptrdiff_t> strides

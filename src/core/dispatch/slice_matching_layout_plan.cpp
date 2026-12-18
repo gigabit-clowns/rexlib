@@ -247,19 +247,20 @@ slice_matching_layout_plan::slice_matching_layout_plan(
 	);
 	for (std::size_t i = 0; i < input_count; ++i)
 	{
-		const auto &core = frame.get_operand(i).get_core();
-		const auto extents = core.get_extents();
-		const auto strides = core.get_strides();
-		m_input_core_extents.emplace_back(extents.begin(), extents.end());
-		m_input_core_strides.emplace_back(strides.begin(), strides.end());
+		append_operand_core(
+			frame.get_operand(i).get_core(),
+			m_input_core_extents,
+			m_input_core_strides
+		);
 	}
 	for (std::size_t i = 0; i < output_count; ++i)
 	{
 		const auto &core = frame.get_operand(input_count + i).get_core();
-		const auto extents = core.get_extents();
-		const auto strides = core.get_strides();
-		m_output_core_extents.emplace_back(extents.begin(), extents.end());
-		m_output_core_strides.emplace_back(strides.begin(), strides.end());
+		append_operand_core(
+			core,
+			m_output_core_extents,
+			m_output_core_strides
+		);
 		m_element_size += count_samples(core);
 	}
 

@@ -132,6 +132,31 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"append_operand_core appends the axes of a core after those of others",
+	"[operand_core]"
+)
+{
+	std::vector<std::vector<std::size_t>> extents = { { 7 } };
+	std::vector<std::vector<std::ptrdiff_t>> strides = { { 3 } };
+
+	append_operand_core(
+		operand_core(2, { 8, 5 }, { -10, 2 }),
+		extents,
+		strides
+	);
+	append_operand_core(operand_core(), extents, strides);
+
+	REQUIRE( extents.size() == 3 );
+	REQUIRE( strides.size() == 3 );
+	CHECK( extents[0] == std::vector<std::size_t>{ 7 } );
+	CHECK( strides[0] == std::vector<std::ptrdiff_t>{ 3 } );
+	CHECK( extents[1] == std::vector<std::size_t>{ 8, 5 } );
+	CHECK( strides[1] == std::vector<std::ptrdiff_t>{ -10, 2 } );
+	CHECK( extents[2].empty() );
+	CHECK( strides[2].empty() );
+}
+
+TEST_CASE(
 	"make_operand_core makes a core of the extents and strides of its axes",
 	"[operand_core]"
 )
