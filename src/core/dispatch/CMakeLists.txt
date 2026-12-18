@@ -23,4 +23,5 @@ target_sources(
 		roll_axis_shift.cpp
 		roll_layout_plan.cpp
 		slice_insertion_layout_plan.cpp
+		slice_matching_layout_plan.cpp
 )

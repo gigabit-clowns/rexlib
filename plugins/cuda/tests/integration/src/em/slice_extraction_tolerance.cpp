@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "slice_extraction_tolerance.hpp"
+#include "host_operand.hpp"
 
 #include <rexlib/backends/portable/em/parameters/gridding_window/box_window.hpp> // editorconfig-checker-disable-line
 #include <rexlib/backends/portable/em/parameters/gridding_window/kaiser_bessel_window.hpp> // editorconfig-checker-disable-line
@@ -29,101 +30,6 @@ namespace cuda
 
 namespace
 {
-
-/// An operand read on the host: its batch and its core.
-class host_operand
-{
-public:
-	host_operand(const const_array_ref &array, std::size_t core_rank)
-		: m_type(array.get_descriptor().get_data_type())
-		, m_base(static_cast<const unsigned char*>(get_host_data(array)))
-		, m_offset(array.get_descriptor().get_layout().get_offset())
-		, m_core_rank(core_rank)
-	{
-		const auto &layout = array.get_descriptor().get_layout();
-		layout.get_extents(m_extents);
-		layout.get_strides(m_strides);
-		if (m_extents.size() < core_rank)
-		{
-			throw std::invalid_argument(
-				"measure_slice_extraction_distances: An operand has fewer "
-				"axes than its core."
-			);
-		}
-	}
-
-	numerical_type get_type() const noexcept
-	{
-		return m_type;
-	}
-
-	std::size_t get_batch_rank() const noexcept
-	{
-		return m_extents.size() - m_core_rank;
-	}
-
-	std::size_t get_extent(std::size_t axis) const noexcept
-	{
-		return m_extents[axis];
-	}
-
-	/// Where the core is at a position of the broadcast batch.
-	std::ptrdiff_t locate(const std::vector<std::size_t> &batch) const
-	{
-		const auto rank = get_batch_rank();
-		const auto skip = batch.size() - rank;
-		auto offset = m_offset;
-		for (std::size_t axis = 0; axis < rank; ++axis)
-		{
-			const auto index = m_extents[axis] == 1 ? 0 : batch[skip + axis];
-			offset += static_cast<std::ptrdiff_t>(index) * m_strides[axis];
-		}
-		return offset;
-	}
-
-	/// The stride of a core axis, in elements.
-	std::ptrdiff_t get_core_stride(std::size_t axis) const noexcept
-	{
-		return m_strides[get_batch_rank() + axis];
-	}
-
-	double read_real(std::ptrdiff_t offset) const
-	{
-		const auto size = static_cast<std::ptrdiff_t>(get_size(m_type));
-		const auto *element = m_base + offset * size;
-		if (m_type == numerical_type::float32)
-		{
-			return static_cast<double>(
-				*reinterpret_cast<const float*>(element)
-			);
-		}
-		return *reinterpret_cast<const double*>(element);
-	}
-
-	std::complex<double> read_complex(std::ptrdiff_t offset) const
-	{
-		const auto size = static_cast<std::ptrdiff_t>(get_size(m_type));
-		const auto *element = m_base + offset * size;
-		if (m_type == numerical_type::complex_float32)
-		{
-			const auto *parts = reinterpret_cast<const float*>(element);
-			return {
-				static_cast<double>(parts[0]),
-				static_cast<double>(parts[1])
-			};
-		}
-		const auto *parts = reinterpret_cast<const double*>(element);
-		return { parts[0], parts[1] };
-	}
-
-private:
-	numerical_type m_type;
-	const unsigned char *m_base;
-	std::ptrdiff_t m_offset;
-	std::size_t m_core_rank;
-	std::vector<std::size_t> m_extents;
-	std::vector<std::ptrdiff_t> m_strides;
-};
 
 /// The weights of a window along one axis, around a coordinate.
 struct axis_weights
@@ -234,20 +140,17 @@ double compute_coordinate(
 	return static_cast<double>(static_cast<T>(base + product));
 }
 
-} // anonymous namespace
-
-std::vector<double> measure_slice_extraction_distances(
-	const_array_ref volume,
-	const_array_ref transform,
-	const_array_ref radial,
+/// The bounds of the slices of some volumes and transforms, under the
+/// radial weights, or under a weight of 1 on every shell without them.
+slice_bounds measure(
+	const host_operand &volumes,
+	const host_operand &transforms,
+	const host_operand *radials,
 	std::size_t extent,
 	const em::gridding_window &window,
 	em::weight_precision precision
 )
 {
-	const host_operand volumes(volume, 3);
-	const host_operand transforms(transform, 2);
-	const host_operand radials(radial, 1);
 	const auto is_single = transforms.get_type() == numerical_type::float32;
 	const auto epsilon = is_single
 		? static_cast<double>(std::numeric_limits<float>::epsilon())
@@ -260,11 +163,18 @@ std::vector<double> measure_slice_extraction_distances(
 	const auto h = static_cast<std::int32_t>(extent / 2 + 1);
 
 	// The broadcast batch.
-	const auto batch_rank = std::max(
-		{ volume_rank, transforms.get_batch_rank(), radials.get_batch_rank() }
-	);
+	std::vector<const host_operand*> operands = { &volumes, &transforms };
+	if (radials != nullptr)
+	{
+		operands.push_back(radials);
+	}
+	std::size_t batch_rank = 0;
+	for (const auto *operand : operands)
+	{
+		batch_rank = std::max(batch_rank, operand->get_batch_rank());
+	}
 	std::vector<std::size_t> batch_extents(batch_rank, 1);
-	for (const auto *operand : { &volumes, &transforms, &radials })
+	for (const auto *operand : operands)
 	{
 		const auto rank = operand->get_batch_rank();
 		for (std::size_t axis = 0; axis < rank; ++axis)
@@ -302,14 +212,16 @@ std::vector<double> measure_slice_extraction_distances(
 	const auto factor = static_cast<double>(taps * taps * taps + 8) +
 		translation_factors * translation_factor_error;
 
-	std::vector<double> result;
-	result.reserve(batch_count * static_cast<std::size_t>(n * h));
+	slice_bounds result;
+	result.distances.reserve(batch_count * static_cast<std::size_t>(n * h));
+	result.moduli.reserve(batch_count * static_cast<std::size_t>(n * h));
 	std::vector<std::size_t> batch(batch_rank, 0);
 	for (std::size_t element = 0; element < batch_count; ++element)
 	{
 		const auto volume_offset = volumes.locate(batch);
 		const auto transform_offset = transforms.locate(batch);
-		const auto radial_offset = radials.locate(batch);
+		const auto radial_offset =
+			radials != nullptr ? radials->locate(batch) : 0;
 		const auto at = [&] (std::size_t row, std::size_t column)
 		{
 			const auto row_stride = transforms.get_core_stride(0);
@@ -334,12 +246,17 @@ std::vector<double> measure_slice_extraction_distances(
 			for (std::int32_t k_x = 0; k_x < h; ++k_x)
 			{
 				const auto shell = portable::get_slice_shell(n, k_x, k_y);
-				const auto r = shell < 0 ? 0.0 : radials.read_real(
-					radial_offset + shell * radials.get_core_stride(0)
-				);
+				auto r = shell < 0 ? 0.0 : 1.0;
+				if (shell >= 0 && radials != nullptr)
+				{
+					r = radials->read_real(
+						radial_offset + shell * radials->get_core_stride(0)
+					);
+				}
 				if (r == 0.0)
 				{
-					result.push_back(0.0);
+					result.distances.push_back(0.0);
+					result.moduli.push_back(0.0);
 					continue;
 				}
 
@@ -410,7 +327,8 @@ std::vector<double> measure_slice_extraction_distances(
 				{
 					distance += coarse_weight_error * magnitudes;
 				}
-				result.push_back(std::abs(r) * distance);
+				result.distances.push_back(std::abs(r) * distance);
+				result.moduli.push_back(std::abs(r) * moduli);
 			}
 		}
 
@@ -425,6 +343,46 @@ std::vector<double> measure_slice_extraction_distances(
 	}
 
 	return result;
+}
+
+} // anonymous namespace
+
+std::vector<double> measure_slice_extraction_distances(
+	const_array_ref volume,
+	const_array_ref transform,
+	const_array_ref radial,
+	std::size_t extent,
+	const em::gridding_window &window,
+	em::weight_precision precision
+)
+{
+	const host_operand radials(radial, 1);
+	return measure(
+		host_operand(volume, 3),
+		host_operand(transform, 2),
+		&radials,
+		extent,
+		window,
+		precision
+	).distances;
+}
+
+slice_bounds measure_unweighted_slice_bounds(
+	const_array_ref volume,
+	const_array_ref transform,
+	std::size_t extent,
+	const em::gridding_window &window,
+	em::weight_precision precision
+)
+{
+	return measure(
+		host_operand(volume, 3),
+		host_operand(transform, 2),
+		nullptr,
+		extent,
+		window,
+		precision
+	);
 }
 
 tolerance make_slice_extraction_tolerance(

@@ -2,6 +2,8 @@
 
 #include "slice_image_matcher.hpp"
 
+#include "slice_matching_operand_cores.hpp"
+
 namespace rexlib
 {
 namespace cpu
@@ -20,7 +22,7 @@ slice_image_matcher<T, Transfer, Statistic>::slice_image_matcher(
 		plan.get_shift_layout(),
 		plan.get_slice_extent(),
 		Statistic::shift_index,
-		plan.get_input_core(Statistic::shift_index).get_stride(0),
+		get_input_core(plan, Statistic::shift_index).get_stride(0),
 		Statistic::mark_index,
 		Statistic::template get_skipping_mark<T>()
 	)
@@ -83,7 +85,7 @@ void slice_image_matcher<T, Transfer, Statistic>::match(
 		m_radial = radial;
 		m_weights.set_radial_weights(
 			radial,
-			m_plan->get_input_core(Statistic::radial_index).get_stride(0)
+			get_input_core(*m_plan, Statistic::radial_index).get_stride(0)
 		);
 	}
 

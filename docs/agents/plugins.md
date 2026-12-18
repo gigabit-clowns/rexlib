@@ -167,8 +167,9 @@ there touches plugins:
   `add_displacement_along`; and in `core/dispatch/`,
   `reduction_layout_plan`, the layouts of a reduction,
   `reduce_map_layout_plan`, those of a reduction into statistics followed
-  by a map, `scan_layout_plan`, those of a scan along one axis, and
-  `slice_insertion_layout_plan`, those of an insertion of slices;
+  by a map, `scan_layout_plan`, those of a scan along one axis,
+  `slice_insertion_layout_plan`, those of an insertion of slices, and
+  `slice_matching_layout_plan`, those of a matching of slices;
 - what is derived on the host from an EM parameter type, in
   `include/rexlib/em/parameters/`: `make_ctf_phase_coefficients`,
   `make_gridding_correction_factors` and `make_kaiser_bessel_table`;

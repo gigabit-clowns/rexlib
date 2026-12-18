@@ -5,11 +5,12 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_task.hpp>
 
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_shell_statistic.hpp>
@@ -103,14 +104,14 @@ std::pair<std::vector<double>, std::vector<double>> run_weighted_task(
 	const slice_extractor<double> extractor(
 		gridding,
 		make_matched_slice_core(n),
-		plan.get_input_core(statistic_type::volume_index),
-		plan.get_input_core(statistic_type::transform_index)
+		get_input_core(plan, statistic_type::volume_index),
+		get_input_core(plan, statistic_type::transform_index)
 	);
 	const auto volumes = prepare_matched_volumes(data, extractor);
 	const slice_disc call_disc(n, widest_shell_of(data));
 	const auto transfers = ctf_transfer::make_table(
 		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
-		plan.get_input_core(statistic_type::transfer_index),
+		get_input_core(plan, statistic_type::transfer_index),
 		plan.get_input_layout(statistic_type::transfer_index),
 		data.get_parameters().data(),
 		call_disc,
@@ -189,14 +190,14 @@ std::vector<T> run_task(
 	const slice_extractor<T> extractor(
 		gridding,
 		make_matched_slice_core(n),
-		plan.get_input_core(slice_score_statistic::volume_index),
-		plan.get_input_core(slice_score_statistic::transform_index)
+		get_input_core(plan, slice_score_statistic::volume_index),
+		get_input_core(plan, slice_score_statistic::transform_index)
 	);
 	const auto volumes = prepare_matched_volumes(data, extractor);
 	const slice_disc call_disc(n, last_shell);
 	const auto transfers = ctf_transfer::make_table(
 		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
-		plan.get_input_core(slice_score_statistic::transfer_index),
+		get_input_core(plan, slice_score_statistic::transfer_index),
 		plan.get_input_layout(slice_score_statistic::transfer_index),
 		data.get_parameters().data(),
 		call_disc,

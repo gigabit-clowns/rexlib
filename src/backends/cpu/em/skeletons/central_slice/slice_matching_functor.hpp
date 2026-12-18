@@ -4,11 +4,11 @@
 
 #include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/hardware/content_stamp.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>

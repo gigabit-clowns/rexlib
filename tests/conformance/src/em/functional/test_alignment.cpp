@@ -55,8 +55,12 @@ TEST_CASE_METHOD(
 
 	const auto reference = compute_reference(data, window);
 
-	CHECK( measure_gap(match_case<double>(data, window), reference) < 1e-11 );
-	CHECK( measure_gap(match_case<float>(data, window), reference) < 1e-4 );
+	// Outside the assertions, which a device without the operation skips.
+	const auto wide = match_case<double>(data, window);
+	const auto single = match_case<float>(data, window);
+
+	CHECK( measure_gap(wide, reference) < 1e-11 );
+	CHECK( measure_gap(single, reference) < 1e-4 );
 }
 
 TEST_CASE_METHOD(
@@ -243,6 +247,92 @@ TEST_CASE_METHOD(
 
 	const auto priors = read_real<float>(make_inputs<float>(data)[0]);
 	CHECK( scores == priors );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_ctf_slices should give the scores to add to when an axis they "
+	"sum has no element, and no score when an axis of theirs has none",
+	"[em_alignment]"
+)
+{
+	const std::size_t n = 8;
+	const auto window = em::gridding_window::linear();
+	search_case data(n, n, {{ 2, 1, 2, 2 }}, 37);
+	auto inputs = make_inputs<float>(data);
+
+	SECTION( "no transform to sum" )
+	{
+		const auto priors = make_single_values(4, 3);
+		inputs[0] = make_array<float>({ 2, 1, 1, 2 }, priors);
+		inputs[3] = make_array<float>({ 0, 1, 3, 4 }, {});
+
+		const auto scores = read_real<float>(match(inputs, window));
+
+		CHECK( scores == priors );
+	}
+
+	SECTION( "no image to sum" )
+	{
+		const auto priors = make_single_values(4, 5);
+		inputs[0] = make_array<float>({ 1, 1, 2, 2 }, priors);
+		inputs[1] = make_complex_array<float>(
+			{ 0, 1, 1, 1, n, n / 2 + 1 }, {}
+		);
+		inputs[5] = make_array<float>({ 0, 1, 1, 1, 4 }, {});
+
+		const auto scores = read_real<float>(match(inputs, window));
+
+		CHECK( scores == priors );
+	}
+
+	SECTION( "no shift to sum" )
+	{
+		const auto priors = make_single_values(4, 7);
+		inputs[0] = make_array<float>({ 2, 1, 2, 1 }, priors);
+		inputs[4] = make_array<float>({ 0, 2 }, {});
+
+		const auto scores = read_real<float>(match(inputs, window));
+
+		CHECK( scores == priors );
+	}
+
+	SECTION( "no volume to sum" )
+	{
+		const auto priors = make_single_values(8, 9);
+		inputs[0] = make_array<float>({ 2, 1, 2, 2 }, priors);
+		inputs[2] = make_complex_array<float>(
+			{ 0, 1, 1, n, n, n / 2 + 1 }, {}
+		);
+
+		const auto scores = read_real<float>(match(inputs, window));
+
+		CHECK( scores == priors );
+	}
+
+	SECTION( "no transform, and a score for each" )
+	{
+		inputs[0] = make_array<float>({ 2, 1, 0, 2 }, {});
+		inputs[3] = make_array<float>({ 0, 1, 3, 4 }, {});
+
+		const auto scores = match(inputs, window);
+
+		std::vector<std::size_t> extents;
+		scores.get_descriptor().get_layout().get_extents(extents);
+		CHECK( extents == std::vector<std::size_t>{ 2, 1, 0, 2 } );
+		CHECK( read_real<float>(scores).empty() );
+	}
+
+	SECTION( "no image, and a score for each" )
+	{
+		inputs[0] = make_array<float>({ 0, 1, 2, 2 }, {});
+		inputs[1] = make_complex_array<float>(
+			{ 0, 1, 1, 1, n, n / 2 + 1 }, {}
+		);
+		inputs[5] = make_array<float>({ 0, 1, 1, 1, 4 }, {});
+
+		CHECK( read_real<float>(match(inputs, window)).empty() );
+	}
 }
 
 TEST_CASE_METHOD(
@@ -718,16 +808,12 @@ TEST_CASE_METHOD(
 		start
 	);
 
-	CHECK(
-		measure_shell_gap(
-			correlate_case<double>(data, batch, start, window), expected
-		) < 1e-11
-	);
-	CHECK(
-		measure_shell_gap(
-			correlate_case<float>(data, batch, start, window), expected
-		) < 1e-4
-	);
+	// Outside the assertions, which a device without the operation skips.
+	const auto wide = correlate_case<double>(data, batch, start, window);
+	const auto single = correlate_case<float>(data, batch, start, window);
+
+	CHECK( measure_shell_gap(wide, expected) < 1e-11 );
+	CHECK( measure_shell_gap(single, expected) < 1e-4 );
 }
 
 TEST_CASE_METHOD(
@@ -971,6 +1057,44 @@ TEST_CASE_METHOD(
 
 	CHECK( sums.first == start.first );
 	CHECK( sums.second == start.second );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_ctf_slices should give its accumulators when an axis they "
+	"sum has no element, and no sum when an axis of theirs has none",
+	"[em_alignment]"
+)
+{
+	const auto window = em::gridding_window::linear();
+	search_case data(8, 8, {{ 2, 1, 2, 2 }}, 41);
+
+	SECTION( "no transform to sum" )
+	{
+		const extent_list_type batch = { 2, 1, 1, 2 };
+		const auto start = make_start(data, count_of(batch), 13);
+		auto inputs = make_correlation_inputs<float>(data, batch, start);
+		inputs[4] = make_array<float>({ 0, 1, 3, 4 }, {});
+		inputs[7] = make_array<float>({ 2, 1, 0, 2 }, {});
+
+		const auto sums = read_sums<float>(correlate(inputs, window));
+
+		CHECK( sums.first == start.first );
+		CHECK( sums.second == start.second );
+	}
+
+	SECTION( "no transform, and sums for each" )
+	{
+		const extent_list_type batch = { 2, 1, 0, 2 };
+		auto inputs = make_correlation_inputs<float>(data, batch, {});
+		inputs[4] = make_array<float>({ 0, 1, 3, 4 }, {});
+		inputs[7] = make_array<float>({ 2, 1, 0, 2 }, {});
+
+		const auto sums = read_sums<float>(correlate(inputs, window));
+
+		CHECK( sums.first.empty() );
+		CHECK( sums.second.empty() );
+	}
 }
 
 TEST_CASE_METHOD(

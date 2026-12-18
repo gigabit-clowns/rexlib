@@ -43,6 +43,28 @@ std::ptrdiff_t operand_core::get_stride(std::size_t axis) const noexcept
 	return m_strides[axis];
 }
 
+span<const std::size_t> operand_core::get_extents() const noexcept
+{
+	return span<const std::size_t>(m_extents.data(), m_rank);
+}
+
+span<const std::ptrdiff_t> operand_core::get_strides() const noexcept
+{
+	return span<const std::ptrdiff_t>(m_strides.data(), m_rank);
+}
+
+void append_operand_core(
+	const operand_core &core,
+	std::vector<std::vector<std::size_t>> &extents,
+	std::vector<std::vector<std::ptrdiff_t>> &strides
+)
+{
+	const auto core_extents = core.get_extents();
+	const auto core_strides = core.get_strides();
+	extents.emplace_back(core_extents.begin(), core_extents.end());
+	strides.emplace_back(core_strides.begin(), core_strides.end());
+}
+
 operand_core make_operand_core(
 	span<const std::size_t> extents,
 	span<const std::ptrdiff_t> strides

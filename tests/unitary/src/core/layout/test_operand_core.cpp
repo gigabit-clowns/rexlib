@@ -67,6 +67,96 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"operand_core gives the extents and strides of its axes as spans",
+	"[operand_core]"
+)
+{
+	const operand_core core(2, { 3, 4 }, { -4, 1 });
+
+	const auto extents = core.get_extents();
+	const auto strides = core.get_strides();
+
+	REQUIRE( extents.size() == 2 );
+	CHECK( extents[0] == 3 );
+	CHECK( extents[1] == 4 );
+	REQUIRE( strides.size() == 2 );
+	CHECK( strides[0] == -4 );
+	CHECK( strides[1] == 1 );
+}
+
+TEST_CASE(
+	"operand_core gives all the axes of a rank three core",
+	"[operand_core]"
+)
+{
+	const operand_core core(3, { 8, 8, 5 }, { 40, 5, 1 });
+
+	const auto extents = core.get_extents();
+	const auto strides = core.get_strides();
+
+	REQUIRE( extents.size() == 3 );
+	CHECK( extents[2] == 5 );
+	REQUIRE( strides.size() == 3 );
+	CHECK( strides[0] == 40 );
+	CHECK( strides[2] == 1 );
+}
+
+TEST_CASE(
+	"operand_core gives no extents and no strides for an empty core",
+	"[operand_core]"
+)
+{
+	const operand_core core;
+
+	CHECK( core.get_extents().empty() );
+	CHECK( core.get_strides().empty() );
+}
+
+TEST_CASE(
+	"operand_core gives spans that make an equal core",
+	"[operand_core]"
+)
+{
+	const operand_core core(2, { 8, 5 }, { -10, 2 });
+
+	const auto copy = make_operand_core(
+		core.get_extents(),
+		core.get_strides()
+	);
+
+	CHECK( copy.get_rank() == 2 );
+	CHECK( copy.get_extent(0) == 8 );
+	CHECK( copy.get_extent(1) == 5 );
+	CHECK( copy.get_stride(0) == -10 );
+	CHECK( copy.get_stride(1) == 2 );
+}
+
+TEST_CASE(
+	"append_operand_core appends the axes of a core after those of others",
+	"[operand_core]"
+)
+{
+	std::vector<std::vector<std::size_t>> extents = { { 7 } };
+	std::vector<std::vector<std::ptrdiff_t>> strides = { { 3 } };
+
+	append_operand_core(
+		operand_core(2, { 8, 5 }, { -10, 2 }),
+		extents,
+		strides
+	);
+	append_operand_core(operand_core(), extents, strides);
+
+	REQUIRE( extents.size() == 3 );
+	REQUIRE( strides.size() == 3 );
+	CHECK( extents[0] == std::vector<std::size_t>{ 7 } );
+	CHECK( strides[0] == std::vector<std::ptrdiff_t>{ 3 } );
+	CHECK( extents[1] == std::vector<std::size_t>{ 8, 5 } );
+	CHECK( strides[1] == std::vector<std::ptrdiff_t>{ -10, 2 } );
+	CHECK( extents[2].empty() );
+	CHECK( strides[2].empty() );
+}
+
+TEST_CASE(
 	"make_operand_core makes a core of the extents and strides of its axes",
 	"[operand_core]"
 )

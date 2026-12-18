@@ -2,6 +2,8 @@
 
 #include "slice_shell_tally.hpp"
 
+#include "slice_matching_operand_cores.hpp"
+
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/platform/assert.hpp>
 #include <rexlib/core/span.hpp>
@@ -19,7 +21,7 @@ slice_shell_tally<T>::slice_shell_tally(
 	const slice_matching_layout_plan &plan,
 	std::size_t image_input
 )
-	: m_kernel(plan.get_slice_extent(), plan.get_input_core(image_input))
+	: m_kernel(plan.get_slice_extent(), get_input_core(plan, image_input))
 	, m_shell_count(plan.get_slice_extent() / 2 + 1)
 {
 	REXLIB_ASSERT(plan.get_output_count() == 2);

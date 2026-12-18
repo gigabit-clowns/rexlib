@@ -113,7 +113,9 @@ plugins/cuda/src/
                   indexing/  linalg/  logical/  power/  random/  reduction/
                   rounding/  selection/  sorting/  trigonometric/
   em/
-    programs/     optics/  reconstruction/
+    skeletons/    central_slice/  half_spectrum_radial/
+    programs/     alignment/  optics/  projection/  reconstruction/
+                  spectrum/
 ```
 
 ## Rules
@@ -506,6 +508,10 @@ way. It builds its frame with `batch_frame` and `make_accumulation_frame`,
 which are in `src/core/layout/` with `batch_prefix` and `operand_core`:
 internal to the library, not installed, and shared with the CPU, which
 broadcasts its own operands with them.
+`slice_matching_layout_plan`, the operands of a matching of slices split
+into the kept slices, the reduced slices, the images and the shifts, with
+the index of each input and of the element of a kept slice, is there as
+well, and hands its cores over the same way.
 `roll_layout_plan`, the `2^k` blocks a cyclic shift of `k` axes
 decomposes into, each a copy that does not wrap, is there too, with the
 `roll_axis_shift`s it takes. How far fftshift and ifftshift move an axis,

@@ -21,6 +21,9 @@
 
 namespace rexlib
 {
+
+class program_cache;
+
 namespace cuda
 {
 
@@ -169,6 +172,28 @@ public:
 private:
 	int m_ordinal;
 };
+
+/**
+ * @brief Tell whether the volumes of an extent can be prepared.
+ *
+ * @param extent The extent N of a volume along each axis.
+ * @return bool Whether the prepared form of a volume has fewer than 2^32
+ * elements.
+ */
+bool can_prepare_volumes(std::size_t extent) noexcept;
+
+/**
+ * @brief Find the prepared volumes of a device, which its programs share.
+ *
+ * @param cache The cache that keeps them, or null.
+ * @param ordinal The device.
+ * @return std::shared_ptr<prepared_volumes> The cache's, made and stored
+ * if it had none; without a cache, new ones.
+ */
+std::shared_ptr<prepared_volumes> find_prepared_volumes(
+	program_cache *cache,
+	int ordinal
+);
 
 } // namespace cuda
 } // namespace rexlib

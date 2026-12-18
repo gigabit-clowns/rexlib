@@ -7,10 +7,11 @@
 #include <backends/cpu/em/skeletons/central_slice/shift_selection.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_kernel.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_match_weights.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/central_slice/slice_matching_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/span.hpp>
 
 #include "fixtures/slice_matching_operands.hpp"
@@ -99,7 +100,7 @@ public:
 	{
 		slice_match_kernel<double> kernel(
 			tally_extent,
-			m_plan.get_input_core(slice_score_statistic::image_index)
+			get_input_core(m_plan, slice_score_statistic::image_index)
 		);
 		cross.resize(m_shifts.get_indices().size());
 		return kernel.match(

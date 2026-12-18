@@ -2,12 +2,12 @@
 
 #pragma once
 
-#include <backends/cpu/em/skeletons/central_slice/slice_matching_layout_plan.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_shell_statistic.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
+#include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/core/span.hpp>
 
 #include "slice_matching_operands.hpp"
@@ -27,7 +27,7 @@ namespace test
  * @brief Plan operands laid out as the inputs of correlate_ctf_slices.
  */
 inline
-cpu::slice_matching_layout_plan make_correlation_plan(
+slice_matching_layout_plan make_correlation_plan(
 	span<const operand_descriptor> outputs,
 	span<const operand_descriptor> inputs
 )
@@ -41,7 +41,7 @@ cpu::slice_matching_layout_plan make_correlation_plan(
 		statistic_type::shift_index,
 		statistic_type::mark_index
 	}};
-	return cpu::slice_matching_layout_plan(
+	return slice_matching_layout_plan(
 		outputs,
 		inputs,
 		make_span(core_ranks),
