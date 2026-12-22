@@ -340,20 +340,22 @@ std::size_t slice_matching_scratch_sizes::get_run_bytes() const noexcept
 {
 	return used + slice_states + slices + row_states + row_samples +
 		row_weights + row_ends + phases + live + flags + lists + counts +
-		power_parts + cross_parts + column_sums;
+		power_parts + cross_parts + column_sums + marks + mark_sums + terms +
+		unit_shells;
 }
 
 slice_matching_layout::slice_matching_layout(
 	const slice_matching_layout_plan &plan,
 	const slice_matching_inputs &inputs,
 	std::size_t real_size,
-	span<const slice_matching_tile> tiles,
+	const slice_matching_run_rules &rules,
 	std::size_t part_samples,
 	std::size_t scratch_bytes
 )
 	: m_counts{}
 	, m_reduced_counts{}
 	, m_starts{}
+	, m_mark_steps{}
 	, m_tile{}
 	, m_image_span(1)
 	, m_row_group_images(1)
@@ -365,19 +367,26 @@ slice_matching_layout::slice_matching_layout(
 	, m_radial_count(0)
 	, m_volume_count(0)
 	, m_output_count(1)
+	, m_element_size(static_cast<std::int64_t>(plan.get_element_size()))
+	, m_measure(rules.measure)
+	, m_takes_kept_columns(rules.takes_kept_columns)
 	, m_row_phases(false)
 	, m_accumulates(false)
 	, m_scratch_sizes{}
 {
+	const auto tiles = rules.tiles;
 	if (
 		tiles.empty() ||
+		rules.measure == nullptr ||
+		plan.get_output_count() > slice_matching_max_outputs ||
 		part_samples == 0 ||
 		part_samples % static_cast<std::size_t>(sample_stride) != 0
 	)
 	{
 		throw std::invalid_argument(
-			"slice_matching_layout: A matching needs a tile and parts of "
-			"whole strides of samples."
+			"slice_matching_layout: A matching needs a tile, a measure of "
+			"its statistic, at most two outputs and parts of whole strides "
+			"of samples."
 		);
 	}
 
@@ -404,9 +413,18 @@ slice_matching_layout::slice_matching_layout(
 		steps_in_group(axes, slice_matching_group::images, shift_operand);
 
 	// The table.
+	const auto output_of = [&plan] (std::size_t output)
+	{
+		return output < plan.get_output_count()
+			? plan.get_output_operand(output)
+			: slice_matching_inputs::none;
+	};
 	const column_operands sources = {{
-		inputs.prior,
-		plan.get_output_operand(0),
+		inputs.mark,
+		inputs.accumulators[0],
+		output_of(0),
+		inputs.accumulators[1],
+		output_of(1),
 		inputs.image,
 		inputs.transfer,
 		inputs.radial,
@@ -424,6 +442,16 @@ slice_matching_layout::slice_matching_layout(
 		m_counts[group] = kept_count * m_reduced_counts[group];
 		m_output_count *= kept_count;
 		m_starts[group] = static_cast<std::int64_t>(m_offsets.size());
+		const auto &reduced = axes.reduced[group];
+		const auto marks_differ = std::any_of(
+			reduced.begin(),
+			reduced.end(),
+			[&inputs] (const frame_axis &axis)
+			{
+				return steps_along(axis, inputs.mark);
+			}
+		);
+		m_mark_steps[group] = marks_differ ? 1 : m_reduced_counts[group];
 
 		auto ordered = axes.kept[group];
 		ordered.insert(
@@ -472,7 +500,8 @@ slice_matching_layout::slice_matching_layout(
 	{
 		// The scores are those to add to: the sum of no run.
 		m_accumulates = true;
-		m_scratch_sizes.sums = static_cast<std::size_t>(m_output_count * 8);
+		m_scratch_sizes.sums =
+			static_cast<std::size_t>(m_output_count * m_element_size * 8);
 		return;
 	}
 
@@ -535,6 +564,11 @@ std::int64_t slice_matching_layout::get_first_image(
 	return span_index * m_image_span + in_span * m_row_group_images;
 }
 
+std::int64_t slice_matching_layout::get_slice_extent() const noexcept
+{
+	return m_slice_extent;
+}
+
 std::int64_t slice_matching_layout::get_sample_count() const noexcept
 {
 	return m_sample_count;
@@ -586,35 +620,32 @@ std::int64_t slice_matching_layout::get_volume_count() const noexcept
 	return m_volume_count;
 }
 
+std::int64_t slice_matching_layout::get_real_size() const noexcept
+{
+	return m_real_size;
+}
+
+std::int64_t slice_matching_layout::get_mark_step(
+	slice_matching_group group
+) const noexcept
+{
+	return m_mark_steps[index_of(group)];
+}
+
 slice_matching_scratch_sizes slice_matching_layout::measure(
 	std::int64_t pairing_count,
 	std::int64_t column_count,
 	std::int64_t row_group_count
 ) const noexcept
 {
-	const auto image_count = get_count(slice_matching_group::images);
 	const auto shift_count = get_count(slice_matching_group::shifts);
-	const auto reduced_images = get_reduced_count(slice_matching_group::images);
-	const auto kept_shifts =
-		shift_count / get_reduced_count(slice_matching_group::shifts);
 	const auto images = get_first_image(row_group_count);
 	const auto rows = images * shift_count;
 	const auto slices = pairing_count * column_count;
-	const auto parts = get_part_count();
 	const auto samples = get_padded_sample_count();
 	const auto complex_size = 2 * m_real_size;
 	const auto table_size =
 		(m_slice_extent + m_slice_extent / 2 + 1) * complex_size;
-
-	// A run holds whole kept images, but for one cut at each of its ends.
-	const auto kept_images = std::min(
-		image_count / reduced_images,
-		images / reduced_images + (reduced_images > 1 ? 2 : 0)
-	);
-	const auto reduced_slices =
-		get_reduced_count(slice_matching_group::pairing) *
-		get_reduced_count(slice_matching_group::columns);
-	const auto folds_twice = reduced_slices > 1;
 
 	slice_matching_scratch_sizes sizes{};
 	const auto to_size = [] (std::int64_t bytes)
@@ -633,20 +664,11 @@ slice_matching_scratch_sizes slice_matching_layout::measure(
 	sizes.phases = to_size(
 		(m_row_phases ? pairing_count * rows : shift_count) * table_size
 	);
-	sizes.live = to_size(pairing_count * images * column_count);
-	sizes.flags = to_size(pairing_count * row_group_count * column_count);
-	sizes.lists = to_size(pairing_count * row_group_count * column_count * 4);
-	sizes.counts = to_size(
-		pairing_count * row_group_count *
-		(divide_up(column_count, list_chunk) + 1) * 4
+	m_measure(
+		*this,
+		{ pairing_count, column_count, row_group_count },
+		sizes
 	);
-	sizes.power_parts =
-		to_size(pairing_count * images * column_count * parts * m_real_size);
-	sizes.cross_parts =
-		to_size(pairing_count * rows * column_count * parts * m_real_size);
-	sizes.column_sums = folds_twice
-		? to_size(slices * kept_images * kept_shifts * 8)
-		: 0;
 	sizes.last_shells = to_size((m_radial_count + 1) * 4);
 	sizes.sums = 0;
 	return sizes;
@@ -673,10 +695,15 @@ void slice_matching_layout::plan_runs(std::size_t scratch_bytes)
 	const auto reduces_images =
 		get_reduced_count(slice_matching_group::images) > 1;
 
-	// The columns that fit with every row. A tile of them is the least a
-	// run takes: with fewer the rows are cut instead.
-	const auto least_columns =
-		std::min(column_total, static_cast<std::int64_t>(m_tile.columns));
+	// The columns that fit with every row. A tile of them, or the columns
+	// of a kept element, is the least a run takes: with fewer the rows are
+	// cut instead.
+	const auto least_columns = std::min(
+		column_total,
+		m_takes_kept_columns
+			? reduced_columns
+			: static_cast<std::int64_t>(m_tile.columns)
+	);
 	// A grid holds no more tiles of columns than max_grid_extent.
 	const auto column_limit = std::min(
 		column_total,
@@ -772,8 +799,9 @@ void slice_matching_layout::plan_runs(std::size_t scratch_bytes)
 	}
 
 	m_scratch_sizes = measure(pairing_count, column_count, row_group_count);
-	m_scratch_sizes.sums =
-		m_accumulates ? static_cast<std::size_t>(m_output_count * 8) : 0;
+	m_scratch_sizes.sums = m_accumulates
+		? static_cast<std::size_t>(m_output_count * m_element_size * 8)
+		: 0;
 }
 
 } // namespace cuda

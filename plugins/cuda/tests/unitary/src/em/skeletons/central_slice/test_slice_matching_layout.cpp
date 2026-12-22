@@ -4,6 +4,8 @@
 
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_samples.hpp>
+#include <em/skeletons/central_slice/slice_score_statistic.hpp>
+#include <em/skeletons/central_slice/slice_shell_statistic.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
@@ -34,11 +36,17 @@ using batch_list = std::array<std::vector<std::size_t>, 7>;
 constexpr std::size_t slice_extent = 8;
 constexpr std::size_t no_limit = std::numeric_limits<std::size_t>::max();
 
-const slice_matching_inputs inputs = { 0, 1, 2, 3, 4, 5, 6 };
+const slice_matching_inputs inputs = {
+	{{ 0, slice_matching_inputs::none }}, 0, 1, 2, 3, 4, 5, 6
+};
 
 const std::array<slice_matching_tile, 3> tiles = {{
 	{ 8, 128 }, { 32, 128 }, { 128, 64 }
 }};
+
+const slice_matching_run_rules score_rules = {
+	make_span(tiles), false, &measure_score_scratch
+};
 
 operand_descriptor make_descriptor(
 	std::vector<std::size_t> extents,
@@ -95,7 +103,7 @@ slice_matching_layout make_layout(
 )
 {
 	return slice_matching_layout(
-		plan, inputs, 4, make_span(tiles), 16, scratch_bytes
+		plan, inputs, 4, score_rules, 16, scratch_bytes
 	);
 }
 
@@ -298,23 +306,23 @@ TEST_CASE(
 	CHECK( layout.get_reduced_count(slice_matching_group::columns) == 1 );
 	CHECK( layout.get_reduced_count(slice_matching_group::images) == 1 );
 	CHECK( layout.get_reduced_count(slice_matching_group::shifts) == 1 );
-	CHECK( layout.get_offsets().size() == (1 + 5 + 3 + 4) * 9 );
+	CHECK( layout.get_offsets().size() == (1 + 5 + 3 + 4) * 12 );
 
 	CHECK(
 		get_row(layout, slice_matching_group::pairing, 0) ==
-		row({ 0, 0, 0, 0, 0, 0, 0, 0, 0 })
+		row({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::columns, 2) ==
-		row({ 8, 8, 0, 0, 0, 0, 24, 0, 0 })
+		row({ 8, 8, 8, 0, 0, 0, 0, 0, 0, 24, 0, 0 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::images, 2) ==
-		row({ 40, 40, 80, 8, 0, 0, 0, 0, 0 })
+		row({ 40, 40, 40, 0, 0, 80, 8, 0, 0, 0, 0, 0 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::shifts, 3) ==
-		row({ 3, 3, 0, 0, 0, 6, 0, 0, 0 })
+		row({ 3, 3, 3, 0, 0, 0, 0, 0, 6, 0, 0, 0 })
 	);
 	CHECK_FALSE( layout.has_row_phases() );
 	CHECK( layout.get_radial_count() == 1 );
@@ -340,11 +348,11 @@ TEST_CASE(
 	CHECK( layout.get_count(slice_matching_group::shifts) == 2 );
 	CHECK(
 		get_row(layout, slice_matching_group::pairing, 3) ==
-		row({ 6, 6, 120, 12, 15, 0, 36, 0, 3 })
+		row({ 6, 6, 6, 0, 0, 120, 12, 15, 0, 36, 0, 3 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::shifts, 1) ==
-		row({ 1, 1, 0, 0, 0, 2, 0, 0, 0 })
+		row({ 1, 1, 1, 0, 0, 0, 0, 0, 2, 0, 0, 0 })
 	);
 	CHECK_FALSE( layout.has_row_phases() );
 	CHECK( layout.get_radial_count() == 4 );
@@ -369,7 +377,7 @@ TEST_CASE(
 		CHECK( layout.has_row_phases() );
 		CHECK(
 			get_row(layout, slice_matching_group::pairing, 1) ==
-			row({ 2, 2, 40, 4, 0, 4, 12, 0, 0 })
+			row({ 2, 2, 2, 0, 0, 40, 4, 0, 4, 12, 0, 0 })
 		);
 	}
 
@@ -384,7 +392,7 @@ TEST_CASE(
 		CHECK( layout.has_row_phases() );
 		CHECK(
 			get_row(layout, slice_matching_group::images, 1) ==
-			row({ 10, 10, 40, 0, 0, 4, 0, 0, 0 })
+			row({ 10, 10, 10, 0, 0, 40, 0, 0, 4, 0, 0, 0 })
 		);
 	}
 }
@@ -421,20 +429,20 @@ TEST_CASE(
 
 	CHECK(
 		get_row(layout, slice_matching_group::pairing, 1) ==
-		row({ 0, 0, 0, 0, 5, 0, 0, 1, 1 })
+		row({ 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 1, 1 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::columns, 4) ==
-		row({ 0, 0, 0, 0, 0, 0, 48, 0, 0 })
+		row({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 48, 0, 0 })
 	);
 	// The second tilt of the second particle.
 	CHECK(
 		get_row(layout, slice_matching_group::images, 4) ==
-		row({ 3, 3, 160, 16, 0, 0, 0, 0, 0 })
+		row({ 3, 3, 3, 0, 0, 160, 16, 0, 0, 0, 0, 0 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::shifts, 2) ==
-		row({ 2, 2, 0, 0, 0, 4, 0, 0, 0 })
+		row({ 2, 2, 2, 0, 0, 0, 0, 0, 4, 0, 0, 0 })
 	);
 	CHECK( layout.get_volume_count() == 2 );
 	CHECK( layout.get_radial_count() == 2 );
@@ -462,11 +470,11 @@ TEST_CASE(
 
 	CHECK(
 		get_row(layout, slice_matching_group::pairing, 0) ==
-		row({ 2, 0, 0, 0, 0, 0, 0, 0, 0 })
+		row({ 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 })
 	);
 	CHECK(
 		get_row(layout, slice_matching_group::images, 1) ==
-		row({ -1, 1, 40, 4, 0, 0, 0, 0, 0 })
+		row({ -1, -1, 1, 0, 0, 40, 4, 0, 0, 0, 0, 0 })
 	);
 }
 
@@ -624,6 +632,59 @@ TEST_CASE(
 		sizes.phases + sizes.live + sizes.flags + sizes.lists +
 		sizes.counts + sizes.power_parts + sizes.cross_parts
 	);
+}
+
+TEST_CASE(
+	"slice_matching_layout should measure the scratch of the shells by "
+	"their units",
+	"[slice_matching_layout]"
+)
+{
+	// Three images, five orientations, four shifts, in float32, with an
+	// image of a row group and 5 shells.
+	const std::array<slice_matching_tile, 1> shell_tiles = {{ { 1, 1 } }};
+	const slice_matching_run_rules shell_rules = {
+		make_span(shell_tiles), true, &measure_shell_scratch
+	};
+	const auto sample_count = static_cast<std::size_t>(
+		(count_slice_samples(slice_extent) + 15) / 16 * 16
+	);
+	const auto measure = [&] (const std::vector<std::size_t> &sums)
+	{
+		const auto plan = make_plan({{
+			sums, { 3, 1, 1 }, {}, { 5, 1 }, { 4 }, { 3, 1, 1 }, {}
+		}});
+		return slice_matching_layout(
+			plan, inputs, 4, shell_rules, 16, no_limit
+		).get_scratch_sizes();
+	};
+
+	SECTION( "sums of each image: a unit an image, folded by nothing" )
+	{
+		const auto sizes = measure({ 3, 1, 1 });
+		CHECK( sizes.lists == 3 * 5 * 4 );
+		CHECK( sizes.counts == 3 * 4 );
+		CHECK( sizes.marks == 3 * 5 * 4 * 4 );
+		CHECK( sizes.mark_sums == 3 * 5 * 8 );
+		CHECK( sizes.terms == 3 * sample_count * 2 * 8 );
+		CHECK( sizes.unit_shells == 0 );
+		CHECK( sizes.live == 0 );
+		CHECK( sizes.cross_parts == 0 );
+	}
+	SECTION( "one sum: the units of the images folded by shell" )
+	{
+		const auto sizes = measure({});
+		CHECK( sizes.terms == 3 * sample_count * 2 * 8 );
+		CHECK( sizes.unit_shells == 3 * 2 * 5 * 8 );
+	}
+	SECTION( "sums of each orientation and shift: a unit each" )
+	{
+		const auto sizes = measure({ 1, 5, 4 });
+		CHECK( sizes.counts == 3 * 5 * 4 * 4 );
+		CHECK( sizes.marks == 3 * 5 * 4 * 1 * 1 * 4 );
+		CHECK( sizes.terms == 3 * 5 * 4 * sample_count * 2 * 8 );
+		CHECK( sizes.unit_shells == 3 * 5 * 4 * 2 * 5 * 8 );
+	}
 }
 
 TEST_CASE(
@@ -895,16 +956,21 @@ TEST_CASE(
 
 	CHECK_THROWS_AS(
 		slice_matching_layout(
-			plan, inputs, 4, span<const slice_matching_tile>(), 16, no_limit
+			plan,
+			inputs,
+			4,
+			{ span<const slice_matching_tile>(), false, &measure_score_scratch },
+			16,
+			no_limit
 		),
 		std::invalid_argument
 	);
 	CHECK_THROWS_AS(
-		slice_matching_layout(plan, inputs, 4, make_span(tiles), 0, no_limit),
+		slice_matching_layout(plan, inputs, 4, score_rules, 0, no_limit),
 		std::invalid_argument
 	);
 	CHECK_THROWS_AS(
-		slice_matching_layout(plan, inputs, 4, make_span(tiles), 24, no_limit),
+		slice_matching_layout(plan, inputs, 4, score_rules, 24, no_limit),
 		std::invalid_argument
 	);
 }
@@ -971,4 +1037,44 @@ TEST_CASE(
 	CHECK( layout.get_scratch_sizes().sums == 0 );
 	CHECK( layout.get_scratch_sizes().get_run_bytes() == 0 );
 	CHECK( layout.get_count(slice_matching_group::columns) == 0 );
+}
+
+TEST_CASE(
+	"slice_matching_layout should step over the reduced elements of a group "
+	"along which the marks do not step",
+	"[slice_matching_layout]"
+)
+{
+	// Three images, five orientations and four shifts, summed per image.
+	const auto plan = make_plan({{
+		{ 3, 1, 1 }, { 3, 1, 1 }, {}, { 5, 1 }, { 4 }, { 3, 1, 1 }, {}
+	}});
+
+	SECTION( "the scores to add to" )
+	{
+		const auto layout = make_layout(plan);
+
+		CHECK( layout.get_mark_step(slice_matching_group::pairing) == 1 );
+		CHECK( layout.get_mark_step(slice_matching_group::columns) == 5 );
+		CHECK( layout.get_mark_step(slice_matching_group::images) == 1 );
+		CHECK( layout.get_mark_step(slice_matching_group::shifts) == 4 );
+	}
+
+	SECTION( "marks that step along the shifts" )
+	{
+		auto marked = inputs;
+		marked.mark = 4;
+
+		const slice_matching_layout layout(
+			plan, marked, 4, score_rules, 16, no_limit
+		);
+
+		CHECK( layout.get_mark_step(slice_matching_group::columns) == 5 );
+		CHECK( layout.get_mark_step(slice_matching_group::shifts) == 1 );
+		// The shift of each hypothesis is its mark.
+		CHECK(
+			get_row(layout, slice_matching_group::shifts, 3) ==
+			row({ 6, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0 })
+		);
+	}
 }

@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <limits>
 #include <random>
+#include <utility>
 #include <vector>
 
 using namespace rexlib;
@@ -188,6 +189,85 @@ scored score(
 			: *static_cast<const double*>(data),
 		distances[0]
 	};
+}
+
+/// The sums of the CPU at each shell of an output of a correlation, and
+/// how far another's may lie from them.
+struct correlated
+{
+	std::vector<double> sums;
+	std::vector<double> distances;
+};
+
+/**
+ * @brief Correlate a hypothesis under some shifts of their own weights,
+ * all with an accumulator of 0 but the first shell's, which is the prior.
+ *
+ * @param shifts Per shift, its two components.
+ * @param weights Per shift, its weight.
+ * @param output 0 for the cross terms, 1 for the power.
+ */
+correlated correlate(
+	const hypothesis &values,
+	const std::vector<double> &shifts,
+	const std::vector<double> &weights,
+	std::size_t output,
+	numerical_type type,
+	const em::gridding_window &window,
+	const execution_context &context
+)
+{
+	const auto complex_type = type == numerical_type::float32
+		? numerical_type::complex_float32
+		: numerical_type::complex_float64;
+	const auto n = values.n;
+	const auto h = n / 2 + 1;
+	const auto N = values.N;
+	std::vector<double> accumulator(h, 0.0);
+	accumulator[0] = values.prior;
+	std::vector<array> inputs;
+	for (int i = 0; i < 2; ++i)
+	{
+		inputs.push_back(make_values({ h }, type, accumulator, context));
+	}
+	inputs.push_back(
+		make_values({ n, n / 2 + 1 }, complex_type, values.image, context)
+	);
+	inputs.push_back(
+		make_values({ N, N, N / 2 + 1 }, complex_type, values.volume, context)
+	);
+	inputs.push_back(make_values({ 3, 4 }, type, values.transform, context));
+	inputs.push_back(
+		make_values({ weights.size(), 2 }, type, shifts, context)
+	);
+	inputs.push_back(make_values({ 4 }, type, values.transfer, context));
+	inputs.push_back(make_values({ weights.size() }, type, weights, context));
+	inputs.push_back(make_values({ h }, type, values.radial, context));
+
+	const auto result = em::correlate_ctf_slices(
+		inputs[0], inputs[1], inputs[2], inputs[3], inputs[4], inputs[5],
+		inputs[6], inputs[7], inputs[8], window, make_optics(), pixel_size,
+		context
+	);
+	const std::vector<const_array_ref> references(
+		inputs.begin(), inputs.end()
+	);
+	correlated sums{
+		std::vector<double>(h),
+		cuda::measure_slice_correlation_distances(
+			make_span(references), output, window, make_optics(), pixel_size
+		)
+	};
+	REQUIRE( sums.distances.size() == h );
+	const auto &summed = output == 0 ? result.first : result.second;
+	const auto *data = get_host_data(const_array_ref(summed));
+	for (std::size_t shell = 0; shell < h; ++shell)
+	{
+		sums.sums[shell] = type == numerical_type::float32
+			? static_cast<double>(static_cast<const float*>(data)[shell])
+			: static_cast<const double*>(data)[shell];
+	}
+	return sums;
 }
 
 const std::vector<em::gridding_window> windows = {
@@ -388,6 +468,209 @@ TEST_CASE(
 			const auto gap = std::abs(result.score - whole.score);
 			CHECK( (gap == 0.0 || gap > 1e3 * whole.distance) );
 			told += gap > 0.0 ? 1 : 0;
+		}
+		// The samples of a slice of 8 the half spectrum holds.
+		CHECK( told == 28 );
+	}
+}
+
+TEST_CASE(
+	"measure_slice_correlation_distances should see the samples of an "
+	"image the CPU reads, at their shells",
+	"[cuda][em][alignment]"
+)
+{
+	// A NaN in one sample of the image makes a sum NaN exactly when the
+	// CPU reads the sample, at its shell alone: then, and only then, the
+	// bound of the shell must be infinite.
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	hypothesis values(n, 8);
+	values.draw(11);
+	values.radial[h - 1] = 0.0;
+	const std::vector<double> shifts = { 0.5, -1.0, 2.0, 0.25 };
+	const std::vector<double> weights = { 0.75, -0.5 };
+
+	for (std::size_t output = 0; output < 2; ++output)
+	{
+		const auto finite = correlate(
+			values, shifts, weights, output, numerical_type::float32,
+			windows[1], context
+		);
+		std::size_t read_count = 0;
+		for (std::size_t sample = 0; sample < n * h; ++sample)
+		{
+			auto poisoned = values;
+			poisoned.image[2 * sample] =
+				std::numeric_limits<double>::quiet_NaN();
+
+			const auto result = correlate(
+				poisoned, shifts, weights, output, numerical_type::float32,
+				windows[1], context
+			);
+
+			bool read = false;
+			for (std::size_t shell = 0; shell < h; ++shell)
+			{
+				read = read || std::isnan(result.sums[shell]);
+				INFO( output << " " << sample << " " << shell );
+				CHECK(
+					std::isnan(result.sums[shell]) ==
+					std::isinf(result.distances[shell])
+				);
+				CHECK(
+					(
+						std::isnan(result.sums[shell]) ||
+						result.sums[shell] == finite.sums[shell]
+					)
+				);
+			}
+			read_count += read ? 1 : 0;
+		}
+		// The cross terms read the image, and the power does not.
+		CHECK( (output == 0 ? read_count > 0 : read_count == 0) );
+		CHECK( read_count < n * h );
+	}
+}
+
+TEST_CASE(
+	"measure_slice_correlation_distances should bound by the rounding of "
+	"the accumulators the shells of hypotheses of weight 0",
+	"[cuda][em][alignment]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	hypothesis values(8, 8);
+	values.draw(5);
+	values.prior = 0.75;
+	values.image[6] = std::numeric_limits<double>::quiet_NaN();
+	const auto epsilon =
+		static_cast<double>(std::numeric_limits<float>::epsilon());
+
+	for (std::size_t output = 0; output < 2; ++output)
+	{
+		const auto result = correlate(
+			values, { 1.0, 2.0 }, { 0.0 }, output, numerical_type::float32,
+			windows[1], context
+		);
+
+		CHECK( result.sums[0] == 0.75 );
+		CHECK( result.distances[0] <= 2.0 * epsilon );
+		for (std::size_t shell = 1; shell < result.sums.size(); ++shell)
+		{
+			CHECK( result.sums[shell] == 0.0 );
+			CHECK( result.distances[shell] == 0.0 );
+		}
+	}
+}
+
+TEST_CASE(
+	"measure_slice_correlation_distances should cover what single "
+	"precision rounds, within a small part of the terms of a shell",
+	"[cuda][em][alignment]"
+)
+{
+	// The sums in double precision stand for the exact ones: the single
+	// ones lie within the bound of them, at every shell. Some shifts add
+	// their factors in the real type first.
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const std::vector<double> shifts = { 0.5, -1.0, 2.0, 0.25, -3.0, 1.5 };
+	const std::vector<double> weights = { 0.75, -0.5, 2.0 };
+	for (const std::size_t n : { 7, 8, 16 })
+	{
+		for (const auto &window : windows)
+		{
+			for (unsigned seed = 0; seed < 3; ++seed)
+			{
+				hypothesis values(n, n + 1 + seed % 2);
+				values.draw(20 + seed);
+
+				for (std::size_t output = 0; output < 2; ++output)
+				{
+					const auto single = correlate(
+						values, shifts, weights, output,
+						numerical_type::float32, window, context
+					);
+					const auto wide = correlate(
+						values, shifts, weights, output,
+						numerical_type::float64, window, context
+					);
+
+					for (std::size_t shell = 0; shell < n / 2 + 1; ++shell)
+					{
+						INFO(
+							n << " " << seed << " " << output << " " << shell
+						);
+						CHECK(
+							std::abs(single.sums[shell] - wide.sums[shell]) <=
+							single.distances[shell]
+						);
+						CHECK(
+							wide.distances[shell] <=
+							1e-8 * single.distances[shell]
+						);
+						CHECK(
+							single.distances[shell] <
+							1e-2 * static_cast<double>(n)
+						);
+					}
+				}
+			}
+		}
+	}
+}
+
+TEST_CASE(
+	"measure_slice_correlation_distances should tell a shell that lacks a "
+	"sample from one that does not, in double precision",
+	"[cuda][em][alignment]"
+)
+{
+	// Without a sample of the image the cross term of its shell is the
+	// same, if the sample is not read, or farther than the bound.
+	const cuda::cuda_fixture fixture;
+	const auto &context = fixture.get_cpu_context();
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const std::vector<double> shifts = { 0.5, -1.0, 2.0, 0.25 };
+	const std::vector<double> weights = { 0.75, -0.5 };
+	for (const auto &window : windows)
+	{
+		hypothesis values(n, 9);
+		values.draw(31);
+		const auto whole = correlate(
+			values, shifts, weights, 0, numerical_type::float64, window,
+			context
+		);
+
+		std::size_t told = 0;
+		for (std::size_t sample = 0; sample < n * h; ++sample)
+		{
+			auto lacking = values;
+			lacking.image[2 * sample] = 0.0;
+			lacking.image[2 * sample + 1] = 0.0;
+
+			const auto result = correlate(
+				lacking, shifts, weights, 0, numerical_type::float64, window,
+				context
+			);
+
+			std::size_t changed = 0;
+			for (std::size_t shell = 0; shell < h; ++shell)
+			{
+				INFO( sample << " " << shell );
+				const auto gap =
+					std::abs(result.sums[shell] - whole.sums[shell]);
+				CHECK( (gap == 0.0 || gap > 1e3 * whole.distances[shell]) );
+				changed += gap > 0.0 ? 1 : 0;
+			}
+			// A sample is of one shell.
+			CHECK( changed <= 1 );
+			told += changed;
 		}
 		// The samples of a slice of 8 the half spectrum holds.
 		CHECK( told == 28 );

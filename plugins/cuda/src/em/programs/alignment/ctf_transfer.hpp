@@ -2,8 +2,6 @@
 
 #pragma once
 
-#include "../../skeletons/central_slice/slice_matching_layout.hpp"
-
 #include "../../../loops/device_core.hpp"
 
 #include <rexlib/backends/portable/annotations.hpp>
@@ -26,16 +24,12 @@ namespace cuda
  * c is the portable point form, from the coefficients the host derives as
  * the CPU's ctf_transfer derives them.
  *
- * A matching without a transfer would give a policy whose input of the
- * parameters is slice_matching_inputs::none and whose c is 1.
+ * The input of the parameters is the statistic's to name. A matching
+ * without a transfer would give a policy whose c is 1, with a statistic
+ * that names no such input.
  */
 struct ctf_transfer
 {
-	/// Which input of the matching is which: the scores to add to, the
-	/// images, the volumes, the transforms, the shifts, the CTF parameters
-	/// and the radial weights.
-	static constexpr slice_matching_inputs inputs = { 0, 1, 2, 3, 4, 5, 6 };
-
 	/// What the host derives from the operation: the coefficients of the
 	/// phase.
 	using parameters_type = portable::ctf_phase_coefficients;

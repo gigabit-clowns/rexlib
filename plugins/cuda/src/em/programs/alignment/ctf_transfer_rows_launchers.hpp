@@ -12,9 +12,9 @@ namespace cuda
 {
 
 /**
- * @brief The row sides of match_ctf_slices.
+ * @brief The row sides of the matchings of slices with a CTF.
  */
-struct match_ctf_slices_rows_launchers
+struct ctf_transfer_rows_launchers
 {
 	/**
 	 * @brief Find the row side of a real type.

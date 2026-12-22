@@ -3,9 +3,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <config.hpp>
-#include <em/programs/alignment/match_ctf_slices_launchers.hpp>
+#include <em/programs/alignment/ctf_transfer_rows_launchers.hpp>
 #include <em/skeletons/central_slice/slice_matching_launchers.hpp>
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
+#include <em/skeletons/central_slice/slice_score_statistic.hpp>
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
@@ -14,7 +15,9 @@
 #include <cstddef>
 
 using namespace rexlib;
+using cuda::measure_score_scratch;
 using cuda::slice_matching_launchers;
+using cuda::slice_score_statistic;
 
 namespace
 {
@@ -46,16 +49,11 @@ TEST_CASE(
 		REQUIRE( stages != nullptr );
 		CHECK( stages->shells != nullptr );
 		CHECK( stages->uses != nullptr );
-		CHECK( stages->mark != nullptr );
 		CHECK( stages->phases != nullptr );
-		CHECK( stages->power != nullptr );
-		CHECK( stages->product != nullptr );
-		CHECK( stages->fold != nullptr );
-		CHECK( stages->finish != nullptr );
 	}
 	CHECK(
-		slice_matching_launchers::find(numerical_type::float32)->product !=
-		slice_matching_launchers::find(numerical_type::float64)->product
+		slice_matching_launchers::find(numerical_type::float32)->uses !=
+		slice_matching_launchers::find(numerical_type::float64)->uses
 	);
 
 	for (const auto type : other_types)
@@ -155,13 +153,39 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"the tiles of a slice matching should be those of its real type, by "
-	"ascending rows",
+	"the stages of the score should be those of the two real types",
+	"[alignment][launch_table]"
+)
+{
+	for (const auto type : real_types)
+	{
+		const auto *stages = slice_score_statistic::find(type);
+
+		REQUIRE( stages != nullptr );
+		CHECK( stages->run != nullptr );
+		CHECK( stages->finish != nullptr );
+		CHECK( stages->runs.measure == &measure_score_scratch );
+		CHECK_FALSE( stages->runs.takes_kept_columns );
+	}
+	CHECK(
+		slice_score_statistic::find(numerical_type::float32)->run !=
+		slice_score_statistic::find(numerical_type::float64)->run
+	);
+
+	for (const auto type : other_types)
+	{
+		CHECK( slice_score_statistic::find(type) == nullptr );
+	}
+}
+
+TEST_CASE(
+	"the tiles of the score should be those of its real type, by ascending "
+	"rows",
 	"[alignment][launch_table]"
 )
 {
 	const auto single =
-		slice_matching_launchers::get_tiles(numerical_type::float32);
+		slice_score_statistic::find(numerical_type::float32)->runs.tiles;
 	REQUIRE( single.size() == 3 );
 	CHECK( single[0].rows == 8 );
 	CHECK( single[0].columns == 128 );
@@ -171,33 +195,29 @@ TEST_CASE(
 	CHECK( single[2].columns == 64 );
 
 	const auto wide =
-		slice_matching_launchers::get_tiles(numerical_type::float64);
+		slice_score_statistic::find(numerical_type::float64)->runs.tiles;
 	REQUIRE( wide.size() == 1 );
 	CHECK( wide[0].rows == 32 );
 	CHECK( wide[0].columns == 64 );
-
-	CHECK(
-		slice_matching_launchers::get_tiles(numerical_type::int32).empty()
-	);
 }
 
 TEST_CASE(
-	"the row sides of match_ctf_slices should be those of the two real "
+	"the row sides of the CTF transfer should be those of the two real "
 	"types",
 	"[alignment][launch_table]"
 )
 {
-	using cuda::match_ctf_slices_rows_launchers;
+	using cuda::ctf_transfer_rows_launchers;
 	for (const auto type : real_types)
 	{
-		CHECK( match_ctf_slices_rows_launchers::find(type) != nullptr );
+		CHECK( ctf_transfer_rows_launchers::find(type) != nullptr );
 	}
 	CHECK(
-		match_ctf_slices_rows_launchers::find(numerical_type::float32) !=
-		match_ctf_slices_rows_launchers::find(numerical_type::float64)
+		ctf_transfer_rows_launchers::find(numerical_type::float32) !=
+		ctf_transfer_rows_launchers::find(numerical_type::float64)
 	);
 	for (const auto type : other_types)
 	{
-		CHECK( match_ctf_slices_rows_launchers::find(type) == nullptr );
+		CHECK( ctf_transfer_rows_launchers::find(type) == nullptr );
 	}
 }

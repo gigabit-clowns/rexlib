@@ -115,20 +115,49 @@ __device__ inline std::int64_t get_image_slot(
 	return pairing_slot * run.image_count + image_slot;
 }
 
-/// Whether a score to add to stands for a hypothesis that is not scored.
-template <typename T>
-__device__ inline bool is_skipped(T prior) noexcept
+/// The step between the reduced elements of a group whose marks may differ.
+__device__ inline std::int64_t mark_step_of(
+	const slice_matching_operands &operands,
+	slice_matching_group group
+) noexcept
 {
-	return prior == -std::numeric_limits<T>::infinity();
+	return operands.mark_steps[static_cast<int>(group)];
+}
+
+/// The mark of a hypothesis.
+template <typename T>
+__device__ inline T get_mark(
+	const slice_matching_operands &operands,
+	const std::int64_t *pairing_row,
+	const std::int64_t *column_row,
+	const std::int64_t *image_row,
+	const std::int64_t *shift_row
+) noexcept
+{
+	const auto column = slice_matching_column::mark;
+	const auto *mark = operands.mark +
+		at(pairing_row, column) + at(column_row, column) +
+		at(image_row, column) + at(shift_row, column);
+	return *reinterpret_cast<const T*>(mark);
 }
 
 /**
- * @brief Tell whether an element of the output is scored: the kept
- * positions of an element of each group.
+ * @brief Tell whether a mark is not the skipping mark: whether its
+ * hypothesis adds anything.
  *
- * The scores to add to step along kept axes alone, so any reduced element
- * of each kept one reads the same.
+ * The comparison is that of the real type: a mark of -0 is 0, and NaN is
+ * no mark but itself.
  */
+template <typename T>
+__device__ inline bool is_live_mark(
+	const slice_matching_operands &operands,
+	T mark
+) noexcept
+{
+	return mark != static_cast<T>(operands.skipping_mark);
+}
+
+/// Whether a hypothesis adds anything. See is_live_mark.
 template <typename T>
 __device__ inline bool is_live(
 	const slice_matching_operands &operands,
@@ -138,16 +167,15 @@ __device__ inline bool is_live(
 	const std::int64_t *shift_row
 ) noexcept
 {
-	const auto column = slice_matching_column::prior;
-	const auto *prior = operands.prior +
-		at(pairing_row, column) + at(column_row, column) +
-		at(image_row, column) + at(shift_row, column);
-	return !is_skipped(*reinterpret_cast<const T*>(prior));
+	return is_live_mark(
+		operands,
+		get_mark<T>(operands, pairing_row, column_row, image_row, shift_row)
+	);
 }
 
 /**
  * @brief Tell whether an image has a live hypothesis with a slice: over
- * its kept shifts.
+ * its shifts whose marks may differ.
  */
 template <typename T>
 __device__ inline bool has_live_shift(
@@ -158,7 +186,7 @@ __device__ inline bool has_live_shift(
 ) noexcept
 {
 	const auto shift_count = count_of(operands, slice_matching_group::shifts);
-	const auto step = reduced_count_of(operands, slice_matching_group::shifts);
+	const auto step = mark_step_of(operands, slice_matching_group::shifts);
 	for (std::int64_t shift = 0; shift < shift_count; shift += step)
 	{
 		const auto *shift_row =
@@ -222,6 +250,122 @@ inline unsigned count_element_blocks(
 	}
 	return static_cast<unsigned>(blocks);
 }
+
+/// The blocks a grid takes along its first axis, checked.
+inline unsigned check_grid_width(
+	const device_profile &profile,
+	std::int64_t blocks
+)
+{
+	if (blocks > static_cast<std::int64_t>(profile.get_max_grid_size()))
+	{
+		throw std::invalid_argument(
+			"slice matching: A run needs more blocks than the device takes "
+			"in a grid."
+		);
+	}
+	return static_cast<unsigned>(blocks);
+}
+
+/// The blocks a grid takes along its second or third axis, checked.
+inline unsigned check_grid_extent(std::int64_t blocks)
+{
+	if (blocks > slice_matching_layout::max_grid_extent)
+	{
+		throw std::invalid_argument(
+			"slice matching: A run needs more blocks than a grid takes "
+			"along an axis."
+		);
+	}
+	return static_cast<unsigned>(blocks);
+}
+
+/// The kept elements of a group that a range of its elements touches.
+struct kept_range
+{
+	std::int64_t first;
+	std::int64_t count;
+};
+
+__device__ inline kept_range get_kept_range(
+	std::int64_t first,
+	std::int64_t count,
+	std::int64_t reduced_count
+) noexcept
+{
+	const auto first_kept = first / reduced_count;
+	return { first_kept, (first + count - 1) / reduced_count - first_kept + 1 };
+}
+
+/// The elements of a kept element of a group within a range.
+__device__ inline kept_range clip_reduced(
+	std::int64_t kept,
+	std::int64_t reduced_count,
+	std::int64_t first,
+	std::int64_t count
+) noexcept
+{
+	const auto low = kept * reduced_count;
+	const auto high = low + reduced_count;
+	const auto begin = low > first ? low : first;
+	const auto end = high < first + count ? high : first + count;
+	return { begin, end - begin };
+}
+
+/**
+ * @brief An element of the outputs: the kept element of each group, where
+ * its accumulators and its outputs are, and its position among the
+ * elements.
+ */
+struct kept_element
+{
+	std::int64_t pairing;
+	std::int64_t column;
+	std::int64_t image;
+	std::int64_t shift;
+	/// Its position among all the elements of the outputs.
+	std::int64_t index;
+
+	__device__ kept_element(
+		const slice_matching_operands &operands,
+		std::int64_t kept_pairing,
+		std::int64_t kept_column,
+		std::int64_t kept_image,
+		std::int64_t kept_shift
+	) noexcept
+		: pairing(kept_pairing)
+		, column(kept_column)
+		, image(kept_image)
+		, shift(kept_shift)
+		, index(0)
+		, m_rows{}
+	{
+		const std::int64_t kept[slice_matching_group_count] = {
+			kept_pairing, kept_column, kept_image, kept_shift
+		};
+		for (int group = 0; group < 4; ++group)
+		{
+			const auto which = static_cast<slice_matching_group>(group);
+			const auto reduced = reduced_count_of(operands, which);
+			m_rows[group] = get_row(operands, which, kept[group] * reduced);
+			index = index * (count_of(operands, which) / reduced) +
+				kept[group];
+		}
+	}
+
+	/// The offset of the element in the operand of a column of the table.
+	__device__ std::int64_t offset_of(
+		slice_matching_column which
+	) const noexcept
+	{
+		return at(m_rows[0], which) + at(m_rows[1], which) +
+			at(m_rows[2], which) + at(m_rows[3], which);
+	}
+
+private:
+	/// The row of the first reduced element of each group.
+	const std::int64_t *m_rows[slice_matching_group_count];
+};
 
 /// The element of a thread of a grid of element blocks.
 __device__ inline std::int64_t get_thread_element() noexcept

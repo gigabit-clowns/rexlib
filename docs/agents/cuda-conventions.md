@@ -679,9 +679,10 @@ runs under a 20 W cap, so its clocks, and every time, move with the load
 before a run: compare variants back to back, and against the spike after
 the same warm-up.
 
-`match_ctf_slices`, the builder `slice_matching_program_builder<Op,
-Transfer, Launchers>` of `em/skeletons/central_slice/`, is a product of
-four groups of axes cut into tiles. Core's `slice_matching_layout_plan`,
+`match_ctf_slices` and `correlate_ctf_slices`, the builder
+`slice_matching_program_builder<Op, Transfer, Statistic, RowsLaunchers>`
+of `em/skeletons/central_slice/`, are a product of four groups of axes
+cut into tiles. Core's `slice_matching_layout_plan`,
 which the CPU uses too, sorts the axes of the frame into slices, images
 and shifts, and `slice_matching_layout` splits the slice axes in two: the
 pairing, along which an input of a row steps (the image, its transfer, the
@@ -786,6 +787,48 @@ of 256 from a volume of 512, 5 images with 205 orientations each within 3
 steps of a pixel at Nyquist and 32 shifts take 19.5 ms, and 71.5 with
 orientations in no order, the extraction taking 0.44 ns a sample against
 2.5. What this leaves open is BACKLOG entry 21.
+
+What a statistic owns is a parameter of the builder, as on the CPU:
+`slice_score_statistic` and `slice_shell_statistic` say which input is
+which, the mark that skips a hypothesis (minus infinity for a score to
+add to, 0 for a weight), the tiles, the measure of their scratch, and the
+stages of a run and of the last launch. The uses, the extraction, the
+phases and the rows are the skeleton's, and the table has a column for
+the mark and for each of two accumulators and outputs. A mark that steps
+along no reduced axis of a group is read once a kept element of it, and
+one that does at every element. The correlation sums by shell, and a unit
+is an element of the pairing, an image, a kept element of the columns
+and one of the shifts, so a row group is one image. A block per unit
+gathers the marks of its columns and shifts, sums the live ones of each
+column in double, and lists its columns with a live mark in order, by a
+ballot per warp. A thread per unit and sample walks that list: it sums the
+live shifts of a column into one factor in the real type, in order, as
+the CPU's `shift_phases::sum_factors` does, and adds `Re(conj(S) Q F)` and
+`w |S|^2` times the sum of the weights, each in double. A thread per unit
+and shell then adds the samples of its shell, which are contiguous, and a
+thread per element and shell adds the units of its element in order to
+its accumulators; where an element is one unit, the two are one launch.
+A unit without a live column writes no terms and adds 0. No sum is
+atomic, so every launch gives the same bits, and only where the units of
+an element pass a run do they depend on the budget, as for the scores.
+The differential cases bound a shell by `w r m |dP| |X|` for the cross
+term and `w r m (2 |P| |dP| + |dP|^2)` for the power, plus the rounding
+of the terms and of their sums (`measure_shells` in
+`tests/integration/src/em/slice_matching_tolerance.cpp`).
+
+On the A500, with slices of 128 from a volume of 256, the linear window
+and complex64, 8 images against 1024 orientations they share and 32
+shifts, sums of each image take 5.7 ms where 7181 hypotheses are live,
+of which 3.5 extracting and 0.96 in the terms, and 5.1 for 128
+orientations with every hypothesis live, 2.6 in the terms: the A8 spike's
+terms, a thread per image and sample with lists of live transforms, took
+2.1 and 7.2. Reading the marks through the table for every sample, and
+summing the weights in double for every shift, took the terms 21.5 and
+12.2 ms. Sums of each orientation take 15.9 and 12.1 ms: there a unit is
+an image and an orientation, most units of the sparse case have no live
+hypothesis yet take a thread a sample in the terms, 53 % of the call,
+and the threads of the shells of the dense case each walk a segment of
+their own, 42 %. What this leaves open is BACKLOG entry 22.
 
 
 The radial averages `half_spectrum_radial_average_2d` and
