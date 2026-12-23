@@ -14,7 +14,7 @@
 #include "mock/mock_program_builder_factory.hpp"
 #include "../hardware/mock/mock_command_queue.hpp"
 #include "../hardware/mock/mock_program.hpp"
-#include "../operation/mock/mock_operation.hpp"
+#include "../operation/mock/accepting_mock_operation.hpp"
 
 #include <array>
 #include <memory>
@@ -31,7 +31,7 @@ std::shared_ptr<program> build_mock_operation(
 	command_queue &queue
 )
 {
-	const mock_operation op;
+	const accepting_mock_operation op;
 	const std::array<operand_descriptor, 1> output_descriptors;
 	const std::array<operand_descriptor, 0> input_descriptors;
 
@@ -63,7 +63,7 @@ TEST_CASE(
 	const auto prog = std::make_shared<mock_program>();
 
 	REQUIRE_CALL(*builder, get_operation_id())
-		.RETURN(operation_id::of<mock_operation>());
+		.RETURN(operation_id::of<accepting_mock_operation>());
 	REQUIRE_CALL(*builder, get_suitability(_, _, _, _))
 		.LR_WITH(&_4 == &queue)
 		.RETURN(backend_priority::normal);

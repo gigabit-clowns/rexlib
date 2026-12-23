@@ -50,6 +50,9 @@ public:
 	 * @brief Get the suitability of this builder for a given launch
 	 * configuration.
 	 *
+	 * It may be asked about operands that the signature of the operation
+	 * does not accept.
+	 *
 	 * @param operation The operation. Its ID must be equal to the ID returned
 	 * by get_operation_id.
 	 * @param output_descriptors The output operand descriptors involved in the
@@ -74,6 +77,9 @@ public:
 	 *
 	 * This method may not be called if get_suitability() returns
 	 * backend_priority::unsupported.
+	 *
+	 * @pre The signature of the operation accepts the operands, which
+	 * @ref program_service::build checks before it calls this.
 	 *
 	 * @param operation The operation. Its ID must be equal to the ID returned
 	 * by get_operation_id.
