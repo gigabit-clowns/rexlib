@@ -5,7 +5,7 @@
 
 #include <backends/cpu/skeletons/reduce_map/reduce_map_program_builder.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>

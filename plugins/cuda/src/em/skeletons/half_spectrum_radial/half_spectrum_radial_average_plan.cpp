@@ -2,8 +2,9 @@
 
 #include "half_spectrum_radial_average_plan.hpp"
 
+#include <rexlib/core/platform/assert.hpp>
+
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 
 namespace rexlib
@@ -20,45 +21,27 @@ half_spectrum_radial_average_geometry make_geometry(
 {
 	const auto &spectrum = plan.get_input_core(0);
 	const auto rank = spectrum.get_rank();
-	if (rank != 2 && rank != 3)
-	{
-		throw std::invalid_argument(
-			"half_spectrum_radial_average_plan: The half spectrum must have "
-			"two or three core axes."
-		);
-	}
+	REXLIB_ASSERT(rank == 2 || rank == 3);
 
 	const auto extent = static_cast<std::uint64_t>(spectrum.get_extent(0));
-	if (extent == 0)
-	{
-		throw std::invalid_argument(
-			"half_spectrum_radial_average_plan: The half spectrum must be that "
-			"of a signal of at least one sample."
-		);
-	}
+	REXLIB_ASSERT(extent > 0);
 	std::uint64_t row_count = 1;
 	for (std::size_t axis = 0; axis + 1 < rank; ++axis)
 	{
-		if (static_cast<std::uint64_t>(spectrum.get_extent(axis)) != extent)
-		{
-			throw std::invalid_argument(
-				"half_spectrum_radial_average_plan: The leading axes of the "
-				"half spectrum must share their extent."
-			);
-		}
+		REXLIB_ASSERT(
+			static_cast<std::uint64_t>(spectrum.get_extent(axis)) == extent
+		);
 		row_count *= extent;
 	}
 	const portable::half_spectrum_frequencies frequencies(extent);
-	if (static_cast<std::uint64_t>(spectrum.get_extent(rank - 1)) !=
-		frequencies.get_shell_count() ||
-		static_cast<std::uint64_t>(plan.get_output_core(0).get_extent(0)) !=
-		frequencies.get_shell_count())
-	{
-		throw std::invalid_argument(
-			"half_spectrum_radial_average_plan: The last axis of the half "
-			"spectrum and the averages must have N / 2 + 1 elements."
-		);
-	}
+	REXLIB_ASSERT(
+		static_cast<std::uint64_t>(spectrum.get_extent(rank - 1)) ==
+		frequencies.get_shell_count()
+	);
+	REXLIB_ASSERT(
+		static_cast<std::uint64_t>(plan.get_output_core(0).get_extent(0)) ==
+		frequencies.get_shell_count()
+	);
 
 	half_spectrum_radial_average_geometry geometry = {
 		frequencies,

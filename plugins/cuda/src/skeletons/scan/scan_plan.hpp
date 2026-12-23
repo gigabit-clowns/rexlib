@@ -61,8 +61,8 @@ public:
 	 * @param input_element_size The size in bytes of the elements of the
 	 * input.
 	 *
-	 * @throws std::invalid_argument If the iteration has slab axes, or if
-	 * the output and the input do not have the same extent along the axis.
+	 * @pre The iteration has no slab axes, and the output and the input have
+	 * the same extent along the axis.
 	 */
 	scan_plan(
 		const scan_layout_plan &layouts,

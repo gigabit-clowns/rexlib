@@ -9,7 +9,7 @@
 #include <backends/cpu/loops/reduction_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>

@@ -11,6 +11,7 @@
 #include <rexlib/core/layout/dynamic_subscript.hpp>
 #include <rexlib/core/layout/slice.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/ndarray/array_wait.hpp>
 #include <rexlib/core/numerical/fixed_width_float.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/functional/creation.hpp>
@@ -880,6 +881,9 @@ TEST_CASE_METHOD(
 	em::resize_half_spectrum_2d(
 		subarray(whole, make_span(subscripts)), m, context, &out
 	);
+
+	// The storage is read through an array that is not told of the write.
+	wait(out);
 
 	auto expected = reference_resize(values, n, m);
 	std::reverse(expected.begin(), expected.end());

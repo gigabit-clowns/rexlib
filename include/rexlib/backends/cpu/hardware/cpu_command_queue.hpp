@@ -15,8 +15,12 @@ class thread_pool;
 
 /**
  * @brief CPU implementation of @ref command_queue.
+ *
+ * It runs the programs that derive from @ref cpu_program, each to its end
+ * before @ref submit returns. A program built for this queue also runs on a
+ * queue derived from it, which may choose when it runs.
  */
-class cpu_command_queue final
+class REXLIB_API cpu_command_queue
 	: public command_queue
 {
 public:
@@ -37,7 +41,7 @@ public:
 	explicit cpu_command_queue(std::shared_ptr<thread_pool> pool);
 	cpu_command_queue(const cpu_command_queue &other) = delete;
 	cpu_command_queue(cpu_command_queue &&other) = delete;
-	~cpu_command_queue() override = default;
+	~cpu_command_queue() override;
 
 	cpu_command_queue& operator=(const cpu_command_queue &other) = delete;
 	cpu_command_queue& operator=(cpu_command_queue &&other) = delete;
@@ -51,12 +55,8 @@ public:
 	 */
 	thread_pool& get_thread_pool() const noexcept;
 
-	static
-	cpu_command_queue* try_cast(command_queue &queue) noexcept;
-	static
-	const cpu_command_queue* try_cast(const command_queue &queue) noexcept;
-
 private:
+	REXLIB_STD_MEMBER_INTERFACE
 	std::shared_ptr<thread_pool> m_pool;
 };
 

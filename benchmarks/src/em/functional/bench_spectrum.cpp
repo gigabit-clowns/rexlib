@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include "../../fixtures/benchmark_context.hpp"
+#include "../../fixtures/make_array.hpp"
+#include "../../fixtures/measure.hpp"
 
 #include <rexlib/em/functional/spectrum.hpp>
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
-#include <rexlib/core/ndarray/array_descriptor.hpp>
-#include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/service_catalog.hpp>
-#include <rexlib/functional/creation.hpp>
 
 #include <complex>
 #include <cstddef>
@@ -32,34 +24,6 @@ namespace
 {
 
 using extent_list_type = std::vector<std::size_t>;
-
-/**
- * @brief An execution context on the CPU.
- */
-class cpu_context
-{
-public:
-	cpu_context()
-	{
-		const auto devices = m_catalog.get_service<device_service>();
-		const auto programs = m_catalog.get_service<program_service>();
-		const auto session =
-			devices->create_device_session(device_index("cpu", 0));
-		m_context = execution_context(
-			device_context(session),
-			make_eager_dispatcher(programs)
-		);
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-};
 
 std::string describe(const extent_list_type &extents)
 {
@@ -82,28 +46,20 @@ array make_uniform(
 	float high
 )
 {
-	auto result = empty(
-		array_descriptor(
-			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type_of<T>::value
-		),
-		memory_resource_affinity::device,
-		context
-	);
 	std::size_t count = 1;
 	for (const auto extent : extents)
 	{
 		count *= extent;
 	}
 
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
+	std::vector<T> values(count);
 	std::mt19937 engine(83);
 	std::uniform_real_distribution<float> distribution(low, high);
 	for (std::size_t i = 0; i < count; ++i)
 	{
-		data[i] = T(distribution(engine));
+		values[i] = T(distribution(engine));
 	}
-	return result;
+	return make_array(context, extents, values);
 }
 
 } // anonymous namespace
@@ -114,7 +70,7 @@ TEST_CASE(
 	"[spectrum]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 
 	for (const auto &shape : std::vector<extent_list_type>{
 		{ 4096, 128 },
@@ -124,41 +80,38 @@ TEST_CASE(
 		const auto count = shape[0];
 		const auto n = shape[1];
 		const auto spectra = make_uniform<std::complex<float>>(
-			context.get(), { count, n, n / 2 + 1 }, -1.0F, 1.0F
+			context, { count, n, n / 2 + 1 }, -1.0F, 1.0F
 		);
 		const auto shifts =
-			make_uniform<float>(context.get(), { count, 2 }, -8.0F, 8.0F);
-		auto result =
-			em::translate_half_spectrum_2d(spectra, shifts, context.get());
-
-		BENCHMARK("translate_half_spectrum_2d" + describe(shape))
+			make_uniform<float>(context, { count, 2 }, -8.0F, 8.0F);
+		array result;
+		measure("translate_half_spectrum_2d" + describe(shape), [&]
 		{
 			return em::translate_half_spectrum_2d(
 				spectra,
 				shifts,
-				context.get(),
+				context,
 				&result
 			);
-		};
+		});
 	}
 
 	const std::size_t n = 128;
 	const auto spectrum = make_uniform<std::complex<float>>(
-		context.get(), { n, n / 2 + 1 }, -1.0F, 1.0F
+		context, { n, n / 2 + 1 }, -1.0F, 1.0F
 	);
 	const auto shifts =
-		make_uniform<float>(context.get(), { 4096, 2 }, -8.0F, 8.0F);
-	auto result =
-		em::translate_half_spectrum_2d(spectrum, shifts, context.get());
-	BENCHMARK("translate_half_spectrum_2d 1x128 by 4096 shifts")
+		make_uniform<float>(context, { 4096, 2 }, -8.0F, 8.0F);
+	array result;
+	measure("translate_half_spectrum_2d 1x128 by 4096 shifts", [&]
 	{
 		return em::translate_half_spectrum_2d(
 			spectrum,
 			shifts,
-			context.get(),
+			context,
 			&result
 		);
-	};
+	});
 }
 
 TEST_CASE(
@@ -167,7 +120,7 @@ TEST_CASE(
 	"[spectrum]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 
 	// The spectra of each case: how many, their extent and the extent they
 	// are resized to.
@@ -183,22 +136,19 @@ TEST_CASE(
 		const auto n = shape[1];
 		const auto extent = shape[2];
 		const auto spectra = make_uniform<std::complex<float>>(
-			context.get(), { count, n, n / 2 + 1 }, -1.0F, 1.0F
+			context, { count, n, n / 2 + 1 }, -1.0F, 1.0F
 		);
-		auto result =
-			em::resize_half_spectrum_2d(spectra, extent, context.get());
-
-		BENCHMARK(
-			"resize_half_spectrum_2d" + describe({ count, n }) + " to " +
-			std::to_string(extent)
-		)
+		array result;
+		const auto name = "resize_half_spectrum_2d" + describe({ count, n }) +
+			" to " + std::to_string(extent);
+		measure(name, [&]
 		{
 			return em::resize_half_spectrum_2d(
 				spectra,
 				extent,
-				context.get(),
+				context,
 				&result
 			);
-		};
+		});
 	}
 }

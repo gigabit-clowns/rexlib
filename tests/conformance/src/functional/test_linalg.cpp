@@ -645,6 +645,24 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	reduction_verb_fixture,
+	"vecdot answers vectors without elements with zero",
+	"[array_linalg]"
+)
+{
+	auto left = make_sequence_operand<float32_t>({ 2, 0 }, {});
+	auto right = make_sequence_operand<float32_t>({ 2, 0 }, {});
+	const const_array_ref left_ref = left;
+	const const_array_ref right_ref = right;
+
+	check_values<float32_t>(
+		rexlib::vecdot(left_ref, right_ref, context, nullptr),
+		{ 2 },
+		{ 0, 0 }
+	);
+}
+
+TEST_CASE_METHOD(
+	reduction_verb_fixture,
 	"vecdot does not broadcast the axis it contracts",
 	"[array_linalg]"
 )

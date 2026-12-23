@@ -2,9 +2,9 @@
 
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
 
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/hardware/memory_resource.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <algorithm>
 
@@ -63,7 +63,7 @@ backend_priority cpu_program_builder::get_suitability(
 		return backend_priority::unsupported;
 	}
 
-	if (!cpu_command_queue::try_cast(queue))
+	if (!dynamic_cast<const cpu_command_queue*>(&queue))
 	{
 		return backend_priority::unsupported;
 	}

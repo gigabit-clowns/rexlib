@@ -64,9 +64,8 @@ public:
 	 * @param partition_budget The partitions a pass cuts its lines into at
 	 * most, all lines together; at least 1.
 	 *
-	 * @throws std::invalid_argument If the iteration has slab axes, if the
-	 * values and the indices do not have the same extent along the axis or
-	 * if they have more elements along it than the source.
+	 * @pre The iteration has no slab axes, and the values and the indices
+	 * have the same extent along the axis, at most that of the source.
 	 */
 	top_selection_plan(
 		const scan_layout_plan &layouts,

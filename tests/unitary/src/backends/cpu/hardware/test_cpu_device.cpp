@@ -5,7 +5,7 @@
 
 #include <rexlib/backends/cpu/hardware/cpu_device.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/hardware/memory_resource.hpp>
@@ -67,7 +67,7 @@ TEST_CASE(
 	const auto queue = dev.create_command_queue();
 
 	const auto *cpu_queue =
-		cpu_command_queue::try_cast(*queue);
+		dynamic_cast<const cpu_command_queue*>(queue.get());
 	REQUIRE( cpu_queue != nullptr );
 	CHECK( &cpu_queue->get_thread_pool() == get_serial_pool().get() );
 }
