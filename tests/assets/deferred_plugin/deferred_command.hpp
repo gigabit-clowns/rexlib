@@ -6,9 +6,11 @@
 #include <rexlib/core/hardware/command_queue.hpp>
 #include <rexlib/core/hardware/command_timeline.hpp>
 
+#include <condition_variable>
 #include <cstddef>
-#include <future>
+#include <exception>
 #include <memory>
+#include <mutex>
 
 namespace rexlib
 {
@@ -41,7 +43,19 @@ public:
 	bool is_complete(std::size_t id) const override;
 
 private:
-	std::shared_future<void> m_result;
+	enum class state
+	{
+		held,
+		running,
+		finished
+	};
+
+	mutable std::mutex m_mutex;
+	mutable std::condition_variable m_finished;
+	mutable state m_state;
+	mutable std::shared_ptr<command_queue> m_runner;
+	mutable command m_command;
+	mutable std::exception_ptr m_error;
 };
 
 } // namespace rexlib

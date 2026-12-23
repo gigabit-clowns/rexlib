@@ -2,7 +2,7 @@
 
 #include "deferred_command.hpp"
 
-#include <chrono>
+#include <thread>
 #include <utility>
 
 namespace rexlib
@@ -11,23 +11,39 @@ namespace rexlib
 namespace
 {
 
-std::shared_future<void> defer(
-	std::shared_ptr<command_queue> runner,
-	command cmd
+/**
+ * @brief Run a command on a thread of its own, and release it on this one.
+ *
+ * @return What the command threw, or null.
+ */
+std::exception_ptr run(
+	const std::shared_ptr<command_queue> runner,
+	const command cmd
 )
 {
-	return std::async(
-		std::launch::deferred,
-		[runner = std::move(runner), cmd = std::move(cmd)] () mutable
-		{
-			// Released here, once it has run, on the thread that waits.
-			const auto running = std::move(cmd);
-			std::async(
-				std::launch::async,
-				[&runner, &running] { runner->submit(running); }
-			).get();
-		}
-	).share();
+	std::exception_ptr error;
+	try
+	{
+		std::thread thread(
+			[&runner, &cmd, &error]
+			{
+				try
+				{
+					runner->submit(cmd);
+				}
+				catch (...)
+				{
+					error = std::current_exception();
+				}
+			}
+		);
+		thread.join();
+	}
+	catch (...)
+	{
+		error = std::current_exception();
+	}
+	return error;
 }
 
 } // anonymous namespace
@@ -36,23 +52,38 @@ deferred_command::deferred_command(
 	std::shared_ptr<command_queue> runner,
 	command cmd
 )
-	: m_result(defer(std::move(runner), std::move(cmd)))
+	: m_state(state::held)
+	, m_runner(std::move(runner))
+	, m_command(std::move(cmd))
 {
 }
 
 void deferred_command::wait(std::size_t /*id*/) const
 {
-	// A copy for each thread that waits, as a shared future asks for.
-	const auto result = m_result;
-	result.get();
+	std::unique_lock<std::mutex> lock(m_mutex);
+	if (m_state == state::held)
+	{
+		m_state = state::running;
+		lock.unlock();
+		auto error = run(std::move(m_runner), std::move(m_command));
+		lock.lock();
+
+		m_error = std::move(error);
+		m_state = state::finished;
+		m_finished.notify_all();
+	}
+
+	m_finished.wait(lock, [this] { return m_state == state::finished; });
+	if (m_error)
+	{
+		std::rethrow_exception(m_error);
+	}
 }
 
 bool deferred_command::is_complete(std::size_t /*id*/) const
 {
-	const auto result = m_result;
-	return
-		result.wait_for(std::chrono::seconds(0)) ==
-		std::future_status::ready;
+	const std::lock_guard<std::mutex> lock(m_mutex);
+	return m_state == state::finished;
 }
 
 } // namespace rexlib
