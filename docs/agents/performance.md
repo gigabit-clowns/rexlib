@@ -42,6 +42,34 @@ it appends, so each compilation gets a new file.
 
 ## Benchmarks
 
+`rexlib-benchmarks` times the functions of `functional/` and `em/functional/`
+on a device, the CPU unless `--device` names another:
+
+```
+REXLIB_PLUGINS_PATH=<directory of the plugin> \
+	rexlib-benchmarks --device cuda "[arithmetic]"
+```
+
+A benchmark calls `measure` (`benchmarks/src/fixtures/measure.hpp`) and never
+Catch2's `BENCHMARK`: `measure` stops the clock once the arrays the call
+returns are computed, where a device that runs commands later would otherwise
+be timed queueing them. The call reuses its outputs, which `measure` lets a
+first, untimed run allocate. A function that returns two arrays allocates
+into neither of the empty outputs it is given, so its call assigns what it
+returns. An operation the device cannot run is reported and left out.
+
+The inputs come from `make_array`, beside `measure`. What it returns has a
+known [content stamp](arrays-and-commands.md), so an operation that keeps what
+it prepares from an input, as the slice extraction does with its volume, is
+timed with it prepared. An array filled through `get_host_data` has none, and
+would be prepared again in every call.
+
+The time is that of one call as the host sees it, launching and waiting
+included, so a kernel of a few microseconds is not what it measures: a
+profiler is.
+
+`rexlib-cpu-benchmarks` times the internals of the CPU backend.
+
 Two variants are compared back to back, one case per process, with a pause
 between them: timings taken at different moments on one machine are not
 comparable. A change to a kernel is backed by instruction counts, from
