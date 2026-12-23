@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # Build the mock plugins consumed by the tests as runtime assets.
+add_subdirectory(deferred_plugin)
 add_subdirectory(dummy_plugin)
 add_subdirectory(plugin_for_another_abi)
 add_subdirectory(plugin_for_another_minor)
@@ -31,6 +32,18 @@ endif()
 set(REXLIB_TEST_ASSET_ROOT ${CMAKE_CURRENT_BINARY_DIR}/assets)
 set(REXLIB_TEST_PLUGINS_DIRECTORY ${REXLIB_TEST_ASSET_ROOT}/plugins)
 
+# The deferred plugin is staged on its own, so that a search path may name its
+# directory: most of the others are plugins that fail to load.
+set(
+	REXLIB_DEFERRED_PLUGIN_DIRECTORY
+	${REXLIB_TEST_ASSET_ROOT}/deferred-plugin
+)
+set(
+	REXLIB_DEFERRED_PLUGIN_DIRECTORY
+	${REXLIB_DEFERRED_PLUGIN_DIRECTORY}
+	PARENT_SCOPE
+)
+
 set(REXLIB_COPY_TEST_PLUGINS)
 foreach(PLUGIN ${REXLIB_TEST_PLUGINS})
 	list(
@@ -52,6 +65,13 @@ add_custom_target(
 		${REXLIB_TEST_ASSET_ROOT}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${REXLIB_TEST_PLUGINS_DIRECTORY}
 	${REXLIB_COPY_TEST_PLUGINS}
+	COMMAND
+		${CMAKE_COMMAND} -E make_directory
+		${REXLIB_DEFERRED_PLUGIN_DIRECTORY}
+	COMMAND
+		${CMAKE_COMMAND} -E copy
+		$<TARGET_FILE:deferred-plugin>
+		${REXLIB_DEFERRED_PLUGIN_DIRECTORY}
 	COMMAND
 		${CMAKE_COMMAND}
 		-DPLUGIN=$<TARGET_FILE:dummy-plugin>
