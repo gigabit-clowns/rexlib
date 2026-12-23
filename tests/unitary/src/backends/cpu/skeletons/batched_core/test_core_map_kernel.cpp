@@ -13,7 +13,7 @@
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 #include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
 
 #include <core/hardware/host_memory/host_buffer.hpp>

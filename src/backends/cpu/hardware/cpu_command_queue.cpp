@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "cpu_command_queue.hpp"
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
@@ -24,6 +24,8 @@ cpu_command_queue::cpu_command_queue(std::shared_ptr<thread_pool> pool)
 		);
 	}
 }
+
+cpu_command_queue::~cpu_command_queue() = default;
 
 command_token cpu_command_queue::submit(command cmd)
 {
@@ -59,18 +61,6 @@ command_token cpu_command_queue::submit(command cmd)
 thread_pool& cpu_command_queue::get_thread_pool() const noexcept
 {
 	return *m_pool;
-}
-
-cpu_command_queue*
-cpu_command_queue::try_cast(command_queue &queue) noexcept
-{
-	return dynamic_cast<cpu_command_queue*>(&queue);
-}
-
-const cpu_command_queue*
-cpu_command_queue::try_cast(const command_queue &queue) noexcept
-{
-	return dynamic_cast<const cpu_command_queue*>(&queue);
 }
 
 } // namespace cpu

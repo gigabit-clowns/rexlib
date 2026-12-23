@@ -2,7 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <core/dispatch/launch.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 

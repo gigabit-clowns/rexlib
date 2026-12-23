@@ -177,7 +177,9 @@ there touches plugins:
 - the service catalog: `service_catalog`, `device_service` and
   `program_service`;
 - for programs that run on the CPU's device, `cpu_program` and
-  `cpu_program_builder` of `include/rexlib/backends/cpu/`.
+  `cpu_program_builder` of `include/rexlib/backends/cpu/`, with
+  `cpu_command_queue` there: a device whose queue derives from it runs every
+  program of the CPU, when that queue chooses;
 - the portable code of `include/rexlib/backends/portable/`, which a
   backend's kernels may compile: the two marks, the helpers of `numerical/`
   and of `random/`, the functors and reducers of `programs/` and the

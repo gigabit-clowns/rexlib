@@ -2,8 +2,7 @@
 
 #include <rexlib/backends/cpu/hardware/cpu_device.hpp>
 
-#include "cpu_command_queue.hpp"
-
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 
 #include <core/hardware/host_memory/host_memory_resource.hpp>

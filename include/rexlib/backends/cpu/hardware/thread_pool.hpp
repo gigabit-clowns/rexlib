@@ -21,8 +21,8 @@ class thread_pool_implementation;
  * participant claims chunks of it until there are none left, and the call
  * returns only once every chunk has finished. There is no queue, no future
  * and no way for work to outlive the call, which is what lets a program keep
- * being handed raw pointers into buffers whose lifetime ends when
- * `command_queue::submit` returns. See @ref rexlib::command.
+ * being handed raw pointers into buffers that are only kept alive until
+ * `cpu_program::execute` returns.
  *
  * The calling thread participates. A pool of no workers therefore costs
  * exactly one indirect call over running the loop inline, which is what makes
