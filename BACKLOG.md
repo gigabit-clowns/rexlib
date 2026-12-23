@@ -53,7 +53,7 @@ same as `half_spectrum_radial_average_2d(abs2(spectrum))`, with its shells
 and its count of the frequencies. `spectrum` is complex, the result real.
 
 The expectation-maximization example computes it in three places:
-`estimate_noise` and `measure_residual`, for every batch of particles, and
+`add_powers` and `add_residual`, for every batch of particles, and
 `measure_signal`, for the padded reference.
 
 ## 4. Fourier shell correlation
@@ -128,9 +128,9 @@ index are added in the order of their positions, so the bits do not depend
 on the threads. The result may be `x` itself.
 
 It adds values by a key: per group of particles, per optics group, per
-class, per viewing direction. `add_scale_sums` of the
-expectation-maximization example does it with `np.add.at`, after bringing
-two values per particle to the host for every batch.
+class, per viewing direction. `add_by_group` of the
+expectation-maximization example does it with `np.add.at`, on two values
+per particle that stay on the device until the last batch is done.
 
 ## 8. Elementary functions in vector form
 
@@ -194,41 +194,6 @@ vector form, which all of the above call.
   end of a run goes through the C library. Nor is SLEEF, which has every
   function within 1 ULP but is a second library beside Highway.
 - The bits of every operation that moves over change once.
-
-## 9. The expectation-maximization example on any device
-
-`reconstruct.py` takes `-d`, `--device`. The expectation-maximization
-example runs only on a device whose memory is the host's. It passes
-`rexlib.from_dlpack` of a NumPy array straight to an operation and reads a
-result with `np.asarray`, and no transfer is written between the two. On
-a CUDA device neither holds. What changes in `expectation_maximization.py`,
-following `reconstruct.py`:
-
-- **A device option.** `-d`, `--device`, with `cpu` as its default, in
-  place of the literal `rexlib.device("cpu")`, and a second context of the
-  same device on a queue of its own for the copies.
-- **Transfers are written.** What the host makes goes through
-  `rexlib.to_device` before an operation takes it: the images, the
-  transforms, the CTF parameters, the weights of the shells, the search
-  grids, the reference. What the host reads goes through `rexlib.to_host`
-  before `np.asarray`: the poses, the sums per shell, the map.
-- **Host data is written into memory of the device.** The images are read
-  by vitrio into arrays made with `rexlib.empty` and
-  `rexlib.hardware.MemoryResourceAffinity.host`, through the allocator
-  of `reconstruct.py`, and given to `to_device`. Where the device shares the
-  memory of the host, as the CPU does, that is an alias and nothing is
-  copied.
-- **Accumulators and constants are made on the device**, with
-  `rexlib.zeros`, `rexlib.full` and `rexlib.arange`, not as NumPy arrays:
-  the priors of the matching, the sums of `correlate_ctf_slices`, the
-  constants of `scalar`.
-- **Nothing comes back to the host inside the loop over the batches.**
-  The sums of a run stay on the device (entries 5 and 7), and the poses
-  of the batches are read after the loop. The loop waits for the batch a
-  few places behind the one it enqueues, with `rexlib.wait`, as
-  `reconstruct.py` does.
-
-Entries 3 and 4 of [python/BACKLOG.md](python/BACKLOG.md) are part of it.
 
 ## 10. Half-maps in the expectation-maximization example
 
@@ -677,6 +642,46 @@ if the terms are kept only for live units. The measure is the time of
 the call in the cases above, with sums of each orientation, of each image
 and orientation, of each image and one for all, against the shipped
 program; the sums of each image must not lose.
+
+## 23. Slices that insert nothing in the CUDA insertion
+
+`insert_slices` and its siblings on CUDA (see
+[CUDA conventions](docs/agents/cuda-conventions.md)) run a prepare stage
+and a gather, and the prepare stage costs the same whatever a slice adds.
+Its grid covers every sample of every slice: a slice whose weights are all
+0 is found inactive only once its samples are written, and the shells
+after the last radial weight that is not 0 are walked as the others are.
+The CPU reads neither.
+
+A search inserts mostly such slices. The expectation-maximization example
+inserts a particle at every child of its 64 candidates, and refines about
+8 of them. On an RTX A500 with CUDA 12.9, particles of 288 at a
+padding of 1.5, 32 to a batch: the insertion takes 2.2 s of the 2.5 s of a
+batch, 1.8 of them in `prepare_slices_kernel` and 0.4 in the gather. The
+whole example, at a padding of 2, in particles a second:
+
+| Options | CPU, i7-1360P | CUDA |
+|---|---|---|
+| default | 4.2 | 10.9 |
+| `--max-resolution 8` | 29 | 9.2 |
+| `--max-resolution 8 -k 16` | 33 | 22 |
+
+Two parts, each of use alone, and neither tried yet:
+
+- **The slices that insert.** The weights are on the device, so a stage
+  compacts the slices with one that is not 0 into a list, in their order,
+  as the matching compacts its live columns, and the prepare stage and the
+  gather take the list. The runs, planned at build from the shapes, would
+  hold positions of the list.
+- **The shells that insert.** A block stops at the last shell with a
+  radial weight, as the matching's do with its samples sorted by shell.
+
+What it changes: the prepare stage and its launch in
+`slice_insertion_prepare_launch.hpp`, and the runs of
+`slice_insertion_program`. The bits stay as they are, each voxel adding
+the same slices in the same order. The measure is the time of the call with
+an eighth of the slices weighted and with a third of the shells, against
+the shipped program; with every slice and shell weighted it must not lose.
 
 ## Not shaped yet
 

@@ -46,9 +46,9 @@ the rest types of their own; the tests that assert `RuntimeError` follow.
 ## 3. Python numbers as operands
 
 An operator or a function of `Array` takes arrays only, so `x * 2` and
-`rexlib.less(x, 0.5)` are refused. Both examples make a one-element NumPy
-array for every constant (`scalar` in
-`examples/python/expectation_maximization/`, the constants of `finish` in
+`rexlib.less(x, 0.5)` are refused. Both examples make a one-element array
+for every constant (`scalar` in
+`examples/python/expectation_maximization/`, the constants of `divide` in
 `examples/python/reconstruct/`).
 
 A Python number beside an array takes the type of the array, as the array
@@ -57,15 +57,3 @@ beside an integer array, a complex number beside a real one. Two numbers
 are refused. The wrappers of `python/rexlib/` make the one-element array,
 with `full` under the context of the call, so the C++ functions keep
 taking arrays alone.
-
-## 4. Creation from a shape and a type
-
-`empty`, `zeros`, `ones` and `full` take an `ArrayDescriptor` and a
-`MemoryResourceAffinity`. Both examples make their accumulators with
-NumPy and `from_dlpack` instead.
-
-The wrappers also take a shape and a type in place of the descriptor,
-`rexlib.zeros((n, n), rexlib.NumericalType.float32)`, and make the
-contiguous descriptor with `make_contiguous_array_descriptor`. The
-affinity becomes a keyword whose default is the device, where an array is
-computed with. `arange` and `linspace` get the same default.
