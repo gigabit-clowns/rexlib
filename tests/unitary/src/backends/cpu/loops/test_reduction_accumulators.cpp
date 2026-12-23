@@ -13,7 +13,6 @@
 #include <array>
 #include <cstddef>
 #include <numeric>
-#include <stdexcept>
 #include <tuple>
 
 using namespace rexlib;
@@ -166,21 +165,6 @@ TEST_CASE(
 	accumulators.finalize(std::tuple<int*>(output.data()), strip_width);
 
 	CHECK( output == std::array<int, 3>{{ 0, 0, 0 }} );
-}
-
-TEST_CASE(
-	"reduction_accumulators should reject the identity of a kernel without "
-	"one",
-	"[reduction_accumulators]"
-)
-{
-	const auto kernel = make_reduction_element_adaptor(sum_kernel());
-	auto accumulators = make_accumulators(kernel);
-
-	CHECK_THROWS_AS(
-		accumulators.set_identity(strip_width),
-		std::invalid_argument
-	);
 }
 
 TEST_CASE(

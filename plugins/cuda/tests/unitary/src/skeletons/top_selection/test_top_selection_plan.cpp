@@ -19,7 +19,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
 #include <vector>
 
 using namespace rexlib;
@@ -408,18 +407,6 @@ TEST_CASE(
 	CHECK(
 		plan.get_passes()[0].line_count ==
 		plan.get_lines_layout().get_kernel_element_count()
-	);
-}
-
-TEST_CASE(
-	"a top_selection_plan should reject an iteration not planned line by "
-	"line",
-	"[top_selection_plan]"
-)
-{
-	CHECK_THROWS_AS(
-		make_plan({ 64, 64 }, 0, 4, 1),
-		std::invalid_argument
 	);
 }
 

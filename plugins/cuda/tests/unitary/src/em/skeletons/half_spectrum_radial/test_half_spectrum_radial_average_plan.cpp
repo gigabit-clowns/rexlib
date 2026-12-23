@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <em/skeletons/half_spectrum_radial/half_spectrum_radial_average_launcher.hpp> // editorconfig-checker-disable-line
 #include <em/skeletons/half_spectrum_radial/half_spectrum_radial_average_plan.hpp> // editorconfig-checker-disable-line
@@ -15,7 +14,6 @@
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
-#include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 
 #include <array>
 #include <cstddef>
@@ -201,44 +199,4 @@ TEST_CASE(
 	const auto volume = plan_volumes({}, 64);
 	CHECK( volume.get_group_size() == 1 );
 	CHECK( volume.get_scratch_size() == 33792 );
-}
-
-TEST_CASE(
-	"a half_spectrum_radial_average_plan should reject a core that is not "
-	"the half spectrum of a signal",
-	"[half_spectrum_radial_average_plan]"
-)
-{
-	using Catch::Matchers::ContainsSubstring;
-	using em::half_spectrum_radial_average_2d_operation;
-	using em::half_spectrum_radial_average_3d_operation;
-	const auto images = half_spectrum_radial_average_2d_operation();
-
-	// A profile of one axis in place of the half spectrum.
-	CHECK_THROWS_WITH(
-		plan_operands(em::radial_half_spectrum_2d_operation(8), { 8, 5 }, { 5 }),
-		ContainsSubstring("two or three core axes")
-	);
-	CHECK_THROWS_WITH(
-		plan_operands(images, { 1 }, { 0, 1 }),
-		ContainsSubstring("at least one sample")
-	);
-	CHECK_THROWS_WITH(
-		plan_operands(
-			half_spectrum_radial_average_3d_operation(),
-			{ 5 },
-			{ 8, 9, 5 }
-		),
-		ContainsSubstring("share their extent")
-	);
-	// A last axis that is not N / 2 + 1, in the spectrum or the averages.
-	CHECK_THROWS_WITH(
-		plan_operands(images, { 4 }, { 8, 4 }),
-		ContainsSubstring("N / 2 + 1")
-	);
-	CHECK_THROWS_WITH(
-		plan_operands(images, { 4 }, { 8, 5 }),
-		ContainsSubstring("N / 2 + 1")
-	);
-	CHECK_NOTHROW(plan_operands(images, { 5 }, { 8, 5 }));
 }

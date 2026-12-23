@@ -7,7 +7,6 @@
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
 
 #include <rexlib/core/meta/type_list.hpp>
-#include <rexlib/core/platform/attributes.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 
 #include <array>
@@ -144,8 +143,9 @@ public:
 	/**
 	 * @brief Start every accumulator from the kernel's neutral element.
 	 *
-	 * Only reachable for a reduction over no elements at all, which an
-	 * operation without an identity has no answer for.
+	 * It starts a reduction over no elements at all.
+	 *
+	 * @pre The kernel supplies an identity, or @p width is 0.
 	 */
 	void set_identity(std::size_t width);
 
@@ -268,8 +268,7 @@ private:
 
 	void set_identity(std::size_t width, std::true_type);
 
-	REXLIB_NORETURN
-	void set_identity(std::size_t, std::false_type) const;
+	void set_identity(std::size_t width, std::false_type) const;
 
 	template <std::size_t... As>
 	void set_identity(std::size_t width, std::index_sequence<As...>);

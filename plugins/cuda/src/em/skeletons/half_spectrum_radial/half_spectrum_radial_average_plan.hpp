@@ -33,9 +33,8 @@ public:
 	 * the averages, and an input of two or three, the half spectrum.
 	 * @param scratch_limit The bytes of scratch past which the batch
 	 * elements are taken in groups.
-	 * @throws std::invalid_argument If the half spectrum has neither two
-	 * nor three axes, or if its core is not that of a signal of N samples
-	 * along each axis, N at least one.
+	 * @pre The half spectrum is that of a signal of N samples along each
+	 * axis, N at least one, and the averages have N / 2 + 1 elements.
 	 */
 	half_spectrum_radial_average_plan(
 		batched_core_plan plan,

@@ -42,8 +42,7 @@ public:
 	 * produces.
 	 * @param reduction_indexing Selects the index operands of the reduced
 	 * layout.
-	 * @throws std::invalid_argument When no input carries the core of the
-	 * outputs.
+	 * @pre @p core_inputs is not empty.
 	 */
 	template <typename ReductionIndexing>
 	core_reduction_layout_plan(

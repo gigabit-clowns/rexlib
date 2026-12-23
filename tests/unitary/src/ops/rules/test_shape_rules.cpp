@@ -334,6 +334,17 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"single_axis_shape_rule should reject an output of another extent",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		accept_shapes<single_axis_shape_rule>({ { 4, 7 } }, { { 4, 8 } }, { 1 }),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"indexed_axis_shape_rule should give the result the extent of the "
 	"positions along the axis",
 	"[shape_rules]"
@@ -475,6 +486,35 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"bounded_axis_shape_rule should reject outputs of other extents than the "
+	"operation fixes",
+	"[shape_rules]"
+)
+{
+	using rule = bounded_axis_shape_rule;
+	CHECK_THROWS_AS(
+		accept_shapes<rule>(
+			{ { 4, 3 }, { 4, 2 } },
+			{ { 4, 8 } },
+			{ 1 },
+			false,
+			{ 3 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		accept_shapes<rule>(
+			{ { 4, 8 }, { 4, 8 } },
+			{ { 4, 8 } },
+			{ 1 },
+			false,
+			{ 3 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"keyed_axiswise_shape_rule should leave the shape alone and broadcast "
 	"the key against the batch",
 	"[shape_rules]"
@@ -517,6 +557,27 @@ TEST_CASE(
 	);
 	CHECK_THROWS_AS(
 		deduce_shape<fourier_transform_shape_rule>({ { 4, 0 } }, { 1 }),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"fourier_transform_shape_rule should reject an axis beyond the rank and "
+	"an output of other extents",
+	"[shape_rules]"
+)
+{
+	using rule = fourier_transform_shape_rule;
+	CHECK_THROWS_AS(
+		deduce_shape<rule>({ { 4, 8 } }, { 2 }),
+		std::out_of_range
+	);
+	CHECK_THROWS_AS(
+		accept_shapes<rule>({ { 4, 5 } }, { { 4, 8 } }, { 1 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		accept_shapes<rule>({ { 3, 8 } }, { { 4, 8 } }, { 1 }),
 		std::invalid_argument
 	);
 }
@@ -579,6 +640,26 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"real_fourier_transform_shape_rule should reject an output that is not "
+	"the half spectrum of the input",
+	"[shape_rules]"
+)
+{
+	using rule = real_fourier_transform_shape_rule;
+	const auto output = GENERATE(
+		shape_type{ 4, 8 },
+		shape_type{ 4, 4 },
+		shape_type{ 3, 5 },
+		shape_type{ 4, 5, 1 }
+	);
+
+	CHECK_THROWS_AS(
+		accept_shapes<rule>({ output }, { { 4, 8 } }, { 1 }),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"inverse_real_fourier_transform_shape_rule should restore the last axis "
 	"named to the extent the operation fixes",
 	"[shape_rules]"
@@ -634,6 +715,31 @@ TEST_CASE(
 			{ 0 },
 			{ 0 }
 		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"inverse_real_fourier_transform_shape_rule should reject no axis at all, "
+	"an axis beyond the rank and an output of other extents",
+	"[shape_rules]"
+)
+{
+	using rule = inverse_real_fourier_transform_shape_rule;
+	CHECK_THROWS_AS(
+		check_shape_instance<rule>({}, { 8 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<rule>({ { 4, 5 } }, { 2 }, false, { 8 }),
+		std::out_of_range
+	);
+	CHECK_THROWS_AS(
+		accept_shapes<rule>({ { 4, 9 } }, { { 4, 5 } }, { 1 }, false, { 8 }),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		accept_shapes<rule>({ { 3, 8 } }, { { 4, 5 } }, { 1 }, false, { 8 }),
 		std::invalid_argument
 	);
 }

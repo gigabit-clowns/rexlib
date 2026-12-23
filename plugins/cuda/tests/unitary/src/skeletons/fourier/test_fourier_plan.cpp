@@ -10,7 +10,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <stdexcept>
 #include <vector>
 
 using namespace rexlib;
@@ -437,31 +436,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"a fourier_plan should turn away operands it cannot transform",
-	"[fourier_plan]"
-)
-{
-	const auto layout = make_contiguous({ 2, 2, 2, 2 });
-
-	CHECK_THROWS_AS(
-		plan_of(make_contiguous({ 4, 6 }), make_contiguous({ 4, 5 }), { 0 }),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_of(make_contiguous({ 4, 6 }), make_contiguous({ 4, 6 }), { 2 }),
-		std::out_of_range
-	);
-	CHECK_THROWS_AS(
-		plan_of(layout, layout, { 0, 1, 2, 3 }),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_of(make_contiguous({ 4, 0 }), make_contiguous({ 4, 0 }), { 1 }),
-		std::invalid_argument
-	);
-}
-
-TEST_CASE(
 	"a fourier_plan should name the kind of its transform in its geometry",
 	"[fourier_plan]"
 )
@@ -757,40 +731,6 @@ TEST_CASE(
 	CHECK( plan.get_geometry() == nullptr );
 	CHECK( plan.get_copy_in() == nullptr );
 	CHECK( plan.get_sample_count() == 6 );
-}
-
-TEST_CASE(
-	"a fourier_plan should turn away a half spectrum its signal does not "
-	"imply",
-	"[fourier_plan]"
-)
-{
-	const auto signal = make_contiguous({ 4, 6 });
-
-	CHECK_THROWS_AS(
-		plan_forward(make_contiguous({ 4, 5 }), signal, { 1 }),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_forward(make_contiguous({ 3, 4 }), signal, { 1 }),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_backward(signal, make_contiguous({ 4, 6 }), { 1 }),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_backward(signal, make_contiguous({ 4, 4, 1 }), { 1 }),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_forward(make_contiguous({ 4, 4 }), signal, {}),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		plan_forward(make_contiguous({ 4, 4 }), signal, { 2 }),
-		std::out_of_range
-	);
 }
 
 TEST_CASE(
