@@ -13,6 +13,6 @@ add_library(
 target_link_libraries(
 	deferred-plugin
 	PRIVATE
-		rexlib
+		rexlib::rexlib
 )
 rexlib_enable_warnings(deferred-plugin)

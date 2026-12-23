@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # Build the mock plugins consumed by the tests as runtime assets.
-add_subdirectory(deferred_plugin)
 add_subdirectory(dummy_plugin)
 add_subdirectory(plugin_for_another_abi)
 add_subdirectory(plugin_for_another_minor)
@@ -19,6 +18,11 @@ set(
 	plugin-without-compatibility
 	plugin-without-entry-point
 )
+
+# The tests of the binding, which are also built without these, add it first.
+if(NOT TARGET deferred-plugin)
+	add_subdirectory(deferred_plugin)
+endif()
 
 # Only the linkers of Unix leave an unresolved symbol to the loader.
 if(UNIX)
