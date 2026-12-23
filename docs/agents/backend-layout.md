@@ -182,6 +182,12 @@ plugins/cuda/src/
 12. A joint layout built without reordering walks its first axis fastest. A
     plan that wants the last axis innermost and must keep the order builds
     the layout over the axes reversed.
+13. A plan under a backend's `src/` checks no argument of an operation. What
+    the operation's rules, the builder's `get_suitability` or the builder
+    itself guarantee, it asserts with `REXLIB_ASSERT` and documents with
+    `@pre` (see [operations](operations.md#which-arguments-it-takes)). The
+    plans of `core/dispatch/` are public and throw, as
+    [code style](code-style.md#errors) says.
 
 ## Adding
 
@@ -338,8 +344,8 @@ all of it:
 
    A fold starts from the `lift` of its first element, and the identity is
    used only by a reduction over no elements: `sum` of `-0` alone is `-0`,
-   and a reducer without an identity, such as a minimum, rejects empty
-   reductions.
+   and an operation whose reducer has none, such as a minimum, rejects
+   empty reductions in its shape rule.
 
    Reducers that differ in one choice share a class template over it and
    derive from it, so that each operation keeps its reducer's name:

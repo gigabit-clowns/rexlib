@@ -7,6 +7,10 @@
 #include <rexlib/core/platform/attributes.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 
+#include <core/config.hpp>
+
+#include <boost/container/small_vector.hpp>
+
 #include <algorithm>
 #include <iterator>
 #include <limits>
@@ -24,7 +28,15 @@ namespace
 {
 
 using shape_type = operand_specification::shape_type;
-using axis_list_type = std::vector<std::size_t>;
+using extent_list_type = shape_rule_resolution::extent_list_type;
+using axis_list_type =
+	boost::container::small_vector<std::size_t, REXLIB_SMALL_AXIS_COUNT>;
+using axis_flags_type =
+	boost::container::small_vector<bool, REXLIB_SMALL_AXIS_COUNT>;
+using operand_axes_type = boost::container::small_vector<
+	axis_list_type,
+	REXLIB_SMALL_OPERAND_COUNT
+>;
 
 REXLIB_CONST_CONSTEXPR std::size_t no_index =
 	std::numeric_limits<std::size_t>::max();
@@ -39,7 +51,7 @@ void write_count(
 	os << count << ' ' << (count == 1 ? singular : plural);
 }
 
-void write_shape(std::ostream &os, const shape_type &shape)
+void write_shape(std::ostream &os, span<const std::size_t> shape)
 {
 	os << '(';
 	for (std::size_t i = 0; i < shape.size(); ++i)
@@ -340,17 +352,17 @@ void throw_extent_outside_domain(
 	throw std::invalid_argument(oss.str());
 }
 
-shape_type bind_extents(
+extent_list_type bind_extents(
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
 	span<const std::size_t> operation_extents,
 	span<const operand_specification> inputs,
-	const std::vector<axis_list_type> &input_cores
+	const operand_axes_type &input_cores
 )
 {
 	const auto pivots = rule.get_pivots();
-	shape_type values(pivots.size());
-	std::vector<bool> bound(pivots.size(), false);
+	extent_list_type values(pivots.size());
+	axis_flags_type bound(pivots.size(), false);
 
 	std::size_t supplied = 0;
 	for (std::size_t p = 0; p < pivots.size(); ++p)
@@ -417,7 +429,7 @@ void write_binding_axis(
 	std::ostream &os,
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
-	const std::vector<axis_list_type> &input_cores,
+	const operand_axes_type &input_cores,
 	std::size_t pivot
 )
 {
@@ -449,8 +461,8 @@ void write_extent_origin(
 	std::ostream &os,
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
-	const shape_type &values,
-	const std::vector<axis_list_type> &input_cores,
+	const extent_list_type &values,
+	const operand_axes_type &input_cores,
 	std::size_t pivot
 )
 {
@@ -470,8 +482,8 @@ void write_extent_origin(
 void check_extent_bounds(
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
-	const shape_type &values,
-	const std::vector<axis_list_type> &input_cores
+	const extent_list_type &values,
+	const operand_axes_type &input_cores
 )
 {
 	const auto pivots = rule.get_pivots();
@@ -516,8 +528,8 @@ void write_expected_origin(
 	std::ostream &os,
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
-	const shape_type &values,
-	const std::vector<axis_list_type> &input_cores,
+	const extent_list_type &values,
+	const operand_axes_type &input_cores,
 	const extent_slot_descriptor &slot
 )
 {
@@ -570,7 +582,7 @@ void bind_run(
 	const shape_type &shape,
 	span<const std::size_t> run_axes,
 	const extent_domain &domain,
-	shape_type &run_extents,
+	extent_list_type &run_extents,
 	axis_list_type &run_origin_axes
 )
 {
@@ -600,7 +612,7 @@ void check_run(
 	std::size_t input,
 	const shape_type &shape,
 	span<const std::size_t> run_axes,
-	const shape_type &run_extents,
+	const extent_list_type &run_extents,
 	const axis_list_type &run_origin_axes,
 	std::size_t run_origin
 )
@@ -635,8 +647,8 @@ void check_run(
 void check_input_slots(
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
-	const shape_type &values,
-	const std::vector<axis_list_type> &input_cores,
+	const extent_list_type &values,
+	const operand_axes_type &input_cores,
 	std::size_t input,
 	const shape_type &shape
 )
@@ -680,18 +692,18 @@ void check_input_slots(
 /**
  * @brief Check every core axis of the inputs: the run, then the slots.
  *
- * @return shape_type The extents of the axes of the run, as the first
+ * @return extent_list_type The extents of the axes of the run, as the first
  * input carrying it has them.
  */
-shape_type check_input_cores(
+extent_list_type check_input_cores(
 	const operation_descriptor &descriptor,
 	const shape_rule_descriptor &rule,
-	const shape_type &values,
+	const extent_list_type &values,
 	span<const operand_specification> inputs,
-	const std::vector<axis_list_type> &input_cores
+	const operand_axes_type &input_cores
 )
 {
-	shape_type run_extents;
+	extent_list_type run_extents;
 	std::size_t run_origin = no_index;
 	axis_list_type run_origin_axes;
 
@@ -745,7 +757,7 @@ axis_list_type list_batch_axes(
 	const axis_list_type &core_axes
 )
 {
-	std::vector<bool> core(rank, false);
+	axis_flags_type core(rank, false);
 	for (const auto axis : core_axes)
 	{
 		core[axis] = true;
@@ -788,7 +800,7 @@ std::size_t find_batch_axis(
  */
 std::size_t find_batch_origin(
 	span<const operand_specification> inputs,
-	const std::vector<axis_list_type> &batch_axes,
+	const operand_axes_type &batch_axes,
 	std::size_t frame,
 	std::size_t position,
 	std::size_t extent,
@@ -839,13 +851,13 @@ void throw_batch_mismatch(
  * named placement the batch axes of an input carrying the named axes are
  * already the last of the axes of the frame that are not named.
  */
-shape_type broadcast_batches(
+extent_list_type broadcast_batches(
 	const operation_descriptor &descriptor,
 	span<const operand_specification> inputs,
-	const std::vector<axis_list_type> &input_cores
+	const operand_axes_type &input_cores
 )
 {
-	std::vector<axis_list_type> batch_axes;
+	operand_axes_type batch_axes;
 	batch_axes.reserve(inputs.size());
 	std::size_t frame = 0;
 	for (std::size_t i = 0; i < inputs.size(); ++i)
@@ -856,7 +868,7 @@ shape_type broadcast_batches(
 		frame = std::max(frame, batch_axes.back().size());
 	}
 
-	shape_type extents(frame, 1);
+	extent_list_type extents(frame, 1);
 	for (std::size_t i = 0; i < inputs.size(); ++i)
 	{
 		const auto &shape = inputs[i].get_shape();
@@ -903,14 +915,14 @@ shape_type broadcast_batches(
  * @brief List the extents of the batch axes of each accumulator, when the
  * outputs of the rule accumulate into inputs.
  */
-std::vector<shape_type> list_accumulator_batches(
+std::vector<extent_list_type> list_accumulator_batches(
 	const shape_rule_descriptor &rule,
 	std::size_t output_count,
 	span<const operand_specification> inputs,
-	const std::vector<axis_list_type> &input_cores
+	const operand_axes_type &input_cores
 )
 {
-	std::vector<shape_type> result;
+	std::vector<extent_list_type> result;
 	if (rule.get_output_batch() != output_batch::accumulated)
 	{
 		return result;
@@ -920,7 +932,7 @@ std::vector<shape_type> list_accumulator_batches(
 	for (std::size_t o = 0; o < output_count; ++o)
 	{
 		const auto &shape = inputs[o].get_shape();
-		shape_type batch;
+		extent_list_type batch;
 		for (const auto axis : list_batch_axes(shape.size(), input_cores[o]))
 		{
 			batch.push_back(shape[axis]);
@@ -935,7 +947,7 @@ std::vector<shape_type> list_accumulator_batches(
  */
 void check_accumulator_batches(
 	const operation_descriptor &descriptor,
-	const std::vector<shape_type> &batches
+	const std::vector<extent_list_type> &batches
 )
 {
 	for (std::size_t o = 1; o < batches.size(); ++o)
@@ -948,9 +960,15 @@ void check_accumulator_batches(
 				<< describe_operand(descriptor, o, false)
 				<< " accumulate the outputs and need the same batch axes, "
 				"but theirs have the shapes ";
-			write_shape(oss, batches.front());
+			write_shape(
+				oss,
+				make_span(batches.front().data(), batches.front().size())
+			);
 			oss << " and ";
-			write_shape(oss, batches[o]);
+			write_shape(
+				oss,
+				make_span(batches[o].data(), batches[o].size())
+			);
 			oss << ".";
 			throw std::invalid_argument(oss.str());
 		}
@@ -981,9 +999,9 @@ void check_exact_outputs(
 			std::ostringstream oss;
 			oss << descriptor << ": output operand "
 				<< describe_operand(descriptor, o, true) << " has shape ";
-			write_shape(oss, shape);
+			write_shape(oss, make_span(shape));
 			oss << ", but the inputs call for ";
-			write_shape(oss, expected);
+			write_shape(oss, make_span(expected));
 			oss << ".";
 			throw std::invalid_argument(oss.str());
 		}
@@ -1023,9 +1041,9 @@ void check_broadcast_target_outputs(
 		std::ostringstream oss;
 		oss << descriptor << ": output operand "
 			<< describe_operand(descriptor, 0, true) << " has shape ";
-		write_shape(oss, target);
+		write_shape(oss, make_span(target));
 		oss << ", which the inputs, broadcast to ";
-		write_shape(oss, deduced);
+		write_shape(oss, make_span(deduced));
 		oss << ", cannot be written into.";
 		throw std::invalid_argument(oss.str());
 	}
@@ -1059,7 +1077,7 @@ shape_rule_resolution resolve_shape_rule(
 	const auto frame_rank = compute_frame_rank(rule, inputs);
 	check_named_axes_in_frame(descriptor, named_axes, frame_rank);
 
-	std::vector<axis_list_type> input_cores;
+	operand_axes_type input_cores;
 	input_cores.reserve(inputs.size());
 	for (std::size_t i = 0; i < inputs.size(); ++i)
 	{
@@ -1117,7 +1135,7 @@ operand_specification::shape_type make_output_shape(
 {
 	const auto core = rule.get_output_cores()[output];
 
-	shape_type core_extents;
+	extent_list_type core_extents;
 	if (core.has_run())
 	{
 		core_extents = resolution.get_run_extents();
@@ -1137,13 +1155,15 @@ operand_specification::shape_type make_output_shape(
 		resolution.get_batch();
 	if (rule.get_placement() == core_placement::trailing)
 	{
-		shape_type result = batch;
+		shape_type result;
+		result.reserve(batch.size() + core_extents.size());
+		result.insert(result.end(), batch.begin(), batch.end());
 		result.insert(result.end(), core_extents.begin(), core_extents.end());
 		return result;
 	}
 
 	const auto frame = batch.size() + named_axes.size();
-	std::vector<std::size_t> named_position(frame, no_index);
+	axis_list_type named_position(frame, no_index);
 	for (std::size_t k = 0; k < named_axes.size(); ++k)
 	{
 		named_position[named_axes[k]] = k;

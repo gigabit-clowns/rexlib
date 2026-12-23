@@ -13,6 +13,15 @@ An operation has to be viable and efficient on every supported platform.
 That may shape its interface a little, as long as the shape serves all of
 them.
 
+## Which arguments it takes
+
+What an operation accepts is stated once, in its declaration: the
+constructors of its parameters check their values, and its rules check the
+shapes, the element types and the axes. `program_service::build` applies
+the rules before it asks any builder, so every backend rejects the same
+arguments with the same error. A condition that the rules cannot state yet
+is added to them, never to a backend.
+
 ## How much one operation does
 
 Fuse the steps of a hot path into one operation when that saves work.

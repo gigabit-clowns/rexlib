@@ -20,7 +20,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
 #include <vector>
 
 using namespace rexlib;
@@ -267,22 +266,6 @@ TEST_CASE(
 	REQUIRE( plan.get_scans().size() == 1 );
 	CHECK( plan.get_scans()[0].length == 1 );
 	CHECK( plan.make_axis_layout().get_rank() == 0 );
-}
-
-TEST_CASE(
-	"a scan_plan should reject slabs and operands of different extents "
-	"along the axis",
-	"[scan_plan]"
-)
-{
-	CHECK_THROWS_AS(
-		make_plan(make_contiguous({ 4, 8 }), make_contiguous({ 4, 8 }), 0, 1),
-		std::invalid_argument
-	);
-	CHECK_THROWS_AS(
-		make_plan(make_contiguous({ 4, 8 }), make_contiguous({ 4, 7 }), 1),
-		std::invalid_argument
-	);
 }
 
 TEST_CASE(

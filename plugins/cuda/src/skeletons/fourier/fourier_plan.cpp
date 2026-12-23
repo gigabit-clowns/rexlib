@@ -5,11 +5,10 @@
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
 #include <array>
-#include <sstream>
-#include <stdexcept>
 #include <utility>
 
 namespace rexlib
@@ -23,33 +22,8 @@ namespace
 using extents_type = std::vector<std::size_t>;
 using strides_type = std::vector<std::ptrdiff_t>;
 
-void check_axes(span<const std::size_t> axes, std::size_t rank)
-{
-	if (axes.size() > fourier_transform_geometry::max_rank)
-	{
-		std::ostringstream oss;
-		oss << "fourier_plan: A transform has at most "
-			<< fourier_transform_geometry::max_rank << " axes, but "
-			<< axes.size() << " were named.";
-		throw std::invalid_argument(oss.str());
-	}
-	for (const auto axis : axes)
-	{
-		if (axis >= rank)
-		{
-			std::ostringstream oss;
-			oss << "fourier_plan: Axis " << axis
-				<< " is out of range for a rank of " << rank << ".";
-			throw std::out_of_range(oss.str());
-		}
-	}
-}
-
 /**
  * @brief Count the samples reaching each transformed value.
- *
- * An empty axis has no transform, and is turned away as the CPU turns it
- * away.
  */
 std::size_t count_samples(
 	const extents_type &extents,
@@ -59,43 +33,11 @@ std::size_t count_samples(
 	std::size_t result = 1;
 	for (const auto axis : axes)
 	{
-		if (extents[axis] == 0)
-		{
-			std::ostringstream oss;
-			oss << "fourier_plan: Axis " << axis
-				<< " is empty, so there is no transform to perform along it.";
-			throw std::invalid_argument(oss.str());
-		}
+		REXLIB_ASSERT(axis < extents.size());
+		REXLIB_ASSERT(extents[axis] > 0);
 		result *= extents[axis];
 	}
 	return result;
-}
-
-/**
- * @brief Check that a half spectrum holds what its signal implies: half of
- * the halved axis and one more, and every other axis whole.
- */
-void check_half_spectrum(
-	const extents_type &signal,
-	const extents_type &spectrum,
-	std::size_t halved
-)
-{
-	for (std::size_t axis = 0; axis < signal.size(); ++axis)
-	{
-		const auto expected = axis == halved
-			? signal[axis] / 2 + 1
-			: signal[axis];
-		if (spectrum[axis] != expected)
-		{
-			std::ostringstream oss;
-			oss << "fourier_plan: Along axis " << axis
-				<< " a signal of " << signal[axis]
-				<< " samples has a half spectrum of " << expected
-				<< " elements, but it has " << spectrum[axis] << ".";
-			throw std::invalid_argument(oss.str());
-		}
-	}
 }
 
 /// The axes sorted from the largest stride to the smallest, ties by axis.
@@ -280,46 +222,46 @@ kernel_layout make_pair_layout(
 }
 
 /**
- * @brief Check the extents the kind of a transform implies: equal for a
- * complex transform, a half spectrum of the signal along the last axis
- * named otherwise.
+ * @brief Assert that a half spectrum is that of a signal: n / 2 + 1
+ * elements along the halved axis, and every other axis whole.
  */
-void check_extents(
+void assert_half_spectrum(
+	const extents_type &signal,
+	const extents_type &spectrum,
+	std::size_t halved
+)
+{
+	REXLIB_ASSERT(spectrum.size() == signal.size());
+	for (std::size_t axis = 0; axis < spectrum.size(); ++axis)
+	{
+		const auto expected = axis == halved
+			? signal[axis] / 2 + 1
+			: signal[axis];
+		(void) expected;
+		REXLIB_ASSERT(spectrum[axis] == expected);
+	}
+}
+
+/**
+ * @brief Assert the axes and the extents the kind of a transform implies:
+ * equal extents for a complex transform, a half spectrum of the signal along
+ * the last axis named otherwise.
+ */
+void assert_extents(
 	fourier_transform_kind kind,
 	const extents_type &signal,
 	const extents_type &spectrum,
 	span<const std::size_t> axes
 )
 {
+	REXLIB_ASSERT(axes.size() <= fourier_transform_geometry::max_rank);
 	if (kind == fourier_transform_kind::complex_to_complex)
 	{
-		if (signal != spectrum)
-		{
-			throw std::invalid_argument(
-				"fourier_plan: A transform that neither stores nor reads a "
-				"half spectrum leaves the extents as it found them, but the "
-				"two operands do not have the same ones."
-			);
-		}
-		check_axes(axes, signal.size());
+		REXLIB_ASSERT(signal == spectrum);
 		return;
 	}
-	if (axes.empty())
-	{
-		throw std::invalid_argument(
-			"fourier_plan: A transform to or from a half spectrum halves the "
-			"last axis named, but no axis was named."
-		);
-	}
-	if (signal.size() != spectrum.size())
-	{
-		throw std::invalid_argument(
-			"fourier_plan: A half spectrum has the rank of its signal, but "
-			"the two operands do not have the same rank."
-		);
-	}
-	check_axes(axes, signal.size());
-	check_half_spectrum(signal, spectrum, axes.back());
+	REXLIB_ASSERT(!axes.empty());
+	assert_half_spectrum(signal, spectrum, axes.back());
 }
 
 /// Split the axes of more than one element, other than the halved one, into
@@ -732,7 +674,7 @@ fourier_plan::fourier_plan(
 	const bool real_kind = kind != fourier_transform_kind::complex_to_complex;
 	const auto &extents = real_input ? in.extents : out.extents;
 	const auto &spectrum_extents = real_input ? out.extents : in.extents;
-	check_extents(kind, extents, spectrum_extents, axes);
+	assert_extents(kind, extents, spectrum_extents, axes);
 	m_sample_count = count_samples(extents, axes);
 	const std::size_t halved = real_kind ? axes.back() : extents.size();
 

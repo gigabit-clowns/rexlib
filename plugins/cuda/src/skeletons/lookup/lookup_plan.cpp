@@ -5,8 +5,7 @@
 #include <rexlib/core/dispatch/lookup_layout_plan.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/layout/strided_layout.hpp>
-
-#include <stdexcept>
+#include <rexlib/core/platform/assert.hpp>
 
 namespace rexlib
 {
@@ -28,15 +27,6 @@ std::vector<std::size_t> get_element_sizes(
 {
 	const auto operand_count =
 		plan.get_layout().get_number_of_operands();
-	const auto sized =
-		output_element_sizes.size() + input_element_sizes.size();
-	if (operand_count < sized)
-	{
-		throw std::invalid_argument(
-			"lookup_plan: The plan has fewer operands than the outputs and "
-			"the inputs."
-		);
-	}
 
 	std::vector<std::size_t> sizes(
 		output_element_sizes.begin(),
@@ -47,6 +37,7 @@ std::vector<std::size_t> get_element_sizes(
 		input_element_sizes.begin(),
 		input_element_sizes.end()
 	);
+	REXLIB_ASSERT(sizes.size() <= operand_count);
 	sizes.resize(operand_count, 1);
 	return sizes;
 }

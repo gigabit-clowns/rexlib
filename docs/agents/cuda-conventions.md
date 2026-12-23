@@ -987,7 +987,9 @@ are the skills `add-cuda-elementwise-program` and
 `add-cuda-reduction-program`, in `.claude/skills/`.
 
 Declarations are documented with Doxygen comments: `@brief`, `@param`,
-`@return` and `@throws`.
+`@return`, `@throws` and `@pre`. A plan asserts what the operation's rules
+guarantee rather than throwing (see
+[backend layout](backend-layout.md#rules)).
 
 Every call into the CUDA runtime goes through one of three macros from
 `plugins/cuda/src/hardware/error.hpp`, which record the call and where it was

@@ -11,6 +11,7 @@
 
 #include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/platform/assert.hpp>
 #include <rexlib/em/parameters/gridding_window/make_kaiser_bessel_table.hpp> // editorconfig-checker-disable-line
 
 #include <algorithm>
@@ -140,13 +141,8 @@ slice_insertion_build make_slice_insertion_build(
 {
 	const auto input_count = input_descriptors.size();
 	const auto output_count = output_descriptors.size();
-	if (input_count > max_insertion_inputs || output_count != 2)
-	{
-		throw std::invalid_argument(
-			"make_slice_insertion_build: An insertion has two outputs and at "
-			"most max_insertion_inputs inputs."
-		);
-	}
+	REXLIB_ASSERT(input_count <= max_insertion_inputs);
+	REXLIB_ASSERT(output_count == 2);
 
 	slice_insertion_build result{};
 	auto &operands = result.operands;

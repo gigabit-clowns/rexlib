@@ -93,8 +93,9 @@ struct slice_matching_build
  * in a test.
  * @return slice_matching_build The build.
  *
- * @throws std::invalid_argument If there is no output, more than two, or
- * the statistic has no stages for the real type of the first.
+ * @pre There are one or two outputs.
+ * @throws std::invalid_argument If the statistic has no stages for the real
+ * type of the first output.
  */
 slice_matching_build make_slice_matching_build(
 	const slice_matching_layout_plan &plan,
