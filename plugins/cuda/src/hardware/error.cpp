@@ -56,6 +56,9 @@ void check_allocation(
 {
 	if (code == cudaErrorMemoryAllocation)
 	{
+		// The runtime keeps the error until it is read, and the check after a
+		// later launch would take it for that launch's own.
+		static_cast<void>(cudaGetLastError());
 		throw std::bad_alloc();
 	}
 
