@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include "../../fixtures/benchmark_context.hpp"
+#include "../../fixtures/make_array.hpp"
+#include "../../fixtures/measure.hpp"
 
 #include <rexlib/em/functional/projection.hpp>
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
-#include <rexlib/core/ndarray/array_descriptor.hpp>
-#include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/service_catalog.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
-#include <rexlib/functional/creation.hpp>
 
 #include <array>
 #include <cmath>
@@ -34,57 +26,6 @@ namespace
 {
 
 using extent_list_type = std::vector<std::size_t>;
-
-/**
- * @brief An execution context on the CPU.
- */
-class cpu_context
-{
-public:
-	cpu_context()
-	{
-		const auto devices = m_catalog.get_service<device_service>();
-		const auto programs = m_catalog.get_service<program_service>();
-		const auto session =
-			devices->create_device_session(device_index("cpu", 0));
-		m_context = execution_context(
-			device_context(session),
-			make_eager_dispatcher(programs)
-		);
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-};
-
-template <typename T>
-array make_array(
-	const execution_context &context,
-	const extent_list_type &extents,
-	const std::vector<T> &values
-)
-{
-	auto result = empty(
-		array_descriptor(
-			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type_of<T>::value
-		),
-		memory_resource_affinity::device,
-		context
-	);
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-	for (std::size_t i = 0; i < values.size(); ++i)
-	{
-		data[i] = values[i];
-	}
-	return result;
-}
 
 /**
  * @brief A random half spectrum of a volume of an extent.
@@ -162,12 +103,12 @@ void benchmark_extraction(
 	std::ostringstream name;
 	name << "extract_slices, n = " << n << ", N = " << 2 * n
 		<< ", B = " << batch << ", " << window.get_profile();
-	BENCHMARK(name.str())
+	measure(name.str(), [&]
 	{
 		return em::extract_slices(
 			volume, transforms, radial, n, window, context, &slices
 		);
-	};
+	});
 }
 
 /**
@@ -194,9 +135,10 @@ void extract_grid_once(const execution_context &context)
 				const auto radial = make_array(
 					context, { h }, std::vector<float>(h, 1.0F)
 				);
-				em::extract_slices(
+				const auto slices = em::extract_slices(
 					volume, transforms, radial, n, window, context
 				);
+				wait_for(slices);
 			}
 		}
 	}
@@ -209,10 +151,10 @@ TEST_CASE(
 	"[projection]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	for (const std::size_t n : { 64u, 128u, 256u })
 	{
-		const auto volume = make_volume(context.get(), 2 * n);
+		const auto volume = make_volume(context, 2 * n);
 		for (const std::size_t batch : { 64u, 256u })
 		{
 			for (const auto &window : {
@@ -220,7 +162,7 @@ TEST_CASE(
 				em::gridding_window::kaiser_bessel(2.0, 9.0)
 			})
 			{
-				benchmark_extraction(context.get(), volume, n, batch, window);
+				benchmark_extraction(context, volume, n, batch, window);
 			}
 		}
 	}
@@ -231,11 +173,11 @@ TEST_CASE(
 	"[projection]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 256;
-	const auto volume = make_volume(context.get(), 2 * n);
+	const auto volume = make_volume(context, 2 * n);
 	benchmark_extraction(
-		context.get(), volume, n, 1, em::gridding_window::linear()
+		context, volume, n, 1, em::gridding_window::linear()
 	);
 }
 
@@ -245,6 +187,6 @@ TEST_CASE(
 )
 {
 	// One extraction per section, which -c selects.
-	const cpu_context context;
-	extract_grid_once(context.get());
+	const auto context = make_benchmark_context();
+	extract_grid_once(context);
 }

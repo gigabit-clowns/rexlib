@@ -5,7 +5,8 @@
 #
 # The benchmarks of the public API use the shared library alone, as a user
 # does. A plugin they load is linked to that same library, so both see one
-# copy of its state.
+# copy of its state. The device is opened with the fixtures of the
+# conformance suite.
 add_executable(rexlib-benchmarks)
 # The benchmarks of the CPU backend's internals reach symbols the shared
 # library hides, so they embed the component objects, as the unitary suite
@@ -16,8 +17,7 @@ add_subdirectory(src)
 target_link_libraries(
 	rexlib-benchmarks
 	PRIVATE
-		rexlib
-		Catch2::Catch2WithMain
+		rexlib-conformance-fixtures
 )
 
 target_compile_definitions(

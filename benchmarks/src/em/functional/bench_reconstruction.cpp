@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include "../../fixtures/benchmark_context.hpp"
+#include "../../fixtures/make_array.hpp"
+#include "../../fixtures/measure.hpp"
 
 #include <rexlib/em/functional/reconstruction.hpp>
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/ndarray/array_descriptor.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/service_catalog.hpp>
 #include <rexlib/functional/creation.hpp>
 
 #include <array>
@@ -34,57 +30,6 @@ namespace
 {
 
 using extent_list_type = std::vector<std::size_t>;
-
-/**
- * @brief An execution context on the CPU.
- */
-class cpu_context
-{
-public:
-	cpu_context()
-	{
-		const auto devices = m_catalog.get_service<device_service>();
-		const auto programs = m_catalog.get_service<program_service>();
-		const auto session =
-			devices->create_device_session(device_index("cpu", 0));
-		m_context = execution_context(
-			device_context(session),
-			make_eager_dispatcher(programs)
-		);
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-};
-
-template <typename T>
-array make_array(
-	const execution_context &context,
-	const extent_list_type &extents,
-	const std::vector<T> &values
-)
-{
-	auto result = empty(
-		array_descriptor(
-			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type_of<T>::value
-		),
-		memory_resource_affinity::device,
-		context
-	);
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-	for (std::size_t i = 0; i < values.size(); ++i)
-	{
-		data[i] = values[i];
-	}
-	return result;
-}
 
 array make_zeros(
 	const execution_context &context,
@@ -260,7 +205,7 @@ void benchmark_insertions(
 	suffix << ", " << operands.get_description() << ", "
 		<< window.get_profile();
 
-	BENCHMARK("insert_slices" + suffix.str())
+	measure("insert_slices" + suffix.str(), [&]
 	{
 		return em::insert_slices(
 			operands.get_numerator(),
@@ -275,14 +220,14 @@ void benchmark_insertions(
 			&operands.get_numerator(),
 			&operands.get_denominator()
 		);
-	};
+	});
 
 	if (!every_operation)
 	{
 		return;
 	}
 
-	BENCHMARK("insert_weighted_slices" + suffix.str())
+	measure("insert_weighted_slices" + suffix.str(), [&]
 	{
 		return em::insert_weighted_slices(
 			operands.get_numerator(),
@@ -298,9 +243,9 @@ void benchmark_insertions(
 			&operands.get_numerator(),
 			&operands.get_denominator()
 		);
-	};
+	});
 
-	BENCHMARK("insert_ctf_slices" + suffix.str())
+	measure("insert_ctf_slices" + suffix.str(), [&]
 	{
 		return em::insert_ctf_slices(
 			operands.get_numerator(),
@@ -318,7 +263,7 @@ void benchmark_insertions(
 			&operands.get_numerator(),
 			&operands.get_denominator()
 		);
-	};
+	});
 }
 
 /**
@@ -441,7 +386,7 @@ void benchmark_hypotheses(
 {
 	const auto window = em::gridding_window::linear();
 
-	BENCHMARK("insert_slices, " + operands.get_description())
+	measure("insert_slices, " + operands.get_description(), [&]
 	{
 		return em::insert_slices(
 			operands.get_numerator(),
@@ -456,9 +401,9 @@ void benchmark_hypotheses(
 			&operands.get_numerator(),
 			&operands.get_denominator()
 		);
-	};
+	});
 
-	BENCHMARK("insert_ctf_slices, " + operands.get_description())
+	measure("insert_ctf_slices, " + operands.get_description(), [&]
 	{
 		return em::insert_ctf_slices(
 			operands.get_numerator(),
@@ -476,7 +421,7 @@ void benchmark_hypotheses(
 			&operands.get_numerator(),
 			&operands.get_denominator()
 		);
-	};
+	});
 }
 
 } // anonymous namespace
@@ -486,13 +431,13 @@ TEST_CASE(
 	"[reconstruction][hypotheses]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	for (const double live_fraction : { 1.0, 0.05 })
 	{
 		hypothesis_operands<float> operands(
-			context.get(), 64, 128, 32, 256, 16, live_fraction
+			context, 64, 128, 32, 256, 16, live_fraction
 		);
-		benchmark_hypotheses(context.get(), operands);
+		benchmark_hypotheses(context, operands);
 	}
 }
 
@@ -501,13 +446,13 @@ TEST_CASE(
 	"[reconstruction]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	for (const std::size_t n : { 64u, 128u, 256u })
 	{
 		for (const std::size_t batch : { 64u, 256u })
 		{
 			insertion_operands<float> operands(
-				context.get(), n, 2 * n, batch
+				context, n, 2 * n, batch
 			);
 			for (const auto &window : {
 				em::gridding_window::linear(),
@@ -515,7 +460,7 @@ TEST_CASE(
 			})
 			{
 				benchmark_insertions(
-					context.get(),
+					context,
 					operands,
 					window,
 					n == 256 && batch == 64
@@ -531,10 +476,10 @@ TEST_CASE(
 )
 {
 	// The accumulators take 6.5 GB.
-	const cpu_context context;
-	insertion_operands<float> operands(context.get(), 512, 1024, 64);
+	const auto context = make_benchmark_context();
+	insertion_operands<float> operands(context, 512, 1024, 64);
 	benchmark_insertions(
-		context.get(),
+		context,
 		operands,
 		em::gridding_window::linear(),
 		false
@@ -546,7 +491,7 @@ namespace
 
 /**
  * @brief Insert operands once, in place, through the plain or the CTF
- * insertion.
+ * insertion, and wait for the accumulators.
  */
 template <typename T>
 void insert_once(
@@ -558,7 +503,7 @@ void insert_once(
 {
 	if (ctf)
 	{
-		em::insert_ctf_slices(
+		wait_for(em::insert_ctf_slices(
 			operands.get_numerator(),
 			operands.get_denominator(),
 			operands.get_slices(),
@@ -573,11 +518,11 @@ void insert_once(
 			context,
 			&operands.get_numerator(),
 			&operands.get_denominator()
-		);
+		));
 		return;
 	}
 
-	em::insert_slices(
+	wait_for(em::insert_slices(
 		operands.get_numerator(),
 		operands.get_denominator(),
 		operands.get_slices(),
@@ -589,7 +534,7 @@ void insert_once(
 		context,
 		&operands.get_numerator(),
 		&operands.get_denominator()
-	);
+	));
 }
 
 /**
@@ -636,7 +581,7 @@ TEST_CASE(
 )
 {
 	// One insertion per section, which -c selects.
-	const cpu_context context;
-	insert_grid_once<float>(context.get());
-	insert_grid_once<double>(context.get());
+	const auto context = make_benchmark_context();
+	insert_grid_once<float>(context);
+	insert_grid_once<double>(context);
 }
