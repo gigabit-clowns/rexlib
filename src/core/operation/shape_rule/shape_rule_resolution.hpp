@@ -2,6 +2,10 @@
 
 #pragma once
 
+#include <core/config.hpp>
+
+#include <boost/container/small_vector.hpp>
+
 #include <cstddef>
 #include <vector>
 
@@ -18,7 +22,8 @@ namespace rexlib
 class shape_rule_resolution
 {
 public:
-	using extent_list_type = std::vector<std::size_t>;
+	using extent_list_type =
+		boost::container::small_vector<std::size_t, REXLIB_SMALL_AXIS_COUNT>;
 
 	/**
 	 * @brief Construct a resolution.

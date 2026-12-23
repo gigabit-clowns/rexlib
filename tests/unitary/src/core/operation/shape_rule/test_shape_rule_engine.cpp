@@ -25,6 +25,8 @@ using test::make_shaped_operands;
 using test::shape_rule_test_descriptor;
 using test::shape_type;
 
+using resolved_extents_type = shape_rule_resolution::extent_list_type;
+
 struct test_axes
 {
 };
@@ -162,7 +164,7 @@ const shape_rule_descriptor& keyed() noexcept
 	return shape_rule_descriptor_of<keyed_rule>::get();
 }
 
-shape_type resolve_keyed_batch(
+resolved_extents_type resolve_keyed_batch(
 	const extent_list_type &axes,
 	const shape_type &value,
 	const shape_type &key
@@ -233,7 +235,7 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 4 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 4 } );
 	CHECK( resolution.get_extent(0) == 3 );
 	CHECK( resolution.get_run_extents().empty() );
 	CHECK(
@@ -261,8 +263,8 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 6 } );
-	CHECK( resolution.get_run_extents() == shape_type{ 5, 7 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 6 } );
+	CHECK( resolution.get_run_extents() == resolved_extents_type{ 5, 7 } );
 	CHECK(
 		make_output_shape(rule, resolution, make_span(axes), true, 0) ==
 		shape_type{ 1, 6, 1 }
@@ -322,19 +324,19 @@ TEST_CASE(
 
 	CHECK(
 		resolve_keyed_batch(trailing, { 2, 3, 6, 7 }, {}) ==
-		shape_type{ 2, 3 }
+		resolved_extents_type{ 2, 3 }
 	);
 	CHECK(
 		resolve_keyed_batch(trailing, { 2, 3, 6, 7 }, { 3 }) ==
-		shape_type{ 2, 3 }
+		resolved_extents_type{ 2, 3 }
 	);
 	CHECK(
 		resolve_keyed_batch(trailing, { 2, 3, 6, 7 }, { 2, 1 }) ==
-		shape_type{ 2, 3 }
+		resolved_extents_type{ 2, 3 }
 	);
 	CHECK(
 		resolve_keyed_batch(trailing, { 1, 3, 6, 7 }, { 2, 3 }) ==
-		shape_type{ 2, 3 }
+		resolved_extents_type{ 2, 3 }
 	);
 }
 
@@ -356,8 +358,8 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 5 } );
-	CHECK( resolution.get_run_extents() == shape_type{ 6, 7 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 5 } );
+	CHECK( resolution.get_run_extents() == resolved_extents_type{ 6, 7 } );
 	CHECK(
 		make_output_shape(keyed(), resolution, make_span(axes), false, 0) ==
 		shape_type{ 6, 5, 7 }
@@ -451,8 +453,8 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 3, 4 } );
-	CHECK( resolution.get_accumulator_batch(0) == shape_type{ 3, 1 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 3, 4 } );
+	CHECK( resolution.get_accumulator_batch(0) == resolved_extents_type{ 3, 1 } );
 	CHECK(
 		make_output_shape(
 			rule,
@@ -483,7 +485,7 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 3, 4 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 3, 4 } );
 	CHECK( resolution.get_accumulator_batch(0).empty() );
 	CHECK(
 		make_output_shape(
@@ -516,8 +518,8 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 3, 4 } );
-	CHECK( resolution.get_accumulator_batch(0) == shape_type{ 3, 1 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 3, 4 } );
+	CHECK( resolution.get_accumulator_batch(0) == resolved_extents_type{ 3, 1 } );
 	CHECK(
 		make_output_shape(
 			rule,
@@ -549,7 +551,7 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 3, 4 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 3, 4 } );
 	CHECK( resolution.get_accumulator_batch(0).empty() );
 	CHECK(
 		make_output_shape(
@@ -580,7 +582,7 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 4, 2 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 4, 2 } );
 	CHECK( resolution.get_extent(0) == 7 );
 	CHECK( resolution.get_extent(1) == 3 );
 	CHECK(
@@ -607,7 +609,7 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_batch() == shape_type{ 4, 2 } );
+	CHECK( resolution.get_batch() == resolved_extents_type{ 4, 2 } );
 	CHECK( resolution.get_extent(0) == 7 );
 	CHECK( resolution.get_extent(1) == 3 );
 }
@@ -682,8 +684,8 @@ TEST_CASE(
 		make_span(inputs)
 	);
 
-	CHECK( resolution.get_accumulator_batch(0) == shape_type{ 3, 1 } );
-	CHECK( resolution.get_accumulator_batch(1) == shape_type{ 3, 1 } );
+	CHECK( resolution.get_accumulator_batch(0) == resolved_extents_type{ 3, 1 } );
+	CHECK( resolution.get_accumulator_batch(1) == resolved_extents_type{ 3, 1 } );
 }
 
 TEST_CASE(
