@@ -2,7 +2,7 @@
 
 # The targets of an installed Catch2 are visible only below the directory that
 # finds it, so those tests/ found are not visible here.
-if(REXLIB_USE_SYSTEM_CATCH2)
+if(NOT TARGET Catch2::Catch2WithMain)
 	find_package(Catch2 3.0.1 REQUIRED CONFIG)
 endif()
 
