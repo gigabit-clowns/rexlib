@@ -1,25 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include "../../fixtures/benchmark_context.hpp"
+#include "../../fixtures/make_array.hpp"
+#include "../../fixtures/measure.hpp"
 
 #include <rexlib/em/functional/alignment.hpp>
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
-#include <rexlib/core/ndarray/array_descriptor.hpp>
-#include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/service_catalog.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
-#include <rexlib/functional/creation.hpp>
 
 #include <array>
 #include <cmath>
@@ -41,63 +33,12 @@ using extent_list_type = std::vector<std::size_t>;
 
 const double matching_pixel_size = 1.5;
 
-/**
- * @brief An execution context on the CPU.
- */
-class cpu_context
-{
-public:
-	cpu_context()
-	{
-		const auto devices = m_catalog.get_service<device_service>();
-		const auto programs = m_catalog.get_service<program_service>();
-		const auto session =
-			devices->create_device_session(device_index("cpu", 0));
-		m_context = execution_context(
-			device_context(session),
-			make_eager_dispatcher(programs)
-		);
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-};
-
 std::size_t count_values(const extent_list_type &extents)
 {
 	std::size_t result = 1;
 	for (const auto extent : extents)
 	{
 		result *= extent;
-	}
-	return result;
-}
-
-template <typename T>
-array make_array(
-	const execution_context &context,
-	const extent_list_type &extents,
-	const std::vector<T> &values
-)
-{
-	auto result = empty(
-		array_descriptor(
-			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type_of<T>::value
-		),
-		memory_resource_affinity::device,
-		context
-	);
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
-	for (std::size_t i = 0; i < values.size(); ++i)
-	{
-		data[i] = values[i];
 	}
 	return result;
 }
@@ -269,11 +210,11 @@ void benchmark_matching(
 	const std::array<const array*, 7> &operands
 )
 {
-	auto scores = match_once(context, operands, nullptr);
-	BENCHMARK(std::string(name))
+	array scores;
+	measure(name, [&]
 	{
 		return match_once(context, operands, &scores);
-	};
+	});
 }
 
 /**
@@ -370,11 +311,12 @@ void benchmark_correlation(
 		inputs[5],
 		inputs[6]
 	}};
-	auto sums = correlate_once(context, operands, nullptr, nullptr);
-	BENCHMARK(std::string(name))
+	std::pair<array, array> sums;
+	measure(name, [&]() -> const std::pair<array, array>&
 	{
-		return correlate_once(context, operands, &sums.first, &sums.second);
-	};
+		sums = correlate_once(context, operands, &sums.first, &sums.second);
+		return sums;
+	});
 }
 
 /**
@@ -467,31 +409,31 @@ void benchmark_tilt_series(
 	const char *name
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 64;
 	const std::size_t tilt_count = 8;
 	const std::size_t shift_count = 16;
 	const auto priors = make_priors(
-		context.get(),
+		context,
 		{ particle_count, 1, orientation_count, shift_count },
 		0.0
 	);
 	const auto images = make_spectra(
-		context.get(), { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
+		context, { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
 	);
 	const auto volume =
-		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+		make_spectra(context, { 2 * n, 2 * n, n + 1 }, 62);
 	const auto transforms = make_transforms(
-		context.get(), { particle_count, tilt_count, orientation_count, 1 }
+		context, { particle_count, tilt_count, orientation_count, 1 }
 	);
 	const auto shifts =
-		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
+		make_values(context, { shift_count, 2 }, -3.0F, 3.0F, 63);
 	const auto ctf =
-		make_ctf(context.get(), { particle_count, tilt_count, 1, 1 });
-	const auto radial = make_unit_radial(context.get(), n);
+		make_ctf(context, { particle_count, tilt_count, 1, 1 });
+	const auto radial = make_unit_radial(context, n);
 
 	benchmark_matching(
-		context.get(),
+		context,
 		name,
 		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
 	);
@@ -505,13 +447,13 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	for (const std::size_t n : { 64u, 128u })
 	{
 		for (const double masked_fraction : { 0.0, 0.95 })
 		{
 			const global_search search(
-				context.get(), n, 32, 256, 16, masked_fraction
+				context, n, 32, 256, 16, masked_fraction
 			);
 
 			std::ostringstream name;
@@ -519,7 +461,7 @@ TEST_CASE(
 				<< ", 32 images, 256 orientations, 16 shifts, "
 				<< masked_fraction << " masked";
 			benchmark_matching(
-				context.get(), name.str(), search.get_operands()
+				context, name.str(), search.get_operands()
 			);
 		}
 	}
@@ -530,11 +472,11 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
-	const global_search search(context.get(), 64, 1024, 8, 16, 0.0);
+	const auto context = make_benchmark_context();
+	const global_search search(context, 64, 1024, 8, 16, 0.0);
 
 	benchmark_matching(
-		context.get(),
+		context,
 		"match_ctf_slices, n = 64, N = 128, 1024 images, 8 orientations, "
 		"16 shifts",
 		search.get_operands()
@@ -565,28 +507,28 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 64;
 	const std::size_t image_count = 32;
 	const std::size_t orientation_count = 256;
 	const auto priors = make_priors(
-		context.get(), { image_count, orientation_count }, 0.0
+		context, { image_count, orientation_count }, 0.0
 	);
 	const auto images = make_spectra(
-		context.get(), { image_count, 1, n, n / 2 + 1 }, 61
+		context, { image_count, 1, n, n / 2 + 1 }, 61
 	);
 	const auto volume =
-		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+		make_spectra(context, { 2 * n, 2 * n, n + 1 }, 62);
 	const auto transforms =
-		make_transforms(context.get(), { orientation_count });
+		make_transforms(context, { orientation_count });
 	const auto shifts = make_values(
-		context.get(), { image_count, orientation_count, 2 }, -3.0F, 3.0F, 63
+		context, { image_count, orientation_count, 2 }, -3.0F, 3.0F, 63
 	);
-	const auto ctf = make_ctf(context.get(), { image_count, 1 });
-	const auto radial = make_unit_radial(context.get(), n);
+	const auto ctf = make_ctf(context, { image_count, 1 });
+	const auto radial = make_unit_radial(context, n);
 
 	benchmark_matching(
-		context.get(),
+		context,
 		"match_ctf_slices, n = 64, N = 128, 32 images, 256 orientations, "
 		"a shift each",
 		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
@@ -599,7 +541,7 @@ TEST_CASE(
 )
 {
 	// One matching per section, which -c selects.
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	for (const double masked_fraction : { 0.0, 0.95 })
 	{
 		DYNAMIC_SECTION(
@@ -608,9 +550,9 @@ TEST_CASE(
 		)
 		{
 			const global_search search(
-				context.get(), 64, 8, 32, 16, masked_fraction
+				context, 64, 8, 32, 16, masked_fraction
 			);
-			match_once(context.get(), search.get_operands(), nullptr);
+			wait_for(match_once(context, search.get_operands(), nullptr));
 		}
 	}
 }
@@ -620,14 +562,14 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 64;
-	const global_search search(context.get(), n, 32, 256, 16, 0.0);
+	const global_search search(context, n, 32, 256, 16, 0.0);
 	const auto matching = search.get_operands();
-	const auto weights = make_weights(context.get(), { 32, 256, 16 }, 0.0);
+	const auto weights = make_weights(context, { 32, 256, 16 }, 0.0);
 
 	benchmark_both_correlations(
-		context.get(),
+		context,
 		"correlate_ctf_slices, n = 64, N = 128, 32 images, "
 		"256 orientations, 16 shifts",
 		{ 32, 1, 1 },
@@ -650,29 +592,29 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 64;
 	const std::size_t image_count = 256;
 	const std::size_t orientation_count = 64;
 	const std::size_t shift_count = 16;
 	const auto images = make_spectra(
-		context.get(), { image_count, 1, 1, n, n / 2 + 1 }, 61
+		context, { image_count, 1, 1, n, n / 2 + 1 }, 61
 	);
 	const auto volume =
-		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+		make_spectra(context, { 2 * n, 2 * n, n + 1 }, 62);
 	const auto transforms = make_transforms(
-		context.get(), { image_count, orientation_count, 1 }
+		context, { image_count, orientation_count, 1 }
 	);
 	const auto shifts =
-		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
-	const auto ctf = make_ctf(context.get(), { image_count, 1, 1 });
+		make_values(context, { shift_count, 2 }, -3.0F, 3.0F, 63);
+	const auto ctf = make_ctf(context, { image_count, 1, 1 });
 	const auto weights = make_weights(
-		context.get(), { image_count, orientation_count, shift_count }, 0.95
+		context, { image_count, orientation_count, shift_count }, 0.95
 	);
-	const auto radial = make_unit_radial(context.get(), n);
+	const auto radial = make_unit_radial(context, n);
 
 	benchmark_both_correlations(
-		context.get(),
+		context,
 		"correlate_ctf_slices, n = 64, N = 128, 256 images, "
 		"64 orientations each, 16 shifts, 0.95 of the weights 0",
 		{ image_count, 1, 1 },
@@ -686,33 +628,33 @@ TEST_CASE(
 	"[alignment]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 64;
 	const std::size_t particle_count = 4;
 	const std::size_t tilt_count = 8;
 	const std::size_t orientation_count = 64;
 	const std::size_t shift_count = 16;
 	const auto images = make_spectra(
-		context.get(), { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
+		context, { particle_count, tilt_count, 1, 1, n, n / 2 + 1 }, 61
 	);
 	const auto volume =
-		make_spectra(context.get(), { 2 * n, 2 * n, n + 1 }, 62);
+		make_spectra(context, { 2 * n, 2 * n, n + 1 }, 62);
 	const auto transforms = make_transforms(
-		context.get(), { particle_count, tilt_count, orientation_count, 1 }
+		context, { particle_count, tilt_count, orientation_count, 1 }
 	);
 	const auto shifts =
-		make_values(context.get(), { shift_count, 2 }, -3.0F, 3.0F, 63);
+		make_values(context, { shift_count, 2 }, -3.0F, 3.0F, 63);
 	const auto ctf =
-		make_ctf(context.get(), { particle_count, tilt_count, 1, 1 });
+		make_ctf(context, { particle_count, tilt_count, 1, 1 });
 	const auto weights = make_weights(
-		context.get(),
+		context,
 		{ particle_count, 1, orientation_count, shift_count },
 		0.0
 	);
-	const auto radial = make_unit_radial(context.get(), n);
+	const auto radial = make_unit_radial(context, n);
 
 	benchmark_both_correlations(
-		context.get(),
+		context,
 		"correlate_ctf_slices, n = 64, N = 128, 4 particles of 8 tilts, "
 		"64 orientations, 16 shifts",
 		{ particle_count, 1, 1, 1 },
@@ -727,7 +669,7 @@ TEST_CASE(
 )
 {
 	// One correlation per section, which -c selects.
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::size_t n = 64;
 	for (const double zero_fraction : { 0.0, 0.95 })
 	{
@@ -736,14 +678,14 @@ TEST_CASE(
 			"16 shifts, " << zero_fraction << " of the weights 0"
 		)
 		{
-			const global_search search(context.get(), n, 8, 32, 16, 0.0);
+			const global_search search(context, n, 8, 32, 16, 0.0);
 			const auto matching = search.get_operands();
 			const auto weights =
-				make_weights(context.get(), { 8, 32, 16 }, zero_fraction);
-			const auto cross = make_shell_sums(context.get(), { 8, 1, 1 }, n);
-			const auto power = make_shell_sums(context.get(), { 8, 1, 1 }, n);
-			correlate_once(
-				context.get(),
+				make_weights(context, { 8, 32, 16 }, zero_fraction);
+			const auto cross = make_shell_sums(context, { 8, 1, 1 }, n);
+			const auto power = make_shell_sums(context, { 8, 1, 1 }, n);
+			const auto sums = correlate_once(
+				context,
 				{{
 					&cross,
 					&power,
@@ -758,6 +700,7 @@ TEST_CASE(
 				nullptr,
 				nullptr
 			);
+			wait_for(sums);
 		}
 	}
 }

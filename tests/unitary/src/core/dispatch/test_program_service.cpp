@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/program_cache.hpp>
 #include <rexlib/core/dispatch/program_service.hpp>
 
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
+#include <rexlib/core/layout/strided_layout.hpp>
+#include <rexlib/core/operation/operand_specification.hpp>
 
-#include "../operation/mock/mock_operation.hpp"
+#include "../operation/mock/accepting_mock_operation.hpp"
+#include "../operation/mock/mock_operation_signature.hpp"
 #include "mock/mock_program_builder.hpp"
 #include "../hardware/mock/mock_program.hpp"
 #include "../hardware/mock/mock_command_queue.hpp"
 
 #include <array>
+#include <cstddef>
+#include <stdexcept>
+#include <vector>
 
 using namespace rexlib;
 
@@ -20,13 +28,13 @@ namespace
 {
 
 struct mock_operation_a
-	: mock_operation
+	: accepting_mock_operation
 {
 	~mock_operation_a() override = default;
 };
 
 struct mock_operation_b
-	: mock_operation
+	: accepting_mock_operation
 {
 	~mock_operation_b() override = default;
 };
@@ -390,6 +398,159 @@ TEST_CASE(
 		),
 		unsupported_operation_error
 	);
+}
+
+TEST_CASE(
+	"program_service::build checks the operands against the signature of "
+	"the operation",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_a op;
+	const mock_operation_signature signature;
+	const std::vector<std::size_t> output_shape = { 2, 3 };
+	const std::vector<std::size_t> input_shape = { 3 };
+	const std::array<operand_descriptor, 1> output_descriptors = {
+		operand_descriptor(
+			strided_layout::make_contiguous_layout(make_span(output_shape)),
+			numerical_type::float64,
+			nullptr
+		)
+	};
+	const std::array<operand_descriptor, 1> input_descriptors = {
+		operand_descriptor(
+			strided_layout::make_contiguous_layout(make_span(input_shape)),
+			numerical_type::float32,
+			nullptr
+		)
+	};
+	mock_command_queue queue;
+
+	const operand_specification output(output_shape, numerical_type::float64);
+	const operand_specification input(input_shape, numerical_type::float32);
+	trompeloeil::sequence order;
+	REQUIRE_CALL(op, get_signature())
+		.LR_RETURN(signature);
+	REQUIRE_CALL(
+		signature,
+		accept(
+			ANY(const operation_descriptor&),
+			ANY(span<const operand_specification>),
+			ANY(span<const operand_specification>)
+		)
+	)
+		.LR_WITH(_2.size() == 1 && _2[0] == output)
+		.LR_WITH(_3.size() == 1 && _3[0] == input)
+		.IN_SEQUENCE(order);
+
+	auto builder = std::make_unique<mock_program_builder>();
+	const auto prog = std::make_shared<mock_program>();
+	REQUIRE_CALL(*builder, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	REQUIRE_CALL(
+		*builder,
+		get_suitability(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&)
+		)
+	)
+		.IN_SEQUENCE(order)
+		.RETURN(backend_priority::normal);
+	REQUIRE_CALL(
+		*builder,
+		build(
+			ANY(const operation&),
+			ANY(span<const operand_descriptor>),
+			ANY(span<const operand_descriptor>),
+			ANY(command_queue&),
+			ANY(program_cache*)
+		)
+	)
+		.IN_SEQUENCE(order)
+		.RETURN(prog);
+	REQUIRE( programs.register_builder(std::move(builder)) );
+
+	CHECK(
+		programs.build(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		) == prog
+	);
+}
+
+TEST_CASE(
+	"program_service::build asks no builder when the signature rejects the "
+	"operands",
+	"[program_service]"
+)
+{
+	program_service programs;
+
+	const mock_operation_a op;
+	const mock_operation_signature signature;
+	const std::array<operand_descriptor, 1> output_descriptors;
+	const std::array<operand_descriptor, 1> input_descriptors;
+	mock_command_queue queue;
+	const auto with_builder = GENERATE( false, true );
+
+	REQUIRE_CALL(op, get_signature())
+		.LR_RETURN(signature);
+
+	// No expectation on get_suitability or build: calling them fails the
+	// test.
+	auto builder = std::make_unique<mock_program_builder>();
+	ALLOW_CALL(*builder, get_operation_id())
+		.RETURN(operation_id::of<mock_operation_a>());
+	if (with_builder)
+	{
+		REQUIRE( programs.register_builder(std::move(builder)) );
+	}
+
+	const auto build = [&]
+	{
+		programs.build(
+			op,
+			make_span(output_descriptors),
+			make_span(input_descriptors),
+			queue
+		);
+	};
+
+	SECTION( "as an invalid argument" )
+	{
+		REQUIRE_CALL(
+			signature,
+			accept(
+				ANY(const operation_descriptor&),
+				ANY(span<const operand_specification>),
+				ANY(span<const operand_specification>)
+			)
+		)
+			.THROW(std::invalid_argument("rejected"));
+
+		CHECK_THROWS_AS( build(), std::invalid_argument );
+	}
+
+	SECTION( "as an axis out of range" )
+	{
+		REQUIRE_CALL(
+			signature,
+			accept(
+				ANY(const operation_descriptor&),
+				ANY(span<const operand_specification>),
+				ANY(span<const operand_specification>)
+			)
+		)
+			.THROW(std::out_of_range("rejected"));
+
+		CHECK_THROWS_AS( build(), std::out_of_range );
+	}
 }
 
 TEST_CASE(

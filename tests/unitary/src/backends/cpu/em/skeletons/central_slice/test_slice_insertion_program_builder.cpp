@@ -9,7 +9,7 @@
 #include <backends/cpu/em/programs/reconstruction/insert_ctf_slices/ctf_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_weighted_slices/spectrum_weight.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/programs/reconstruction/insert_slices/unit_weight.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>

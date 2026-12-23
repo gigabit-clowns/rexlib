@@ -8,3 +8,4 @@ target_sources(
 
 add_subdirectory(backends)
 add_subdirectory(core)
+add_subdirectory(functional)

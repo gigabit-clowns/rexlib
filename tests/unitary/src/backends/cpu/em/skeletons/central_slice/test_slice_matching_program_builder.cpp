@@ -8,7 +8,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>

@@ -93,11 +93,9 @@ public:
 	 * transform is the signal, and the other holds `n / 2 + 1` elements
 	 * along the last axis named.
 	 *
-	 * @throws std::invalid_argument When the operands do not have the
-	 * extents @p kind implies, when a real transform names no axis, when a
-	 * transformed axis is empty, or when there are more axes than a
-	 * transform has.
-	 * @throws std::out_of_range When an axis is not within the rank.
+	 * @pre The operands have the extents @p kind implies, every axis is
+	 * within their rank and none of them is empty, and a real transform
+	 * names an axis.
 	 */
 	fourier_plan(
 		const strided_layout &output,

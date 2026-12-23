@@ -4,8 +4,14 @@
 
 #include <hardware/error.hpp>
 
+#include "test_driver.hpp"
+
+#include <cstddef>
+#include <limits>
 #include <new>
 #include <string>
+
+#include <cuda_runtime.h>
 
 using namespace rexlib;
 
@@ -70,6 +76,30 @@ TEST_CASE(
 			std::runtime_error
 		);
 	}
+}
+
+TEST_CASE(
+	"running out of memory should not be reported again by a later check",
+	"[error]"
+)
+{
+	if (!cuda::has_test_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+
+	REQUIRE( cudaGetLastError() == cudaSuccess );
+
+	// More than any device has.
+	const auto size = std::numeric_limits<std::size_t>::max() / 4;
+	void *data = nullptr;
+	REQUIRE_THROWS_AS(
+		REXLIB_CUDA_CHECK_ALLOCATION( cudaMalloc(&data, size) ),
+		std::bad_alloc
+	);
+
+	// What a launch is checked with.
+	CHECK_NOTHROW( REXLIB_CUDA_CHECK( cudaGetLastError() ) );
 }
 
 TEST_CASE(

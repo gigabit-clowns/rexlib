@@ -25,7 +25,9 @@ nothing else of it, and since it does not link Boost, its tests use no
 Boost.Math constant. The conformance suite runs the operations of
 `functional/` and `em/functional/` on a device, through the public headers
 too; the integration suite keeps the plugin manager, the CPU plugin and what
-only the CPU promises, under `src/backends/cpu/`.
+only the CPU promises, under `src/backends/cpu/`, and what only shows on a device
+that runs a command after its submission (see
+[the deferred device](#the-deferred-device)).
 
 The test tree mirrors the source tree. Every header that has a function with
 a body, public or under `src/`, has one test file, `test_<header>.cpp` at the
@@ -99,6 +101,26 @@ On Windows the library and the test executables are built into one
 directory, `bin/` of the build tree, unless `CMAKE_RUNTIME_OUTPUT_DIRECTORY`
 is given: Windows finds a library beside the executable that loads it, and
 a plugin a test loads finds `rexlib.dll` there too.
+
+### The deferred device
+
+The CPU runs a command before `submit` returns, so on it no array ever has a
+pending command. The plugin of `tests/assets/deferred_plugin/` adds a device,
+`deferred`, that does: it runs the CPU's programs over host memory, and each
+command when it is first waited for, on a thread of its own. Code that does
+not wait for a command, or does not declare a dependency on it, reads what the
+memory held before, every time.
+
+It runs in two ways. The conformance suite runs on it as
+`rexlib-conformance-deferred`, a single test, which a memory check leaves
+out. The integration cases tagged `[deferred]` check what is ordered with what,
+through `deferred_fixture` of `tests/integration/src/fixtures/`, and tell
+whether a command has run from its token.
+
+A command nobody waits for never runs, so a case that is to catch a lost order
+between two writes also asks for the first of them. While a command runs, the
+thread that waits for it is blocked: the thread sanitizer sees an overlap only
+between threads that wait on their own.
 
 ### The conformance suite
 
@@ -183,6 +205,11 @@ build tree and never installed; the CTest test names that directory to
 pytest in `REXLIB_PYTHON_TEST_PLUGINS_DIR`. A test that loads them is marked
 `dummy_plugins`, so that every wheel, which never carries them, runs the rest
 of the suite as cibuildwheel's test.
+
+`tests/python/ndarray/test_pending_commands.py` checks what crosses the border
+while a command has not run, on [the deferred device](#the-deferred-device).
+The CTest test names its plugin in `REXLIB_PYTHON_TEST_DEFERRED_PLUGIN`, and
+its tests are marked `dummy_plugins` too.
 
 `tests/python/` mirrors the binding's module structure. A test goes in the
 directory named after the module whose surface it exercises, not the module

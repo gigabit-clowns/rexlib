@@ -27,7 +27,6 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
-#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -134,38 +133,6 @@ struct forwarding_sum_kernel
 	{
 		mock->identity();
 		accumulator = 0;
-	}
-};
-
-/**
- * @brief Summing kernel with no neutral element.
- */
-struct seeded_only_kernel
-{
-	template <typename Outputs, typename Inputs>
-	struct accumulators
-	{
-		using type = type_list<int>;
-	};
-
-	void seed(int &accumulator, const int *value) const
-	{
-		accumulator = *value;
-	}
-
-	void combine(int &accumulator, const int *value) const
-	{
-		accumulator += *value;
-	}
-
-	void merge(int &accumulator, const int &other) const
-	{
-		accumulator += other;
-	}
-
-	void finalize(int *result, const int &accumulator, std::size_t) const
-	{
-		*result = accumulator;
 	}
 };
 
@@ -547,36 +514,6 @@ TEST_CASE(
 		loop_schedule()
 	);
 	CHECK( output == std::vector<int>({0, 0, 0}) );
-}
-
-TEST_CASE(
-	"run_reduction_loop should reject a reduction over no elements without "
-	"an identity",
-	"[reduction_loop]"
-)
-{
-	STATIC_REQUIRE(
-		has_reduction_identity<forwarding_sum_kernel, type_list<int>>::value
-	);
-	STATIC_REQUIRE_FALSE(
-		has_reduction_identity<seeded_only_kernel, type_list<int>>::value
-	);
-
-	std::vector<int> output(3, -1);
-
-	CHECK_THROWS_AS(
-		run_reduction_loop(
-			seeded_only_kernel(),
-			make_layout({3}, {{1}, {1}}),
-			make_layout({0}, {{1}}),
-			0,
-			std::make_tuple(output.data()),
-			std::make_tuple(static_cast<const int*>(nullptr)),
-			no_index_tag(),
-			loop_schedule()
-		),
-		std::invalid_argument
-	);
 }
 
 TEST_CASE(

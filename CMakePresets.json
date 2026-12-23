@@ -82,6 +82,14 @@
       }
     },
     {
+      "name": "benchmarks",
+      "displayName": "Release, building the benchmarks alone",
+      "inherits": "release",
+      "cacheVariables": {
+        "REXLIB_BUILD_BENCHMARKS": "ON"
+      }
+    },
+    {
       "name": "docs",
       "displayName": "The Doxygen reference of the public headers",
       "binaryDir": "${sourceDir}/build/${presetName}",
@@ -126,6 +134,12 @@
       "name": "coverage",
       "configurePreset": "coverage",
       "configuration": "Debug"
+    },
+    {
+      "name": "benchmarks",
+      "configurePreset": "benchmarks",
+      "configuration": "Release",
+      "targets": ["rexlib-benchmarks", "rexlib-cpu-benchmarks"]
     },
     {
       "name": "docs",

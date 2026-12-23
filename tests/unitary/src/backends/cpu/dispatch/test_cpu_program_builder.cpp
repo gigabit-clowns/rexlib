@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <rexlib/backends/cpu/dispatch/cpu_program_builder.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include "mock/mock_program_builder.hpp"
 #include "../hardware/mock/serial_pool.hpp"
@@ -35,6 +35,14 @@ operand_descriptor make_operand_descriptor(const memory_resource *resource)
 		resource
 	);
 }
+
+/// A queue of another device that runs the programs of the CPU.
+class derived_command_queue final
+	: public cpu_command_queue
+{
+public:
+	using cpu_command_queue::cpu_command_queue;
+};
 
 } // anonymous namespace
 
@@ -191,7 +199,6 @@ TEST_CASE(
 		make_operand_descriptor(&host_resource)
 	};
 
-	// A non-CPU queue fails the try_cast even with valid descriptors.
 	mock_command_queue queue;
 
 	const auto priority = builder.get_suitability(
@@ -202,6 +209,27 @@ TEST_CASE(
 	);
 
 	CHECK( priority == backend_priority::unsupported );
+}
+
+TEST_CASE(
+	"cpu_program_builder get_suitability returns normal when the queue "
+	"derives from the CPU queue",
+	"[cpu_program_builder]"
+)
+{
+	const cpu::mock_program_builder builder;
+	const mock_operation operation;
+
+	derived_command_queue queue(get_serial_pool());
+
+	const auto priority = builder.get_suitability(
+		operation,
+		span<const operand_descriptor>(),
+		span<const operand_descriptor>(),
+		queue
+	);
+
+	CHECK( priority == backend_priority::normal );
 }
 
 TEST_CASE(

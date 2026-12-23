@@ -58,8 +58,8 @@ public:
 	 * True when a registered builder for the operation supports these
 	 * operand descriptors on this queue, that is, when build() would not
 	 * throw unsupported_operation_error. The arguments of the operation are
-	 * not checked: build() may still reject them with std::invalid_argument.
-	 * Nothing is built.
+	 * not checked: build() may still reject them, as it documents. Nothing is
+	 * built.
 	 *
 	 * @param operation The operation for which the program would be built.
 	 * @param output_descriptors The output operand descriptors involved in the
@@ -80,6 +80,10 @@ public:
 	 * @brief Build an executable operation program for a given launch
 	 * configuration.
 	 *
+	 * The signature of the operation decides on the operands before any
+	 * builder is asked, so arguments it does not accept are rejected with
+	 * the same error whichever backends are registered.
+	 *
 	 * @param operation The operation for which the program is built.
 	 * @param output_descriptors The output operand descriptors involved in the
 	 * operation.
@@ -91,6 +95,10 @@ public:
 	 * to the selected builder.
 	 * @return std::shared_ptr<program> The executable program suited
 	 * for the requested operation and operand descriptors.
+	 * @throws std::invalid_argument If the signature of the operation does
+	 * not accept the operands.
+	 * @throws std::out_of_range If the operation names an axis beyond the
+	 * rank of the operands.
 	 * @throws unsupported_operation_error If no registered builder supports
 	 * the operation with these operand descriptors on this queue, that is,
 	 * if is_supported() is false.

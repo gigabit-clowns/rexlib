@@ -16,6 +16,7 @@
 #include <rexlib/core/layout/joint_cursor.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
 #include <rexlib/core/numerical/numerical_type.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
 #include <array>
 #include <stdexcept>
@@ -61,15 +62,8 @@ slice_matching_build make_slice_matching_build(
 	const slice_matching_limits &limits
 )
 {
-	if (
-		output_descriptors.empty() ||
-		output_descriptors.size() > slice_matching_max_outputs
-	)
-	{
-		throw std::invalid_argument(
-			"make_slice_matching_build: A matching has one or two outputs."
-		);
-	}
+	REXLIB_ASSERT(!output_descriptors.empty());
+	REXLIB_ASSERT(output_descriptors.size() <= slice_matching_max_outputs);
 
 	const auto &inputs = statistic.inputs;
 	const auto real_type = output_descriptors[0].get_data_type();
