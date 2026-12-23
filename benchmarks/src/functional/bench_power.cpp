@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include "../fixtures/benchmark_context.hpp"
+#include "../fixtures/make_array.hpp"
+#include "../fixtures/measure.hpp"
 
 #include <rexlib/functional/power.hpp>
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
-#include <rexlib/core/ndarray/array_descriptor.hpp>
-#include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/service_catalog.hpp>
 #include <rexlib/core/span.hpp>
-#include <rexlib/functional/creation.hpp>
 
 #include <cstddef>
 #include <random>
@@ -35,34 +27,6 @@ using extent_list_type = std::vector<std::size_t>;
 using axis_list_type = std::vector<std::ptrdiff_t>;
 
 /**
- * @brief An execution context on the CPU.
- */
-class cpu_context
-{
-public:
-	cpu_context()
-	{
-		const auto devices = m_catalog.get_service<device_service>();
-		const auto programs = m_catalog.get_service<program_service>();
-		const auto session =
-			devices->create_device_session(device_index("cpu", 0));
-		m_context = execution_context(
-			device_context(session),
-			make_eager_dispatcher(programs)
-		);
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-};
-
-/**
  * @brief A table of uniform random scores in [-20, 0].
  */
 template <typename T>
@@ -72,27 +36,19 @@ array make_scores(
 	unsigned seed
 )
 {
-	auto result = empty(
-		array_descriptor(
-			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type_of<T>::value
-		),
-		memory_resource_affinity::device,
-		context
-	);
 	std::size_t element_count = 1;
 	for (const auto extent : extents)
 	{
 		element_count *= extent;
 	}
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
+	std::vector<T> values(element_count);
 	std::mt19937 engine(seed);
 	std::uniform_real_distribution<double> score(-20.0, 0.0);
 	for (std::size_t i = 0; i < element_count; ++i)
 	{
-		data[i] = static_cast<T>(score(engine));
+		values[i] = static_cast<T>(score(engine));
 	}
-	return result;
+	return make_array(context, extents, values);
 }
 
 std::string describe(
@@ -123,7 +79,7 @@ std::string describe(
 template <typename T>
 void benchmark_score_tables(const char *type)
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::vector<extent_list_type> shapes = {
 		{ 256, 4096 },
 		{ 4096, 256 }
@@ -135,24 +91,24 @@ void benchmark_score_tables(const char *type)
 	};
 	for (const auto &shape : shapes)
 	{
-		const auto scores = make_scores<T>(context.get(), shape, 83);
-		auto weights = exp(scores, context.get());
-		BENCHMARK(describe("exp", type, shape, {}))
+		const auto scores = make_scores<T>(context, shape, 83);
+		array weights;
+		measure(describe("exp", type, shape, {}), [&]
 		{
-			return exp(scores, context.get(), &weights);
-		};
+			return exp(scores, context, &weights);
+		});
 
 		for (const auto &axes : normalisations)
 		{
-			BENCHMARK(describe("softmax", type, shape, axes))
+			measure(describe("softmax", type, shape, axes), [&]
 			{
 				return softmax(
 					scores,
 					make_span(axes),
-					context.get(),
+					context,
 					&weights
 				);
-			};
+			});
 		}
 	}
 }

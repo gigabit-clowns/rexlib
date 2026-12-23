@@ -998,7 +998,7 @@ made:
 | Macro | On failure |
 |---|---|
 | `REXLIB_CUDA_CHECK` | Throws `cuda::error` |
-| `REXLIB_CUDA_CHECK_ALLOCATION` | Throws `std::bad_alloc` when memory ran out, `cuda::error` otherwise |
+| `REXLIB_CUDA_CHECK_ALLOCATION` | Throws `std::bad_alloc` when memory ran out, with the runtime's last error cleared, since a caller may recover; `cuda::error` otherwise |
 | `REXLIB_CUDA_CHECK_NO_THROW` | Writes to the standard error stream; for destructors and other `noexcept` code |
 
 Logging goes through `REXLIB_CUDA_LOG_TRACE` … `REXLIB_CUDA_LOG_CRITICAL`, and

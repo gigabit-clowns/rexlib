@@ -43,7 +43,8 @@ void check(
  *
  * Running out of memory is reported as @c std::bad_alloc rather than as an
  * @ref error, since it is the one failure callers react to and they recognize
- * it by its type.
+ * it by its type. The runtime's last error is then cleared, so that what the
+ * caller does next is not checked against it.
  *
  * @param code CUDA return code
  * @param call String identifying the CUDA function call.

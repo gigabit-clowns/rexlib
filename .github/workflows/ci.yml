@@ -416,6 +416,72 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
+  # The benchmarks, in Release as they are run, with warnings as errors and
+  # every dependency installed by vcpkg. They are built and not run, since a
+  # shared runner times nothing reliably.
+  benchmarks:
+    name: ${{ matrix.name }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - name: Ubuntu 26.04 x86_64, clang, benchmarks
+            os: ubuntu-26.04
+            vcpkg-triplet: x64-linux
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: clang
+      CXX: clang++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      VCPKG_DEFAULT_TRIPLET: ${{ matrix.vcpkg-triplet }}
+      VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.vcpkg-triplet }}
+      CMAKE_PREFIX_PATH: ${{ github.workspace }}/.vcpkg/installed/${{ matrix.vcpkg-triplet }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2.28
+        with:
+          key: ${{ matrix.os }}-${{ env.CXX }}-${{ github.job }}
+          save: ${{ env.SAVE_CACHES }}
+          evict-old-files: job
+          install: binary
+
+      - name: Name the runner image
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the packages vcpkg built
+        id: vcpkg-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .vcpkg/archives
+          key: vcpkg-${{ matrix.os }}-${{ env.CXX }}-${{ matrix.vcpkg-triplet }}-${{ steps.image.outputs.version }}-${{ hashFiles('.github/vcpkg/vcpkg.json') }}
+          restore-keys: vcpkg-${{ matrix.os }}-${{ env.CXX }}-${{ matrix.vcpkg-triplet }}-
+
+      - name: Install the dependencies
+        run: vcpkg install --x-manifest-root=.github/vcpkg --x-install-root=.vcpkg/installed
+
+      - name: Save the packages vcpkg built
+        if: env.SAVE_CACHES == 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .vcpkg/archives
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      - name: Configure
+        run: >-
+          cmake --preset benchmarks
+          -DREXLIB_USE_SYSTEM_DEPENDENCIES=ON
+          -DREXLIB_WARNINGS_AS_ERRORS=ON
+
+      - name: Build
+        run: cmake --build --preset benchmarks
+
   # The oldest versions rexlib supports, together: CMake 3.18.0, without
   # presets, which need CMake 3.21, so that cmake_minimum_required holds to
   # its word; the gcc of the oldest supported Ubuntu LTS image; and the oldest
@@ -1223,6 +1289,7 @@ jobs:
       - coverage
       - sanitize
       - minimum-versions
+      - benchmarks
       - cuda-build-and-test
       - cuda-sanitize
       - sdist
