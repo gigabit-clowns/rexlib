@@ -20,6 +20,9 @@ batches before it are normalized and written.
 The pixels stay in arrays rexlib allocates, which vitrio reads into and
 writes from, so they are never copied between the stages.
 
+The program always computes on the CPU, and has no option for a device:
+reading and writing bound it, not the computation.
+
 Inside the micrograph, the result matches RELION's extraction with
 `--norm --no_ramp`. The example subtracts the background's mean, not a
 fitted ramp, and it does not invert the contrast.

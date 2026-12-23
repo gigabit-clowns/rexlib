@@ -7,9 +7,9 @@ inversion:
 1. vitrio reads the particle images, transforms and CTF parameters in
    batches, ahead of their use, into memory of the device's host affinity.
 2. Each batch is copied to the device on a queue of its own, while the
-   device computes the batch before it. `rexlib.rfft2` takes it to Fourier
-   space, and `rexlib.em.insert_ctf_slices` adds it to a numerator and a
-   denominator, in place.
+   device computes the batches before it. `rexlib.rfft2` then takes it to
+   Fourier space, and `rexlib.em.insert_ctf_slices` adds it to a numerator
+   and a denominator, in place.
 3. The denominator is floored at a thousandth of the average of its shell
    (`rexlib.em.half_spectrum_radial_average_3d` and
    `rexlib.em.radial_half_spectrum_3d`) and divides the numerator. Beyond
@@ -30,6 +30,9 @@ spherical aberration and the amplitude contrast for all of them.
 
 The image names are relative to the directory of the STAR file, or to
 `--root`.
+
+The images have to be of the box size of the optics group. A stack that
+declares them as volumes of one section is read as one of images.
 
 ## Running
 
@@ -57,20 +60,26 @@ The volume is written as an MRC file of the box size of the particles.
 
 ## Devices
 
-The same program runs on any device. Everything the loop touches is made on
-the device before it starts, nothing is read back until the volume is done,
-and the loop only enqueues: a batch's copy, transform and insertion return
-before they have run on a device that runs commands later. The host
-therefore waits for the batch `--in-flight` places behind the one it has
-just enqueued (`rexlib.wait`), so that the memory it holds for batches the
-device has not reached stays bounded.
+The same program runs on any device. The batches stream through three
+stages, each a generator that starts the work of a batch and hands it on
+without waiting for it:
+
+| Stage | Where it runs |
+|---|---|
+| `read_batches` | The threads of vitrio, `--prefetch` batches ahead |
+| `upload` | The copy queue of the device |
+| `insert` | The compute queue of the device |
+
+The loop in `run` holds the only wait: for the batch `--in-flight` places
+behind the newest one. A batch keeps its memory on the device until then, so
+that memory stays bounded, and the copy of a batch never waits for the
+computation of another to give its memory back. Nothing is read back until
+the volume is done.
 
 The batches are read into arrays that rexlib allocated in the memory of the
 device's host affinity, through vitrio's `allocator`. On a CUDA device that
 memory is page locked, and the copy to the device is asynchronous. On the
 CPU it is the memory the computation uses, and the copy is an alias.
 
-The script prints the time spent waiting for reads, enqueuing and waiting
-for the device. A run bound by the device spends its time in the last, and
-one bound by reading in the first; the time of each step on the device is
-for a profiler.
+How the stages overlap, and what bounds a run, is for a profiler to show,
+such as `nsys profile -t cuda` on a CUDA device.
