@@ -3,27 +3,28 @@
 
 """Reconstruct a volume from the particles of a RELION STAR file.
 
-Direct Fourier reconstruction with rexlib, on any device:
+Direct Fourier reconstruction with rexlib, on any device. The particles
+stream through three stages, each batch of them under way while the batches
+before it are in the next stages:
 
-1. The particles, with their transforms and CTF parameters, form a
-	`vitrio.data.Dataset`, gone through in batches by a `DataLoader` that
-	reads the next batches on its thread pool while the current one is
-	used. The batches are read into memory of the device's host affinity,
-	the memory it copies from fastest.
-2. Each batch is copied to the device on a queue of its own, so that the
-	copy of one batch overlaps the computation of the one before.
-3. Each batch is taken to Fourier space with `rexlib.rfft2`.
-4. `rexlib.em.insert_ctf_slices` (or `insert_slices` with `--no-ctf`) adds
-	the batch to a numerator and a denominator, in place.
-5. The numerator is divided by the denominator, floored at a thousandth of
-	the average of its shell and 0 beyond the last shell as RELION does,
-	taken back to real space with
-	`rexlib.irfft3`, cropped to the box of the particles and corrected for
-	the gridding window with `rexlib.em.correct_gridding_3d`.
+1. `read_batches`: vitrio reads the images, the transforms and the CTF
+	parameters on its thread pool, into memory of the device's host
+	affinity, the memory it copies from fastest.
+2. `upload`: a batch is copied to the device, on a queue of its own.
+3. `insert`: `rexlib.rfft2` takes the batch to Fourier space, and
+	`rexlib.em.insert_ctf_slices` (or `insert_slices` with `--no-ctf`) adds
+	it to a numerator and a denominator, in place.
 
-Nothing is read back from the device until the volume is done. The loop
-only enqueues work, and waits for the batch `--in-flight` places behind the
-one it enqueues, so that the host never runs further ahead than that.
+The last two only enqueue work. `run` draws batches through the stages and
+waits for the one `--in-flight` places behind the newest, which is all that
+holds the host back. Nothing is read back from the device until the volume
+is done.
+
+`finish` then divides the numerator by the denominator, floored at a
+thousandth of the average of its shell and 0 beyond the last shell as
+RELION does. The quotient is taken back to real space with
+`rexlib.irfft3`, cropped to the box of the particles and corrected for the
+gridding window with `rexlib.em.correct_gridding_3d`.
 
 	python reconstruct.py particles.star volume.mrc
 
@@ -37,6 +38,8 @@ import argparse
 import math
 import time
 from collections import deque
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -186,29 +189,24 @@ def make_ctf(particles) -> np.ndarray:
 	], axis=-1).astype(np.float32)
 
 
-def make_batches(
-	particles, pixel_size: float, root: Path, arguments: argparse.Namespace,
-	copy: rexlib.dispatch.ExecutionContext,
-) -> vitrio.data.DataLoader:
-	"""Make the loader of the batches of images, transforms and CTFs."""
-	dataset = vitrio.data.Dataset({
-		"image": vitrio.data.ImageSource(
-			vitrio.data.parse_locations(particles["rlnImageName"], root=root),
-			data_type=np.float32,
-		),
-		"transform": make_transforms(particles, pixel_size),
-		"ctf": make_ctf(particles),
-	})
-	stacks = particles["rlnImageName"].str.partition("@")[2].nunique()
-	return vitrio.data.DataLoader(
-		dataset,
-		batch_size=arguments.batch_size,
-		loader=vio.loader(
-			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
-		),
-		prefetch=arguments.prefetch,
-		allocator=make_staging_allocator(copy),
+def locate_images(
+	particles, root: Path, size: int
+) -> vitrio.data.ImageSource:
+	"""Locate the images of the particles, checking that they fit the box.
+
+	A stack may declare its images as volumes of one section, which gives
+	each a leading axis of extent 1.
+	"""
+	images = vitrio.data.ImageSource(
+		vitrio.data.parse_locations(particles["rlnImageName"], root=root),
+		data_type=np.float32,
 	)
+	if images.shape not in ((size, size), (1, size, size)):
+		raise SystemExit(
+			f"the images are of shape {images.shape}, and rlnImageSize "
+			f"is {size}"
+		)
+	return images
 
 
 # -- Device ---------------------------------------------------------------
@@ -267,6 +265,135 @@ def to_device_array(
 	return rexlib.to_device(staging, context=context)
 
 
+# -- Stages ---------------------------------------------------------------
+
+@dataclass(eq=False)
+class Batch:
+	"""Particles on the device, and the spectra made of them.
+
+	A batch is kept until the device is done with it. Memory given back
+	earlier would be reused by the copy of a later batch, which would then
+	wait for this one.
+	"""
+
+	images: rexlib.Array
+	transforms: rexlib.Array
+	ctf: rexlib.Array
+	spectra: rexlib.Array | None = None
+
+	def __len__(self) -> int:
+		"""Count the particles."""
+		return self.images.shape[0]
+
+	def wait(self) -> None:
+		"""Wait until the batch is inserted, the last use of its spectra."""
+		rexlib.wait(self.spectra)
+
+
+@dataclass(eq=False)
+class Accumulators:
+	"""The sums the slices are inserted into, half spectra of a volume."""
+
+	numerator: rexlib.Array
+	denominator: rexlib.Array
+
+
+def read_batches(
+	particles, pixel_size: float, size: int, root: Path,
+	arguments: argparse.Namespace, copy: rexlib.dispatch.ExecutionContext,
+) -> vitrio.data.DataLoader:
+	"""Read the images, transforms and CTFs in batches, ahead of their use."""
+	dataset = vitrio.data.Dataset({
+		"image": locate_images(particles, root, size),
+		"transform": make_transforms(particles, pixel_size),
+		"ctf": make_ctf(particles),
+	})
+	stacks = particles["rlnImageName"].str.partition("@")[2].nunique()
+	return vitrio.data.DataLoader(
+		dataset,
+		batch_size=arguments.batch_size,
+		loader=vio.loader(
+			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
+		),
+		prefetch=arguments.prefetch,
+		allocator=make_staging_allocator(copy),
+	)
+
+
+def upload(
+	batches: Iterable[dict[str, rexlib.Array]],
+	size: int,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> Iterator[Batch]:
+	"""Start copying each batch to the device."""
+	for batch in batches:
+		count = len(batch["image"])
+		images = rexlib.reshape(batch["image"], [count, size, size])
+		yield Batch(
+			rexlib.to_device(images, copy),
+			rexlib.to_device(batch["transform"], copy),
+			rexlib.to_device(batch["ctf"], copy),
+		)
+
+
+def insert(
+	batches: Iterable[Batch],
+	accumulators: Accumulators,
+	radial: rexlib.Array,
+	window: rexlib.em.GriddingWindow,
+	optics: rexlib.em.CtfOptics | None,
+	pixel_size: float,
+) -> Iterator[Batch]:
+	"""Start inserting each batch, weighted by its CTF if given the optics."""
+	numerator, denominator = accumulators.numerator, accumulators.denominator
+	common = {
+		"shifts": rexlib.zeros([2], FLOAT32),
+		"weights": rexlib.ones([], FLOAT32),
+		"numerator_out": numerator,
+		"denominator_out": denominator,
+	}
+	for batch in batches:
+		batch.spectra = rexlib.rfft2(batch.images)
+		if optics is None:
+			rexlib.em.insert_slices(
+				numerator, denominator, batch.spectra, batch.transforms,
+				radial, window, **common
+			)
+		else:
+			rexlib.em.insert_ctf_slices(
+				numerator, denominator, batch.spectra, batch.transforms,
+				batch.ctf, radial, window, optics, pixel_size, **common
+			)
+		yield batch
+
+
+def keep_in_flight(batches: Iterable[Batch], count: int) -> Iterator[Batch]:
+	"""Yield the batches in order, with `count` more already drawn.
+
+	Drawing a batch is what starts its work. So while one is waited for,
+	the next ones are under way.
+	"""
+	window: deque[Batch] = deque()
+	for batch in batches:
+		window.append(batch)
+		if len(window) > count:
+			yield window.popleft()
+	while window:
+		yield window.popleft()
+
+
+def run(batches: Iterable[Batch], in_flight: int, total: int) -> None:
+	"""Draw every batch through the stages, and wait for each in turn.
+
+	No batch is left when it returns, so the memory of the device is free
+	for what follows.
+	"""
+	with tqdm(total=total, unit="particle", desc="Inserting") as progress:
+		for batch in keep_in_flight(batches, in_flight):
+			batch.wait()
+			progress.update(len(batch))
+
+
 # -- Reconstruction -------------------------------------------------------
 
 def make_window(name: str) -> rexlib.em.GriddingWindow:
@@ -288,13 +415,17 @@ def radial_weights(size: int, pixel_size: float, max_resolution: float | None):
 	return weights
 
 
-def finish(
-	numerator: rexlib.Array,
-	denominator: rexlib.Array,
-	size: int,
-	window: rexlib.em.GriddingWindow,
-) -> rexlib.Array:
-	"""Divide, go back to real space, crop and correct for the window."""
+def make_accumulators(big: int) -> Accumulators:
+	"""Make the accumulators of a volume on the device, at zero."""
+	shape = [big, big, big // 2 + 1]
+	return Accumulators(
+		rexlib.zeros(shape, COMPLEX64), rexlib.zeros(shape, FLOAT32)
+	)
+
+
+def divide(accumulators: Accumulators) -> rexlib.Array:
+	"""Divide the numerator by the floored denominator, in place."""
+	numerator, denominator = accumulators.numerator, accumulators.denominator
 	big = numerator.shape[0]
 	thousandth, zero, one = (
 		rexlib.full([1], value, FLOAT32) for value in (1e-3, 0, 1)
@@ -310,166 +441,65 @@ def finish(
 	for part in (rexlib.real(numerator), rexlib.imag(numerator)):
 		rexlib.divide(part, divisor, out=part)
 		rexlib.where(inside, part, zero, out=part)
+	return numerator
 
-	volume = rexlib.irfft3(numerator, big)
+
+def finish(
+	accumulators: Accumulators, size: int, window: rexlib.em.GriddingWindow
+) -> rexlib.Array:
+	"""Make the volume: divide, go to real space, crop, correct the window.
+
+	The arrays of the division are gone before the transform, which needs
+	the most memory of the device.
+	"""
+	spectrum = divide(accumulators)
+	big = spectrum.shape[0]
+	volume = rexlib.irfft3(spectrum, big)
 	start = big // 2 - size // 2
 	box = rexlib.subarray(volume, (slice(start, start + size),) * 3)
 	return rexlib.em.correct_gridding_3d(box, window, big)
 
 
-class Inserter:
-	"""Insert batches of particles into a numerator and a denominator.
-
-	What every batch uses is made once, on the device, and the accumulators
-	live there until the volume is done.
-	"""
-
-	def __init__(
-		self,
-		arguments: argparse.Namespace,
-		group,
-		copy: rexlib.dispatch.ExecutionContext,
-	) -> None:
-		"""Make the accumulators of a run and what its batches share."""
-		self.size = int(group["rlnImageSize"])
-		self.big = round(arguments.pad * self.size / 2) * 2
-		self.pixel_size = float(group["rlnImagePixelSize"])
-		self.no_ctf = arguments.no_ctf
-		self.window = make_window(arguments.window)
-		self.optics = rexlib.em.CtfOptics(
-			float(group["rlnVoltage"]),
-			float(group["rlnSphericalAberration"]),
-			float(group["rlnAmplitudeContrast"]),
-		)
-		self.copy = copy
-
-		self.radial = to_device_array(
-			radial_weights(
-				self.size, self.pixel_size, arguments.max_resolution
-			),
-			copy,
-		)
-		self.no_shifts = rexlib.zeros([2], FLOAT32)
-		self.unit_weight = rexlib.ones([], FLOAT32)
-		shape = [self.big, self.big, self.big // 2 + 1]
-		self.numerator = rexlib.zeros(shape, COMPLEX64)
-		self.denominator = rexlib.zeros(shape, FLOAT32)
-
-	def insert(self, batch: dict[str, rexlib.Array]) -> rexlib.Array:
-		"""Enqueue the insertion of a batch and return its spectra.
-
-		The spectra are the last array the batch's commands use, so waiting
-		for them is waiting for the batch.
-		"""
-		images, transforms, ctf = (
-			rexlib.to_device(batch[name], self.copy)
-			for name in ("image", "transform", "ctf")
-		)
-		slices = rexlib.rfft2(images)
-		if self.no_ctf:
-			rexlib.em.insert_slices(
-				self.numerator, self.denominator,
-				slices, transforms, self.radial,
-				self.window,
-				shifts=self.no_shifts, weights=self.unit_weight,
-				numerator_out=self.numerator,
-				denominator_out=self.denominator,
-			)
-		else:
-			rexlib.em.insert_ctf_slices(
-				self.numerator, self.denominator,
-				slices, transforms, ctf,
-				self.radial, self.window, self.optics, self.pixel_size,
-				shifts=self.no_shifts, weights=self.unit_weight,
-				numerator_out=self.numerator,
-				denominator_out=self.denominator,
-			)
-		return slices
-
-	def finish(self) -> np.ndarray:
-		"""Make the volume of the box of the particles, on the host."""
-		volume = finish(
-			self.numerator, self.denominator, self.size, self.window
-		)
-		return np.asarray(rexlib.to_host(volume))
-
-
-def insert_batches(
-	batches: vitrio.data.DataLoader,
-	inserter: Inserter,
-	arguments: argparse.Namespace,
-	total: int,
-) -> None:
-	"""Insert every batch, keeping the host a few batches ahead of the device."""
-	timings = {"read": 0.0, "enqueue": 0.0, "device": 0.0}
-	in_flight: deque[tuple[rexlib.Array, int]] = deque()
-	progress = tqdm(
-		total=total, unit="particle", unit_scale=True,
-		desc="Inserting", smoothing=0.1,
-	)
-	started = time.perf_counter()
-
-	def wait_for_oldest() -> None:
-		slices, count = in_flight.popleft()
-		begin = time.perf_counter()
-		rexlib.wait(slices)
-		timings["device"] += time.perf_counter() - begin
-		progress.update(count)
-
-	with progress:
-		iterator = iter(batches)
-		while True:
-			begin = time.perf_counter()
-			batch = next(iterator, None)
-			timings["read"] += time.perf_counter() - begin
-			if batch is None:
-				break
-
-			begin = time.perf_counter()
-			count = len(batch["image"])
-			in_flight.append((inserter.insert(batch), count))
-			timings["enqueue"] += time.perf_counter() - begin
-
-			if len(in_flight) > arguments.in_flight:
-				wait_for_oldest()
-		while in_flight:
-			wait_for_oldest()
-
-	print(
-		f"{total} particles in {time.perf_counter() - started:.1f} s: "
-		f"waiting for reads {timings['read']:.1f} s, "
-		f"enqueuing {timings['enqueue']:.1f} s, "
-		f"waiting for the device {timings['device']:.1f} s"
-	)
-
-
 def main() -> None:
 	"""Reconstruct the particles the command line names."""
 	arguments = parse_arguments()
-	particles, optics = read_particles(
+	particles, groups = read_particles(
 		arguments.star, arguments.subset, arguments.limit
 	)
-	group = optics.loc[particles["rlnOpticsGroup"].iloc[0]]
+	group = groups.loc[particles["rlnOpticsGroup"].iloc[0]]
 	pixel_size = float(group["rlnImagePixelSize"])
 	size = int(group["rlnImageSize"])
+	big = round(arguments.pad * size / 2) * 2
+	root = arguments.star.parent if arguments.root is None else arguments.root
+	window = make_window(arguments.window)
+	optics = None if arguments.no_ctf else rexlib.em.CtfOptics(
+		float(group["rlnVoltage"]),
+		float(group["rlnSphericalAberration"]),
+		float(group["rlnAmplitudeContrast"]),
+	)
 	print(
 		f"{len(particles)} particles of {size} px at {pixel_size} A, "
-		f"into a volume of {round(arguments.pad * size / 2) * 2} px"
+		f"into a volume of {big} px"
 	)
 
-	root = arguments.root
-	if root is None:
-		root = arguments.star.parent
-
+	begin = time.perf_counter()
 	with open_device(arguments) as compute:
 		copy = make_copy_context(compute)
-		batches = make_batches(particles, pixel_size, root, arguments, copy)
-		inserter = Inserter(arguments, group, copy)
-		insert_batches(batches, inserter, arguments, len(particles))
+		accumulators = make_accumulators(big)
+		radial = to_device_array(
+			radial_weights(size, pixel_size, arguments.max_resolution), copy
+		)
+		batches = read_batches(
+			particles, pixel_size, size, root, arguments, copy
+		)
+		uploaded = upload(batches, size, copy)
+		inserted = insert(
+			uploaded, accumulators, radial, window, optics, pixel_size
+		)
+		run(inserted, arguments.in_flight, len(particles))
 
-		begin = time.perf_counter()
-		volume = inserter.finish()
-	vio.write_single(volume, arguments.output)
+		volume = rexlib.to_host(finish(accumulators, size, window))
+		vio.write_single(np.asarray(volume), arguments.output)
 	print(
 		f"Volume of {size} px written to {arguments.output} "
 		f"in {time.perf_counter() - begin:.1f} s"

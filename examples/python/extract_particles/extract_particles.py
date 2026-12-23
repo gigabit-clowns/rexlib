@@ -28,7 +28,8 @@ while the batches before it are in the next stages:
 3. vitrio writes the batch to its stack, on the same thread pool.
 
 The pixels stay in arrays rexlib allocates, which vitrio reads into and
-writes from.
+writes from. The program always computes on the CPU, and takes no device:
+reading and writing bound it, not the computation.
 
 The coordinates are listed as RELION 4 and later list them, in a STAR file
 that pairs each micrograph with its coordinate file, or as RELION 3.1 does,
@@ -471,6 +472,7 @@ def extract(
 	)
 	writes = start_writes(normalized, saver)
 	progress = tqdm(total=len(particles), unit="particle")
+	# Always the CPU: reading and writing bound the extraction.
 	cpu = rexlib.cpu.create_cpu_device_session(arguments.threads)
 	with progress, rexlib.device(cpu):
 		for batch, writing in keep_in_flight(writes):
