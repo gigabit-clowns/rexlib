@@ -8,6 +8,7 @@
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -100,4 +101,29 @@ TEST_CASE(
 	);
 
 	CHECK_THROWS_AS( deduce(spectrum), std::invalid_argument );
+}
+
+TEST_CASE(
+	"half_spectrum_radial_average_2d_operation should reject an output "
+	"without exactly an element per shell",
+	"[half_spectrum_radial_average_2d_operation]"
+)
+{
+	const half_spectrum_radial_average_2d_operation operation;
+	const specification_list inputs = {
+		operand_specification({ 8, 5 }, float32)
+	};
+	const auto shell_count = GENERATE(as<std::size_t>(), 4, 6);
+	const specification_list outputs = {
+		operand_specification({ shell_count }, float32)
+	};
+
+	CHECK_THROWS_AS(
+		operation.get_signature().accept(
+			operation.get_descriptor(),
+			make_span(outputs),
+			make_span(inputs)
+		),
+		std::invalid_argument
+	);
 }

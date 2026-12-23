@@ -5,7 +5,6 @@
 #include <rexlib/core/dispatch/batched_core_layout_plan.hpp>
 #include <rexlib/core/layout/joint_layout.hpp>
 
-#include <stdexcept>
 #include <vector>
 
 namespace rexlib
@@ -17,26 +16,14 @@ namespace
 {
 
 /**
- * @brief Get the size in bytes of the elements of every operand of the
- * batch layout of a plan, which holds the outputs and the inputs alone.
+ * @brief Join the sizes in bytes of the elements of the outputs and of the
+ * inputs.
  */
-std::vector<std::size_t> get_element_sizes(
-	const batched_core_layout_plan &plan,
+std::vector<std::size_t> join_element_sizes(
 	span<const std::size_t> output_element_sizes,
 	span<const std::size_t> input_element_sizes
 )
 {
-	const auto operand_count =
-		plan.get_batch_layout().get_number_of_operands();
-	if (operand_count !=
-		output_element_sizes.size() + input_element_sizes.size())
-	{
-		throw std::invalid_argument(
-			"batched_core_plan: The batch layout of the plan does not hold "
-			"exactly the outputs and the inputs."
-		);
-	}
-
 	std::vector<std::size_t> sizes(
 		output_element_sizes.begin(),
 		output_element_sizes.end()
@@ -59,7 +46,7 @@ batched_core_plan::batched_core_plan(
 	: m_layout(
 		plan.get_batch_layout(),
 		make_span(
-			get_element_sizes(plan, output_element_sizes, input_element_sizes)
+			join_element_sizes(output_element_sizes, input_element_sizes)
 		)
 	)
 {

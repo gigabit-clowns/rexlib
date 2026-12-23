@@ -2,18 +2,85 @@
 
 #include <rexlib/core/dispatch/program_service.hpp>
 
+#include <rexlib/core/dispatch/operand_descriptor.hpp>
 #include <rexlib/core/dispatch/program_builder.hpp>
 #include <rexlib/core/exceptions/unsupported_operation_error.hpp>
+#include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/operation/operation.hpp>
 #include <rexlib/core/operation/operation_id.hpp>
+#include <rexlib/core/operation/operation_signature.hpp>
 
+#include <core/config.hpp>
 #include <core/find_most_suitable_backend.hpp>
 
-#include <vector>
+#include <boost/container/small_vector.hpp>
+
+#include <cstddef>
+#include <type_traits>
 #include <unordered_map>
+#include <vector>
 
 namespace rexlib
 {
+
+namespace
+{
+
+template <std::size_t N>
+boost::container::small_vector<operand_specification, N>
+make_specifications(
+	span<const operand_descriptor> descriptors,
+	std::integral_constant<std::size_t, N> /*small_cap_tag*/
+)
+{
+	boost::container::small_vector<operand_specification, N> result;
+	result.reserve(descriptors.size());
+	for (const auto &descriptor : descriptors)
+	{
+		result.push_back(
+			operand_specification::from_descriptor(
+				descriptor.get_array_descriptor()
+			)
+		);
+	}
+	return result;
+}
+
+/**
+ * @brief Check the operands of an operation against its signature.
+ *
+ * @throws std::invalid_argument When the signature does not accept them.
+ * @throws std::out_of_range When the operation names an axis beyond the rank
+ * of the operands.
+ */
+void check_arguments(
+	const operation &operation,
+	span<const operand_descriptor> output_descriptors,
+	span<const operand_descriptor> input_descriptors
+)
+{
+	const auto outputs = make_specifications(
+		output_descriptors,
+		std::integral_constant<
+			std::size_t,
+			REXLIB_SMALL_OUTPUT_OPERAND_COUNT
+		>()
+	);
+	const auto inputs = make_specifications(
+		input_descriptors,
+		std::integral_constant<
+			std::size_t,
+			REXLIB_SMALL_INPUT_OPERAND_COUNT
+		>()
+	);
+	operation.get_signature().accept(
+		operation.get_descriptor(),
+		make_span(outputs.data(), outputs.size()),
+		make_span(inputs.data(), inputs.size())
+	);
+}
+
+} // anonymous namespace
 
 class program_service::implementation
 {
@@ -89,6 +156,8 @@ public:
 		program_cache *cache
 	) const
 	{
+		check_arguments(operation, output_descriptors, input_descriptors);
+
 		const auto *builder = get_most_suitable_builder(
 			operation,
 			output_descriptors,

@@ -579,6 +579,29 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	hypothesis_fixture,
+	"the insertions should give no accumulators for a batch without any",
+	"[em_reconstruction]"
+)
+{
+	const auto kind = GENERATE(
+		insertion_kind::plain, insertion_kind::weighted, insertion_kind::ctf
+	);
+	const auto counts = GENERATE(
+		count_list_type{{ 0, 1, 3, 1 }}, count_list_type{{ 0, 2, 3, 2 }}
+	);
+	INFO( kind << ", " << counts[1] << " images" );
+	const hypothesis_table table(kind, 8, counts, 69);
+
+	const auto result = insert_table<double>(
+		table, make_accumulators(0, 70), 16, em::gridding_window::linear()
+	);
+
+	CHECK( result.get_numerator().empty() );
+	CHECK( result.get_denominator().empty() );
+}
+
+TEST_CASE_METHOD(
+	hypothesis_fixture,
 	"the insertions should give the same sums in place, and for a table "
 	"split along its transforms across calls",
 	"[em_reconstruction]"

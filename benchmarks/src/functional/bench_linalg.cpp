@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
+
+#include "../fixtures/benchmark_context.hpp"
+#include "../fixtures/make_array.hpp"
+#include "../fixtures/measure.hpp"
 
 #include <rexlib/functional/linalg.hpp>
 
-#include <rexlib/core/dispatch/dispatcher.hpp>
 #include <rexlib/core/dispatch/execution_context.hpp>
-#include <rexlib/core/dispatch/program_service.hpp>
-#include <rexlib/core/hardware/buffer.hpp>
-#include <rexlib/core/hardware/device_context.hpp>
-#include <rexlib/core/hardware/device_index.hpp>
-#include <rexlib/core/hardware/device_service.hpp>
-#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
-#include <rexlib/core/ndarray/array_descriptor.hpp>
-#include <rexlib/core/numerical/numerical_type_traits.hpp>
-#include <rexlib/core/service_catalog.hpp>
-#include <rexlib/functional/creation.hpp>
 
 #include <complex>
 #include <cstddef>
@@ -33,34 +25,6 @@ namespace
 {
 
 using extent_list_type = std::vector<std::size_t>;
-
-/**
- * @brief An execution context on the CPU.
- */
-class cpu_context
-{
-public:
-	cpu_context()
-	{
-		const auto devices = m_catalog.get_service<device_service>();
-		const auto programs = m_catalog.get_service<program_service>();
-		const auto session =
-			devices->create_device_session(device_index("cpu", 0));
-		m_context = execution_context(
-			device_context(session),
-			make_eager_dispatcher(programs)
-		);
-	}
-
-	const execution_context& get() const noexcept
-	{
-		return m_context;
-	}
-
-private:
-	service_catalog m_catalog;
-	execution_context m_context;
-};
 
 std::size_t count_of(const extent_list_type &extents)
 {
@@ -82,22 +46,14 @@ array make_random(
 	unsigned seed
 )
 {
-	auto result = empty(
-		array_descriptor(
-			strided_layout::make_contiguous_layout(make_span(extents)),
-			numerical_type_of<T>::value
-		),
-		memory_resource_affinity::device,
-		context
-	);
-	auto *data = static_cast<T*>(result.get_storage()->get_host_ptr());
+	std::vector<T> values(count_of(extents));
 	std::mt19937 engine(seed);
 	std::uniform_real_distribution<double> unit(-1.0, 1.0);
 	for (std::size_t i = 0; i < count_of(extents); ++i)
 	{
-		data[i] = static_cast<T>(unit(engine));
+		values[i] = static_cast<T>(unit(engine));
 	}
-	return result;
+	return make_array(context, extents, values);
 }
 
 std::string describe(const extent_list_type &extents)
@@ -137,12 +93,11 @@ void benchmark_vecdot(const execution_context &context, const char *name)
 		{
 			const auto left = make_random<T>(context, shapes.left, 73);
 			const auto right = make_random<T>(context, shapes.right, 74);
-			auto result = vecdot(left, right, shapes.axis, context);
-
-			BENCHMARK(std::string("vecdot ") + name + " " + description)
+			array result;
+			measure(std::string("vecdot ") + name + " " + description, [&]
 			{
 				return vecdot(left, right, shapes.axis, context, &result);
-			};
+			});
 		}
 	}
 }
@@ -154,7 +109,7 @@ TEST_CASE(
 	"[linalg]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	const std::vector<extent_list_type> shapes = {
 		{ 1024, 8, 8 },
 		{ 64, 128, 128 },
@@ -162,14 +117,13 @@ TEST_CASE(
 	};
 	for (const auto &shape : shapes)
 	{
-		const auto left = make_random<double>(context.get(), shape, 71);
-		const auto right = make_random<double>(context.get(), shape, 72);
-		auto result = matmul(left, right, context.get());
-
-		BENCHMARK("matmul" + describe(shape))
+		const auto left = make_random<double>(context, shape, 71);
+		const auto right = make_random<double>(context, shape, 72);
+		array result;
+		measure("matmul" + describe(shape), [&]
 		{
-			return matmul(left, right, context.get(), &result);
-		};
+			return matmul(left, right, context, &result);
+		});
 	}
 }
 
@@ -179,21 +133,21 @@ TEST_CASE(
 	"[linalg]"
 )
 {
-	const cpu_context context;
+	const auto context = make_benchmark_context();
 	SECTION("float32")
 	{
-		benchmark_vecdot<float>(context.get(), "float32");
+		benchmark_vecdot<float>(context, "float32");
 	}
 	SECTION("float64")
 	{
-		benchmark_vecdot<double>(context.get(), "float64");
+		benchmark_vecdot<double>(context, "float64");
 	}
 	SECTION("complex64")
 	{
-		benchmark_vecdot<std::complex<float>>(context.get(), "complex64");
+		benchmark_vecdot<std::complex<float>>(context, "complex64");
 	}
 	SECTION("int32")
 	{
-		benchmark_vecdot<std::int32_t>(context.get(), "int32");
+		benchmark_vecdot<std::int32_t>(context, "int32");
 	}
 }

@@ -50,8 +50,7 @@ struct slice_insertion_build
  * @param output_descriptors The outputs.
  * @param input_descriptors The inputs.
  * @return slice_insertion_build The operands and the offsets.
- * @throws std::invalid_argument If the insertion has more inputs than
- * max_insertion_inputs.
+ * @pre The insertion has two outputs and at most max_insertion_inputs inputs.
  */
 slice_insertion_build make_slice_insertion_build(
 	const slice_insertion_layout_plan &plan,

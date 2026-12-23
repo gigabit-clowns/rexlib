@@ -39,8 +39,8 @@ public:
 	 * @param input_element_sizes The size in bytes of the elements of each
 	 * input.
 	 * @throws std::invalid_argument If the core of an input has more than
-	 * @ref device_core::max_rank axes, or if the plan has fewer operands
-	 * than the outputs and the inputs.
+	 * @ref device_core::max_rank axes.
+	 * @pre The plan has an operand for each output and each input.
 	 */
 	lookup_plan(
 		const lookup_layout_plan &plan,

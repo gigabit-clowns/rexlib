@@ -6,9 +6,9 @@
 #include "../../hardware/device_profile.hpp"
 
 #include <rexlib/core/dispatch/scan_layout_plan.hpp>
+#include <rexlib/core/platform/assert.hpp>
 
 #include <algorithm>
-#include <stdexcept>
 
 namespace rexlib
 {
@@ -31,28 +31,13 @@ std::uint64_t divide_rounding_up(
 	return (dividend + divisor - 1) / divisor;
 }
 
-const scan_layout_plan& check_layouts(const scan_layout_plan &layouts)
+/// Assert that a plan goes line by line, and that the values and the indices
+/// have one extent, at most that of the source.
+const scan_layout_plan& assert_layouts(const scan_layout_plan &layouts)
 {
-	if (layouts.get_slab_count() != 1)
-	{
-		throw std::invalid_argument(
-			"top_selection_plan: The selection must be planned line by line."
-		);
-	}
-	if (layouts.get_axis_extent(0) != layouts.get_axis_extent(1))
-	{
-		throw std::invalid_argument(
-			"top_selection_plan: The values and the indices must have the "
-			"same extent along the axis."
-		);
-	}
-	if (layouts.get_axis_extent(0) > layouts.get_axis_extent(2))
-	{
-		throw std::invalid_argument(
-			"top_selection_plan: The values must not have more elements "
-			"along the axis than the source."
-		);
-	}
+	REXLIB_ASSERT(layouts.get_slab_count() == 1);
+	REXLIB_ASSERT(layouts.get_axis_extent(0) == layouts.get_axis_extent(1));
+	REXLIB_ASSERT(layouts.get_axis_extent(0) <= layouts.get_axis_extent(2));
 	return layouts;
 }
 
@@ -103,7 +88,7 @@ top_selection_plan::top_selection_plan(
 	std::uint64_t partition_budget
 )
 	: m_lines_layout(
-		check_layouts(layouts).get_batch_layout(),
+		assert_layouts(layouts).get_batch_layout(),
 		make_span(make_element_sizes(value_size))
 	)
 	, m_axis_strides{

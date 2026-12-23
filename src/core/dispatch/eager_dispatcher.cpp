@@ -19,6 +19,7 @@
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/operation/operation.hpp>
+#include <rexlib/core/operation/operation_signature.hpp>
 
 #include <core/logger.hpp>
 #include <core/config.hpp>
@@ -28,6 +29,7 @@
 #include <algorithm>
 #include <sstream>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 #include <boost/container/small_vector.hpp>
@@ -38,115 +40,142 @@ namespace rexlib
 namespace
 {
 
+/**
+ * @brief Compute the outputs that the inputs of an operation call for.
+ *
+ * @throws std::invalid_argument When the inputs are not admissible.
+ * @throws std::out_of_range When the operation names an axis beyond the rank
+ * of the inputs.
+ */
 template <std::size_t N>
-boost::container::small_vector<array_descriptor, N>
-extract_input_descriptors(
+boost::container::small_vector<operand_specification, N>
+deduce_outputs(
+	const operation &op,
+	std::size_t output_count,
 	span<const const_array_ref> input_operands,
 	std::integral_constant<std::size_t, N> /*small_cap_tag*/
 )
 {
-	boost::container::small_vector<array_descriptor, N> result;
-	result.reserve(input_operands.size());
+	boost::container::small_vector<
+		operand_specification,
+		REXLIB_SMALL_INPUT_OPERAND_COUNT
+	> inputs;
+	inputs.reserve(input_operands.size());
 	for (const auto &input_operand : input_operands)
 	{
-		result.push_back(input_operand.get_descriptor());
+		inputs.push_back(
+			operand_specification::from_descriptor(
+				input_operand.get_descriptor()
+			)
+		);
 	}
-	return result;
-}
-template <std::size_t N>
-boost::container::small_vector<operand_specification, N>
-make_specifications(
-	span<const array_descriptor> descriptors,
-	std::integral_constant<std::size_t, N> /*small_cap_tag*/
-)
-{
-	boost::container::small_vector<operand_specification, N> result;
-	result.reserve(descriptors.size());
-	for (const auto &descriptor : descriptors)
-	{
-		result.push_back(operand_specification::from_descriptor(descriptor));
-	}
+
+	boost::container::small_vector<operand_specification, N> result(
+		output_count
+	);
+	op.get_signature().deduce(
+		op.get_descriptor(),
+		make_span(result.data(), result.size()),
+		make_span(inputs.data(), inputs.size())
+	);
 	return result;
 }
 
+/**
+ * @brief Describe the outputs a program is to be built for.
+ *
+ * An output that owns storage is described as it is. One that does not is
+ * the contiguous array the inputs call for, in the given memory resource.
+ */
 template <std::size_t N>
-boost::container::small_vector<array_descriptor, N>
-resolve_output_descriptors(
-	const operation_descriptor &descriptor,
+boost::container::small_vector<operand_descriptor, N>
+describe_outputs(
+	const operation &op,
 	span<const array> output_operands,
-	span<const operand_specification> canonical_outputs,
-	bool &needs_acceptance,
-	std::integral_constant<std::size_t, N> /*small_cap_tag*/
+	span<const const_array_ref> input_operands,
+	const memory_resource &resource,
+	std::integral_constant<std::size_t, N> small_cap_tag
 )
 {
 	const auto n = output_operands.size();
-	REXLIB_ASSERT(canonical_outputs.size() == n);
+	const auto all_supplied = std::all_of(
+		output_operands.begin(),
+		output_operands.end(),
+		[] (const array &output_operand)
+		{
+			return output_operand.get_storage() != nullptr;
+		}
+	);
 
-	boost::container::small_vector<array_descriptor, N> result;
+	boost::container::small_vector<operand_specification, N> deduced;
+	if (!all_supplied)
+	{
+		deduced = deduce_outputs(op, n, input_operands, small_cap_tag);
+	}
+
+	boost::container::small_vector<operand_descriptor, N> result;
 	result.reserve(n);
 	for (std::size_t i = 0; i < n; ++i)
 	{
 		const auto &output_operand = output_operands[i];
-
-		if (output_operand.get_storage())
+		if (const auto *storage = output_operand.get_storage())
 		{
-			result.push_back(output_operand.get_descriptor());
-			needs_acceptance = true;
-		}
-		else
-		{
-			const auto &canonical_output = canonical_outputs[i];
-
-			// A rule whose output type is free leaves it undetermined for a
-			// user supplied output to settle. With nothing supplied there is
-			// nothing to settle it, and sizing a buffer from an unknown type
-			// would allocate whatever get_size() happens to return.
-			if (canonical_output.get_data_type() == numerical_type::unknown)
-			{
-				std::ostringstream oss;
-				oss << descriptor << ": the data type of output operand "
-					<< describe_operand(descriptor, i, true)
-					<< " is not determined by the inputs, so it must be "
-					<< "supplied as a pre-allocated output.";
-				throw std::invalid_argument(oss.str());
-			}
-
 			result.emplace_back(
-				strided_layout::make_contiguous_layout(
-					make_span(canonical_output.get_shape())
-				),
-				canonical_output.get_data_type()
+				output_operand.get_descriptor(),
+				&storage->get_memory_resource()
 			);
+			continue;
 		}
+
+		// A rule whose output type is free leaves it undetermined for a
+		// user supplied output to settle. With nothing supplied there is
+		// nothing to settle it, and sizing a buffer from an unknown type
+		// would allocate whatever get_size() happens to return.
+		if (deduced[i].get_data_type() == numerical_type::unknown)
+		{
+			const auto &descriptor = op.get_descriptor();
+			std::ostringstream oss;
+			oss << descriptor << ": the data type of output operand "
+				<< describe_operand(descriptor, i, true)
+				<< " is not determined by the inputs, so it must be "
+				<< "supplied as a pre-allocated output.";
+			throw std::invalid_argument(oss.str());
+		}
+
+		result.emplace_back(
+			strided_layout::make_contiguous_layout(
+				make_span(deduced[i].get_shape())
+			),
+			deduced[i].get_data_type(),
+			&resource
+		);
 	}
 
 	REXLIB_ASSERT(result.size() == n);
 	return result;
 }
 
-void resolve_output_storage(
+/**
+ * @brief Give storage to the outputs that do not own any.
+ */
+void allocate_missing_outputs(
 	span<array> output_operands,
-	span<const array_descriptor> descriptors,
-	const device_context &device_context,
+	span<const operand_descriptor> descriptors,
+	memory_allocator &allocator,
+	std::size_t preferred_alignment,
 	command_queue &queue
 )
 {
 	const auto n = output_operands.size();
 	REXLIB_ASSERT(n == descriptors.size());
 
-	const auto &session = device_context.get_device_session();
-	const auto &allocator = device_context.get_allocator(
-		memory_resource_affinity::device
-	);
-	const auto &properties = session->get_properties();
-	const auto max_alignment = allocator->get_max_alignment();
-	const auto preferred_alignment = properties.get_optimal_data_alignment();
-	const auto base_alignment = std::min(max_alignment, preferred_alignment);
+	const auto base_alignment =
+		std::min(allocator.get_max_alignment(), preferred_alignment);
 
 	for (std::size_t i = 0; i < n; ++i)
 	{
 		auto &output_operand = output_operands[i];
-		const auto &descriptor = descriptors[i];
+		const auto &descriptor = descriptors[i].get_array_descriptor();
 
 		if (!output_operand.get_storage())
 		{
@@ -157,7 +186,7 @@ void resolve_output_storage(
 			);
 			command_token pending;
 			auto storage =
-				allocator->allocate(size, alignment, &queue, pending);
+				allocator.allocate(size, alignment, &queue, pending);
 			REXLIB_ASSERT(storage);
 			output_operand = array( // Store in output.
 				std::make_shared<const array_implementation>(
@@ -192,27 +221,28 @@ void validate_input_storage(span<const const_array_ref> operands)
 	}
 }
 
-template <typename Operand, std::size_t N>
+/**
+ * @brief Describe the inputs a program is to be built for. They all own
+ * storage.
+ */
+template <std::size_t N>
 boost::container::small_vector<operand_descriptor, N>
-make_operand_descriptors(
-	boost::container::small_vector<array_descriptor, N> &&descriptors,
-	span<Operand> operands
+describe_inputs(
+	span<const const_array_ref> input_operands,
+	std::integral_constant<std::size_t, N> /*small_cap_tag*/
 )
 {
-	const auto n = descriptors.size();
-	REXLIB_ASSERT(n == operands.size());
-
-	boost::container::small_vector<operand_descriptor, N> result(n);
-	for (std::size_t i = 0; i < n; ++i)
+	boost::container::small_vector<operand_descriptor, N> result;
+	result.reserve(input_operands.size());
+	for (const auto &input_operand : input_operands)
 	{
-		const auto *storage = operands[i].get_storage();
+		const auto *storage = input_operand.get_storage();
 		REXLIB_ASSERT(storage);
-		result[i] = operand_descriptor(
-			std::move(descriptors[i]), // Steal descriptors
+		result.emplace_back(
+			input_operand.get_descriptor(),
 			&storage->get_memory_resource()
 		);
 	}
-
 	return result;
 }
 
@@ -284,76 +314,39 @@ void eager_dispatcher::dispatch(
 		op.get_signature().get_arity()
 	);
 
-	auto input_descriptors = extract_input_descriptors(
-		input_operands,
-		small_input_size_tag()
+	const auto &allocator = device_context.get_allocator(
+		memory_resource_affinity::device
 	);
-	const auto inputs = make_specifications(
-		make_span(input_descriptors.data(), n_inputs),
-		small_input_size_tag()
-	);
-
-	const auto &signature = op.get_signature();
-	const auto &descriptor = op.get_descriptor();
-
-	boost::container::small_vector<
-		operand_specification,
-		REXLIB_SMALL_OUTPUT_OPERAND_COUNT
-	> canonical_outputs(n_outputs);
-	signature.deduce(
-		descriptor,
-		make_span(canonical_outputs.data(), n_outputs),
-		make_span(inputs.data(), n_inputs)
-	);
-
-	bool needs_acceptance = false;
-	auto output_descriptors = resolve_output_descriptors(
-		descriptor,
+	const auto output_descriptors = describe_outputs(
+		op,
 		output_operands,
-		make_span(canonical_outputs.data(), n_outputs),
-		needs_acceptance,
+		input_operands,
+		allocator->get_memory_resource(),
 		small_output_size_tag()
 	);
-
-	if (needs_acceptance)
-	{
-		const auto outputs = make_specifications(
-			make_span(output_descriptors.data(), n_outputs),
-			small_output_size_tag()
-		);
-		signature.accept(
-			descriptor,
-			make_span(outputs.data(), n_outputs),
-			make_span(inputs.data(), n_inputs)
-		);
-	}
-
 	validate_input_storage(input_operands);
-	resolve_output_storage(
-		output_operands,
-		make_span(output_descriptors.data(), n_outputs),
-		device_context,
-		*queue
-	);
+	const auto input_descriptors =
+		describe_inputs(input_operands, small_input_size_tag());
 
-	const auto output_operand_descriptors = make_operand_descriptors(
-		std::move(output_descriptors), // No longer needed.
-		span<const array>(output_operands)
-	);
-	const auto input_operand_descriptors = make_operand_descriptors(
-		std::move(input_descriptors),  // No longer needed.
-		input_operands
-	);
-
+	// Rejects the operands, or the operation, before anything is allocated.
 	REXLIB_ASSERT(m_program_service);
 	auto prog = m_program_service->build(
 		op,
-		make_span(output_operand_descriptors.data(), n_outputs),
-		make_span(input_operand_descriptors.data(), n_inputs),
+		make_span(output_descriptors.data(), n_outputs),
+		make_span(input_descriptors.data(), n_inputs),
 		*queue,
 		&m_program_cache
 	);
 	REXLIB_ASSERT(prog);
+
+	allocate_missing_outputs(
+		output_operands,
+		make_span(output_descriptors.data(), n_outputs),
+		*allocator,
+		device_context.get_device_session()
+			->get_properties().get_optimal_data_alignment(),
+		*queue
+	);
 
 	launch(std::move(prog), output_operands, input_operands, device_context);
 }

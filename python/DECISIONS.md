@@ -183,8 +183,10 @@ commands that still use the array. Nothing waits again after that:
   when the source is another `Array`. rexlib orders arrays that come from one
   another, and these two only share a buffer.
 
-Neither can be observed today: the CPU backend finishes a command before
-`submit` returns.
+On the CPU neither can be observed, since it finishes a command before
+`submit` returns. On a device that runs commands later both can, and
+`tests/python/ndarray/test_pending_commands.py` shows them on the deferred
+device of the tests.
 
 **Revisit when** a backend that runs commands later shares host memory with
 them, which pinned and unified memory do.

@@ -66,4 +66,12 @@ inline std::string get_mock_plugin_path(const std::string &name)
 		get_mock_plugin_file_name(name);
 }
 
+// The plugin of the device "deferred", whose queues run a command when it is
+// first waited for.
+inline std::string get_deferred_plugin_path()
+{
+	return get_asset_root() + get_path_separator() + "deferred-plugin" +
+		get_path_separator() + get_mock_plugin_file_name("deferred-plugin");
+}
+
 } // namespace rexlib

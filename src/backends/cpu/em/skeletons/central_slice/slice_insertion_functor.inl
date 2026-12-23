@@ -55,6 +55,11 @@ void slice_insertion_functor<T, SampleWeight>::operator()(
 	thread_pool &pool
 ) const
 {
+	if (m_plan.get_kept_count() == 0)
+	{
+		return;
+	}
+
 	visit_gridding_window<T>(
 		m_window,
 		[this, &outputs, &inputs, &pool] (const auto &window)

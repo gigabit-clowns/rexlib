@@ -177,7 +177,9 @@ there touches plugins:
 - the service catalog: `service_catalog`, `device_service` and
   `program_service`;
 - for programs that run on the CPU's device, `cpu_program` and
-  `cpu_program_builder` of `include/rexlib/backends/cpu/`.
+  `cpu_program_builder` of `include/rexlib/backends/cpu/`, with
+  `cpu_command_queue` there: a device whose queue derives from it runs every
+  program of the CPU, when that queue chooses;
 - the portable code of `include/rexlib/backends/portable/`, which a
   backend's kernels may compile: the two marks, the helpers of `numerical/`
   and of `random/`, the functors and reducers of `programs/` and the
@@ -194,8 +196,11 @@ general is not removed because nothing calls it yet.
 What a backend supports is what its builders' `get_suitability` says:
 `program_service::is_supported` answers from it without building, and its
 answer is the one `build` acts on. So a builder reports `unsupported` for
-every operand set its `build` cannot serve, and leaves to `build` only the
-rejection of invalid arguments, with `std::invalid_argument`.
+every operand set its `build` cannot serve. It rejects no invalid argument:
+`program_service::build` has the signature of the operation accept the
+operands before it asks a builder to build (see
+[operations](operations.md#which-arguments-it-takes)). `is_supported` does
+not, so `get_suitability` may be asked about operands the operation rejects.
 
 A change to it takes one of two forms, which its author chooses. Atomic: the
 change, every plugin in the tree and the binding in one pull request, the

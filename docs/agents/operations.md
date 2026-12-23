@@ -23,6 +23,15 @@ leaves the result of some values undefined, as `copy` does for a floating
 point value outside the range of an integer type, its documentation names
 them.
 
+## Which arguments it takes
+
+What an operation accepts is stated once, in its declaration: the
+constructors of its parameters check their values, and its rules check the
+shapes, the element types and the axes. `program_service::build` applies
+the rules before it asks any builder, so every backend rejects the same
+arguments with the same error. A condition that the rules cannot state yet
+is added to them, never to a backend.
+
 ## How much one operation does
 
 Fuse the steps of a hot path into one operation when that saves work.

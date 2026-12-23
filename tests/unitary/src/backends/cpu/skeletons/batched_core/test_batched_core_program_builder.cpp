@@ -6,7 +6,7 @@
 #include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 

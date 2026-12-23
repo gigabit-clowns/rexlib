@@ -16,7 +16,7 @@ tests and build files.
 | `tests/install/` | The test that installs rexlib and builds `plugin/` and `consumer/`, projects of their own, against the install |
 | `tests/python/` | The binding's pytest suites, mirroring its module structure, with two dummy plugins in `assets/` |
 | `examples/` | Programs that use rexlib for a whole task, one directory each: `python/<name>/` for a Python one, `cpp/<name>/` for a C++ one, indexed in `examples/README.md` |
-| `benchmarks/` | Catch2 benchmarks, mirroring the layout of `src/`, which reuse the fixtures of `tests/unitary/` |
+| `benchmarks/` | Catch2 benchmarks, mirroring the layout of `src/`: those of `functional/` and `em/functional/` run on any device and reuse the fixtures of `tests/conformance/`, those of `backends/cpu/` are an executable of their own and reuse the fixtures of `tests/unitary/` |
 | `python/src/` | The nanobind binding, compiled into the `rexlib._binding` extension |
 | `python/rexlib/` | The Python package: everything the binding cannot express |
 | `BACKLOG.md` | The operations the library lacks and the work on its CPU backend and on the examples, waiting to be scheduled |

@@ -33,8 +33,8 @@ public:
 	 *
 	 * A program is free to ignore it and run on the calling thread. Whatever
 	 * it does, the call returns only once the program has finished: the
-	 * operands are spans the caller owns, and they stop being valid when
-	 * `command_queue::submit` returns.
+	 * operands are spans the caller owns, and they are valid only for the
+	 * duration of the call.
 	 *
 	 * @param outputs Output buffers. Neither may be null.
 	 * @param inputs Input buffers. Neither may be null.

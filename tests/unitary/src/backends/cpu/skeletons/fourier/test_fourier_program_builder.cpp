@@ -6,7 +6,7 @@
 #include <backends/cpu/skeletons/fourier/fourier_program_builder.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <backends/cpu/libraries/pocketfft/fft/pocketfft_fft.hpp>
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <core/hardware/host_memory/host_buffer.hpp>
 
