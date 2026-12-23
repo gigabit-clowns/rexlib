@@ -17,7 +17,9 @@ namespace ops
  *
  * The quotient is rounded towards negative infinity rather than towards
  * zero, so that it pairs with the remainder computed by modulo. Complex
- * operands are not admitted, having no ordering to round against.
+ * operands are not admitted, having no ordering to round against. The
+ * quotient of two integers wraps to their type, and an integer divided by
+ * zero gives zero.
  */
 REXLIB_DECLARE_OPERATION(
 	floor_divide,

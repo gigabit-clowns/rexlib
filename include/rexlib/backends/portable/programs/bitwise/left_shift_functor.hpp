@@ -19,10 +19,8 @@ struct left_shift_functor
 	/**
 	 * @brief Shift the bits of an integer leftwards.
 	 *
-	 * The shift is computed in the unsigned type of the promotion of the
-	 * integer, where it is defined for a negative value too. It is
-	 * undefined for a count that is negative or not less than the bits
-	 * of that type.
+	 * A count that is negative or not less than the bits of the integer
+	 * shifts every bit out.
 	 *
 	 * @tparam T The type the elements are computed in.
 	 * @param value The integer.

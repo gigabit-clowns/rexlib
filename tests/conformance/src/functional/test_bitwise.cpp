@@ -202,3 +202,59 @@ TEST_CASE_METHOD(
 		[](auto x, auto y) { return widened(x) >> widened(y); }
 	);
 }
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"left_shift by the bits of the type or more is zero",
+	"[array_bitwise]"
+)
+{
+	check_binary<left_shift_operation>(
+		rexlib::left_shift,
+		{ 3, 1, 127 },
+		{ 64, 100 },
+		[](auto, auto) { return 0; }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"right_shift by the bits of the type or more is zero",
+	"[array_bitwise]"
+)
+{
+	check_binary<right_shift_operation>(
+		rexlib::right_shift,
+		{ 3, 1, 127 },
+		{ 64, 100 },
+		[](auto, auto) { return 0; }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"left_shift by a negative count is zero",
+	"[array_bitwise]"
+)
+{
+	check_binary<left_shift_operation, signed_integer_type_domain>(
+		rexlib::left_shift,
+		{ 3, -1, 127 },
+		{ -1, -100 },
+		[](auto, auto) { return 0; }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"right_shift of every bit leaves the sign of a signed element",
+	"[array_bitwise]"
+)
+{
+	check_binary<right_shift_operation, signed_integer_type_domain>(
+		rexlib::right_shift,
+		{ 3, -1, -127 },
+		{ -1, 64 },
+		[](auto x, auto) { return x < 0 ? -1 : 0; }
+	);
+}

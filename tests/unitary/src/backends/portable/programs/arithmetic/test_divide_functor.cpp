@@ -71,3 +71,17 @@ TEST_CASE(
 		divide(stand_in(4.0, 2.0), stand_in(0.0, 2.0)) == stand_in(1.0, -2.0)
 	);
 }
+
+TEST_CASE(
+	"divide_functor should give zero for an integer divided by zero, and "
+	"wrap the lowest one divided by minus one",
+	"[divide_functor]"
+)
+{
+	const divide_functor divide;
+	const auto lowest = std::numeric_limits<std::int32_t>::lowest();
+
+	CHECK( divide(7, 0) == 0 );
+	CHECK( divide(std::uint64_t(7), std::uint64_t(0)) == 0U );
+	CHECK( divide(lowest, std::int32_t(-1)) == lowest );
+}

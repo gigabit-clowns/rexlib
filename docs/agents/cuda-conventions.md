@@ -972,9 +972,7 @@ of each output. Its cases are those of every category, written once in
 `tests/integration/src/elementwise/` (see
 [tests](tests.md#elementwise-operations)), and each is a call over the
 subjects. The inputs are sets of domains that together cover what is defined
-and nothing else: an integer division takes any dividend over a positive
-divisor, any but the lowest over a negative one, and the lowest over a
-divisor below minus one. A tolerance that is not exact has its error
+and nothing else. A tolerance that is not exact has its error
 analysis written beside it, and is the bound the analysis gives, not what a
 run measured. A new program adds its subject there, and its launch table to
 the unit test of the category, which holds it to the types the type rule

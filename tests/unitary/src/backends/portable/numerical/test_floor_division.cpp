@@ -5,6 +5,7 @@
 #include <rexlib/backends/portable/numerical/floor_division.hpp>
 
 #include <cstdint>
+#include <limits>
 
 using namespace rexlib::portable;
 
@@ -98,4 +99,29 @@ TEST_CASE(
 	CHECK( to_divisor_sign(1, -3) == -2 );
 	CHECK( to_divisor_sign(1, 3) == 1 );
 	CHECK( to_divisor_sign(0, -3) == 0 );
+}
+
+TEST_CASE(
+	"floor_div and floor_mod should be zero for an integer divisor of zero",
+	"[floor_division]"
+)
+{
+	CHECK( floor_div(7, 0) == 0 );
+	CHECK( floor_div(-7, 0) == 0 );
+	CHECK( floor_div(7U, 0U) == 0U );
+	CHECK( floor_mod(7, 0) == 0 );
+	CHECK( floor_mod(-7, 0) == 0 );
+	CHECK( floor_mod(7U, 0U) == 0U );
+}
+
+TEST_CASE(
+	"floor_div should wrap the lowest integer divided by minus one, whose "
+	"remainder should be zero",
+	"[floor_division]"
+)
+{
+	const auto lowest = std::numeric_limits<std::int64_t>::lowest();
+
+	CHECK( floor_div(lowest, std::int64_t(-1)) == lowest );
+	CHECK( floor_mod(lowest, std::int64_t(-1)) == 0 );
 }

@@ -26,8 +26,9 @@ class execution_context;
  * @param out Optional output parameter to be re-used.
  * @return array The array holding the element-wise power x ** y.
  *
- * @note A negative exponent has no representable result for integer
- * arrays, and is reported by the backend rather than rejected up front.
+ * @note The power of integers wraps to their type. With a negative exponent
+ * it is truncated towards zero, so it is zero unless the base is one or
+ * minus one.
  */
 REXLIB_API
 array power(

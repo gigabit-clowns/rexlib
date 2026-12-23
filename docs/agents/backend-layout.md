@@ -418,7 +418,10 @@ all of it:
    the sanitizers then checks. A left shift is a product: before C++20 it
    is undefined for a negative value and for one whose bits leave the
    promoted type, so it is computed in the type `to_wrapping` converts to
-   as well.
+   as well. A division goes through `truncated_div`, `truncated_mod`,
+   `floor_div` or `floor_mod`, which define it for a divisor of zero and
+   for the lowest integer over minus one: the hardware of some hosts ends
+   the process there.
 10. The evaluator of a catalog parameter type has three parts, and portable
     code holds the second:
     - What is derived from the catalog type, once and on the host: it may
@@ -471,8 +474,9 @@ The tests of portable code are host tests of the unitary suite, at the
 mirrored path under `tests/unitary/src/backends/portable/` (see
 [tests](tests.md)).
 
-`random/` must draw the same bits on every backend (see
-[random numbers](random-numbers.md)), which is why it is portable code.
+`random/` must derive the same keys and draw from the same bits on every
+backend (see [random numbers](random-numbers.md)), which is why it is
+portable code.
 `default_kernel_factory`, the plans of the skeletons and what is derived
 on the host from a parameter type do not depend on the backend either.
 They stay in the CPU backend until a second backend implements a program

@@ -13,4 +13,5 @@ target_sources(
 		test_rounded_square_root.cpp
 		test_rounding.cpp
 		test_sign.cpp
+		test_truncated_division.cpp
 )

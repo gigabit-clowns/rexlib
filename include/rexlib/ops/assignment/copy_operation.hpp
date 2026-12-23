@@ -17,7 +17,9 @@ namespace ops
  *
  * The destination adopts the source element type unless the caller
  * pre-allocates one of a different type, which is what makes a converting
- * copy possible without a separate operation.
+ * copy possible without a separate operation. A floating point value that
+ * is NaN, or that the integer type it converts to cannot hold once
+ * truncated, gives an undefined value.
  */
 REXLIB_DECLARE_OPERATION(
 	copy,

@@ -19,8 +19,8 @@ struct right_shift_functor
 	/**
 	 * @brief Shift the bits of an integer rightwards.
 	 *
-	 * The shift is undefined for a count that is negative or not less
-	 * than the bits of the promotion of the integer.
+	 * A count that is negative or not less than the bits of the integer
+	 * shifts every bit out.
 	 *
 	 * @tparam T The type the elements are computed in.
 	 * @param value The integer.

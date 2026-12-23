@@ -18,6 +18,9 @@ namespace ops
  * Only integers are admitted. Under a homogeneous rule the count
  * carries the operand type, and a boolean or character shift
  * count is not a quantity that means anything.
+ *
+ * A count that is negative or not less than the bits of the type shifts
+ * every bit out, which leaves zero.
  */
 REXLIB_DECLARE_OPERATION(
 	left_shift,

@@ -18,7 +18,7 @@ namespace portable
  * @param x The dividend.
  * @param y The divisor.
  * @return T The quotient. It is never negative, so rounding it down is
- * what C does.
+ * what C does. Zero when the divisor is zero.
  */
 template <typename T>
 REXLIB_PORTABLE_FUNCTION
@@ -34,12 +34,15 @@ floor_div(T x, T y);
  * C rounds a quotient towards zero, so -7 / 3 is -2 there. Rounding
  * towards negative infinity instead gives -3, which is what NumPy and
  * Python compute and what pairs with @ref floor_mod to satisfy
- * `floor_div(x, y) * y + floor_mod(x, y) == x` for either sign.
+ * `floor_div(x, y) * y + floor_mod(x, y) == x` for either sign of a
+ * divisor that is not zero.
  *
  * @tparam T The element type.
  * @param x The dividend.
  * @param y The divisor.
- * @return T The quotient, rounded down.
+ * @return T The quotient, rounded down and wrapped to the element type: the
+ * lowest integer divided by minus one is itself. Zero when the divisor is
+ * zero.
  */
 template <typename T>
 REXLIB_PORTABLE_FUNCTION
@@ -81,7 +84,7 @@ T to_divisor_sign(T remainder, T divisor);
  * @tparam T The element type.
  * @param x The dividend.
  * @param y The divisor.
- * @return T The remainder, as C computes it.
+ * @return T The remainder, as C computes it. Zero when the divisor is zero.
  */
 template <typename T>
 REXLIB_PORTABLE_FUNCTION
@@ -102,7 +105,7 @@ floor_mod(T x, T y);
  * @tparam T The element type.
  * @param x The dividend.
  * @param y The divisor.
- * @return T The remainder.
+ * @return T The remainder. Zero when the divisor is zero.
  */
 template <typename T>
 REXLIB_PORTABLE_FUNCTION

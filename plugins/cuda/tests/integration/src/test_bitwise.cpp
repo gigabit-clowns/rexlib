@@ -17,7 +17,6 @@
 #include <rexlib/ops/bitwise/left_shift_operation.hpp>
 #include <rexlib/ops/bitwise/right_shift_operation.hpp>
 
-#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -31,15 +30,18 @@ namespace
 
 using domain_set = elementwise_subject::domain_set;
 
-/// The values and the counts of a type a shift is defined for: every value,
-/// and a count that is not negative and is less than the bits of the type
-/// the shift is computed in, which are those of an `int` at least.
+/// The values and the counts of a type: all of them, and again with counts
+/// on either side of zero and of the bits of the type, where the result
+/// changes.
 std::vector<domain_set> make_shift_domains(numerical_type type)
 {
-	const auto bits = 8 * std::max(get_size(type), sizeof(int));
+	const auto bits = static_cast<double>(8 * get_size(type));
+	const auto low =
+		value_domain::make_type_range(type).get_low() < 0.0 ? -bits : 0.0;
 
 	return {
-		{ value_domain(), value_domain(0.0, static_cast<double>(bits - 1)) },
+		domain_set(2),
+		{ value_domain(), value_domain(low, 2.0 * bits) },
 	};
 }
 

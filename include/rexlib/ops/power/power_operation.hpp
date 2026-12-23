@@ -15,9 +15,10 @@ namespace ops
 /**
  * @brief Raise the elements of an array to the power of another.
  *
- * A negative integer exponent has no representable result and is a value
- * error rather than a typing one, so it is left for the backend to
- * report.
+ * The power of integers wraps to their type. With a negative exponent it is
+ * the power truncated towards zero: one for a base of one, plus or minus
+ * one for a base of minus one, and zero for every other base, zero
+ * included.
  */
 REXLIB_DECLARE_OPERATION(
 	power,

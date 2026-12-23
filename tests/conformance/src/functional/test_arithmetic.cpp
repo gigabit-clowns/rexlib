@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <rexlib/functional/arithmetic.hpp>
@@ -24,6 +25,8 @@
 
 #include <cmath>
 #include <complex>
+#include <cstdint>
+#include <limits>
 
 using namespace rexlib;
 using namespace rexlib::ops;
@@ -31,6 +34,17 @@ using rexlib::test::comparison_mode;
 using rexlib::test::element_value;
 using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
+
+namespace
+{
+
+// The fixture as Catch2 takes it for a case over several element types.
+template <typename T>
+class typed_elementwise_verb_fixture : public elementwise_verb_fixture
+{
+};
+
+} // anonymous namespace
 
 // Each case below sweeps every numerical type, running the verb for the
 // types the operation's rule admits and requiring a rejection for the rest.
@@ -412,5 +426,68 @@ TEST_CASE_METHOD(
 	for (const auto value : download<float>(result))
 	{
 		CHECK( value == 5.0f );
+	}
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"the quotients and the remainder of an integer divided by zero are zero",
+	"[array_arithmetic]"
+)
+{
+	const auto zero = [](auto, auto) { return 0; };
+
+	check_binary<divide_operation, integral_type_domain>(
+		divide, { 7, 1, 0 }, { 0 }, zero
+	);
+	check_binary<floor_divide_operation, integral_type_domain>(
+		floor_divide, { 7, 1, 0 }, { 0 }, zero
+	);
+	check_binary<modulo_operation, integral_type_domain>(
+		modulo, { 7, 1, 0 }, { 0 }, zero
+	);
+	check_binary_pair<divmod_operation, integral_type_domain>(
+		divmod, { 7, 1, 0 }, { 0 }, zero, zero
+	);
+}
+
+TEMPLATE_TEST_CASE_METHOD(
+	typed_elementwise_verb_fixture,
+	"the lowest integer divided by minus one wraps to itself, and its "
+	"remainder is zero",
+	"[array_arithmetic]",
+	std::int8_t,
+	std::int16_t,
+	std::int32_t,
+	std::int64_t
+)
+{
+	const auto lowest = std::numeric_limits<TestType>::lowest();
+	const auto x = this->template make_operand<TestType>(
+		static_cast<double>(lowest)
+	);
+	const auto y = this->template make_operand<TestType>(-1);
+
+	for (const auto &quotient : {
+		divide(x, y, this->context),
+		floor_divide(x, y, this->context),
+		divmod(x, y, this->context).first
+	})
+	{
+		for (const auto value : this->template download<TestType>(quotient))
+		{
+			CHECK( value == lowest );
+		}
+	}
+
+	for (const auto &remainder : {
+		modulo(x, y, this->context),
+		divmod(x, y, this->context).second
+	})
+	{
+		for (const auto value : this->template download<TestType>(remainder))
+		{
+			CHECK( value == 0 );
+		}
 	}
 }
