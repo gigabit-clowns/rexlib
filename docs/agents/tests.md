@@ -206,6 +206,11 @@ pytest in `REXLIB_PYTHON_TEST_PLUGINS_DIR`. A test that loads them is marked
 `dummy_plugins`, so that every wheel, which never carries them, runs the rest
 of the suite as cibuildwheel's test.
 
+`tests/python/ndarray/test_pending_commands.py` checks what crosses the border
+while a command has not run, on [the deferred device](#the-deferred-device).
+The CTest test names its plugin in `REXLIB_PYTHON_TEST_DEFERRED_PLUGIN`, and
+its tests are marked `dummy_plugins` too.
+
 `tests/python/` mirrors the binding's module structure. A test goes in the
 directory named after the module whose surface it exercises, not the module
 it happens to call through: `tests/python/dispatch/test_active_context.py`
