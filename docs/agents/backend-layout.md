@@ -465,8 +465,9 @@ The tests of portable code are host tests of the unitary suite, at the
 mirrored path under `tests/unitary/src/backends/portable/` (see
 [tests](tests.md)).
 
-`random/` must draw the same bits on every backend (see
-[random numbers](random-numbers.md)), which is why it is portable code.
+`random/` must derive the same keys and draw from the same bits on every
+backend (see [random numbers](random-numbers.md)), which is why it is
+portable code.
 `default_kernel_factory`, the plans of the skeletons and what is derived
 on the host from a parameter type do not depend on the backend either.
 They stay in the CPU backend until a second backend implements a program

@@ -27,4 +27,15 @@ four words of the counter in the same way:
 | 3      | The domain: 0 for draws, 1 for derived keys                   |
 
 The documentation of an operation states the counter of each draw and how
-its bits become a value, so that every backend draws the same bits.
+its bits become a value, so that every backend draws from the same bits.
+
+## What backends agree on
+
+Keys and the integer words of a draw are the same bits on every backend.
+
+A deviate is computed from those words in double precision, by the formula
+its operation states. Its logarithm, sine and cosine are those of the
+backend's library, so two backends agree within the errors of those
+functions: a few units in the last place in double precision, and at most
+one once rounded to a narrower type. A backend without double precision
+states the bound it keeps instead.

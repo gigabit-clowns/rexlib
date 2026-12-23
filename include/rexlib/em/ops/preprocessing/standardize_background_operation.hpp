@@ -44,7 +44,9 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  *    bounds, is replaced by a draw from the standard normal distribution.
  *
  * Every element of the result is therefore either a standardized value
- * within the bounds or a draw. An image without a finite background
+ * within the bounds or a draw. The statistics of two backends may differ in
+ * their last bits, so an element next to a bound may be kept by one and
+ * replaced by the other. An image without a finite background
  * element has a mean of 0 and a standard deviation of 1. An image whose
  * standard deviation is 0 has its mean subtracted and is not scaled.
  *
@@ -59,8 +61,13 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  *
  * The draw for counter c is a Box-Muller deviate of the Philox4x32-10 block
  * keyed by the key. Words 0 and 1 of the block counter are the low and the
- * high half of c / 2, rounded down, and words 2 and 3 are 0. The draw is
- * the cosine branch when c is even, and the sine branch when c is odd.
+ * high half of c / 2, rounded down, and words 2 and 3 are 0. Words 0 and 1
+ * of the block give a uniform value u, and words 2 and 3 a uniform value v:
+ * each pair is joined into 64 bits with its first word as the low half, and
+ * the value is (b + 1) / 2^53, where b is the top 53 of those bits. The
+ * draw is sqrt(-2 log(u)) cos(2 pi v) when c is even, and
+ * sqrt(-2 log(u)) sin(2 pi v) when c is odd, in double precision, rounded
+ * to the type of the result.
  */
 REXLIB_BEGIN_TEMPLATE_BASE
 class REXLIB_API standardize_background_operation final

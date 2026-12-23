@@ -13,6 +13,14 @@ An operation has to be viable and efficient on every supported platform.
 That may shape its interface a little, as long as the shape serves all of
 them.
 
+## The values it defines
+
+Integer arithmetic wraps to the element type, on every backend alike (see
+[portable code](backend-layout.md#portable-code)). Where an operation
+leaves the result of some values undefined, as `copy` does for a floating
+point value outside the range of an integer type, its documentation names
+them.
+
 ## How much one operation does
 
 Fuse the steps of a hot path into one operation when that saves work.

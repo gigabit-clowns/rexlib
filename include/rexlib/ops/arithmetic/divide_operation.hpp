@@ -15,7 +15,8 @@ namespace ops
 /**
  * @brief Divide the elements of two input arrays into an output array.
  *
- * Every type but boolean is admitted, division not being defined on it.
+ * Every type but boolean is admitted, division not being defined on it. The
+ * quotient of two integers is rounded towards zero.
  */
 REXLIB_DECLARE_OPERATION(
 	divide,
