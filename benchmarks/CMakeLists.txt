@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+# The targets of an installed Catch2 are visible only below the directory that
+# finds it, so those tests/ found are not visible here.
+if(REXLIB_USE_SYSTEM_CATCH2)
+	find_package(Catch2 3.0.1 REQUIRED CONFIG)
+endif()
+
 # Not registered with CTest: a benchmark wants the machine to itself and is
 # run by hand.
 #
