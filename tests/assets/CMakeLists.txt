@@ -19,6 +19,11 @@ set(
 	plugin-without-entry-point
 )
 
+# The tests of the binding, which are also built without these, add it first.
+if(NOT TARGET deferred-plugin)
+	add_subdirectory(deferred_plugin)
+endif()
+
 # Only the linkers of Unix leave an unresolved symbol to the loader.
 if(UNIX)
 	add_subdirectory(plugin_with_missing_symbol)
@@ -30,6 +35,18 @@ endif()
 # path, so the tests no longer depend on their working directory.
 set(REXLIB_TEST_ASSET_ROOT ${CMAKE_CURRENT_BINARY_DIR}/assets)
 set(REXLIB_TEST_PLUGINS_DIRECTORY ${REXLIB_TEST_ASSET_ROOT}/plugins)
+
+# The deferred plugin is staged on its own, so that a search path may name its
+# directory: most of the others are plugins that fail to load.
+set(
+	REXLIB_DEFERRED_PLUGIN_DIRECTORY
+	${REXLIB_TEST_ASSET_ROOT}/deferred-plugin
+)
+set(
+	REXLIB_DEFERRED_PLUGIN_DIRECTORY
+	${REXLIB_DEFERRED_PLUGIN_DIRECTORY}
+	PARENT_SCOPE
+)
 
 set(REXLIB_COPY_TEST_PLUGINS)
 foreach(PLUGIN ${REXLIB_TEST_PLUGINS})
@@ -52,6 +69,13 @@ add_custom_target(
 		${REXLIB_TEST_ASSET_ROOT}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${REXLIB_TEST_PLUGINS_DIRECTORY}
 	${REXLIB_COPY_TEST_PLUGINS}
+	COMMAND
+		${CMAKE_COMMAND} -E make_directory
+		${REXLIB_DEFERRED_PLUGIN_DIRECTORY}
+	COMMAND
+		${CMAKE_COMMAND} -E copy
+		$<TARGET_FILE:deferred-plugin>
+		${REXLIB_DEFERRED_PLUGIN_DIRECTORY}
 	COMMAND
 		${CMAKE_COMMAND}
 		-DPLUGIN=$<TARGET_FILE:dummy-plugin>

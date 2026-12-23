@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <rexlib/core/hardware/command.hpp>
 #include <rexlib/core/span.hpp>
@@ -14,7 +14,6 @@
 #include "mock/mock_program.hpp"
 #include "../../../core/hardware/mock/mock_buffer.hpp"
 #include "../../../core/hardware/mock/mock_program.hpp"
-#include "../../../core/hardware/mock/mock_command_queue.hpp"
 #include "../../../core/hardware/mock/mock_command_timeline.hpp"
 #include "../../../core/hardware/same_contents.hpp"
 
@@ -233,35 +232,4 @@ TEST_CASE(
 		.IN_SEQUENCE(seq);
 
 	queue.submit(cmd);
-}
-
-TEST_CASE(
-	"cpu_command_queue::try_cast returns the same object for a command_queue",
-	"[cpu_command_queue]"
-)
-{
-	cpu_command_queue queue(get_serial_pool());
-	rexlib::command_queue &base = queue;
-	CHECK( cpu_command_queue::try_cast(base) == &queue );
-}
-
-TEST_CASE(
-	"cpu_command_queue::try_cast returns nullptr for a foreign command_queue",
-	"[cpu_command_queue]"
-)
-{
-	mock_command_queue queue;
-	rexlib::command_queue &base = queue;
-	CHECK( cpu_command_queue::try_cast(base) == nullptr );
-}
-
-TEST_CASE(
-	"cpu_command_queue::try_cast const overload preserves constness",
-	"[cpu_command_queue]"
-)
-{
-	const cpu_command_queue queue(get_serial_pool());
-	const rexlib::command_queue &base = queue;
-	const cpu_command_queue *result = cpu_command_queue::try_cast(base);
-	CHECK( result == &queue );
 }

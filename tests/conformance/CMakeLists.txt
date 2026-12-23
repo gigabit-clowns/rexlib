@@ -33,6 +33,31 @@ rexlib_register_tests(
 	--unsupported=fail
 )
 
+# And on a device that runs a command when it is first waited for, with the
+# CPU's programs, where an operation that does not wait for its operands
+# computes from what they held before.
+add_dependencies(rexlib-conformance-tests rexlib-test-assets)
+add_test(
+	NAME rexlib-conformance-deferred
+	COMMAND
+		rexlib-conformance-tests
+		--device deferred
+		--unsupported fail
+)
+set_tests_properties(
+	rexlib-conformance-deferred
+	PROPERTIES
+		ENVIRONMENT "REXLIB_PLUGINS_PATH=${REXLIB_DEFERRED_PLUGIN_DIRECTORY}"
+		LABELS conformance
+		TIMEOUT 3600
+)
+
+# A memory checker sees the same programs in the run on the CPU.
+set_property(
+	GLOBAL APPEND PROPERTY REXLIB_MEMCHECK_IGNORE
+	rexlib-conformance-deferred
+)
+
 if(NOT REXLIB_INSTALL)
 	return()
 endif()

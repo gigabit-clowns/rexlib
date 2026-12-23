@@ -5,7 +5,7 @@
 
 #include <backends/cpu/skeletons/lookup/lookup_program_builder.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 

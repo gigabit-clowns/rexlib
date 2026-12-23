@@ -5,7 +5,7 @@
 
 #include <backends/cpu/skeletons/roll/roll_program_builder.hpp>
 
-#include <backends/cpu/hardware/cpu_command_queue.hpp>
+#include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 #include <core/hardware/host_memory/host_buffer.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>

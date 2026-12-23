@@ -5,3 +5,6 @@ target_sources(
 	PRIVATE
 		test_plugin_manager.cpp
 )
+
+add_subdirectory(dispatch)
+add_subdirectory(ndarray)
