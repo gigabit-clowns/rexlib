@@ -2,23 +2,37 @@
 
 # Not registered with CTest: a benchmark wants the machine to itself and is
 # run by hand.
+#
+# The benchmarks of the public API use the shared library alone, as a user
+# does. A plugin they load is linked to that same library, so both see one
+# copy of its state.
 add_executable(rexlib-benchmarks)
+# The benchmarks of the CPU backend's internals reach symbols the shared
+# library hides, so they embed the component objects, as the unitary suite
+# does.
+add_executable(rexlib-cpu-benchmarks)
 add_subdirectory(src)
-target_compile_definitions(
+
+target_link_libraries(
 	rexlib-benchmarks
+	PRIVATE
+		rexlib
+		Catch2::Catch2WithMain
+)
+
+target_compile_definitions(
+	rexlib-cpu-benchmarks
 	PRIVATE
 		REXLIB_NO_EXPORTS
 )
 target_include_directories(
-	rexlib-benchmarks
+	rexlib-cpu-benchmarks
 	PRIVATE
 		${PROJECT_SOURCE_DIR}/src
 		${PROJECT_SOURCE_DIR}/tests/unitary/src
 )
-# As the unitary suite does, it embeds the component objects to reach the
-# internals of the CPU backend.
 target_link_libraries(
-	rexlib-benchmarks
+	rexlib-cpu-benchmarks
 	PRIVATE
 		rexlib-core-obj
 		rexlib-ops-obj
@@ -31,3 +45,4 @@ target_link_libraries(
 )
 
 rexlib_enable_warnings(rexlib-benchmarks)
+rexlib_enable_warnings(rexlib-cpu-benchmarks)
