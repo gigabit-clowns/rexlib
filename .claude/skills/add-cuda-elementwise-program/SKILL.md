@@ -71,8 +71,8 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
 
 - A domain leaves out only what the operation does not define, never what
   disagrees. Where the defined inputs are not one interval per input, give
-  several sets of domains that cover them together, as integer division
-  does.
+  several sets of domains that cover them together, as `power`
+  does for complex types.
 - Start every tolerance exact and run the cases. Integers, booleans,
   characters and correctly rounded real operations stay exact: a
   disagreement there is a defect to report, not a tolerance to widen.

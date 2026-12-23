@@ -17,7 +17,8 @@ namespace ops
  *
  * The result takes the sign of the divisor, as in Python, rather than the
  * sign of the dividend. Complex and boolean operands are not admitted,
- * having no ordering to take a remainder against.
+ * having no ordering to take a remainder against. The remainder of an
+ * integer divided by zero is zero.
  */
 REXLIB_DECLARE_OPERATION(
 	modulo,

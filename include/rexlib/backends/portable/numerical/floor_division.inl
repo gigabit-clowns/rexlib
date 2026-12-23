@@ -2,6 +2,8 @@
 
 #include "floor_division.hpp"
 
+#include "truncated_division.hpp"
+
 #include <cmath>
 
 namespace rexlib
@@ -17,7 +19,7 @@ typename std::enable_if<
 >::type
 floor_div(T x, T y)
 {
-	return static_cast<T>(x / y);
+	return truncated_div(x, y);
 }
 
 template <typename T>
@@ -28,8 +30,8 @@ typename std::enable_if<
 >::type
 floor_div(T x, T y)
 {
-	const auto quotient = static_cast<T>(x / y);
-	const auto remainder = static_cast<T>(x % y);
+	const auto quotient = truncated_div(x, y);
+	const auto remainder = truncated_mod(x, y);
 
 	// The truncated quotient is one too large exactly when the division
 	// was inexact and the operands disagree in sign.
@@ -64,7 +66,7 @@ typename std::enable_if<
 >::type
 floor_mod(T x, T y)
 {
-	return static_cast<T>(x % y);
+	return truncated_mod(x, y);
 }
 
 template <typename T>
@@ -75,7 +77,7 @@ typename std::enable_if<
 >::type
 floor_mod(T x, T y)
 {
-	return to_divisor_sign(static_cast<T>(x % y), y);
+	return to_divisor_sign(truncated_mod(x, y), y);
 }
 
 template <typename T>

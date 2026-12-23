@@ -120,6 +120,9 @@ array multiply(
  * @param context The execution context used for dispatching.
  * @param out Optional output parameter to be re-used.
  * @return array The array holding the element-wise quotient x / y.
+ *
+ * @note The quotient of two integers is rounded towards zero, and an integer
+ * divided by zero gives zero.
  */
 REXLIB_API
 array divide(
@@ -143,7 +146,8 @@ array divide(
  * @return array The array holding the element-wise modulo x % y.
  *
  * @note The modulo behaves as Python's modulo and not like C's modulo. This is,
- * output has the same sign as the divisor.
+ * output has the same sign as the divisor. The remainder of an integer
+ * divided by zero is zero.
  */
 REXLIB_API
 array modulo(
@@ -168,7 +172,8 @@ array modulo(
  *
  * @note The quotient is rounded towards negative infinity rather than
  * towards zero, so that it pairs with the remainder computed by @ref
- * modulo. Complex arrays are not accepted.
+ * modulo. An integer divided by zero gives zero. Complex arrays are not
+ * accepted.
  *
  * @see modulo
  */
@@ -213,8 +218,8 @@ array sign(
  * @return std::pair<array, array> The element-wise quotient and remainder.
  *
  * @note As with @ref floor_divide the quotient is rounded towards negative
- * infinity, so that it pairs with the remainder. Complex arrays are not
- * accepted.
+ * infinity, so that it pairs with the remainder. Both are zero for an
+ * integer divided by zero. Complex arrays are not accepted.
  *
  * @see floor_divide
  * @see modulo

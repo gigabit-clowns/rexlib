@@ -16,7 +16,9 @@ them.
 ## The values it defines
 
 Integer arithmetic wraps to the element type, on every backend alike (see
-[portable code](backend-layout.md#portable-code)). Where an operation
+[portable code](backend-layout.md#portable-code)). A result is defined for
+every integer, a divisor of zero and a shift by any count included, so
+that no value ends the process or depends on the backend. Where an operation
 leaves the result of some values undefined, as `copy` does for a floating
 point value outside the range of an integer type, its documentation names
 them.

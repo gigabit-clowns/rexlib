@@ -7,6 +7,7 @@
 #include "../../fixtures/stand_in_complex.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -44,4 +45,19 @@ TEST_CASE(
 	);
 	CHECK( result.first == std::uint8_t(28) );
 	CHECK( result.second == std::uint8_t(4) );
+}
+
+TEST_CASE(
+	"divmod_functor should define both results for every integer divisor",
+	"[divmod_functor]"
+)
+{
+	const divmod_functor divmod;
+	const auto lowest = std::numeric_limits<std::int32_t>::lowest();
+
+	CHECK( divmod(-7, 0) == std::make_pair(0, 0) );
+	CHECK(
+		divmod(lowest, std::int32_t(-1)) ==
+		std::make_pair(lowest, std::int32_t(0))
+	);
 }

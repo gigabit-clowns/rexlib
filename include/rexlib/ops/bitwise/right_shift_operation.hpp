@@ -18,6 +18,10 @@ namespace ops
  * Only integers are admitted. Under a homogeneous rule the count
  * carries the operand type, and a boolean or character shift
  * count is not a quantity that means anything.
+ *
+ * A signed integer is filled with copies of its sign bit. A count that is
+ * negative or not less than the bits of the type shifts every bit out,
+ * which leaves minus one for a negative value and zero for any other.
  */
 REXLIB_DECLARE_OPERATION(
 	right_shift,

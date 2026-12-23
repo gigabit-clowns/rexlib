@@ -102,6 +102,9 @@ array bitwise_not(
  * @note Only integer arrays are accepted: the count shares the type of
  * the value being shifted, and a boolean or character count is
  * not a meaningful quantity.
+ *
+ * @note A count that is negative or not less than the bits of the type
+ * gives zero.
  */
 REXLIB_API
 array left_shift(
@@ -123,6 +126,9 @@ array left_shift(
  * @note Only integer arrays are accepted: the count shares the type of
  * the value being shifted, and a boolean or character count is
  * not a meaningful quantity.
+ *
+ * @note A count that is negative or not less than the bits of the type
+ * gives minus one for a negative element, and zero for any other.
  */
 REXLIB_API
 array right_shift(

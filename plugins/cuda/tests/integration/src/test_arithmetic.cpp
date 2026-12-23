@@ -22,7 +22,6 @@
 #include <rexlib/ops/arithmetic/sign_operation.hpp>
 #include <rexlib/ops/arithmetic/subtract_operation.hpp>
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -51,9 +50,9 @@ bool is_inexact(numerical_type type) noexcept
 		get_category(type) == numerical_type_category::floating_point;
 }
 
-/// The dividends and divisors of a type an operation defines a quotient
-/// for: all of them but, among integers, a divisor that is zero and the
-/// lowest value over minus one, whose quotient the type cannot hold.
+/// The dividends and divisors of a type: all of them. For integers, over
+/// their whole range, and again around zero, where a quotient is large and
+/// a divisor may be zero or minus one.
 std::vector<domain_set> make_division_domains(numerical_type type)
 {
 	if (is_inexact(type))
@@ -62,30 +61,17 @@ std::vector<domain_set> make_division_domains(numerical_type type)
 	}
 
 	const auto range = value_domain::make_type_range(type);
-	const auto low = range.get_low();
 	// The double after the greatest value of the range, which for 64 bit
 	// integers is below the greatest of the type: no value lies between.
-	const auto high = std::nextafter(
-		range.get_high(),
-		std::numeric_limits<double>::infinity()
+	const value_domain whole(
+		range.get_low(),
+		std::nextafter(
+			range.get_high(),
+			std::numeric_limits<double>::infinity()
+		)
 	);
-	std::vector<domain_set> result = {
-		{ value_domain(low, high), value_domain(1.0, high) },
-	};
-	if (low < 0.0)
-	{
-		// The value after the lowest one: the next integer or, where
-		// doubles lie further apart than integers, the next double.
-		const auto after_low = std::max(low + 1.0, std::nextafter(low, 0.0));
-		result.push_back(
-			{ value_domain(after_low, high), value_domain(low, -1.0) }
-		);
-		result.push_back(
-			{ value_domain(low, low), value_domain(low, -2.0) }
-		);
-	}
 
-	return result;
+	return { { whole, whole }, domain_set(2) };
 }
 
 /// The subjects: every arithmetic operation the plugin has a program for.

@@ -4,6 +4,8 @@
 
 #include "../../annotations.hpp"
 
+#include <type_traits>
+
 namespace rexlib
 {
 namespace portable
@@ -17,17 +19,31 @@ namespace portable
 struct divide_functor
 {
 	/**
-	 * @brief Divide an element by another.
+	 * @brief Divide an integer by another.
 	 *
 	 * @tparam T The type the elements are computed in.
 	 * @param x The dividend.
 	 * @param y The divisor.
-	 * @return T The quotient as C++ divides them, so that of two integers is
-	 * rounded towards zero.
+	 * @return T The quotient, as @ref truncated_div computes it: rounded
+	 * towards zero, and zero when the divisor is zero.
 	 */
 	template <typename T>
 	REXLIB_PORTABLE_FUNCTION
-	T operator()(T x, T y) const noexcept;
+	typename std::enable_if<std::is_integral<T>::value, T>::type
+	operator()(T x, T y) const noexcept;
+
+	/**
+	 * @brief Divide a floating point or a complex element by another.
+	 *
+	 * @tparam T The type the elements are computed in.
+	 * @param x The dividend.
+	 * @param y The divisor.
+	 * @return T The quotient.
+	 */
+	template <typename T>
+	REXLIB_PORTABLE_FUNCTION
+	typename std::enable_if<!std::is_integral<T>::value, T>::type
+	operator()(T x, T y) const noexcept;
 };
 
 } // namespace portable
