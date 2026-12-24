@@ -3,6 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <cstddef>
 #include <tuple>
@@ -19,10 +20,18 @@ namespace cpu
  * It computes what @ref portable::softmax_map_functor says, in the
  * computation type of the value, which is that of the statistics. The
  * result element may be the value element.
+ *
+ * @tparam T The computation type of the value, float or double.
  */
+template <typename T>
 class softmax_map_kernel
 {
 public:
+	/**
+	 * @brief Construct the kernel.
+	 */
+	softmax_map_kernel();
+
 	/**
 	 * @brief Map a run.
 	 *
@@ -44,7 +53,7 @@ public:
 		const std::tuple<Out*, const In*, const Statistics*> &pointers,
 		const std::tuple<OutStride, InStride, StatisticsStride> &strides,
 		std::size_t count
-	) const noexcept;
+	) const;
 
 private:
 	/// The statistics of a run that lies in one block, read once.
@@ -87,6 +96,8 @@ private:
 		const Statistics *statistics,
 		broadcasting_stride_tag
 	) noexcept;
+
+	unary_run_function<T> m_exp;
 };
 
 } // namespace cpu

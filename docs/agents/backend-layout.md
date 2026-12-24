@@ -347,7 +347,9 @@ all of it:
      type the input is computed in, where its `merge` rescales in double.
      `portable::accumulate` calls it, or merges the lift where there is
      none. A CPU kernel whose reducer has one keeps its runs serial
-     (`reassociable_fold = false`) where lanes would change its results.
+     (`reassociable_fold = false`) where lanes would change its results, or
+     folds a run in a way of its own, as `exponential_sum_run_kernel` does
+     for `logsumexp` and `softmax`.
 
    A fold starts from the `lift` of its first element, and the identity is
    used only by a reduction over no elements: `sum` of `-0` alone is `-0`,

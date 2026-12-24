@@ -36,9 +36,10 @@ namespace cpu
  *
  * A program derives its kernel from this in an anonymous namespace of its
  * own: over a type that several files share, gcc stops inlining the loops.
- * A kernel whose reducer adds an element otherwise than its `merge` would,
- * as `logsumexp`'s, declares `reassociable_fold` false, so that its runs
- * are folded serially as before.
+ * A kernel whose reducer adds an element otherwise than its `merge` would
+ * declares `reassociable_fold` false, so that its runs are folded serially,
+ * unless what it is wrapped in folds the runs itself, as
+ * @ref exponential_sum_run_kernel does.
  *
  * @tparam Reducer The portable reducer, as `portable::sum_reducer`. Must be
  * default constructible.

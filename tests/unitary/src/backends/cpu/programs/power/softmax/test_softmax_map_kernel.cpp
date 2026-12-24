@@ -34,7 +34,7 @@ std::vector<T> map_block(
 )
 {
 	std::vector<T> result(values.size(), T(-1.0F));
-	softmax_map_kernel()(
+	softmax_map_kernel<S>()(
 		std::make_tuple(result.data(), values.data(), &statistics),
 		std::make_tuple(
 			contiguous_stride_tag(),
@@ -104,7 +104,7 @@ TEST_CASE(
 	const std::vector<double> values = { 0.0, 2.0, 0.0 };
 	std::vector<double> result(values.size(), -1.0);
 
-	softmax_map_kernel()(
+	softmax_map_kernel<double>()(
 		std::make_tuple(result.data(), values.data(), statistics.data()),
 		std::make_tuple(
 			contiguous_stride_tag(),
@@ -134,7 +134,7 @@ TEST_CASE(
 	const std::vector<double> values = { 0.0, 9.0, -1.0, 9.0, -2.0 };
 	std::vector<double> result(3, -1.0);
 
-	softmax_map_kernel()(
+	softmax_map_kernel<double>()(
 		std::make_tuple(&result[2], values.data(), statistics.data()),
 		std::make_tuple(
 			std::ptrdiff_t(-1),
@@ -157,7 +157,7 @@ TEST_CASE(
 	const softmax_statistics<double> statistics{ 1.0, 4.0 };
 	std::vector<double> values = { 1.0, 0.0, 1.0 };
 
-	softmax_map_kernel()(
+	softmax_map_kernel<double>()(
 		std::make_tuple(
 			values.data(),
 			static_cast<const double*>(values.data()),

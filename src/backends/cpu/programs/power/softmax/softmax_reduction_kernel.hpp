@@ -3,7 +3,6 @@
 #pragma once
 
 #include <rexlib/core/meta/type_list.hpp>
-#include <rexlib/core/platform/constexpr.hpp>
 
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/skeletons/reduction/reducer_reduction_kernel.hpp>
@@ -18,16 +17,12 @@ namespace cpu
 /**
  * @brief Reduction kernel computing the statistics of a softmax.
  *
- * It computes what @ref portable::softmax_statistics_reducer says, folded
- * serially as `logsumexp` is.
+ * It computes what @ref portable::softmax_statistics_reducer says.
  */
 class softmax_reduction_kernel
 	: public reducer_reduction_kernel<portable::softmax_statistics_reducer>
 {
 public:
-	/// Folded serially, as `logsumexp` is.
-	static REXLIB_CONST_CONSTEXPR bool reassociable_fold = false;
-
 	/**
 	 * @brief The accumulator of the reducer, from the input's type alone:
 	 * the output is the statistics.

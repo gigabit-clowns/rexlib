@@ -79,8 +79,8 @@ double measure_logsumexp_sum_error(
  *
  * - `u_c·(M − x)` from the difference `x − m` it takes its exponential
  *   of, `m` being the largest element when it came, no larger than `M`;
- * - `2·k_c·u_c` from that exponential, of `k_c` ULPs: 1 in glibc and 2 in
- *   NVIDIA's `expf`, 1 in both in double;
+ * - `2·k_c·u_c` from that exponential, of `k_c` ULPs: 1 in Highway and 2
+ *   in NVIDIA's `expf`, 1 in both in double;
  * - `2·k_d·u_d + u_d` for each time it is rescaled to a larger element,
  *   by an exponential in double, and for each addition, at most `n − 1`
  *   of each in any order; the differences rescaled by add up to at most
