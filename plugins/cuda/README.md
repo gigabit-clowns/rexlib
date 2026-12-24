@@ -41,7 +41,7 @@ memories:
 | creation | `arange`, `linspace` |
 | floating_point | `copysign`, `sign_bit` |
 | logical | `is_finite`, `is_inf`, `is_nan`, `logical_and`, `logical_not`, `logical_or`, `logical_xor` |
-| power | `cbrt`, `exp`, `exp2`, `expm1`, `log`, `log10`, `log1p`, `log2`, `power`, `reciprocal`, `sqrt`, `square` |
+| power | `abs2`, `cbrt`, `exp`, `exp2`, `expm1`, `log`, `log10`, `log1p`, `log2`, `power`, `reciprocal`, `sqrt`, `square` |
 | random | `fold_in_key`, `split_key` |
 | rounding | `ceil`, `floor`, `round`, `trunc` |
 | selection | `clip`, `maximum`, `minimum`, `where` |

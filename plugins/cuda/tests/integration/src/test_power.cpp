@@ -12,6 +12,7 @@
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/power/abs2_operation.hpp>
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp2_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
@@ -202,7 +203,24 @@ std::vector<elementwise_subject> make_subjects()
 		{ half_parts, epsilons(88), epsilons(98) }
 	);
 
+	// A product is correctly rounded. The squared modulus of a complex value
+	// is a sum of two squares, which do not cancel. The errors of the two
+	// products add up to half an epsilon of it at most, which is below an
+	// ULP, and to less where the device fuses one into the sum, and the sum
+	// adds half an ULP: either side is within 1.5 ULP.
+	const auto squared_modulus = make_tolerances_by_precision(
+		1,
+		{},
+		{ half, ulps(3), ulps(3) }
+	);
+
 	return {
+		{
+			std::make_shared<ops::abs2_operation>(),
+			14,
+			anywhere(1),
+			squared_modulus,
+		},
 		{
 			std::make_shared<ops::cbrt_operation>(),
 			3,

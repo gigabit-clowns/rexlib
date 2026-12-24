@@ -3,6 +3,8 @@
 target_sources(
 	rexlib-cuda-objects
 	PRIVATE
+		abs2_launch_table.cu
+		abs2_program.cpp
 		cbrt_launch_table.cu
 		cbrt_program.cpp
 		exp_launch_table.cu

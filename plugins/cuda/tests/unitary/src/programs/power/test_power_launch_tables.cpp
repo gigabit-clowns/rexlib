@@ -4,6 +4,7 @@
 
 #include "../../skeletons/elementwise/test_functor_launch_table.hpp"
 
+#include <rexlib/backends/portable/programs/power/abs2_functor.hpp>
 #include <rexlib/backends/portable/programs/power/cbrt_functor.hpp>
 #include <rexlib/backends/portable/programs/power/exp2_functor.hpp>
 #include <rexlib/backends/portable/programs/power/exp_functor.hpp>
@@ -16,6 +17,7 @@
 #include <rexlib/backends/portable/programs/power/reciprocal_functor.hpp>
 #include <rexlib/backends/portable/programs/power/sqrt_functor.hpp>
 #include <rexlib/backends/portable/programs/power/square_functor.hpp>
+#include <rexlib/ops/power/abs2_operation.hpp>
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp2_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
@@ -30,6 +32,19 @@
 #include <rexlib/ops/power/square_operation.hpp>
 
 using namespace rexlib;
+
+TEST_CASE(
+	"the launchers of abs2 should be those of the types it takes",
+	"[power][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::abs2_operation,
+		portable::abs2_functor
+	>();
+
+	CHECK( count == 14 );
+}
 
 TEST_CASE(
 	"the launchers of cbrt should be those of the types it takes",
