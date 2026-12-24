@@ -152,3 +152,37 @@ TEST_CASE(
 		});
 	}
 }
+
+TEST_CASE(
+	"Resizing of the half spectrum of a volume to other extents",
+	"[spectrum]"
+)
+{
+	const auto context = make_benchmark_context();
+
+	// The extent of each spectrum and the extent it is resized to.
+	for (const auto &shape : std::vector<extent_list_type>{
+		{ 256, 128 },
+		{ 128, 256 },
+		{ 256, 256 }
+	})
+	{
+		const auto n = shape[0];
+		const auto extent = shape[1];
+		const auto spectrum = make_uniform<std::complex<float>>(
+			context, { n, n, n / 2 + 1 }, -1.0F, 1.0F
+		);
+		array result;
+		const auto name = "resize_half_spectrum_3d" + describe({ n }) +
+			" to " + std::to_string(extent);
+		measure(name, [&]
+		{
+			return em::resize_half_spectrum_3d(
+				spectrum,
+				extent,
+				context,
+				&result
+			);
+		});
+	}
+}

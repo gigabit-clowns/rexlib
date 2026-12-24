@@ -885,6 +885,38 @@ def resize_half_spectrum_2d(
 		out
 	)
 
+def resize_half_spectrum_3d(
+	spectrum: Array,
+	extent: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Sample the half spectra of cubic volumes on another extent.
+
+	As `resize_half_spectrum_2d`, for volumes: the planes follow the rule
+	of the rows. When the volume holds only frequencies that both extents
+	hold, the result times `(extent / n) ** 3` is the half spectrum of the
+	volume sampled on `extent` voxels along each axis.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n, n // 2 + 1)`, as
+			`rfft3` lays them out. Of a complex type, the type of the
+			result.
+		extent: The number of voxels `m` along each axis of a resized
+			volume.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The resized half spectra, of shape `(..., m, m, m // 2 + 1)`.
+	"""
+	return _raw.resize_half_spectrum_3d(
+		spectrum,
+		extent,
+		_resolve_context(context),
+		out
+	)
+
 def translate_half_spectrum_2d(
 	spectrum: Array,
 	shift: Array,

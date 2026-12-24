@@ -40,6 +40,8 @@ namespace em
  * For an even extent the row at half of it holds the negative frequency
  * alone. That row is copied as any other: the row of the opposite
  * frequency is neither added to it nor filled from it.
+ *
+ * @see resize_half_spectrum_3d_operation
  */
 REXLIB_DECLARE_PARAMETRIC_OPERATION(
 	resize_half_spectrum_2d,

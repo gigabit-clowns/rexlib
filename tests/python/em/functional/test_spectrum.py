@@ -207,6 +207,83 @@ def test_resize_half_spectrum_2d_rejects_mismatched_arguments(
 			rexlib.from_dlpack(spectrum), extent, __setup_context
 		)
 
+@pytest.mark.parametrize(
+	("n", "m"),
+	[(8, 6), (8, 5), (7, 4), (7, 5), (6, 8), (5, 9), (8, 8), (1, 4), (4, 1)]
+)
+@pytest.mark.parametrize("dtype", [numpy.complex64, numpy.complex128])
+def test_resize_half_spectrum_3d_matches_a_reference(
+	n, m, dtype, __setup_context
+):
+	spectrum = __random_half_spectrum((2, n), n, dtype, seed=31)
+
+	result = rexlib.em.resize_half_spectrum_3d(
+		rexlib.from_dlpack(spectrum), m, __setup_context
+	)
+
+	assert isinstance(result, rexlib.Array)
+	values = numpy.asarray(result)
+	assert values.dtype == dtype
+	assert values.shape == (2, m, m, m // 2 + 1)
+	assert numpy.array_equal(values, __reference_resize_volume(spectrum, m))
+
+@pytest.mark.parametrize(("n", "m"), [(16, 8), (15, 9), (8, 16), (9, 14)])
+def test_resize_half_spectrum_3d_resamples_a_band_limited_volume(
+	n, m, __setup_context
+):
+	result = rexlib.em.resize_half_spectrum_3d(
+		rexlib.from_dlpack(numpy.fft.rfftn(__band_limited_volume(n))),
+		m,
+		__setup_context
+	)
+
+	resampled = numpy.fft.irfftn(
+		numpy.asarray(result) * (m / n) ** 3, s=(m, m, m), axes=(0, 1, 2)
+	)
+	assert numpy.allclose(resampled, __band_limited_volume(m))
+
+def test_resize_half_spectrum_3d_writes_into_out(__setup_context):
+	spectrum = __random_half_spectrum((8,), 8, numpy.complex128, seed=37)
+	memory = numpy.ones((6, 6, 4), dtype=numpy.complex128)
+
+	rexlib.em.resize_half_spectrum_3d(
+		rexlib.from_dlpack(spectrum),
+		6,
+		__setup_context,
+		out=rexlib.from_dlpack(memory)
+	)
+
+	assert numpy.array_equal(memory, __reference_resize_volume(spectrum, 6))
+
+def test_resize_half_spectrum_3d_uses_the_active_context():
+	spectrum = __random_half_spectrum((4,), 4, numpy.complex128, seed=41)
+
+	with rexlib.device("cpu"):
+		result = rexlib.em.resize_half_spectrum_3d(
+			spectrum=rexlib.from_dlpack(spectrum), extent=7
+		)
+
+	assert numpy.array_equal(
+		numpy.asarray(result), __reference_resize_volume(spectrum, 7)
+	)
+
+@pytest.mark.parametrize(
+	("spectrum", "extent"),
+	[
+		(numpy.zeros((8, 8, 5), dtype=numpy.complex128), 0),
+		(numpy.zeros((8, 7, 5), dtype=numpy.complex128), 6),
+		(numpy.zeros((8, 5), dtype=numpy.complex128), 6),
+		(numpy.zeros((8, 8, 5)), 6),
+	]
+)
+def test_resize_half_spectrum_3d_rejects_mismatched_arguments(
+	spectrum, extent, __setup_context
+):
+	with pytest.raises(ValueError):
+		rexlib.em.resize_half_spectrum_3d(
+			rexlib.from_dlpack(spectrum), extent, __setup_context
+		)
+
 @pytest.mark.parametrize("n", [1, 8, 9])
 @pytest.mark.parametrize("dtype", [numpy.complex64, numpy.complex128])
 def test_translate_half_spectrum_2d_matches_a_reference(
@@ -329,6 +406,18 @@ def __reference_resize(spectrum, m):
 	resized[..., k_y[:, None], k_x] = spectrum[..., k_y[:, None], k_x]
 	return resized
 
+def __reference_resize_volume(spectrum, m):
+	n = spectrum.shape[-2]
+	k = __signed_frequencies(m)
+	k = k[(k >= -(n // 2)) & (k <= (n - 1) // 2)]
+	k_x = numpy.arange(min(m, n) // 2 + 1)
+	resized = numpy.zeros(
+		(*spectrum.shape[:-3], m, m, m // 2 + 1), dtype=spectrum.dtype
+	)
+	index = (..., k[:, None, None], k[:, None], k_x)
+	resized[index] = spectrum[index]
+	return resized
+
 def __band_limited_image(n):
 	v, u = numpy.meshgrid(
 		numpy.arange(n) / n, numpy.arange(n) / n, indexing="ij"
@@ -341,6 +430,11 @@ def __band_limited_image(n):
 		- 1.25 * numpy.sin(turn * (2 * u + 3 * v))
 		+ 0.75 * numpy.cos(turn * -3 * v + 1.1)
 	)
+
+def __band_limited_volume(n):
+	angle = 2 * numpy.pi * numpy.arange(n)[:, None, None] / n
+	along_z = 1 + numpy.sin(3 * angle) + 0.5 * numpy.cos(angle)
+	return along_z * __band_limited_image(n)
 
 def __translation_phase(n, shift):
 	k_y = (numpy.fft.fftfreq(n) * n)[:, None]

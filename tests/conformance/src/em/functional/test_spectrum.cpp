@@ -216,6 +216,51 @@ complex_list_type reference_resize(
 }
 
 /**
+ * @brief The half spectrum of extent m of a volume that holds the elements
+ * of one of extent n at their frequencies, and 0 at the others.
+ *
+ * The planes that hold a frequency are resized as images.
+ */
+complex_list_type reference_resize_volume(
+	const complex_list_type &spectrum,
+	std::size_t n,
+	std::size_t m
+)
+{
+	const auto plane_count = n * (n / 2 + 1);
+	const auto resized_plane_count = m * (m / 2 + 1);
+	complex_list_type resized(m * resized_plane_count);
+	for (std::size_t source = 0; source < n; ++source)
+	{
+		for (std::size_t plane = 0; plane < m; ++plane)
+		{
+			if (frequency_of(source, n) != frequency_of(plane, m))
+			{
+				continue;
+			}
+
+			const auto first = spectrum.begin() +
+				static_cast<std::ptrdiff_t>(source * plane_count);
+			const auto image = reference_resize(
+				complex_list_type(
+					first,
+					first + static_cast<std::ptrdiff_t>(plane_count)
+				),
+				n,
+				m
+			);
+			std::copy(
+				image.begin(),
+				image.end(),
+				resized.begin() +
+					static_cast<std::ptrdiff_t>(plane * resized_plane_count)
+			);
+		}
+	}
+	return resized;
+}
+
+/**
  * @brief An image of n by n pixels sampled from a periodic function whose
  * frequencies are all 3 or less along each axis.
  */
@@ -238,6 +283,28 @@ std::vector<double> make_band_limited_image(std::size_t n)
 			0.75 * std::cos(turn * -3.0 * v + 1.1);
 	}
 	return image;
+}
+
+/**
+ * @brief A volume of n voxels along each axis sampled from a periodic
+ * function whose frequencies are all 3 or less along each axis.
+ */
+std::vector<double> make_band_limited_volume(std::size_t n)
+{
+	const double turn = 2.0 * 3.141592653589793;
+
+	const auto image = make_band_limited_image(n);
+	std::vector<double> volume(n * image.size());
+	for (std::size_t position = 0; position < volume.size(); ++position)
+	{
+		const auto w =
+			static_cast<double>(position / image.size()) /
+			static_cast<double>(n);
+		volume[position] =
+			image[position % image.size()] *
+			(1.0 + std::sin(turn * 3.0 * w) + 0.5 * std::cos(turn * w));
+	}
+	return volume;
 }
 
 class spectrum_fixture
@@ -1262,4 +1329,183 @@ TEST_CASE_METHOD(
 		),
 		std::invalid_argument
 	);
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_3d should give every element the element of the "
+	"spectrum at its frequency, or 0",
+	"[em_spectrum]"
+)
+{
+	const auto pair = GENERATE(
+		std::make_pair(std::size_t(8), std::size_t(6)),
+		std::make_pair(std::size_t(8), std::size_t(5)),
+		std::make_pair(std::size_t(7), std::size_t(4)),
+		std::make_pair(std::size_t(7), std::size_t(5)),
+		std::make_pair(std::size_t(6), std::size_t(8)),
+		std::make_pair(std::size_t(5), std::size_t(8)),
+		std::make_pair(std::size_t(6), std::size_t(9)),
+		std::make_pair(std::size_t(5), std::size_t(9)),
+		std::make_pair(std::size_t(8), std::size_t(8)),
+		std::make_pair(std::size_t(1), std::size_t(4)),
+		std::make_pair(std::size_t(4), std::size_t(1))
+	);
+	const auto n = pair.first;
+	const auto m = pair.second;
+	const auto core_count = count_of(half_spectrum_extents(3, n));
+	const auto values = make_complex_values(2 * core_count);
+
+	const auto resized = em::resize_half_spectrum_3d(
+		make_complex_array<double>({ 2, n, n, n / 2 + 1 }, values),
+		m,
+		context
+	);
+
+	extent_list_type extents;
+	resized.get_descriptor().get_layout().get_extents(extents);
+	REQUIRE( extents == extent_list_type{ 2, m, m, m / 2 + 1 } );
+	CHECK(
+		resized.get_descriptor().get_data_type() ==
+		numerical_type::complex_float64
+	);
+
+	const auto middle =
+		values.begin() + static_cast<std::ptrdiff_t>(core_count);
+	auto expected = reference_resize_volume(
+		complex_list_type(values.begin(), middle), n, m
+	);
+	const auto second = reference_resize_volume(
+		complex_list_type(middle, values.end()), n, m
+	);
+	expected.insert(expected.end(), second.begin(), second.end());
+	INFO( "n " << n << ", m " << m );
+	CHECK( read_complex<double>(resized) == expected );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_3d should give the spectrum of a band limited "
+	"volume sampled on the extent once scaled by the cubed ratio of the "
+	"extents",
+	"[em_spectrum]"
+)
+{
+	const auto pair = GENERATE(
+		std::make_pair(std::size_t(16), std::size_t(8)),
+		std::make_pair(std::size_t(15), std::size_t(9)),
+		std::make_pair(std::size_t(8), std::size_t(16)),
+		std::make_pair(std::size_t(9), std::size_t(14))
+	);
+	const auto n = pair.first;
+	const auto m = pair.second;
+	const auto ratio = static_cast<double>(m) / static_cast<double>(n);
+
+	const auto resized = read_complex<double>(
+		em::resize_half_spectrum_3d(
+			rfft3(
+				make_array<double>({ n, n, n }, make_band_limited_volume(n)),
+				context
+			),
+			m,
+			context
+		)
+	);
+
+	const auto expected = read_complex<double>(
+		rfft3(
+			make_array<double>({ m, m, m }, make_band_limited_volume(m)),
+			context
+		)
+	);
+	REQUIRE( resized.size() == expected.size() );
+	double greatest = 0;
+	for (std::size_t i = 0; i < expected.size(); ++i)
+	{
+		greatest = std::max(
+			greatest,
+			std::abs(ratio * ratio * ratio * resized[i] - expected[i])
+		);
+	}
+	INFO( "n " << n << ", m " << m );
+	CHECK( greatest < 1e-9 );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_3d should resize in float32, into the output it "
+	"is given",
+	"[em_spectrum]"
+)
+{
+	const std::size_t n = 12;
+	const std::size_t m = 6;
+	const auto extents = half_spectrum_extents(3, n);
+	const auto resized_extents = half_spectrum_extents(3, m);
+	const auto values = make_complex_values(count_of(extents));
+	auto out = make_complex_array<float>(
+		resized_extents, complex_list_type(count_of(resized_extents), -1.0)
+	);
+
+	const auto resized = em::resize_half_spectrum_3d(
+		make_complex_array<float>(extents, values), m, context, &out
+	);
+
+	CHECK( resized.get_storage() == out.get_storage() );
+	CHECK(
+		resized.get_descriptor().get_data_type() ==
+		numerical_type::complex_float32
+	);
+	CHECK(
+		read_complex<float>(out) == reference_resize_volume(values, n, m)
+	);
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_3d should resize spectra large enough for a "
+	"device to split them",
+	"[em_spectrum]"
+)
+{
+	const auto m = GENERATE(as<std::size_t>(), 48, 96);
+	const std::size_t n = 64;
+	const auto extents = half_spectrum_extents(3, n);
+	const auto values = make_complex_values(count_of(extents));
+
+	const auto resized = em::resize_half_spectrum_3d(
+		make_complex_array<double>(extents, values), m, context
+	);
+
+	INFO( "m " << m );
+	const bool equal =
+		read_complex<double>(resized) ==
+		reference_resize_volume(values, n, m);
+	CHECK( equal );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"resize_half_spectrum_3d should reject an extent of 0 and what is not "
+	"the half spectrum of a cubic volume",
+	"[em_spectrum]"
+)
+{
+	const auto reject = [this] (
+		const extent_list_type &extents,
+		std::size_t extent
+	)
+	{
+		CHECK_THROWS_AS(
+			em::resize_half_spectrum_3d(
+				make_complex_array<double>(extents, {}), extent, context
+			),
+			std::invalid_argument
+		);
+	};
+
+	reject({ 8, 8, 5 }, 0);
+	reject({ 8, 5 }, 6);
+	reject({ 8, 6, 5 }, 6);
+	reject({ 8, 8, 8 }, 6);
 }

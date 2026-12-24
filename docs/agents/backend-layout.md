@@ -80,7 +80,8 @@ src/backends/cpu/
                   selection/  sorting/  trigonometric/
   em/
     parameters/   ctf_optics/  gridding_window/
-    skeletons/    half_spectrum_radial/  central_slice/
+    skeletons/    half_spectrum_radial/  half_spectrum_resize/
+                  central_slice/
     programs/     alignment/
                   optics/ctf_1d/
                   optics/ctf_2d/
@@ -91,7 +92,6 @@ src/backends/cpu/
                   reconstruction/insert_weighted_slices/
                   reconstruction/insert_ctf_slices/
                   spectrum/
-                  spectrum/resize_half_spectrum_2d/
                   spectrum/translate_half_spectrum_2d/
 ```
 

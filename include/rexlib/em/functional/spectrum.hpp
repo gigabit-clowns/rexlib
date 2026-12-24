@@ -128,6 +128,31 @@ array resize_half_spectrum_2d(
 );
 
 /**
+ * @brief Sample the half spectra of cubic volumes on another extent.
+ *
+ * As @ref resize_half_spectrum_2d, for volumes.
+ *
+ * @param spectrum The half spectra, with the core axes (n, n, n / 2 + 1).
+ * They have a complex type.
+ * @param extent The number of voxels m along each axis of a resized volume.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The resized half spectra, with the core axes
+ * (m, m, m / 2 + 1) after the batch axes of @p spectrum.
+ *
+ * @throws std::invalid_argument When @p extent is zero.
+ *
+ * @see resize_half_spectrum_3d_operation
+ */
+REXLIB_API
+array resize_half_spectrum_3d(
+	const_array_ref spectrum,
+	std::size_t extent,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
  * @brief Translate square images through their half spectra.
  *
  * @param spectrum The half spectra of the images, with the core axes

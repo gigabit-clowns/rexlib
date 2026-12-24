@@ -8,6 +8,7 @@
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/resize_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 
 namespace rexlib
@@ -82,6 +83,21 @@ array resize_half_spectrum_2d(
 {
 	return execute_unary(
 		resize_half_spectrum_2d_operation(extent),
+		spectrum,
+		context,
+		out
+	);
+}
+
+array resize_half_spectrum_3d(
+	const_array_ref spectrum,
+	std::size_t extent,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		resize_half_spectrum_3d_operation(extent),
 		spectrum,
 		context,
 		out

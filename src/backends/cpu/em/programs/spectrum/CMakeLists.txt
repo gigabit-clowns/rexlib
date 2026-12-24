@@ -7,7 +7,8 @@ target_sources(
 		half_spectrum_radial_average_3d_program.cpp
 		radial_half_spectrum_2d_program.cpp
 		radial_half_spectrum_3d_program.cpp
+		resize_half_spectrum_2d_program.cpp
+		resize_half_spectrum_3d_program.cpp
 )
 
-add_subdirectory(resize_half_spectrum_2d)
 add_subdirectory(translate_half_spectrum_2d)

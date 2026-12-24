@@ -18,9 +18,6 @@ them would compute for every batch or every iteration.
 
 What the operations of an expectation step still lack.
 
-- `em::resize_half_spectrum_3d(spectrum, extent)`. The copy rule of
-  `resize_half_spectrum_2d` for the half spectrum of a volume: an element
-  is the input element of the same signed frequency, or 0. Not scaled.
 - `em::match_slices_likelihood` and
   `em::match_weighted_slices_likelihood`. `match_ctf_slices_likelihood`
   without a CTF, and with a real image of core (n, n/2+1) in its place:

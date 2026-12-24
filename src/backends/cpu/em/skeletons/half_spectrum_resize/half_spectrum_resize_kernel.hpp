@@ -17,33 +17,35 @@ namespace cpu
 
 /**
  * @brief Batch element kernel sampling the half spectrum of a square image
- * on another extent.
+ * or of a cubic volume on another extent.
  *
- * The spectrum has the core axes (n, n / 2 + 1) and the result
- * (m, m / 2 + 1). A call writes every element of the result once: the
- * element of the spectrum at its frequency, or 0 when the spectrum does not
- * hold that frequency. The threads it is handed share out the rows of the
- * result, and the result does not depend on the split.
+ * The spectrum has the core axes (n, n / 2 + 1) or (n, n, n / 2 + 1), and
+ * the result (m, m / 2 + 1) or (m, m, m / 2 + 1). A call writes every
+ * element of the result once: the element of the spectrum at its
+ * frequency, or 0 when the spectrum does not hold that frequency. The
+ * threads it is handed share out the rows of the result, the runs along
+ * its last axis, and the result does not depend on the split.
  *
  * The result must not overlap the spectrum.
  *
  * @tparam Element The element type of both operands.
  *
  * @see em::resize_half_spectrum_2d_operation
+ * @see em::resize_half_spectrum_3d_operation
  */
 template <typename Element>
-class resize_half_spectrum_2d_kernel
+class half_spectrum_resize_kernel
 {
 public:
 	/**
 	 * @brief Construct the kernel of a program.
 	 *
-	 * @param resized_core The core of the results, of extents
-	 * (m, m / 2 + 1).
-	 * @param spectrum_core The core of the spectra, of extents
-	 * (n, n / 2 + 1).
+	 * @param resized_core The core of the results: two or three axes of
+	 * extents (m, m / 2 + 1) or (m, m, m / 2 + 1).
+	 * @param spectrum_core The core of the spectra: as many axes, of
+	 * extents (n, n / 2 + 1) or (n, n, n / 2 + 1).
 	 */
-	resize_half_spectrum_2d_kernel(
+	half_spectrum_resize_kernel(
 		const operand_core &resized_core,
 		const operand_core &spectrum_core
 	) noexcept;
@@ -78,6 +80,12 @@ public:
 	std::size_t get_inner_count() const noexcept;
 
 private:
+	half_spectrum_resize_kernel(
+		const operand_core &resized_core,
+		const operand_core &spectrum_core,
+		std::size_t row_axis
+	) noexcept;
+
 	void resize_rows(
 		std::size_t begin,
 		std::size_t end,
@@ -90,10 +98,14 @@ private:
 
 	std::size_t m_resized_extent;
 	std::size_t m_spectrum_extent;
+	std::size_t m_resized_plane_count;
+	std::size_t m_spectrum_plane_count;
 	std::size_t m_column_count;
 	std::size_t m_copied_count;
+	std::ptrdiff_t m_resized_plane_stride;
 	std::ptrdiff_t m_resized_row_stride;
 	std::ptrdiff_t m_resized_column_stride;
+	std::ptrdiff_t m_spectrum_plane_stride;
 	std::ptrdiff_t m_spectrum_row_stride;
 	std::ptrdiff_t m_spectrum_column_stride;
 };
@@ -101,4 +113,4 @@ private:
 } // namespace cpu
 } // namespace rexlib
 
-#include "resize_half_spectrum_2d_kernel.inl"
+#include "half_spectrum_resize_kernel.inl"

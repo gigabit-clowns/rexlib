@@ -3,5 +3,6 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
-		test_resize_half_spectrum_2d_kernel.cpp
+		test_half_spectrum_resize_kernel.cpp
+		test_half_spectrum_resize_kernel_factory.cpp
 )

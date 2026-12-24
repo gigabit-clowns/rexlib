@@ -28,7 +28,8 @@ namespace em
  * on another extent. The extent variables are, in order: the extent n of
  * the signal along each axis, and the extent m it is resized to, which the
  * operation names. The half spectrum of a square image has the core axes
- * (n, n / 2 + 1), and resized (m, m / 2 + 1).
+ * (n, n / 2 + 1), and resized (m, m / 2 + 1). That of a cubic volume has
+ * (n, n, n / 2 + 1), and resized (m, m, m / 2 + 1).
  *
  * The element type is a complex one, shared by both operands.
  *
@@ -44,6 +45,15 @@ using resized_image_half_spectrum_core = core_dimensions<
 >;
 
 /**
+ * @brief Core axes of the resized half spectrum of a cubic volume.
+ */
+using resized_volume_half_spectrum_core = core_dimensions<
+	axis_same_as<1>,
+	axis_same_as<1>,
+	ops::axis_half_spectrum_of<1>
+>;
+
+/**
  * @brief Shape rule of resize_half_spectrum_2d_operation.
  */
 using half_spectrum_resize_2d_shape_rule = operand_shape_rule<
@@ -53,6 +63,19 @@ using half_spectrum_resize_2d_shape_rule = operand_shape_rule<
 	>,
 	type_list<resized_image_half_spectrum_core>,
 	type_list<image_half_spectrum_core>,
+	trailing_core
+>;
+
+/**
+ * @brief Shape rule of resize_half_spectrum_3d_operation.
+ */
+using half_spectrum_resize_3d_shape_rule = operand_shape_rule<
+	type_list<
+		extent_from_inputs<positive_extent_domain>,
+		extent_from_operation<ops::extent_of, positive_extent_domain>
+	>,
+	type_list<resized_volume_half_spectrum_core>,
+	type_list<cubic_half_spectrum_core>,
 	trailing_core
 >;
 
