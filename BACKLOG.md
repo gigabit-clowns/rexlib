@@ -41,17 +41,6 @@ iteration, and makes the signal spectrum of the next one from it. The
 expectation-maximization example has no half-maps yet (entry 10), and
 takes the signal spectrum from the power of the reference.
 
-## 6. A complex array by a real one
-
-`multiply` and `divide` admit a complex operand with a real one of the
-same precision, and give a complex result. Today both operands have one
-type. It is a wider type rule for the two operations, not a new one.
-
-`finish`, in both examples, divides the real and the imaginary part of the
-numerator one after the other because of it. A filter, a CTF image or a
-mask applied to a spectrum is the same product: `radial_half_spectrum_3d`
-and `ctf_2d` give real arrays.
-
 ## 7. `add_along_axis` on CUDA
 
 `add_along_axis` has no CUDA program. It adds values by a key: per group
@@ -610,7 +599,8 @@ Steps of the examples that stay as they are, with the reason.
 - **Euler angles to matrices and back.** They are converted once at the
   beginning of a run and once at its end, on the host.
 - **A fused `finish`.** The regularized division is the combination of
-  one caller, runs once per iteration, and entry 6 shortens it.
+  one caller, runs once per iteration, and is few calls, `divide` taking a
+  complex numerator with a real divisor.
 - **The search grids**: `make_orientations`, `make_shifts`,
   `make_child_rotations`, `make_child_shifts`. They are made once per run,
   hold a few thousand values and are transferred once.

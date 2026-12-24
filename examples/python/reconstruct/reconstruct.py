@@ -430,6 +430,7 @@ def divide(accumulators: Accumulators) -> rexlib.Array:
 	thousandth, zero, one = (
 		rexlib.full([1], value, FLOAT32) for value in (1e-3, 0, 1)
 	)
+	empty = rexlib.full([1], 0, COMPLEX64)
 
 	# The floor is 0 beyond the last shell and where nothing was inserted,
 	# and so is the quotient.
@@ -438,10 +439,8 @@ def divide(accumulators: Accumulators) -> rexlib.Array:
 	inside = rexlib.greater(floor, zero)
 	weights = rexlib.maximum(denominator, floor, out=floor)
 	divisor = rexlib.where(inside, weights, one)
-	for part in (rexlib.real(numerator), rexlib.imag(numerator)):
-		rexlib.divide(part, divisor, out=part)
-		rexlib.where(inside, part, zero, out=part)
-	return numerator
+	rexlib.divide(numerator, divisor, out=numerator)
+	return rexlib.where(inside, numerator, empty, out=numerator)
 
 
 def finish(

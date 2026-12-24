@@ -1375,6 +1375,7 @@ def divide(sums: Accumulators, prior: rexlib.Array) -> rexlib.Array:
 	numerator, denominator = sums.numerator, sums.denominator
 	big = numerator.shape[0]
 	thousandth, zero, one = (scalar(value) for value in (1e-3, 0, 1))
+	empty = scalar(0, COMPLEX64)
 	spread = rexlib.em.radial_half_spectrum_3d(prior, big)
 	weights = rexlib.add(denominator, spread, out=spread)
 
@@ -1385,10 +1386,8 @@ def divide(sums: Accumulators, prior: rexlib.Array) -> rexlib.Array:
 	inside = rexlib.greater(floor, zero)
 	weights = rexlib.maximum(weights, floor, out=floor)
 	divisor = rexlib.where(inside, weights, one)
-	for part in (rexlib.real(numerator), rexlib.imag(numerator)):
-		rexlib.divide(part, divisor, out=part)
-		rexlib.where(inside, part, zero, out=part)
-	return numerator
+	rexlib.divide(numerator, divisor, out=numerator)
+	return rexlib.where(inside, numerator, empty, out=numerator)
 
 
 def finish(
