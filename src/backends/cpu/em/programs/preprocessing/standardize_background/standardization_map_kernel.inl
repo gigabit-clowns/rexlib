@@ -7,6 +7,7 @@
 
 #include <rexlib/core/platform/constexpr.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -75,55 +76,75 @@ void standardization_map_kernel::operator()(
 		std::uint32_t
 	>::type;
 
-	flag_type replaced = 0;
-	for (std::size_t i = 0; i < count; ++i)
-	{
-		const auto n = static_cast<std::ptrdiff_t>(i);
-		const auto standardized =
-			(static_cast<compute_type>(load(&value[n])) - mean) * scale;
-		store(&result[n], standardized);
-		replaced |= static_cast<flag_type>(
-			!is_kept(standardized, lower_bound, upper_bound)
-		);
-	}
-
-	if (replaced == 0)
-	{
-		return;
-	}
-
 	// A guess. It is not tuned to any machine.
 	REXLIB_CONST_CONSTEXPR std::size_t block_size = 64;
 
 	// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+	std::array<compute_type, block_size> standardized;
 	std::array<std::ptrdiff_t, block_size> positions;
 	std::array<std::uint64_t, block_size> counters;
 	std::array<double, block_size> values;
 	// NOLINTEND(cppcoreguidelines-pro-type-member-init)
 	std::size_t pending = 0;
-	for (std::size_t i = 0; i < count; ++i)
+	const auto replace_pending = [&]
 	{
-		const auto n = static_cast<std::ptrdiff_t>(i);
-		const auto standardized =
-			(static_cast<compute_type>(load(&value[n])) - mean) * scale;
-		if (!is_kept(standardized, lower_bound, upper_bound))
+		m_draws(m_key, counters.data(), pending, values.data());
+		for (std::size_t j = 0; j < pending; ++j)
 		{
-			positions[pending] = n;
-			counters[pending] = m_counter + index.advanced(i).get_index();
-			++pending;
+			store(
+				&result[positions[j]],
+				static_cast<compute_type>(values[j])
+			);
 		}
-		if (pending == block_size || (i + 1 == count && pending > 0))
+		pending = 0;
+	};
+
+	for (std::size_t begin = 0; begin < count; begin += block_size)
+	{
+		const auto size = std::min<std::size_t>(count - begin, block_size);
+		const auto first = static_cast<std::ptrdiff_t>(begin);
+
+		flag_type replaced = 0;
+		for (std::size_t i = 0; i < size; ++i)
 		{
-			m_draws(m_key, counters.data(), pending, values.data());
-			for (std::size_t j = 0; j < pending; ++j)
+			const auto n = first + static_cast<std::ptrdiff_t>(i);
+			standardized[i] =
+				(static_cast<compute_type>(load(&value[n])) - mean) * scale;
+			replaced |= static_cast<flag_type>(
+				!is_kept(standardized[i], lower_bound, upper_bound)
+			);
+		}
+		for (std::size_t i = 0; i < size; ++i)
+		{
+			const auto n = first + static_cast<std::ptrdiff_t>(i);
+			store(&result[n], standardized[i]);
+		}
+
+		if (replaced == 0)
+		{
+			continue;
+		}
+
+		for (std::size_t i = 0; i < size; ++i)
+		{
+			if (is_kept(standardized[i], lower_bound, upper_bound))
 			{
-				store(
-					&result[positions[j]],
-					static_cast<compute_type>(values[j])
-				);
+				continue;
 			}
-			pending = 0;
+			positions[pending] = first + static_cast<std::ptrdiff_t>(i);
+			counters[pending] =
+				m_counter + index.advanced(begin + i).get_index();
+			++pending;
+			if (pending == block_size)
+			{
+				replace_pending();
+			}
 		}
+	}
+
+	if (pending > 0)
+	{
+		replace_pending();
 	}
 }
 

@@ -68,6 +68,9 @@ REXLIB_DECLARE_PARAMETRIC_OPERATION_TRAITS(
  * draw is sqrt(-2 log(u)) cos(2 pi v) when c is even, and
  * sqrt(-2 log(u)) sin(2 pi v) when c is odd, in double precision, rounded
  * to the type of the result.
+ *
+ * Passing the value as the output standardizes it in place. Any other
+ * overlap between the output and an input gives unspecified values.
  */
 REXLIB_BEGIN_TEMPLATE_BASE
 class REXLIB_API standardize_background_operation final

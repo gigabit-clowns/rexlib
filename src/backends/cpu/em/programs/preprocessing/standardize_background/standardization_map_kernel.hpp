@@ -18,9 +18,10 @@ namespace cpu
  * those it does not keep with standard normal draws.
  *
  * An element is kept when its standardized value is finite and lies within
- * the bounds. The run is first standardized whole; only a run holding an
+ * the bounds. The run is standardized in blocks; only a block holding an
  * element that is not kept is walked again, to replace that element with
- * the draw of its counter.
+ * the draw of its counter. Every value is read once, before its result is
+ * written, so the result may be the value itself.
  */
 class standardization_map_kernel
 {

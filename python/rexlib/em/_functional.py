@@ -603,7 +603,8 @@ def standardize_background(
 	divided by its standard deviation, both computed again without the
 	elements whose standardized value lies outside `bounds`. Elements
 	that are not finite, or that end up outside the bounds, are replaced
-	by standard normal draws keyed by `key`.
+	by standard normal draws keyed by `key`. Pass `value` as `out` to
+	standardize it in place.
 
 	Args:
 		value: The images, of a floating point type.

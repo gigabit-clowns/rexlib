@@ -84,6 +84,22 @@ def test_standardize_background_writes_into_out(__setup_context):
 
 	assert numpy.array_equal(numpy.asarray(out), numpy.asarray(result))
 
+def test_standardize_background_updates_the_images_in_place(__setup_context):
+	images = __setup_images()
+	images[0, 0, 0] = math.nan
+	images[1, 0, 1] = 1000
+	keys = __setup_keys(3)
+	expected = numpy.asarray(rexlib.em.standardize_background_2d(
+		rexlib.from_dlpack(images.copy()), keys, 4, 3, __setup_context
+	))
+
+	value = rexlib.from_dlpack(images)
+	rexlib.em.standardize_background_2d(
+		value, keys, 4, 3, __setup_context, out=value
+	)
+
+	assert numpy.array_equal(numpy.asarray(value), expected)
+
 def test_standardize_background_uses_the_active_context():
 	images = __setup_images()
 	with rexlib.device('cpu'):

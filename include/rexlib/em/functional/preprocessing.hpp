@@ -20,6 +20,9 @@ namespace em
 /**
  * @brief Standardize images against the statistics of their background.
  *
+ * Pass @p value as @p out to standardize it in place. Any other overlap
+ * between @p out and an input gives unspecified values.
+ *
  * @param value The images. Their axes are the named ones, and every other
  * axis is a batch axis.
  * @param key The uint64 keys of the draws replacing elements. It has no

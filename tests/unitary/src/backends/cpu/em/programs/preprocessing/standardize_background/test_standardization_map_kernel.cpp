@@ -216,3 +216,32 @@ TEST_CASE(
 		}
 	}
 }
+
+TEST_CASE(
+	"standardization_map_kernel should give the same result in place",
+	"[standardization_map_kernel]"
+)
+{
+	const auto kernel = make_kernel(2, 0.5, -3, 3, seed, 5);
+	std::vector<double> values(300);
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		values[i] = static_cast<double>(i % 11);
+	}
+	values[0] = not_a_number;
+	values[130] = infinity;
+	const auto expected = map_run(kernel, values);
+
+	kernel(
+		std::make_tuple(
+			values.data(),
+			static_cast<const double*>(values.data())
+		),
+		std::make_tuple(contiguous_stride_tag(), contiguous_stride_tag()),
+		values.size(),
+		linear_index_run<contiguous_stride_tag>(0, contiguous_stride_tag())
+	);
+
+	CHECK( expected[1] == -0.5 );
+	CHECK( values == expected );
+}

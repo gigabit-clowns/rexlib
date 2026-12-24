@@ -560,3 +560,28 @@ TEST_CASE_METHOD(
 
 	CHECK( result == std::vector<double>(values.size(), 0.0) );
 }
+
+TEST_CASE_METHOD(
+	conformance_fixture,
+	"standardize_background_2d standardizes in place the images it is given "
+	"as the output",
+	"[em_preprocessing]"
+)
+{
+	const auto values = make_images();
+	auto images = make_array(context, { 3, 16, 16 }, values);
+	const auto key =
+		make_array(context, { 3 }, std::vector<std::uint64_t>{ 11, 12, 13 });
+	const auto expected = standardize_images(context, images, key);
+
+	const auto result =
+		em::standardize_background_2d(images, key, 5, -3, 3, context, &images);
+
+	REQUIRE( result.get_storage() == images.get_storage() );
+	CHECK( read_array<double>(context, images) == expected );
+	check_against(
+		expected,
+		standardize_reference(values, { 3, 16, 16 }, 2, 5, -3, 3),
+		1e-12
+	);
+}
