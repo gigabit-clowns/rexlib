@@ -15,6 +15,7 @@
 #include <rexlib/core/layout/joint_layout.hpp>
 
 #include <cstddef>
+#include <type_traits>
 
 namespace rexlib
 {
@@ -30,6 +31,11 @@ namespace cpu
 class ctf_transfer
 {
 public:
+	/**
+	 * @brief Whether the transfer reads an input.
+	 */
+	using has_input_type = std::true_type;
+
 	/**
 	 * @brief Parameters of the operation: the coefficients of the phase.
 	 */

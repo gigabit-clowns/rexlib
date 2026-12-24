@@ -13,6 +13,7 @@ target_sources(
 		slice_matching_operand_cores.cpp
 		slice_matching_tuning.cpp
 		slice_shell_map.cpp
+		spectrum_transfer_table.cpp
 		tile_claim_order.cpp
 		volume_tile.cpp
 		volume_tiling.cpp

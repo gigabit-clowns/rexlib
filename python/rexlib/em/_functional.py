@@ -25,6 +25,11 @@ from .._functional import _resolve_context, ones, zeros
 
 # -- alignment ------------------------------------------------------------
 
+def _resolve_precision(precision: str | WeightPrecision) -> WeightPrecision:
+	if isinstance(precision, WeightPrecision):
+		return precision
+	return WeightPrecision[precision]
+
 def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 	cross: Array,
 	power: Array,
@@ -101,11 +106,7 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 	Returns:
 		`cross` and `power` plus the sums of the hypotheses.
 	"""
-	precision = (
-		weight_precision
-		if isinstance(weight_precision, WeightPrecision)
-		else WeightPrecision[weight_precision]
-	)
+	precision = _resolve_precision(weight_precision)
 	return _raw.correlate_ctf_slices(
 		cross,
 		power,
@@ -120,6 +121,161 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 		optics,
 		pixel_size,
 		precision,
+		_resolve_context(context),
+		cross_out,
+		power_out
+	)
+
+def correlate_slices(  # noqa: PLR0913, PLR0917
+	cross: Array,
+	power: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	weights: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	context: ExecutionContext | None = None,
+	cross_out: Array | None = None,
+	power_out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
+) -> tuple[Array, Array]:
+	"""Correlate images with the slices of volumes as they are.
+
+	As `correlate_ctf_slices` without a CTF: the projection `P` of a
+	hypothesis is the slice of the volume. Under weights of 1,
+	`2 cross - power` added over the shells is what
+	`match_slices_likelihood` adds to a prior.
+
+	The sums along a batch axis that `cross` and `power` lack, or hold with
+	one element, are added up. A hypothesis whose weight is 0 adds nothing
+	and its arguments are not read. Pass `cross` and `power` as `cross_out`
+	and `power_out` to update them in place.
+
+	Args:
+		cross: The sums of each shell the first result adds to, of shape
+			`(..., n // 2 + 1)`. Of float32 or float64, the type of the
+			results.
+		power: The sums of each shell the second result adds to, of the
+			shape of `cross`.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `cross`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`.
+		weights: The weight of each hypothesis, of shape `(...)`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. The shells after the last one that does
+			not weigh 0 are not read.
+		window: The window weighing the voxels around a sample.
+		context: The execution context. Defaults to the active one.
+		cross_out: An array to write the first result into.
+		power_out: An array to write the second result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -6` of its weight where
+			the backend has a faster way to, as in `extract_slices`; the
+			results may then differ between backends and devices. Every
+			other window is exact.
+
+	Returns:
+		`cross` and `power` plus the sums of the hypotheses.
+	"""
+	return _raw.correlate_slices(
+		cross,
+		power,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		weights,
+		radial_weights,
+		window,
+		_resolve_precision(weight_precision),
+		_resolve_context(context),
+		cross_out,
+		power_out
+	)
+
+def correlate_weighted_slices(  # noqa: PLR0913, PLR0917
+	cross: Array,
+	power: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	spectrum_weights: Array,
+	weights: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	context: ExecutionContext | None = None,
+	cross_out: Array | None = None,
+	power_out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
+) -> tuple[Array, Array]:
+	"""Correlate images with slices of volumes weighted per frequency.
+
+	As `correlate_ctf_slices` with a real image in place of the CTF: the
+	projection `P` of a hypothesis is the slice of the volume times its
+	spectrum weights. Under weights of 1, `2 cross - power` added over the
+	shells is what `match_weighted_slices_likelihood` adds to a prior.
+
+	The sums along a batch axis that `cross` and `power` lack, or hold with
+	one element, are added up. A hypothesis whose weight is 0 adds nothing
+	and its arguments are not read. Pass `cross` and `power` as `cross_out`
+	and `power_out` to update them in place.
+
+	Args:
+		cross: The sums of each shell the first result adds to, of shape
+			`(..., n // 2 + 1)`. Of float32 or float64, the type of the
+			results.
+		power: The sums of each shell the second result adds to, of the
+			shape of `cross`.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `cross`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`.
+		spectrum_weights: The real weight of each frequency of the slices,
+			of shape `(..., n, n // 2 + 1)`. The shells after the last one
+			that does not weigh 0 in `radial_weights` are not read.
+		weights: The weight of each hypothesis, of shape `(...)`.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. The shells after the last one that does
+			not weigh 0 are not read.
+		window: The window weighing the voxels around a sample.
+		context: The execution context. Defaults to the active one.
+		cross_out: An array to write the first result into.
+		power_out: An array to write the second result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -6` of its weight where
+			the backend has a faster way to, as in `extract_slices`; the
+			results may then differ between backends and devices. Every
+			other window is exact.
+
+	Returns:
+		`cross` and `power` plus the sums of the hypotheses.
+	"""
+	return _raw.correlate_weighted_slices(
+		cross,
+		power,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		spectrum_weights,
+		weights,
+		radial_weights,
+		window,
+		_resolve_precision(weight_precision),
 		_resolve_context(context),
 		cross_out,
 		power_out
@@ -196,11 +352,7 @@ def match_ctf_slices_likelihood(  # noqa: PLR0913, PLR0917
 	Returns:
 		The prior plus the scores, of the shape of `log_prior`.
 	"""
-	precision = (
-		weight_precision
-		if isinstance(weight_precision, WeightPrecision)
-		else WeightPrecision[weight_precision]
-	)
+	precision = _resolve_precision(weight_precision)
 	return _raw.match_ctf_slices_likelihood(
 		log_prior,
 		images,
@@ -213,6 +365,139 @@ def match_ctf_slices_likelihood(  # noqa: PLR0913, PLR0917
 		optics,
 		pixel_size,
 		precision,
+		_resolve_context(context),
+		out
+	)
+
+def match_slices_likelihood(  # noqa: PLR0913, PLR0917
+	log_prior: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	context: ExecutionContext | None = None,
+	out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
+) -> Array:
+	"""Score images against the slices of volumes as they are.
+
+	As `match_ctf_slices_likelihood` without a CTF: an image, a volume, a
+	transform and a shift make a hypothesis, and its projection `P` is the
+	slice of the volume.
+
+	The scores along a batch axis that `log_prior` lacks, or holds with one
+	element, are summed. A hypothesis whose prior is `-inf` is not scored
+	and stays `-inf`. Pass `log_prior` as `out` to update it in place.
+
+	Args:
+		log_prior: The prior of each hypothesis, of shape `(...)`. Of
+			float32 or float64, the type of the result.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `log_prior`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`. Keep the shifts to search here
+			and not in `transforms`: a slice is then extracted once for all
+			of them.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. A shell that weighs 0 adds nothing.
+		window: The window weighing the voxels around a sample.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -6` of its weight where
+			the backend has a faster way to, as in `extract_slices`; the
+			scores may then differ between backends and devices. Every
+			other window is exact.
+
+	Returns:
+		The prior plus the scores, of the shape of `log_prior`.
+	"""
+	return _raw.match_slices_likelihood(
+		log_prior,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		radial_weights,
+		window,
+		_resolve_precision(weight_precision),
+		_resolve_context(context),
+		out
+	)
+
+def match_weighted_slices_likelihood(  # noqa: PLR0913, PLR0917
+	log_prior: Array,
+	images: Array,
+	volumes: Array,
+	transforms: Array,
+	shifts: Array,
+	spectrum_weights: Array,
+	radial_weights: Array,
+	window: GriddingWindow,
+	context: ExecutionContext | None = None,
+	out: Array | None = None,
+	*,
+	weight_precision: str | WeightPrecision = "exact"
+) -> Array:
+	"""Score images against slices of volumes weighted per frequency.
+
+	As `match_ctf_slices_likelihood` with a real image in place of the CTF:
+	the projection `P` of a hypothesis is the slice of the volume times its
+	spectrum weights. They take a CTF that `ctf_2d` does not give, such as
+	that of a dose-weighted tilt or one with other aberrations. The images
+	are not multiplied by them.
+
+	The scores along a batch axis that `log_prior` lacks, or holds with one
+	element, are summed. A hypothesis whose prior is `-inf` is not scored
+	and stays `-inf`. Pass `log_prior` as `out` to update it in place.
+
+	Args:
+		log_prior: The prior of each hypothesis, of shape `(...)`. Of
+			float32 or float64, the type of the result.
+		images: The half spectra of the images, of shape
+			`(..., n, n // 2 + 1)`. Of the complex type of `log_prior`.
+		volumes: The half spectra of the volumes, of shape
+			`(..., N, N, N // 2 + 1)`.
+		transforms: The 3x4 transforms from a volume to its projection, of
+			shape `(..., 3, 4)`.
+		shifts: The translations `(x, y)` added to those of the transforms,
+			in pixels, of shape `(..., 2)`. Keep the shifts to search here
+			and not in `transforms`: a slice is then extracted once for all
+			of them.
+		spectrum_weights: The real weight of each frequency of the slices,
+			of shape `(..., n, n // 2 + 1)`. The shells after the last one
+			that does not weigh 0 in `radial_weights` are not read.
+		radial_weights: The weight of each frequency shell, of shape
+			`(..., n // 2 + 1)`. A shell that weighs 0 adds nothing.
+		window: The window weighing the voxels around a sample.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+		weight_precision: `"exact"`, or `"coarse"` to let the linear
+			window weigh each voxel within `2 ** -6` of its weight where
+			the backend has a faster way to, as in `extract_slices`; the
+			scores may then differ between backends and devices. Every
+			other window is exact.
+
+	Returns:
+		The prior plus the scores, of the shape of `log_prior`.
+	"""
+	return _raw.match_weighted_slices_likelihood(
+		log_prior,
+		images,
+		volumes,
+		transforms,
+		shifts,
+		spectrum_weights,
+		radial_weights,
+		window,
+		_resolve_precision(weight_precision),
 		_resolve_context(context),
 		out
 	)
@@ -472,11 +757,7 @@ def extract_slices(  # noqa: PLR0913
 		`(..., n, n // 2 + 1)` after the batch axes of the arguments
 		broadcast.
 	"""
-	precision = (
-		weight_precision
-		if isinstance(weight_precision, WeightPrecision)
-		else WeightPrecision[weight_precision]
-	)
+	precision = _resolve_precision(weight_precision)
 	return _raw.extract_slices(
 		volume,
 		transforms,

@@ -122,6 +122,8 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * An element of `log_prior` that is negative infinity is not scored: its
  * output is negative infinity, whatever the other operands hold.
  *
+ * @see match_slices_likelihood_operation
+ * @see match_weighted_slices_likelihood_operation
  * @see extract_slices_operation
  * @see ctf_2d_operation
  * @see ctf_optics

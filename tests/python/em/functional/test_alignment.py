@@ -443,6 +443,246 @@ def test_correlate_ctf_slices_rejects_mismatched_arguments(
 			*operands, window, optics, pixel_size, __setup_context
 		)
 
+@pytest.mark.parametrize("weigh", [False, True])
+@pytest.mark.parametrize("dtype", [numpy.float32, numpy.float64])
+def test_match_slices_likelihood_scores_as_its_constituents(
+	weigh, dtype, __setup_context
+):
+	n = 8
+	operands, transfer = __setup_transferred_operands(n, dtype, weigh)
+	log_prior = numpy.random.default_rng(5).normal(size=(2, 3, 2)).astype(dtype)
+
+	result = __match_transferred(log_prior, operands, __setup_context)
+
+	assert isinstance(result, rexlib.Array)
+	values = numpy.asarray(result)
+	assert values.dtype == dtype
+	assert values.shape == (2, 3, 2)
+	cross, power = __shell_terms(n, operands, __setup_context, transfer)
+	expected = log_prior + (2 * cross - power).sum(axis=-1)
+	tolerance = 1e-3 if dtype == numpy.float32 else 1e-9
+	assert numpy.allclose(values, expected, rtol=tolerance, atol=tolerance)
+
+@pytest.mark.parametrize("weigh", [False, True])
+@pytest.mark.parametrize("dtype", [numpy.float32, numpy.float64])
+def test_correlate_slices_sums_each_shell_as_its_constituents(
+	weigh, dtype, __setup_context
+):
+	n = 7
+	operands, transfer = __setup_transferred_operands(n, dtype, weigh)
+	rng = numpy.random.default_rng(6)
+	cross = rng.normal(size=(2, 1, 1, n // 2 + 1)).astype(dtype)
+	power = rng.normal(size=(2, 1, 1, n // 2 + 1)).astype(dtype)
+	weights = rng.uniform(-1, 2, size=(2, 3, 2)).astype(dtype)
+
+	result = __correlate_transferred(
+		cross, power, weights, operands, __setup_context
+	)
+
+	terms = __shell_terms(n, operands, __setup_context, transfer)
+	tolerance = 1e-3 if dtype == numpy.float32 else 1e-9
+	for sums, start, added in zip(result, (cross, power), terms, strict=True):
+		values = numpy.asarray(sums)
+		assert values.dtype == dtype
+		expected = start + (weights[..., None] * added).sum(
+			axis=(1, 2), keepdims=True
+		)
+		assert numpy.allclose(values, expected, rtol=tolerance, atol=tolerance)
+
+@pytest.mark.parametrize("weigh", [False, True])
+def test_match_and_correlate_slices_write_into_out(weigh, __setup_context):
+	n = 8
+	operands, _ = __setup_transferred_operands(n, numpy.float64, weigh)
+	memory = numpy.full((2, 3, 2), 0.25)
+	expected_scores = numpy.asarray(
+		__match_transferred(memory.copy(), operands, __setup_context)
+	)
+	log_prior = rexlib.from_dlpack(memory)
+	cross_memory = __zero_sums(n)
+	power_memory = __zero_sums(n)
+	weights = numpy.ones((2, 3, 2))
+	expected_sums = [
+		numpy.asarray(sums)
+		for sums in __correlate_transferred(
+			__zero_sums(n), __zero_sums(n), weights, operands, __setup_context
+		)
+	]
+	cross = rexlib.from_dlpack(cross_memory)
+	power = rexlib.from_dlpack(power_memory)
+
+	__match_transferred(log_prior, operands, __setup_context, out=log_prior)
+	__correlate_transferred(
+		cross,
+		power,
+		weights,
+		operands,
+		__setup_context,
+		cross_out=cross,
+		power_out=power
+	)
+
+	assert numpy.array_equal(memory, expected_scores)
+	assert numpy.array_equal(cross_memory, expected_sums[0])
+	assert numpy.array_equal(power_memory, expected_sums[1])
+
+@pytest.mark.parametrize("weigh", [False, True])
+@pytest.mark.parametrize(
+	"precision", ["coarse", rexlib.em.WeightPrecision.coarse]
+)
+def test_match_and_correlate_slices_accept_coarse_weights(
+	weigh, precision, __setup_context
+):
+	n = 8
+	operands, _ = __setup_transferred_operands(n, numpy.float64, weigh)
+	zeros = __zero_sums(n)
+	weights = numpy.ones((2, 3, 2))
+
+	exact = (
+		__match_transferred(weights, operands, __setup_context),
+		*__correlate_transferred(
+			zeros, zeros, weights, operands, __setup_context
+		),
+	)
+	coarse = (
+		__match_transferred(
+			weights, operands, __setup_context, weight_precision=precision
+		),
+		*__correlate_transferred(
+			zeros,
+			zeros,
+			weights,
+			operands,
+			__setup_context,
+			weight_precision=precision
+		),
+	)
+
+	# The CPU weighs every voxel exactly, which the contract allows.
+	for expected, actual in zip(exact, coarse, strict=True):
+		assert numpy.array_equal(
+			numpy.asarray(expected), numpy.asarray(actual)
+		)
+
+def test_match_and_correlate_slices_use_the_active_context():
+	n = 4
+	h = n // 2 + 1
+	operands = {
+		"images": rexlib.from_dlpack(numpy.ones((n, h), numpy.complex128)),
+		"volumes": rexlib.from_dlpack(numpy.zeros((n, n, h), numpy.complex128)),
+		"transforms": rexlib.from_dlpack(SKEWED.copy()),
+		"shifts": rexlib.from_dlpack(numpy.zeros(2)),
+		"radial_weights": rexlib.from_dlpack(numpy.ones(h)),
+		"window": rexlib.em.GriddingWindow.linear(),
+	}
+	spectrum_weights = rexlib.from_dlpack(numpy.ones((n, h)))
+	log_prior = rexlib.from_dlpack(numpy.array(3.0))
+	sums = {
+		"cross": rexlib.from_dlpack(numpy.full(h, 3.0)),
+		"power": rexlib.from_dlpack(numpy.full(h, 5.0)),
+		"weights": rexlib.from_dlpack(numpy.array(2.0)),
+	}
+
+	with rexlib.device("cpu"):
+		plain = rexlib.em.match_slices_likelihood(
+			log_prior=log_prior, **operands
+		)
+		weighted = rexlib.em.match_weighted_slices_likelihood(
+			log_prior=log_prior, spectrum_weights=spectrum_weights, **operands
+		)
+		plain_sums = rexlib.em.correlate_slices(**sums, **operands)
+		weighted_sums = rexlib.em.correlate_weighted_slices(
+			spectrum_weights=spectrum_weights, **sums, **operands
+		)
+
+	assert numpy.asarray(plain) == 3.0
+	assert numpy.asarray(weighted) == 3.0
+	for cross, power in (plain_sums, weighted_sums):
+		assert numpy.all(numpy.asarray(cross) == 3.0)
+		assert numpy.all(numpy.asarray(power) == 5.0)
+
+@pytest.mark.parametrize(
+	"spectrum_weights",
+	[
+		numpy.zeros((8, 8)),
+		numpy.zeros(4),
+		numpy.zeros((8, 5), dtype=numpy.float32),
+		numpy.zeros((8, 5), dtype=numpy.complex128),
+	]
+)
+def test_match_and_correlate_weighted_slices_reject_mismatched_weights(
+	spectrum_weights, __setup_context
+):
+	n = 8
+	operands, _ = __setup_transferred_operands(n, numpy.float64, True)
+	operands["spectrum_weights"] = spectrum_weights
+
+	with pytest.raises(ValueError):
+		__match_transferred(
+			numpy.zeros((2, 3, 2)), operands, __setup_context
+		)
+	with pytest.raises(ValueError):
+		__correlate_transferred(
+			__zero_sums(n),
+			__zero_sums(n),
+			numpy.ones((2, 3, 2)),
+			operands,
+			__setup_context
+		)
+
+def __setup_transferred_operands(n, dtype, weigh):
+	"""The operands of `__setup_operands` without a CTF, and the transfer.
+
+	With spectrum weights in place of the CTF if told to, which are then the
+	transfer, one image for each of the two images. The transfer is 1
+	otherwise.
+	"""
+	operands = __setup_operands(n, dtype)
+	del operands["ctf"]
+	if not weigh:
+		return operands, numpy.ones(1)
+	transfer = numpy.random.default_rng(7).uniform(
+		-1, 1, size=(2, 1, 1, n, n // 2 + 1)
+	)
+	operands["spectrum_weights"] = transfer.astype(dtype)
+	return operands, transfer
+
+def __setup_arrays(arrays):
+	return {
+		name: array if isinstance(array, rexlib.Array)
+		else rexlib.from_dlpack(array)
+		for name, array in arrays.items()
+	}
+
+def __match_transferred(log_prior, operands, context, **options):
+	match = (
+		rexlib.em.match_weighted_slices_likelihood
+		if "spectrum_weights" in operands
+		else rexlib.em.match_slices_likelihood
+	)
+	return match(
+		**__setup_arrays({"log_prior": log_prior, **operands}),
+		window=rexlib.em.GriddingWindow.linear(),
+		context=context,
+		**options
+	)
+
+def __correlate_transferred(
+	cross, power, weights, operands, context, **options
+):
+	correlate = (
+		rexlib.em.correlate_weighted_slices
+		if "spectrum_weights" in operands
+		else rexlib.em.correlate_slices
+	)
+	return correlate(
+		**__setup_arrays(
+			{"cross": cross, "power": power, "weights": weights, **operands}
+		),
+		window=rexlib.em.GriddingWindow.linear(),
+		context=context,
+		**options
+	)
+
 def __setup_operands(n, dtype):
 	"""Two images, three transforms and two shifts, as NumPy arrays.
 
@@ -532,11 +772,12 @@ def __scores(n, operands, context):
 	cross, power = __shell_terms(n, operands, context)
 	return (2 * cross - power).sum(axis=-1)
 
-def __shell_terms(n, operands, context):
+def __shell_terms(n, operands, context, transfer=None):
 	"""The cross and the power sum of every shell of every hypothesis.
 
-	From extract_slices and ctf_2d, in double precision, under a weight of
-	1. Each of shape (image, transform, shift, n // 2 + 1).
+	From extract_slices and the transfer, that of ctf_2d by default, in
+	double precision, under a weight of 1. Each of shape (image, transform,
+	shift, n // 2 + 1).
 	"""
 	moved = numpy.broadcast_to(
 		operands["transforms"].astype(numpy.float64), (3, 2, 3, 4)
@@ -550,13 +791,14 @@ def __shell_terms(n, operands, context):
 		rexlib.em.GriddingWindow.linear(),
 		context
 	))
-	ctf = numpy.asarray(rexlib.em.ctf_2d(
-		rexlib.from_dlpack(operands["ctf"].astype(numpy.float64)),
-		n,
-		__setup_optics(),
-		PIXEL_SIZE,
-		context
-	))
+	if transfer is None:
+		transfer = numpy.asarray(rexlib.em.ctf_2d(
+			rexlib.from_dlpack(operands["ctf"].astype(numpy.float64)),
+			n,
+			__setup_optics(),
+			PIXEL_SIZE,
+			context
+		))
 
 	k_y = (numpy.fft.fftfreq(n) * n)[:, None]
 	k_x = numpy.fft.rfftfreq(n) * n
@@ -568,8 +810,8 @@ def __shell_terms(n, operands, context):
 	) * numpy.where(k_x == 0, 1, 2)
 
 	# The slices broadcast to (image, transform, shift) with the images
-	# and the CTFs.
-	projections = ctf * slices
+	# and the transfers.
+	projections = transfer * slices
 	images = operands["images"].astype(numpy.complex128)
 	cross = weights * (numpy.conj(projections) * images).real
 	power = weights * numpy.abs(projections) ** 2

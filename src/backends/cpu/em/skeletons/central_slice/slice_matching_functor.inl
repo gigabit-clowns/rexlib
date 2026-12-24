@@ -5,10 +5,8 @@
 #include "slice_matching_operand_cores.hpp"
 
 #include <backends/cpu/em/skeletons/central_slice/shell_weights.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_task.hpp>
 #include <backends/cpu/loops/claimed_loop.hpp>
-#include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <core/layout/operand_core.hpp>
 
@@ -78,14 +76,11 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 		find_widest_shell(std::get<Statistic::radial_index>(inputs))
 	);
 	const loop_schedule schedule(pool, 1);
-	const auto table = Transfer::make_table(
-		m_parameters,
-		get_input_core(m_plan, Statistic::transfer_index),
-		m_plan.get_input_layout(Statistic::transfer_index),
-		std::get<Statistic::transfer_index>(inputs),
+	const auto table = make_transfer_table(
+		inputs,
 		disc,
-		m_tuning,
-		schedule
+		schedule,
+		typename Transfer::has_input_type()
 	);
 
 	const auto kept_count =
@@ -136,6 +131,47 @@ void slice_matching_functor<T, Transfer, Statistic>::operator()(
 		{
 			task.run(kept_slice, outputs, inputs);
 		}
+	);
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+typename slice_matching_functor<T, Transfer, Statistic>::table_type
+slice_matching_functor<T, Transfer, Statistic>::make_transfer_table(
+	const std::tuple<const Ins*...> &inputs,
+	const slice_disc &disc,
+	const loop_schedule &schedule,
+	std::true_type /*has_input*/
+) const
+{
+	return Transfer::make_table(
+		m_parameters,
+		get_input_core(m_plan, Statistic::transfer_index),
+		m_plan.get_input_layout(Statistic::transfer_index),
+		std::get<Statistic::transfer_index>(inputs),
+		disc,
+		m_tuning,
+		schedule
+	);
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+typename slice_matching_functor<T, Transfer, Statistic>::table_type
+slice_matching_functor<T, Transfer, Statistic>::make_transfer_table(
+	const std::tuple<const Ins*...>& /*inputs*/,
+	const slice_disc &disc,
+	const loop_schedule &schedule,
+	std::false_type /*has_input*/
+) const
+{
+	return Transfer::template make_table<T>(
+		m_parameters,
+		disc,
+		m_tuning,
+		schedule
 	);
 }
 

@@ -12,6 +12,7 @@
 #include <complex>
 #include <cstddef>
 #include <tuple>
+#include <type_traits>
 
 namespace rexlib
 {
@@ -97,6 +98,22 @@ public:
 	);
 
 private:
+	template <typename... Ins>
+	const T* read_transfer(
+		span<const std::ptrdiff_t> slice_offsets,
+		span<const std::ptrdiff_t> image_offsets,
+		const std::tuple<const Ins*...> &inputs,
+		std::true_type has_input
+	);
+
+	template <typename... Ins>
+	const T* read_transfer(
+		span<const std::ptrdiff_t> slice_offsets,
+		span<const std::ptrdiff_t> image_offsets,
+		const std::tuple<const Ins*...> &inputs,
+		std::false_type has_input
+	);
+
 	const slice_matching_layout_plan *m_plan;
 	reader_type m_reader;
 	slice_match_weights<T> m_weights;

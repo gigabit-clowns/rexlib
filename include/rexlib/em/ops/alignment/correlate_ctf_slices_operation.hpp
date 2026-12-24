@@ -107,6 +107,8 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * A hypothesis whose weight is 0 adds nothing, whatever the other
  * operands hold.
  *
+ * @see correlate_slices_operation
+ * @see correlate_weighted_slices_operation
  * @see match_ctf_slices_likelihood_operation
  * @see extract_slices_operation
  * @see ctf_2d_operation

@@ -310,6 +310,14 @@ public:
 	const std::vector<double>& get_transfer() const { return m_transfer; }
 	const complex_list_type& get_images() const { return m_images; }
 
+	/**
+	 * @brief Replace what every slice is multiplied by for an image.
+	 */
+	void set_transfer(std::vector<double> transfer)
+	{
+		m_transfer = std::move(transfer);
+	}
+
 private:
 	complex_list_type m_slices;
 	std::vector<double> m_transfer;
@@ -376,6 +384,19 @@ inline std::vector<double> make_single_values(
 		value = static_cast<double>(static_cast<float>(value));
 	}
 	return result;
+}
+
+/**
+ * @brief Weights of every element of the half spectra of the images of a
+ * search, of either sign, (I, n, n / 2 + 1).
+ */
+inline std::vector<double> make_spectrum_weights(
+	const search_case &data,
+	unsigned seed
+)
+{
+	const auto n = data.get_extent();
+	return make_values(data.get_counts()[0] * n * (n / 2 + 1), seed);
 }
 
 class alignment_fixture
@@ -512,6 +533,54 @@ protected:
 		);
 	}
 
+	/**
+	 * @brief Match the inputs of a search without the CTF parameters among
+	 * them.
+	 */
+	array match_plain(
+		const std::vector<array> &inputs,
+		const em::gridding_window &window,
+		array *out = nullptr
+	) const
+	{
+		return em::match_slices_likelihood(
+			inputs[0],
+			inputs[1],
+			inputs[2],
+			inputs[3],
+			inputs[4],
+			inputs[6],
+			window,
+			context,
+			out
+		);
+	}
+
+	/**
+	 * @brief Match the inputs of a search with spectrum weights in place of
+	 * the CTF parameters among them.
+	 */
+	array match_weighted(
+		const std::vector<array> &inputs,
+		const array &spectrum_weights,
+		const em::gridding_window &window,
+		array *out = nullptr
+	) const
+	{
+		return em::match_weighted_slices_likelihood(
+			inputs[0],
+			inputs[1],
+			inputs[2],
+			inputs[3],
+			inputs[4],
+			spectrum_weights,
+			inputs[6],
+			window,
+			context,
+			out
+		);
+	}
+
 	template <typename T>
 	std::vector<double> match_case(
 		const search_case &data,
@@ -583,10 +652,23 @@ protected:
 		const em::gridding_window &window
 	) const
 	{
+		return compute_reference(data, read_spectra(data, window));
+	}
+
+	/**
+	 * @brief The scores of a search from its spectra, in double precision.
+	 *
+	 * @return The scores, and for each the sum of the magnitudes of the
+	 * terms added to it.
+	 */
+	std::pair<std::vector<double>, std::vector<double>> compute_reference(
+		const search_case &data,
+		const search_spectra &spectra
+	) const
+	{
 		const auto n = data.get_extent();
 		const auto h = n / 2 + 1;
 		const auto &counts = data.get_counts();
-		const auto spectra = read_spectra(data, window);
 		const auto &slices = spectra.get_slices();
 		const auto &transfer = spectra.get_transfer();
 		const auto &images = spectra.get_images();
@@ -717,6 +799,62 @@ protected:
 		);
 	}
 
+	/**
+	 * @brief Correlate the inputs of a correlation without the CTF
+	 * parameters among them.
+	 */
+	std::pair<array, array> correlate_plain(
+		const std::vector<array> &inputs,
+		const em::gridding_window &window,
+		array *cross_out = nullptr,
+		array *power_out = nullptr
+	) const
+	{
+		return em::correlate_slices(
+			inputs[0],
+			inputs[1],
+			inputs[2],
+			inputs[3],
+			inputs[4],
+			inputs[5],
+			inputs[7],
+			inputs[8],
+			window,
+			context,
+			cross_out,
+			power_out
+		);
+	}
+
+	/**
+	 * @brief Correlate the inputs of a correlation with spectrum weights in
+	 * place of the CTF parameters among them.
+	 */
+	std::pair<array, array> correlate_weighted(
+		const std::vector<array> &inputs,
+		const array &spectrum_weights,
+		const em::gridding_window &window,
+		array *cross_out = nullptr,
+		array *power_out = nullptr
+	) const
+	{
+		return em::correlate_weighted_slices(
+			inputs[0],
+			inputs[1],
+			inputs[2],
+			inputs[3],
+			inputs[4],
+			inputs[5],
+			spectrum_weights,
+			inputs[7],
+			inputs[8],
+			window,
+			context,
+			cross_out,
+			power_out
+		);
+	}
+
 	template <typename T>
 	std::pair<std::vector<double>, std::vector<double>> read_sums(
 		const std::pair<array, array> &sums
@@ -771,10 +909,23 @@ protected:
 		const em::gridding_window &window
 	) const
 	{
+		return compute_shell_terms(data, read_spectra(data, window));
+	}
+
+	/**
+	 * @brief The shell sums of every hypothesis of a search under a
+	 * weight of 1, from its spectra, in double precision.
+	 *
+	 * The elements are the hypotheses, in the order (I, K, R, S).
+	 */
+	shell_sum_table compute_shell_terms(
+		const search_case &data,
+		const search_spectra &spectra
+	) const
+	{
 		const auto n = data.get_extent();
 		const auto h = n / 2 + 1;
 		const auto &counts = data.get_counts();
-		const auto spectra = read_spectra(data, window);
 		const auto &slices = spectra.get_slices();
 		const auto &transfer = spectra.get_transfer();
 		const auto &images = spectra.get_images();

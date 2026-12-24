@@ -10,6 +10,7 @@
 
 #include <rexlib/core/dispatch/execution_context.hpp>
 #include <rexlib/core/ndarray/array.hpp>
+#include <rexlib/em/functional/optics.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
@@ -218,6 +219,59 @@ void benchmark_matching(
 }
 
 /**
+ * @brief Benchmark matchings of the operands of a matching through the CTF:
+ * without it, and with the images it gives as spectrum weights.
+ */
+void benchmark_transferred_matching(
+	const execution_context &context,
+	const std::string &name,
+	std::size_t n,
+	const std::array<const array*, 7> &operands
+)
+{
+	const auto window = em::gridding_window::linear();
+	array scores;
+	measure("match_slices_likelihood, " + name, [&]
+	{
+		return em::match_slices_likelihood(
+			*operands[0],
+			*operands[1],
+			*operands[2],
+			*operands[3],
+			*operands[4],
+			*operands[6],
+			window,
+			context,
+			&scores
+		);
+	});
+
+	const auto weights = em::ctf_2d(
+		*operands[5],
+		n,
+		em::ctf_optics(300, 2.7, 0.1),
+		matching_pixel_size,
+		context
+	);
+	array weighted_scores;
+	measure("match_weighted_slices_likelihood, " + name, [&]
+	{
+		return em::match_weighted_slices_likelihood(
+			*operands[0],
+			*operands[1],
+			*operands[2],
+			*operands[3],
+			*operands[4],
+			weights,
+			*operands[6],
+			window,
+			context,
+			&weighted_scores
+		);
+	});
+}
+
+/**
  * @brief Weights in [0.5, 1.5), apart from a fraction of them at 0.
  */
 array make_weights(
@@ -344,6 +398,79 @@ void benchmark_both_correlations(
 }
 
 /**
+ * @brief Benchmark correlations of the inputs of a correlation through the
+ * CTF, into one pair of sums: without it, and with the images it gives as
+ * spectrum weights.
+ *
+ * @param inputs The images, the volumes, the transforms, the shifts, the
+ * CTF parameters, the weights and the radial weights.
+ */
+void benchmark_transferred_correlation(
+	const execution_context &context,
+	const std::string &name,
+	std::size_t n,
+	const std::array<const array*, 7> &inputs
+)
+{
+	const auto window = em::gridding_window::linear();
+	const auto cross = make_shell_sums(context, {}, n);
+	const auto power = make_shell_sums(context, {}, n);
+	std::pair<array, array> sums;
+	measure(
+		"correlate_slices, " + name,
+		[&]() -> const std::pair<array, array>&
+		{
+			sums = em::correlate_slices(
+				cross,
+				power,
+				*inputs[0],
+				*inputs[1],
+				*inputs[2],
+				*inputs[3],
+				*inputs[5],
+				*inputs[6],
+				window,
+				context,
+				&sums.first,
+				&sums.second
+			);
+			return sums;
+		}
+	);
+
+	const auto spectrum_weights = em::ctf_2d(
+		*inputs[4],
+		n,
+		em::ctf_optics(300, 2.7, 0.1),
+		matching_pixel_size,
+		context
+	);
+	std::pair<array, array> weighted_sums;
+	measure(
+		"correlate_weighted_slices, " + name,
+		[&]() -> const std::pair<array, array>&
+		{
+			weighted_sums = em::correlate_weighted_slices(
+				cross,
+				power,
+				*inputs[0],
+				*inputs[1],
+				*inputs[2],
+				*inputs[3],
+				spectrum_weights,
+				*inputs[5],
+				*inputs[6],
+				window,
+				context,
+				&weighted_sums.first,
+				&weighted_sums.second
+			);
+			return weighted_sums;
+		}
+	);
+}
+
+/**
  * @brief The operands of a global search: every image against every
  * orientation of one volume padded twice, under every shift.
  */
@@ -465,6 +592,37 @@ TEST_CASE(
 			);
 		}
 	}
+}
+
+TEST_CASE(
+	"slice matching and correlation in a global search without a CTF and "
+	"with spectrum weights",
+	"[alignment]"
+)
+{
+	const auto context = make_benchmark_context();
+	const std::size_t n = 64;
+	const global_search search(context, n, 32, 256, 16, 0.0);
+	const auto matching = search.get_operands();
+	const auto weights = make_weights(context, { 32, 256, 16 }, 0.0);
+	const std::string name =
+		"n = 64, N = 128, 32 images, 256 orientations, 16 shifts";
+
+	benchmark_transferred_matching(context, name, n, matching);
+	benchmark_transferred_correlation(
+		context,
+		name,
+		n,
+		{{
+			matching[1],
+			matching[2],
+			matching[3],
+			matching[4],
+			matching[5],
+			&weights,
+			matching[6]
+		}}
+	);
 }
 
 TEST_CASE(

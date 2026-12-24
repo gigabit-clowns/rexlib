@@ -40,7 +40,8 @@ joint_layout make_elements()
 } // anonymous namespace
 
 TEST_CASE(
-	"ctf_transfer should name the table and the reader of its images",
+	"ctf_transfer should name the table and the reader of its images, and "
+	"read an input",
 	"[ctf_transfer]"
 )
 {
@@ -56,6 +57,7 @@ TEST_CASE(
 			ctf_transfer_reader<float>
 		>::value
 	);
+	STATIC_CHECK( ctf_transfer::has_input_type::value );
 }
 
 TEST_CASE(

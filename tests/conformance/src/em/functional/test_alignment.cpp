@@ -29,6 +29,7 @@
 #include <numeric>
 #include <random>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -1380,4 +1381,404 @@ TEST_CASE_METHOD(
 			std::invalid_argument
 		);
 	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_slices_likelihood should score the slices of extract_slices as "
+	"they are, and match_weighted_slices_likelihood times their spectrum "
+	"weights",
+	"[em_alignment]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 7, 8);
+	const auto window = GENERATE(
+		em::gridding_window::nearest(),
+		em::gridding_window::linear(),
+		em::gridding_window::kaiser_bessel(1.5, 6.0)
+	);
+	const auto h = n / 2 + 1;
+	search_case data(n, 2 * n, {{ 2, 2, 2, 3 }}, 83);
+	data.set_radial(make_cut_radial(n));
+	auto spectra = read_spectra(data, window);
+
+	SECTION( "as they are" )
+	{
+		spectra.set_transfer(std::vector<double>(2 * n * h, 1.0));
+		const auto reference = compute_reference(data, spectra);
+
+		// Outside the assertions, which a device without the operation
+		// skips.
+		const auto wide = read_real<double>(
+			match_plain(make_inputs<double>(data), window)
+		);
+		const auto single = read_real<float>(
+			match_plain(make_inputs<float>(data), window)
+		);
+
+		CHECK( measure_gap(wide, reference) < 1e-11 );
+		CHECK( measure_gap(single, reference) < 1e-4 );
+	}
+
+	SECTION( "times spectrum weights" )
+	{
+		const auto weights = make_spectrum_weights(data, 85);
+		spectra.set_transfer(weights);
+		const auto reference = compute_reference(data, spectra);
+
+		const auto wide = read_real<double>(
+			match_weighted(
+				make_inputs<double>(data),
+				make_array<double>({ 2, 1, 1, 1, n, h }, weights),
+				window
+			)
+		);
+		const auto single = read_real<float>(
+			match_weighted(
+				make_inputs<float>(data),
+				make_array<float>({ 2, 1, 1, 1, n, h }, weights),
+				window
+			)
+		);
+
+		CHECK( measure_gap(wide, reference) < 1e-11 );
+		CHECK( measure_gap(single, reference) < 1e-4 );
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"correlate_slices should sum the slices of extract_slices as they are, "
+	"and correlate_weighted_slices times their spectrum weights",
+	"[em_alignment]"
+)
+{
+	const auto n = GENERATE(as<std::size_t>(), 7, 8);
+	const auto h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 2 * n, {{ 2, 2, 2, 3 }}, 89);
+	data.set_radial(make_cut_radial(n));
+	auto spectra = read_spectra(data, window);
+
+	// Sums for each hypothesis, and for each volume and transform.
+	extent_list_type batch;
+	std::array<bool, 4> kept{};
+	std::tie(batch, kept) = GENERATE(
+		table<extent_list_type, std::array<bool, 4>>({
+			{ { 2, 2, 2, 3 }, {{ true, true, true, true }} },
+			{ { 2, 2, 1 }, {{ false, true, true, false }} }
+		})
+	);
+	const auto start = make_start(data, count_of(batch), 91);
+
+	SECTION( "as they are" )
+	{
+		spectra.set_transfer(std::vector<double>(2 * n * h, 1.0));
+		const auto expected = sum_terms(
+			data, compute_shell_terms(data, spectra), kept, start
+		);
+
+		const auto wide = read_sums<double>(
+			correlate_plain(
+				make_correlation_inputs<double>(data, batch, start), window
+			)
+		);
+		const auto single = read_sums<float>(
+			correlate_plain(
+				make_correlation_inputs<float>(data, batch, start), window
+			)
+		);
+
+		CHECK( measure_shell_gap(wide, expected) < 1e-11 );
+		CHECK( measure_shell_gap(single, expected) < 1e-4 );
+	}
+
+	SECTION( "times spectrum weights" )
+	{
+		const auto weights = make_spectrum_weights(data, 93);
+		spectra.set_transfer(weights);
+		const auto expected = sum_terms(
+			data, compute_shell_terms(data, spectra), kept, start
+		);
+
+		const auto wide = read_sums<double>(
+			correlate_weighted(
+				make_correlation_inputs<double>(data, batch, start),
+				make_array<double>({ 2, 1, 1, 1, n, h }, weights),
+				window
+			)
+		);
+		const auto single = read_sums<float>(
+			correlate_weighted(
+				make_correlation_inputs<float>(data, batch, start),
+				make_array<float>({ 2, 1, 1, 1, n, h }, weights),
+				window
+			)
+		);
+
+		CHECK( measure_shell_gap(wide, expected) < 1e-11 );
+		CHECK( measure_shell_gap(single, expected) < 1e-4 );
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_weighted_slices_likelihood and correlate_weighted_slices should "
+	"give, with the images of ctf_2d, what match_ctf_slices_likelihood and "
+	"correlate_ctf_slices give",
+	"[em_alignment]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 2 * n, {{ 2, 1, 3, 2 }}, 97);
+	const auto spectra = read_spectra(data, window);
+	const auto ctf = make_array<double>(
+		{ 2, 1, 1, 1, n, h }, spectra.get_transfer()
+	);
+
+	SECTION( "a matching" )
+	{
+		const auto scores = match_case<double>(data, window);
+		const auto weighted = read_real<double>(
+			match_weighted(make_inputs<double>(data), ctf, window)
+		);
+
+		CHECK(
+			measure_gap(
+				weighted, { scores, compute_reference(data, spectra).second }
+			) < 1e-11
+		);
+	}
+
+	SECTION( "a correlation" )
+	{
+		const extent_list_type batch = { 2, 1, 1, 1 };
+		const auto start = make_start(data, 2, 99);
+		auto expected = sum_terms(
+			data,
+			compute_shell_terms(data, spectra),
+			{{ true, false, false, false }},
+			start
+		);
+		const auto sums = correlate_case<double>(data, batch, start, window);
+		expected.get_cross() = sums.first;
+		expected.get_power() = sums.second;
+
+		const auto weighted = read_sums<double>(
+			correlate_weighted(
+				make_correlation_inputs<double>(data, batch, start),
+				ctf,
+				window
+			)
+		);
+
+		CHECK( measure_shell_gap(weighted, expected) < 1e-11 );
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_weighted_slices_likelihood should read a view of the spectrum "
+	"weights, shared by the images, up to the last shell that weighs",
+	"[em_alignment]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	search_case data(n, 2 * n, {{ 2, 1, 2, 2 }}, 101);
+	data.set_radial(make_cut_radial(n));
+	auto spectra = read_spectra(data, window);
+
+	// The view takes every other row and column of the array. The last
+	// shell of the radial weights is 0.
+	const auto values = make_values(n * h, 103);
+	std::vector<double> transfer(2 * n * h);
+	std::vector<double> spread(
+		2 * n * 2 * h, std::numeric_limits<double>::quiet_NaN()
+	);
+	for (std::size_t row = 0; row < n; ++row)
+	for (std::size_t column = 0; column < h; ++column)
+	{
+		const auto k_x = static_cast<std::ptrdiff_t>(column);
+		const auto value = values[row * h + column];
+		transfer[row * h + column] = value;
+		transfer[(n + row) * h + column] = value;
+		if (shell_of(k_x, frequency_of(row, n)) < n / 2)
+		{
+			spread[2 * row * 2 * h + 2 * column] = value;
+		}
+	}
+	auto whole = make_array<double>({ 2 * n, 2 * h }, spread);
+	const std::array<dynamic_subscript, 2> subscripts = {{
+		slice(0, n, 2), slice(0, h, 2)
+	}};
+	spectra.set_transfer(transfer);
+
+	const auto scores = read_real<double>(
+		match_weighted(
+			make_inputs<double>(data),
+			subarray(whole, make_span(subscripts)),
+			window
+		)
+	);
+
+	CHECK( measure_gap(scores, compute_reference(data, spectra)) < 1e-11 );
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_slices_likelihood and match_weighted_slices_likelihood should "
+	"leave a score of minus infinity as it is, and read none of its operands",
+	"[em_alignment]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	search_case data(n, n, {{ 2, 2, 1, 2 }}, 107);
+	auto spectra = read_spectra(data, window);
+	auto scores = data.get_scores();
+	for (const auto element : { 2, 3, 6, 7 })
+	{
+		// The hypotheses of the second volume.
+		scores[static_cast<std::size_t>(element)] = minus_infinity;
+	}
+	data.set_scores(scores);
+	data.poison_volume(1);
+	const auto weights = make_spectrum_weights(data, 109);
+	const auto weigh = GENERATE(false, true);
+	spectra.set_transfer(
+		weigh ? weights : std::vector<double>(2 * n * h, 1.0)
+	);
+	const auto reference = compute_reference(data, spectra);
+
+	const auto inputs = make_inputs<double>(data);
+	const auto result = read_real<double>(
+		weigh
+			? match_weighted(
+				inputs,
+				make_array<double>({ 2, 1, 1, 1, n, h }, weights),
+				window
+			)
+			: match_plain(inputs, window)
+	);
+
+	REQUIRE( result.size() == scores.size() );
+	for (std::size_t i = 0; i < result.size(); ++i)
+	{
+		INFO( "score " << i );
+		if (scores[i] == minus_infinity)
+		{
+			CHECK( result[i] == minus_infinity );
+		}
+		else
+		{
+			CHECK(
+				std::abs(result[i] - reference.first[i]) <
+				1e-11 * (1.0 + reference.second[i])
+			);
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_slices_likelihood, match_weighted_slices_likelihood, "
+	"correlate_slices and correlate_weighted_slices should update their "
+	"accumulators in place",
+	"[em_alignment]"
+)
+{
+	const std::size_t n = 8;
+	const auto h = n / 2 + 1;
+	const auto window = em::gridding_window::linear();
+	const search_case data(n, 2 * n, {{ 2, 1, 2, 2 }}, 113);
+	const auto weights = make_array<double>(
+		{ 2, 1, 1, 1, n, h }, make_spectrum_weights(data, 115)
+	);
+	const auto weigh = GENERATE(false, true);
+
+	SECTION( "scores" )
+	{
+		auto inputs = make_inputs<double>(data);
+		const auto run = [&] (array *out)
+		{
+			return weigh
+				? match_weighted(inputs, weights, window, out)
+				: match_plain(inputs, window, out);
+		};
+		const auto expected = read_real<double>(run(nullptr));
+
+		const auto result = run(&inputs[0]);
+
+		CHECK( result.get_storage() == inputs[0].get_storage() );
+		CHECK(
+			measure_gap(
+				read_real<double>(inputs[0]),
+				{ expected, std::vector<double>(expected.size(), 0.0) }
+			) < 1e-10
+		);
+	}
+
+	SECTION( "sums" )
+	{
+		const extent_list_type batch = { 2, 1, 1, 1 };
+		auto inputs = make_correlation_inputs<double>(
+			data, batch, make_start(data, 2, 117)
+		);
+		const auto run = [&] (array *cross_out, array *power_out)
+		{
+			return weigh
+				? correlate_weighted(
+					inputs, weights, window, cross_out, power_out
+				)
+				: correlate_plain(inputs, window, cross_out, power_out);
+		};
+		const auto expected = read_sums<double>(run(nullptr, nullptr));
+
+		const auto result = run(&inputs[0], &inputs[1]);
+
+		CHECK( result.first.get_storage() == inputs[0].get_storage() );
+		CHECK( result.second.get_storage() == inputs[1].get_storage() );
+		shell_sum_table reference(2, h);
+		reference.get_cross() = expected.first;
+		reference.get_power() = expected.second;
+		CHECK(
+			measure_shell_gap(read_sums<double>(result), reference) < 1e-10
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	alignment_fixture,
+	"match_weighted_slices_likelihood and correlate_weighted_slices should "
+	"reject spectrum weights of the wrong shape or type",
+	"[em_alignment]"
+)
+{
+	const auto window = em::gridding_window::linear();
+	const search_case data(8, 8, {{ 2, 1, 2, 2 }}, 119);
+	const auto matching = make_inputs<float>(data);
+	const auto correlation = make_correlation_inputs<float>(
+		data, { 2, 1, 1, 1 }, make_start(data, 2, 121)
+	);
+	const auto reject = [&] (const array &weights)
+	{
+		CHECK_THROWS_AS(
+			match_weighted(matching, weights, window), std::invalid_argument
+		);
+		CHECK_THROWS_AS(
+			correlate_weighted(correlation, weights, window),
+			std::invalid_argument
+		);
+	};
+
+	reject(make_array<float>({ 8, 8 }, {}));
+	reject(make_array<float>({ 5 }, {}));
+	reject(make_array<float>({ 3, 1, 1, 1, 8, 5 }, {}));
+	reject(make_array<double>({ 8, 5 }, {}));
+	reject(make_complex_array<float>({ 8, 5 }, {}));
 }

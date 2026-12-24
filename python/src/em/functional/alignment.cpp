@@ -23,6 +23,48 @@ namespace nb = nanobind;
 void bind_alignment(nb::module_ &m)
 {
 	m.def(
+		"match_slices_likelihood",
+		nb::overload_cast<
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const gridding_window&,
+			weight_precision,
+			const execution_context&,
+			array*
+		>(&match_slices_likelihood),
+		nb::arg("log_prior"), nb::arg("images"), nb::arg("volumes"),
+		nb::arg("transforms"), nb::arg("shifts"), nb::arg("radial_weights"),
+		nb::arg("window"), nb::arg("weight_precision"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"match_weighted_slices_likelihood",
+		nb::overload_cast<
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const gridding_window&,
+			weight_precision,
+			const execution_context&,
+			array*
+		>(&match_weighted_slices_likelihood),
+		nb::arg("log_prior"), nb::arg("images"), nb::arg("volumes"),
+		nb::arg("transforms"), nb::arg("shifts"), nb::arg("spectrum_weights"),
+		nb::arg("radial_weights"),
+		nb::arg("window"), nb::arg("weight_precision"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
 		"match_ctf_slices_likelihood",
 		nb::overload_cast<
 			const_array_ref,
@@ -46,6 +88,58 @@ void bind_alignment(nb::module_ &m)
 		nb::arg("weight_precision"),
 		nb::arg("context"),
 		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"correlate_slices",
+		nb::overload_cast<
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const gridding_window&,
+			weight_precision,
+			const execution_context&,
+			array*,
+			array*
+		>(&correlate_slices),
+		nb::arg("cross"), nb::arg("power"), nb::arg("images"),
+		nb::arg("volumes"), nb::arg("transforms"), nb::arg("shifts"),
+		nb::arg("weights"), nb::arg("radial_weights"),
+		nb::arg("window"), nb::arg("weight_precision"),
+		nb::arg("context"),
+		nb::arg("cross_out").none() = nb::none(),
+		nb::arg("power_out").none() = nb::none()
+	);
+	m.def(
+		"correlate_weighted_slices",
+		nb::overload_cast<
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const_array_ref,
+			const gridding_window&,
+			weight_precision,
+			const execution_context&,
+			array*,
+			array*
+		>(&correlate_weighted_slices),
+		nb::arg("cross"), nb::arg("power"), nb::arg("images"),
+		nb::arg("volumes"), nb::arg("transforms"), nb::arg("shifts"),
+		nb::arg("spectrum_weights"), nb::arg("weights"),
+		nb::arg("radial_weights"),
+		nb::arg("window"), nb::arg("weight_precision"),
+		nb::arg("context"),
+		nb::arg("cross_out").none() = nb::none(),
+		nb::arg("power_out").none() = nb::none()
 	);
 	m.def(
 		"correlate_ctf_slices",

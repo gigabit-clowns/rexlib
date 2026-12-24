@@ -14,19 +14,6 @@ The entries come from the two programs in `examples/python/`,
 what they still compute with NumPy, and from what a refinement built on
 them would compute for every batch or every iteration.
 
-## 1. The rest of the alignment operations
-
-What the operations of an expectation step still lack.
-
-- `em::match_slices_likelihood` and
-  `em::match_weighted_slices_likelihood`. `match_ctf_slices_likelihood`
-  without a CTF, and with a real image of core (n, n/2+1) in its place:
-  the CTF of a dose-weighted tilt, an aberration, a CTF that is already in
-  the image. The same pair for the sums per shell,
-  `em::correlate_slices` and `em::correlate_weighted_slices`. They mirror
-  `insert_slices` and `insert_weighted_slices`. The CPU skeleton of the
-  matching already takes what stands for the CTF as a policy.
-
 ## 3. The power of a half spectrum per shell
 
     em::half_spectrum_radial_power_2d(spectrum)

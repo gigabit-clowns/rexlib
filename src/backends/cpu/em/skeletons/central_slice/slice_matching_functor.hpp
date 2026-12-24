@@ -3,8 +3,10 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
+#include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -16,6 +18,7 @@
 #include <cstddef>
 #include <memory>
 #include <tuple>
+#include <type_traits>
 
 namespace rexlib
 {
@@ -37,7 +40,8 @@ namespace cpu
  * threads.
  *
  * @tparam T The real type of the operands.
- * @tparam Transfer The transfer of an image. See ctf_transfer.
+ * @tparam Transfer The transfer of an image. See ctf_transfer, and
+ * unit_transfer for one that reads no input.
  * @tparam Statistic The statistic of the hypotheses. See
  * slice_likelihood_statistic.
  *
@@ -49,6 +53,7 @@ class slice_matching_functor
 {
 public:
 	using parameters_type = typename Transfer::parameters_type;
+	using table_type = typename Transfer::template table_type<T>;
 
 	/**
 	 * @brief Construct a functor.
@@ -90,6 +95,22 @@ public:
 	) const;
 
 private:
+	template <typename... Ins>
+	table_type make_transfer_table(
+		const std::tuple<const Ins*...> &inputs,
+		const slice_disc &disc,
+		const loop_schedule &schedule,
+		std::true_type has_input
+	) const;
+
+	template <typename... Ins>
+	table_type make_transfer_table(
+		const std::tuple<const Ins*...> &inputs,
+		const slice_disc &disc,
+		const loop_schedule &schedule,
+		std::false_type has_input
+	) const;
+
 	bool spreads_inside(
 		std::size_t kept_count,
 		std::size_t thread_count

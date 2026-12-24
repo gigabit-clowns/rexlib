@@ -89,12 +89,11 @@ void slice_image_matcher<T, Transfer, Statistic>::match(
 		);
 	}
 
-	const auto *transfer = m_reader.read(
-		std::get<Statistic::transfer_index>(inputs) +
-			offset_of(Statistic::transfer_index),
-		static_cast<std::size_t>(
-			offset_of(m_plan->get_index_operand(Statistic::transfer_index))
-		)
+	const auto *transfer = read_transfer(
+		slice_offsets,
+		image_offsets,
+		inputs,
+		typename Transfer::has_input_type()
 	);
 	m_tally.add(
 		slice,
@@ -106,6 +105,38 @@ void slice_image_matcher<T, Transfer, Statistic>::match(
 		image_offsets[m_plan->get_element_operand()],
 		sums
 	);
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+const T* slice_image_matcher<T, Transfer, Statistic>::read_transfer(
+	span<const std::ptrdiff_t> slice_offsets,
+	span<const std::ptrdiff_t> image_offsets,
+	const std::tuple<const Ins*...> &inputs,
+	std::true_type /*has_input*/
+)
+{
+	const auto input = Statistic::transfer_index;
+	const auto index = m_plan->get_index_operand(input);
+	return m_reader.read(
+		std::get<Statistic::transfer_index>(inputs) +
+			slice_offsets[input] + image_offsets[input],
+		static_cast<std::size_t>(slice_offsets[index] + image_offsets[index])
+	);
+}
+
+template <typename T, typename Transfer, typename Statistic>
+template <typename... Ins>
+inline
+const T* slice_image_matcher<T, Transfer, Statistic>::read_transfer(
+	span<const std::ptrdiff_t> /*slice_offsets*/,
+	span<const std::ptrdiff_t> /*image_offsets*/,
+	const std::tuple<const Ins*...>& /*inputs*/,
+	std::false_type /*has_input*/
+)
+{
+	return m_reader.read();
 }
 
 } // namespace cpu

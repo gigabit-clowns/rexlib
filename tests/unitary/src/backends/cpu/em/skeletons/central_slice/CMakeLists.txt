@@ -50,6 +50,10 @@ target_sources(
 		test_slice_shell_tally.cpp
 		test_slice_sum_kernel.cpp
 		test_slice_sum_writer.cpp
+		test_spectrum_transfer.cpp
+		test_spectrum_transfer_reader.cpp
+		test_spectrum_transfer_table.cpp
+		test_statistic_without_transfer.cpp
 		test_summed_slice.cpp
 		test_summed_slice_run.cpp
 		test_summed_slice_weight.cpp
@@ -57,6 +61,9 @@ target_sources(
 		test_tap_range.cpp
 		test_tile_claim_order.cpp
 		test_tile_insertion_kernel.cpp
+		test_unit_transfer.cpp
+		test_unit_transfer_reader.cpp
+		test_unit_transfer_table.cpp
 		test_virtual_row.cpp
 		test_volume_box.cpp
 		test_volume_tile.cpp
