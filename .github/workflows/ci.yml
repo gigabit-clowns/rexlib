@@ -981,7 +981,7 @@ jobs:
       # wheels are built in a container, which sees the runner's files under
       # /host.
       - name: Build the wheels
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         with:
           package-dir: source
         env:
@@ -1084,7 +1084,7 @@ jobs:
 
       # The container sees the runner's files under /host.
       - name: Build the wheel
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         with:
           package-dir: plugins/cuda/cuda${{ matrix.cuda }}
         env:
