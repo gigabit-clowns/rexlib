@@ -220,16 +220,15 @@ TEST_CASE_METHOD(
 		std::vector<std::uint32_t>{ 65537, 4294967295 }
 	);
 
+	const auto narrow_result =
+		download<std::int8_t>(rexlib::abs2(narrow, context));
+	const auto wide_result =
+		download<std::uint32_t>(rexlib::abs2(wide, context));
+
 	// 10000 is 16, 16384 is 0 and 144 is -112 modulo 256.
-	CHECK(
-		download<std::int8_t>(rexlib::abs2(narrow, context)) ==
-		std::vector<std::int8_t>{ 16, 0, -112 }
-	);
+	CHECK( narrow_result == std::vector<std::int8_t>{ 16, 0, -112 } );
 	// 65537^2 is 2^32 + 2^17 + 1.
-	CHECK(
-		download<std::uint32_t>(rexlib::abs2(wide, context)) ==
-		std::vector<std::uint32_t>{ 131073, 1 }
-	);
+	CHECK( wide_result == std::vector<std::uint32_t>{ 131073, 1 } );
 }
 
 TEST_CASE_METHOD(

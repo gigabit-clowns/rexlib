@@ -380,13 +380,13 @@ TEST_CASE_METHOD(
 	const auto axis = GENERATE(0, 1, 2);
 
 	const auto indices = rexlib::argsort(operand, axis, context);
-
-	CHECK(
-		download<float32_t>(
-			rexlib::take_along_axis(operand, indices, axis, context)
-		) ==
-		download<float32_t>(rexlib::sort(operand, axis, context))
+	const auto taken = download<float32_t>(
+		rexlib::take_along_axis(operand, indices, axis, context)
 	);
+	const auto sorted =
+		download<float32_t>(rexlib::sort(operand, axis, context));
+
+	CHECK( taken == sorted );
 }
 
 TEST_CASE_METHOD(
@@ -516,12 +516,15 @@ TEST_CASE_METHOD(
 	const auto operand = make_sequence_operand<float32_t>({ 0, 3 }, {});
 	const auto axis = GENERATE(0, 1);
 
+	const auto sorted = rexlib::sort(operand, axis, context);
+	const auto located = rexlib::argsort(operand, axis, context);
+
 	CHECK(
-		rexlib::sort(operand, axis, context).get_descriptor() ==
+		sorted.get_descriptor() ==
 		make_descriptor({ 0, 3 }, numerical_type::float32)
 	);
 	CHECK(
-		rexlib::argsort(operand, axis, context).get_descriptor() ==
+		located.get_descriptor() ==
 		make_descriptor({ 0, 3 }, numerical_type::int64)
 	);
 }

@@ -147,8 +147,8 @@ default, skips the case with the operation's name; under `fail` the case
 fails. A type sweep skips only the types that are not supported and reports
 them. Operands the operation rejects are rejected on every device and still
 assert `std::invalid_argument`. A skip is an exception that Catch2 catches
-only at the case, so a call that can skip is never wrapped in
-`CHECK_NOTHROW`, which would report the skip as a failure.
+only at the case, so a call that can skip is never made inside an assertion,
+such as `CHECK` or `CHECK_NOTHROW`, which would report the skip as a failure.
 
 A case names no device and branches on none. What a device cannot do shows
 in what it supports, which the dispatcher asks; a value one device alone

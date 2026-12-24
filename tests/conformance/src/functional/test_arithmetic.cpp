@@ -168,18 +168,16 @@ TEST_CASE_METHOD(
 	const auto real_infinity = std::numeric_limits<float>::infinity();
 	const complex_type product(real_infinity, 2.0f);
 	const complex_type quotient(real_infinity, 0.5f);
-	CHECK(
-		download<complex_type>(multiply(z, two, context)) ==
-		std::vector<complex_type>(6, product)
-	);
-	CHECK(
-		download<complex_type>(multiply(two, z, context)) ==
-		std::vector<complex_type>(6, product)
-	);
-	CHECK(
-		download<complex_type>(divide(z, two, context)) ==
-		std::vector<complex_type>(6, quotient)
-	);
+	const auto scaled =
+		download<complex_type>(multiply(z, two, context));
+	const auto scaled_from_left =
+		download<complex_type>(multiply(two, z, context));
+	const auto divided =
+		download<complex_type>(divide(z, two, context));
+
+	CHECK( scaled == std::vector<complex_type>(6, product) );
+	CHECK( scaled_from_left == std::vector<complex_type>(6, product) );
+	CHECK( divided == std::vector<complex_type>(6, quotient) );
 }
 
 TEST_CASE_METHOD(
