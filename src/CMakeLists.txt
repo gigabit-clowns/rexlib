@@ -129,6 +129,7 @@ target_link_libraries(
 		half::half
 		pocketfft::pocketfft
 		Eigen3::Eigen
+		hwy::hwy
 		Boost::headers # Math
 )
 

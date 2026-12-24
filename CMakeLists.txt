@@ -133,6 +133,13 @@ cmake_dependent_option(
 	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
 	ON
 )
+cmake_dependent_option(
+	REXLIB_USE_SYSTEM_HIGHWAY
+	"Find an installed Highway rather than building it"
+	OFF
+	"NOT REXLIB_USE_SYSTEM_DEPENDENCIES"
+	ON
+)
 
 # The default goes through a variable of its own: assigning to the cache
 # entry's own name first would leave a normal variable shadowing it, and the
@@ -207,6 +214,13 @@ if(REXLIB_USE_SYSTEM_EIGEN)
 else()
 	include(rexlib_add_eigen)
 	rexlib_add_eigen(SOURCE_DIR ${PROJECT_SOURCE_DIR}/third_party/eigen)
+endif()
+
+if(REXLIB_USE_SYSTEM_HIGHWAY)
+	find_package(hwy 1.4.0 REQUIRED CONFIG)
+else()
+	include(rexlib_add_highway)
+	rexlib_add_highway(SOURCE_DIR ${PROJECT_SOURCE_DIR}/third_party/highway)
 endif()
 
 # Same helper the installed package config offers, so that a plugin built

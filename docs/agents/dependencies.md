@@ -53,12 +53,12 @@ installs every one of them at the baseline it names, as CI does:
 `vcpkg install --x-manifest-root=.github/vcpkg --x-install-root=<dir>`, then
 configure with
 `-DREXLIB_USE_SYSTEM_DEPENDENCIES=ON -DCMAKE_PREFIX_PATH=<dir>/<triplet>`.
-Turning on `REXLIB_USE_SYSTEM_<DEP>` (`BOOST`, `SPDLOG`, `HALF`,
-`POCKETFFT`, `EIGEN`, and for the tests `CATCH2` and `TROMPELOEIL`) does that
-for one of them. `cmake_dependent_option` declares those toggles, so that the
+Turning on `REXLIB_USE_SYSTEM_<DEP>` (`BOOST`, `SPDLOG`, `HALF`, `POCKETFFT`,
+`EIGEN`, `HIGHWAY`, and for the tests `CATCH2` and `TROMPELOEIL`) does that for
+one of them. `cmake_dependent_option` declares those toggles, so that the
 global one forces the others on. The names follow CMake's own
-`CMAKE_USE_SYSTEM_LIBRARY_<NAME>`, and leave `REXLIB_BUILD_*` to the parts
-of rexlib itself.
+`CMAKE_USE_SYSTEM_LIBRARY_<NAME>`, and leave `REXLIB_BUILD_*` to the parts of
+rexlib itself.
 
 A dependency is a branch where it is used, in `CMakeLists.txt` for the
 library and in `tests/CMakeLists.txt` for the tests. Built, it is a call to
@@ -76,6 +76,16 @@ new dependency gets a toggle, a branch, a module and a submodule.
 half and pocketfft ship no CMake package config anywhere, so their system path
 goes through this project's own `Findhalf.cmake` and `Findpocketfft.cmake`.
 Neither header carries a version, so neither module can check one.
+
+Highway asks for C++17, and so for a compiler that has it, which nothing else
+of the library does but `parse_device_index` (see [building](building.md)).
+Its functions are those of `hwy/contrib/math`, headers that an installed
+Highway has when it was built with `HWY_ENABLE_CONTRIB`, vcpkg's feature
+`contrib`. 1.4.0 is the version asked for: the distances and the ranges that
+the CPU backend evaluates them within were read from it, and its unit tests
+hold every target of the machine they run on to them. An update is merged once
+they pass, and moves the bits of every operation that evaluates such a
+function.
 
 Every dependency is private and none appears in a public header, so the
 installed package asks only for `Threads` whichever way they were obtained,

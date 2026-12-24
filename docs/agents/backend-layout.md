@@ -16,7 +16,7 @@ composing everything.
 
 | Role | Holds | On CUDA |
 |---|---|---|
-| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding, the ordering of unordered values and the rounded and floor square roots of an integer, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
+| `numerical/` | Element semantics: how a single value of the backend's element types behaves. Loading, storing and casting, and a form of a portable helper that only this backend's loops want, such as an ordering test without a branch. On the CPU, the elementary functions over a run of elements in vector form. What is already written for any backend, such as the arithmetic of booleans, the sign, floor division, truthiness, integer powers, half rounding, the ordering of unordered values and the rounded and floor square roots of an integer, is in the `numerical/` of [portable code](#portable-code). Constants and special functions come from Boost.Math | Device-side counterparts |
 | `random/` | The random key convention: the Philox generator, key derivation, draws. It does not depend on the backend, so it is the `random/` of [portable code](#portable-code) and no backend has one | The same code, drawing the same bits |
 | `hardware/` | The implementation of the hardware interface: device, queue, thread pool, `functor_program` | `hardware/` |
 | `dispatch/` | The backend's `program_builder` base, its registry and the registration macro | The same |
@@ -148,12 +148,16 @@ plugins/cuda/src/
      never includes an adaptor. A skeleton takes the algorithm as a policy,
      and the program passes the adaptor in.
    - A programming library is a way to write code: Highway; cub on CUDA. Any
-     role may use it, as it uses the standard library. A Highway kernel goes
-     where the rules above put the kernel. It is a run kernel, handed the
-     pointers and the count of a run, and its code compiled once per target
-     lives in a `.cpp` of the program's directory. No `loops/` or
-     `skeletons/` header is included inside a per-target region, and the
-     kernel factory resolves the target once, when the program is built.
+     role may use it, as it uses the standard library. Code in Highway goes
+     where the rules above put it: the elementary functions are in
+     `numerical/`, and a kernel is in its program's directory. Either is
+     handed the pointers and the count of a run, and its code compiled once
+     per target lives in a `.cpp` there, which its `CMakeLists.txt` compiles
+     with `-ffp-contract=off`, so that every copy of an expression rounds
+     alike. No `loops/` or `skeletons/` header is included inside a
+     per-target region, and the target is resolved once, by the kernel
+     factory when the program is built, or by an object made per image or per
+     slice in its constructor, never in a run.
 8. Sibling skeletons may include each other's plans and functors, as long as
    the includes form no cycle. A program includes no other program's files.
 9. A program is `programs/<category>/<operation>_program.cpp`. A program of

@@ -48,9 +48,11 @@ fail the build. CI builds this way.
 CMake 3.18 is the minimum. The sources are written to C++14 and reach anything
 newer through the `REXLIB_*` feature macros, so that a compiler without it
 still builds them; CMake asks for C++17 but leaves
-`CMAKE_CXX_STANDARD_REQUIRED` off, so the request is a preference. One
-definition does not follow this, `parse_device_index` in
-`src/core/hardware/device_index.cpp`, which uses `std::from_chars`. The
+`CMAKE_CXX_STANDARD_REQUIRED` off, so the request is a preference. Two
+sources do not follow this: `src/core/hardware/device_index.cpp`, whose
+`parse_device_index` uses `std::from_chars`, and
+`src/backends/cpu/numerical/elementary_run_functions.cpp`, since
+[Highway](dependencies.md#the-library) asks for C++17. The
 public headers do, and `REXLIB_CHECK_HEADERS` holds them to it.
 
 `VERSION` holds the version of the library and the binding; the CUDA plugin

@@ -11,6 +11,10 @@
     "dlpack",
     "eigen3",
     "half",
+    {
+      "name": "highway",
+      "features": ["contrib"]
+    },
     "pocketfft",
     "spdlog",
     "trompeloeil"

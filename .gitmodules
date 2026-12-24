@@ -13,6 +13,11 @@
 	url = https://gitlab.com/libeigen/eigen.git
 	branch = 5.0.1
 	shallow = true
+[submodule "third_party/highway"]
+	path = third_party/highway
+	url = https://github.com/google/highway.git
+	branch = 1.4.0
+	shallow = true
 [submodule "third_party/catch2"]
 	path = third_party/catch2
 	url = https://github.com/catchorg/Catch2.git
