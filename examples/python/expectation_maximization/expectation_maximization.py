@@ -934,7 +934,7 @@ def replace_negatives(variance: np.ndarray) -> np.ndarray:
 
 def measure_signal(reference: rexlib.Array) -> np.ndarray:
 	"""Get the mean power of a reference in each shell of its spectrum."""
-	power = rexlib.square(rexlib.abs(reference))
+	power = rexlib.abs2(reference)
 	average = rexlib.em.half_spectrum_radial_average_3d(power)
 	return to_host_array(average).astype(np.float64)
 
@@ -946,7 +946,7 @@ def add_powers(
 	for batch in batches:
 		batch.spectra = rexlib.rfft2(batch.images)
 		shells = rexlib.em.half_spectrum_radial_average_2d(
-			rexlib.square(rexlib.abs(batch.spectra))
+			rexlib.abs2(batch.spectra)
 		)
 		rexlib.add(power, rexlib.sum(shells, axes=(0,)), out=power)
 		rexlib.add(total, rexlib.sum(batch.spectra, axes=(0,)), out=total)
@@ -1273,7 +1273,7 @@ def add_residual(
 	over its scale to the particle itself.
 	"""
 	power = rexlib.em.half_spectrum_radial_average_2d(
-		rexlib.square(rexlib.abs(batch.spectra))
+		rexlib.abs2(batch.spectra)
 	)
 	residual = (
 		power * shells.frequencies * rexlib.square(batch.scale)
