@@ -351,6 +351,12 @@ TEST_CASE(
 	check_rule_agreement<ops::unary_indexed_pair_rule<>>();
 	check_rule_agreement<ops::masked_unary_homogeneous_rule<>>();
 	check_rule_agreement<ops::masked_binary_homogeneous_rule<>>();
+	check_rule_agreement<
+		ops::keyed_binary_homogeneous_rule<
+			any_type_domain,
+			numerical_type::int64
+		>
+	>();
 	check_rule_agreement<ops::selection_rule<>>();
 	check_rule_agreement<
 		ops::binary_homogeneous_rule<real_arithmetic_type_domain>

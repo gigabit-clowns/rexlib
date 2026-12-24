@@ -409,6 +409,119 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"scattered_axis_shape_rule should give the result the extent of the "
+	"first input along the axis",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 8, 16 }, { 4, 3, 16 }, { 4, 3, 16 } },
+			{ 1 }
+		) == shape_type{ 4, 8, 16 }
+	);
+	CHECK(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 8 }, { 0 }, { 0 } },
+			{ 0 }
+		) == shape_type{ 8 }
+	);
+}
+
+TEST_CASE(
+	"scattered_axis_shape_rule should broadcast the axes that are not named",
+	"[shape_rules]"
+)
+{
+	CHECK(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 8 }, { 3 }, { 4, 3 } },
+			{ 1 }
+		) == shape_type{ 4, 8 }
+	);
+	CHECK(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 8, 16 }, { 3, 1 }, { 5, 3, 1 } },
+			{ 1 }
+		) == shape_type{ 5, 8, 16 }
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 8 }, { 3 }, { 5, 3 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"scattered_axis_shape_rule should reject positions and elements of "
+	"different extents along the axis",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 8 }, { 4, 3 }, { 4, 2 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 8 }, { 4, 1 }, { 4, 3 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"scattered_axis_shape_rule should reject a first input without elements "
+	"along the axis, and an input without the axis",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 0 }, { 4, 0 }, { 4, 0 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 8 }, { 3 }, { 3, 8 } },
+			{ 0 }
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		deduce_shape<scattered_axis_shape_rule>(
+			{ { 4, 8 }, { 4, 3 }, { 4, 3 } },
+			{ 0, 1 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
+	"scattered_axis_shape_rule should reject an output larger than the "
+	"inputs broadcast to",
+	"[shape_rules]"
+)
+{
+	CHECK_THROWS_AS(
+		accept_shapes<scattered_axis_shape_rule>(
+			{ { 4, 8 } },
+			{ { 1, 8 }, { 1, 3 }, { 1, 3 } },
+			{ 1 }
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE(
 	"bounded_axis_shape_rule should give both outputs the extent the "
 	"operation fixes along the axis",
 	"[shape_rules]"

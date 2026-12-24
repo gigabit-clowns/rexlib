@@ -100,6 +100,29 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"resolve_broadcast_axis should resolve the axis against the largest of "
+	"three ranks",
+	"[array_axes]"
+)
+{
+	const auto stack = make_array({ 3, 4, 5 });
+	const auto matrix = make_array({ 4, 5 });
+	const auto vector = make_array({ 5 });
+
+	CHECK( resolve_broadcast_axis(stack, matrix, vector, -1) == 2 );
+	CHECK( resolve_broadcast_axis(vector, stack, matrix, -3) == 0 );
+	CHECK( resolve_broadcast_axis(matrix, vector, stack, 2) == 2 );
+	CHECK_THROWS_AS(
+		resolve_broadcast_axis(matrix, vector, stack, 3),
+		std::out_of_range
+	);
+	CHECK_THROWS_AS(
+		resolve_broadcast_axis(matrix, vector, vector, -3),
+		std::out_of_range
+	);
+}
+
+TEST_CASE(
 	"last_axes should name the last axes in order",
 	"[array_axes]"
 )

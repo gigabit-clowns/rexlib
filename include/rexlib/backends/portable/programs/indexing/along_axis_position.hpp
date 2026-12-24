@@ -26,6 +26,7 @@ namespace portable
  * @param extent The number n of elements of the line, at least one.
  * @return std::int64_t The position, in [0, n).
  * @see ops::take_along_axis_operation
+ * @see ops::add_along_axis_operation
  */
 REXLIB_PORTABLE_FUNCTION
 std::int64_t along_axis_position(

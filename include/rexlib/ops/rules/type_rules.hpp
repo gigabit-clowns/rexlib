@@ -244,6 +244,24 @@ using keyed_unary_homogeneous_rule = operand_type_rule<
 >;
 
 /**
+ * @brief Binary operation taking a key of a fixed element type between its
+ * operands.
+ *
+ * The output has the element type of the operands. The key, such as the
+ * position each element of the second operand goes to, has its own fixed
+ * element type.
+ *
+ * @tparam Domain The admissible element types of the operands.
+ * @tparam Key The element type of the key.
+ */
+template <typename Domain, numerical_type Key>
+using keyed_binary_homogeneous_rule = operand_type_rule<
+	type_list<pivot_from_input<0, Domain>>,
+	type_list<slot_same_as<0>>,
+	type_list<slot_same_as<0>, slot_fixed<Key>, slot_same_as<0>>
+>;
+
+/**
  * @brief Selection between two operands driven by a boolean condition.
  *
  * The element type follows the operands being selected from and not the

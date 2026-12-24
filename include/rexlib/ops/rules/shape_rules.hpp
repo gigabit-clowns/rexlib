@@ -217,6 +217,26 @@ using indexed_axis_shape_rule = operand_shape_rule<
 >;
 
 /**
+ * @brief Accumulation at selected positions along the one axis the
+ * operation names.
+ *
+ * The first input holds the elements accumulated into, at least one along
+ * the axis, and gives the result its extent along it. The second holds one
+ * position per element accumulated, and the third those elements, so both
+ * have the same extent along the axis, which does not broadcast.
+ */
+using scattered_axis_shape_rule = operand_shape_rule<
+	type_list<extent_from_inputs<positive_extent_domain>, extent_from_inputs<>>,
+	type_list<core_dimensions<axis_same_as<0>>>,
+	type_list<
+		core_dimensions<axis_same_as<0>>,
+		core_dimensions<axis_same_as<1>>,
+		core_dimensions<axis_same_as<1>>
+	>,
+	named_core<axes_of>
+>;
+
+/**
  * @brief Selection of a number of elements along the one axis the
  * operation names.
  *

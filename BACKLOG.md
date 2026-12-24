@@ -103,25 +103,22 @@ numerator one after the other because of it. A filter, a CTF image or a
 mask applied to a spectrum is the same product: `radial_half_spectrum_3d`
 and `ctf_2d` give real arrays.
 
-## 7. `add_along_axis`
+## 7. `add_along_axis` on CUDA
 
-    add_along_axis(x, indices, values, axis)
+`add_along_axis` has no CUDA program. It adds values by a key: per group
+of particles, per optics group, per class, per viewing direction. The
+expectation-maximization example does it once, after its last batch, on
+two values per particle: `add_by_group` brings them to the host and adds
+them in double precision with `np.add.at`, and so runs on any device. It
+becomes worth a program when sums by a key are taken in every batch, or
+over images that would have to leave the device.
 
-The scatter that mirrors `take_along_axis`. The result is `x` with every
-element of `values` added at the position its index names along the axis:
-
-    result[..., indices[..., j, ...], ...] += values[..., j, ...]
-
-`x` and the result have an extent of their own along the axis, `indices`
-and `values` share theirs, and the other axes broadcast. `indices` is
-int64 and follows the rule of `take_along_axis`. Elements that share an
-index are added in the order of their positions, so the bits do not depend
-on the threads. The result may be `x` itself.
-
-It adds values by a key: per group of particles, per optics group, per
-class, per viewing direction. `add_by_group` of the
-expectation-maximization example does it with `np.add.at`, on two values
-per particle that stay on the device until the last batch is done.
+What decides its shape is the order. The values that share an index are
+added one after another, each sum rounded to the element type, so atomic
+additions, which come in any order, give other bits for floating point
+values. Either one thread adds a whole line, which suits many short lines,
+or a sort by index and position first gathers the values of each index.
+Integers and booleans have the same bits in any order.
 
 ## 8. Elementary functions in vector form
 

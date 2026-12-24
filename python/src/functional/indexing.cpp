@@ -23,6 +23,12 @@ void bind_indexing(nb::module_ &m)
 		nb::arg("context"),
 		nb::arg("out").none() = nb::none()
 	);
+	m.def(
+		"add_along_axis", &rexlib::add_along_axis,
+		nb::arg("x"), nb::arg("indices"), nb::arg("values"), nb::arg("axis"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
 }
 
 } // namespace rexlib

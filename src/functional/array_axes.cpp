@@ -48,6 +48,19 @@ std::size_t resolve_broadcast_axis(
 	return sanitize_index(axis, std::max(get_rank(x), get_rank(y)));
 }
 
+std::size_t resolve_broadcast_axis(
+	const const_array_ref &x,
+	const const_array_ref &y,
+	const const_array_ref &z,
+	std::ptrdiff_t axis
+)
+{
+	return sanitize_index(
+		axis,
+		std::max({ get_rank(x), get_rank(y), get_rank(z) })
+	);
+}
+
 ops::axis_list last_axes(const const_array_ref &x, std::size_t count)
 {
 	const auto rank = get_rank(x);

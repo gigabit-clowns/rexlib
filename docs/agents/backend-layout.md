@@ -72,7 +72,7 @@ src/backends/cpu/
   loops/          strides/  indices/  layouts/
   skeletons/      elementwise/  reduction/  reduce_map/  batched_core/
                   lookup/  fourier/  matrix_product/  roll/  scan/
-                  top_selection/
+                  scatter/  top_selection/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
                   creation/  floating_point/  fourier/  indexing/  linalg/

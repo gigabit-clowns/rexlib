@@ -53,6 +53,27 @@ std::size_t resolve_broadcast_axis(
 );
 
 /**
+ * @brief Resolve the axis a caller names against three arrays that
+ * broadcast.
+ *
+ * The axis is resolved against the largest of the three ranks, the rank of
+ * the broadcast result. Negative axes count from the end.
+ *
+ * @param x The first array.
+ * @param y The second array.
+ * @param z The third array.
+ * @param axis The axis named.
+ * @return std::size_t The axis, in [0, rank).
+ * @throws std::out_of_range When the axis lies outside [-rank, rank).
+ */
+std::size_t resolve_broadcast_axis(
+	const const_array_ref &x,
+	const const_array_ref &y,
+	const const_array_ref &z,
+	std::ptrdiff_t axis
+);
+
+/**
  * @brief Name the last axes of an array, in order.
  *
  * @param x The array.

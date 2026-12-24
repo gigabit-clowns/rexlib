@@ -1002,6 +1002,39 @@ def take_along_axis(
 		x, indices, axis, _resolve_context(context), out
 	)
 
+def add_along_axis(
+	x: Array, indices: Array, values: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Add values to the elements of an array at the indices along an axis.
+
+	Along the axis x and the result hold n elements, at least one, and
+	indices and values share an extent of their own. The other axes of the
+	three broadcast.
+
+	An index below zero counts from the end, as index + n. An index that
+	is still outside [0, n) takes the nearest end. Values that share an
+	index are added one after another, in the order they have along the
+	axis.
+
+	Args:
+		x: The array to add into.
+		indices: The positions along the axis, an int64 array.
+		values: The values to add, with the type of x.
+		axis: The axis to add along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. Pass x to update it in
+			place.
+
+	Returns:
+		The sums, with the type of x.
+	"""
+	return _raw.add_along_axis(
+		x, indices, values, axis, _resolve_context(context), out
+	)
+
 # -- linalg -------------------------------------------------------------
 
 def matmul(
