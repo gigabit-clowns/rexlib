@@ -858,6 +858,14 @@ more than one for each element of an image: the A500 averages float32 at
 took a batch element whole, the batch fastest, read each sector for one
 element of one image and reached a fifteenth.
 
+The counts of the shells, `half_spectrum_radial_count_2d` and
+`half_spectrum_radial_count_3d`, are elementwise programs of functors that
+hold the extent, `portable::half_spectrum_radial_count_2d_functor` and its
+3D sibling, called with `core_index_tag`: an element adds up, in integers,
+what each row it crosses counts for
+(`portable::half_spectrum_frequencies::count_frequencies`, which the
+averages count with too) and rounds once, so it is the CPU's bit for bit.
+
 A roll program, an operation that shifts its input cyclically along the
 axes it names, is the builder of `skeletons/roll/`,
 `roll_program_builder<Op, ShiftPolicy>`, with no kernel of its own. It

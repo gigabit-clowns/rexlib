@@ -22,6 +22,8 @@
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
@@ -449,6 +451,35 @@ differential_case make_radial_average_case(
 	);
 }
 
+/// The case of the count of the frequencies of each shell. Both sides count
+/// in integers and round once, so the counts agree bit for bit.
+differential_case make_radial_count_case(
+	numerical_type type,
+	const radial_shape &shape
+)
+{
+	std::shared_ptr<const operation> op;
+	if (shape.rank == 2)
+	{
+		op = std::make_shared<em::half_spectrum_radial_count_2d_operation>(
+			shape.extent
+		);
+	}
+	else
+	{
+		op = std::make_shared<em::half_spectrum_radial_count_3d_operation>(
+			shape.extent
+		);
+	}
+	return differential_case(
+		std::move(op),
+		{ operand_specification({ shape.extent / 2 + 1 }, type) },
+		{},
+		{},
+		{ cuda::tolerance() }
+	);
+}
+
 /// Check that every case a maker gives agrees with the CPU for both types,
 /// with the assignments another maker gives.
 template <typename MakeCase, typename MakeAssignments>
@@ -513,6 +544,23 @@ const std::vector<radial_shape> large_radials = {
 	{ { 64 }, 1024, 2 },
 	{ { 4000 }, 16, 3 },
 	{ { 60000 }, 8, 2 },
+};
+
+/// Odd and even extents of the counts, one and two samples included, for
+/// images and volumes.
+const std::vector<radial_shape> counted_radials = {
+	{ {}, 1, 2 },
+	{ {}, 2, 2 },
+	{ {}, 3, 2 },
+	{ {}, 64, 2 },
+	{ {}, 65, 2 },
+	{ {}, 4096, 2 },
+	{ {}, 1, 3 },
+	{ {}, 2, 3 },
+	{ {}, 3, 3 },
+	{ {}, 16, 3 },
+	{ {}, 65, 3 },
+	{ {}, 256, 3 },
 };
 
 /// Empty batches.
@@ -954,5 +1002,29 @@ TEST_CASE(
 			return make_radial_average_case(type, shape, true);
 		},
 		make_contiguous
+	);
+}
+
+TEST_CASE(
+	"half_spectrum_radial_count_2d and half_spectrum_radial_count_3d should "
+	"agree with the CPU wherever their counts lie",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+
+	check_radial(
+		runner,
+		counted_radials,
+		make_radial_count_case,
+		make_device_sweep
 	);
 }

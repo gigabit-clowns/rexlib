@@ -202,12 +202,7 @@ private:
 			sum = add_weighted(sum, own_opposite ? 1.0 : 2.0, value);
 		}
 
-		// Every column stands for two frequencies but 0 and, for an even N,
-		// N / 2.
-		auto count = 2 * (run.end - run.first);
-		count -= run.first == 0 ? 1 : 0;
-		count -= 2 * (run.end - 1) == m_extent ? 1 : 0;
-		m_count += count;
+		m_count += m_geometry.frequencies.count_frequencies(run);
 	}
 
 	// A copy of the kernel's parameter.

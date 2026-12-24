@@ -10,16 +10,23 @@
 #include <em/programs/spectrum/resize_half_spectrum_3d_launchers.hpp>
 #include <em/programs/spectrum/translate_half_spectrum_2d_launchers.hpp>
 #include <em/skeletons/half_spectrum_radial/half_spectrum_radial_average_launchers.hpp> // editorconfig-checker-disable-line
+#include <loops/element_index_tags.hpp>
+#include <skeletons/elementwise/parametric_functor_elementwise_launchers.hpp>
 
+#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_radial_count_2d_functor.hpp> // editorconfig-checker-disable-line
+#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_radial_count_3d_functor.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 
+#include <cstddef>
 #include <vector>
 
 using namespace rexlib;
@@ -161,6 +168,44 @@ TEST_CASE(
 			>::get(),
 			same_type,
 			{ 8, 8, 5 }
+		) == 2
+	);
+}
+
+TEST_CASE(
+	"the binders of half_spectrum_radial_count_2d and "
+	"half_spectrum_radial_count_3d should be those of the types they take",
+	"[spectrum][launch_table]"
+)
+{
+	const auto no_inputs = [] (numerical_type /*pivot*/)
+	{
+		return std::vector<numerical_type>();
+	};
+
+	// Counts in float32 and float64.
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_count_2d_operation(8),
+			cuda::parametric_functor_elementwise_launchers<
+				em::half_spectrum_radial_count_2d_operation,
+				portable::half_spectrum_radial_count_2d_functor,
+				cuda::core_index_tag,
+				std::size_t
+			>::get(),
+			no_inputs
+		) == 2
+	);
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_count_3d_operation(8),
+			cuda::parametric_functor_elementwise_launchers<
+				em::half_spectrum_radial_count_3d_operation,
+				portable::half_spectrum_radial_count_3d_functor,
+				cuda::core_index_tag,
+				std::size_t
+			>::get(),
+			no_inputs
 		) == 2
 	);
 }
