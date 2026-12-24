@@ -24,6 +24,8 @@
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_power_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_power_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
@@ -446,6 +448,36 @@ differential_case make_radial_average_case(
 	return differential_case(
 		std::move(op),
 		{ operand_specification(make_half_spectrum_shape(shape), type) },
+		{ is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0) },
+		{ cuda::tolerance() }
+	);
+}
+
+/// The case of a radial power of the complex half spectra of a real type.
+/// The device squares and adds the elements of each shell in the CPU's
+/// order and rounds as it does, so the powers agree bit for bit.
+differential_case make_radial_power_case(
+	numerical_type type,
+	const radial_shape &shape,
+	bool is_notable
+)
+{
+	std::shared_ptr<const operation> op;
+	if (shape.rank == 2)
+	{
+		op = std::make_shared<em::half_spectrum_radial_power_2d_operation>();
+	}
+	else
+	{
+		op = std::make_shared<em::half_spectrum_radial_power_3d_operation>();
+	}
+	return differential_case(
+		std::move(op),
+		{
+			operand_specification(
+				make_half_spectrum_shape(shape), make_complex(type)
+			)
+		},
 		{ is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0) },
 		{ cuda::tolerance() }
 	);
@@ -1026,5 +1058,71 @@ TEST_CASE(
 		counted_radials,
 		make_radial_count_case,
 		make_device_sweep
+	);
+}
+
+TEST_CASE(
+	"half_spectrum_radial_power_2d and half_spectrum_radial_power_3d "
+	"should agree with the CPU bit for bit wherever their operands lie",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	check_radial(
+		runner,
+		swept_radials,
+		[] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_power_case(type, shape, false);
+		},
+		make_device_sweep
+	);
+}
+
+TEST_CASE(
+	"half_spectrum_radial_power_2d and half_spectrum_radial_power_3d "
+	"should agree with the CPU bit for bit on large, empty and notable "
+	"operands",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto make_case = [] (numerical_type type, const radial_shape &shape)
+	{
+		return make_radial_power_case(type, shape, false);
+	};
+	check_radial(runner, large_radials, make_case, make_contiguous);
+	check_radial(runner, empty_radials, make_case, make_contiguous);
+	// The infinities and the largest values of float64 overflow the squares
+	// and the sums; both sides round each product and each sum apart.
+	check_radial(
+		runner,
+		{
+			{ { 40 }, 8, 2 },
+			{ { 40 }, 9, 2 },
+			{ { 10 }, 7, 3 },
+			{ { 4000 }, 8, 2 },
+		},
+		[] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_power_case(type, shape, true);
+		},
+		make_contiguous
 	);
 }

@@ -20,6 +20,8 @@
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_power_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_power_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
@@ -153,6 +155,7 @@ TEST_CASE(
 			em::half_spectrum_radial_average_2d_operation(),
 			cuda::half_spectrum_radial_average_launchers<
 				em::half_spectrum_radial_average_2d_operation,
+				cuda::half_spectrum_value_tally,
 				2
 			>::get(),
 			same_type,
@@ -164,6 +167,7 @@ TEST_CASE(
 			em::half_spectrum_radial_average_3d_operation(),
 			cuda::half_spectrum_radial_average_launchers<
 				em::half_spectrum_radial_average_3d_operation,
+				cuda::half_spectrum_value_tally,
 				3
 			>::get(),
 			same_type,
@@ -206,6 +210,45 @@ TEST_CASE(
 				std::size_t
 			>::get(),
 			no_inputs
+		) == 2
+	);
+}
+
+TEST_CASE(
+	"the launchers of half_spectrum_radial_power_2d and "
+	"half_spectrum_radial_power_3d should be those of the types they take",
+	"[spectrum][launch_table]"
+)
+{
+	const auto same_type = [] (numerical_type pivot)
+	{
+		return std::vector<numerical_type>{ pivot };
+	};
+
+	// The half spectrum of an image or a volume of 8 samples per axis:
+	// complex64 and complex128.
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_power_2d_operation(),
+			cuda::half_spectrum_radial_average_launchers<
+				em::half_spectrum_radial_power_2d_operation,
+				cuda::half_spectrum_power_tally,
+				2
+			>::get(),
+			same_type,
+			{ 8, 5 }
+		) == 2
+	);
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_power_3d_operation(),
+			cuda::half_spectrum_radial_average_launchers<
+				em::half_spectrum_radial_power_3d_operation,
+				cuda::half_spectrum_power_tally,
+				3
+			>::get(),
+			same_type,
+			{ 8, 8, 5 }
 		) == 2
 	);
 }

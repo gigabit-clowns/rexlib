@@ -17,6 +17,7 @@ REXLIB_REGISTER_CUDA_PROGRAM_BUILDER(
 		em::half_spectrum_radial_average_2d_operation,
 		half_spectrum_radial_average_launchers<
 			em::half_spectrum_radial_average_2d_operation,
+			half_spectrum_value_tally,
 			2
 		>
 	>

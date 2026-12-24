@@ -11,6 +11,10 @@ target_sources(
 		half_spectrum_radial_count_2d_program.cpp
 		half_spectrum_radial_count_3d_launch_table.cu
 		half_spectrum_radial_count_3d_program.cpp
+		half_spectrum_radial_power_2d_launch_table.cu
+		half_spectrum_radial_power_2d_program.cpp
+		half_spectrum_radial_power_3d_launch_table.cu
+		half_spectrum_radial_power_3d_program.cpp
 		radial_half_spectrum_2d_launch_table.cu
 		radial_half_spectrum_2d_program.cpp
 		radial_half_spectrum_3d_launch_table.cu

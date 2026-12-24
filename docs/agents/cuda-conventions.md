@@ -858,6 +858,15 @@ more than one for each element of an image: the A500 averages float32 at
 took a batch element whole, the batch fastest, read each sector for one
 element of one image and reached a fifteenth.
 
+The radial powers `half_spectrum_radial_power_2d` and
+`half_spectrum_radial_power_3d` are the same builder and the same walk with
+another tally, the parameter of the kernels that says how an element is
+added to the sum of its shell: `half_spectrum_value_tally` adds a real
+element, and `half_spectrum_power_tally` the squared modulus of a complex
+one. A tally rounds as the CPU's does: the squares of a complex64 element
+are exact in double precision, so it adds them by `fma`, and those of a
+complex128 element go through `__dmul_rn` and `__dadd_rn`.
+
 The counts of the shells, `half_spectrum_radial_count_2d` and
 `half_spectrum_radial_count_3d`, are elementwise programs of functors that
 hold the extent, `portable::half_spectrum_radial_count_2d_functor` and its

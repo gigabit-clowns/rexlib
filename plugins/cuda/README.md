@@ -58,7 +58,8 @@ memories. Of the EM operations, it runs the contrast transfer functions
 and `resize_half_spectrum_3d`, `radial_half_spectrum_2d` and
 `radial_half_spectrum_3d`, `half_spectrum_radial_average_2d` and
 `half_spectrum_radial_average_3d`, `half_spectrum_radial_count_2d` and
-`half_spectrum_radial_count_3d`, the gridding correction
+`half_spectrum_radial_count_3d`, `half_spectrum_radial_power_2d` and
+`half_spectrum_radial_power_3d`, the gridding correction
 `correct_gridding_3d`, the extraction of slices `extract_slices`, and their
 insertions `insert_slices`, `insert_weighted_slices` and `insert_ctf_slices`.
 

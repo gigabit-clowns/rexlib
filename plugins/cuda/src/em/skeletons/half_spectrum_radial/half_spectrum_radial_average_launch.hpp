@@ -16,6 +16,7 @@
 #include <rexlib/backends/portable/numerical/floor_square_root.hpp>
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_operand_types.hpp>
 #include <rexlib/core/operation/type_rule/type_rule_pivots_in_domain.hpp>
 
 #include <array>
@@ -32,32 +33,6 @@ namespace cuda
 {
 
 /**
- * @brief Add an element of a half spectrum, times its multiplicity, to the
- * sum of its shell, as the CPU does.
- *
- * A float32 element is added by a fused multiply-add in double precision;
- * a float64 element is multiplied and added with a rounding each, never
- * contracted.
- */
-__device__ inline double add_weighted(
-	double sum,
-	double multiplicity,
-	float value
-) noexcept
-{
-	return __fma_rn(multiplicity, static_cast<double>(value), sum);
-}
-
-__device__ inline double add_weighted(
-	double sum,
-	double multiplicity,
-	double value
-) noexcept
-{
-	return __dadd_rn(sum, __dmul_rn(multiplicity, value));
-}
-
-/**
  * @brief Walks the elements of one shell of one batch element in the order
  * of the CPU, slab by slab, and sums them as the CPU does.
  *
@@ -67,10 +42,13 @@ __device__ inline double add_weighted(
  * those whose squared frequency along the leading axes exceeds the largest
  * squared radius of the shell.
  *
+ * @tparam Tally What is summed: `Tally()(sum, multiplicity, element)`
+ * returns the sum with an element added to it as many times as frequencies
+ * it stands for, with the CPU's roundings.
  * @tparam Storage The type the elements are stored as.
  * @tparam Rank The number of core axes of the half spectrum, 2 or 3.
  */
-template <typename Storage, std::size_t Rank>
+template <typename Tally, typename Storage, std::size_t Rank>
 class half_spectrum_shell_walk
 {
 public:
@@ -193,13 +171,13 @@ private:
 				m_geometry.spectrum_strides[row_axis];
 		for (auto column = run.first; column < run.end; ++column)
 		{
-			const auto value = load(
+			const auto element = load(
 				reinterpret_cast<const Storage*>(
 					values + static_cast<std::int64_t>(column) * column_stride
 				)
 			);
 			const bool own_opposite = column == 0 || 2 * column == m_extent;
-			sum = add_weighted(sum, own_opposite ? 1.0 : 2.0, value);
+			sum = Tally()(sum, own_opposite ? 1.0 : 2.0, element);
 		}
 
 		m_count += m_geometry.frequencies.count_frequencies(run);
@@ -230,7 +208,7 @@ __device__ inline void store_mean(
  * @brief Sum every slab of a group of batch elements into scratch: a
  * thread for each batch element, slab and shell, the shell fastest.
  */
-template <typename Storage, std::size_t Rank>
+template <typename Tally, typename Storage, std::size_t Rank>
 __global__ void __launch_bounds__(REXLIB_CUDA_BLOCK_SIZE)
 half_spectrum_slab_sum_kernel(
 	flat_layout<2> layout,
@@ -253,7 +231,7 @@ half_spectrum_slab_sum_kernel(
 		const auto batch = first_batch + rest / slab_count;
 		const auto offsets = locate(layout, batch);
 
-		half_spectrum_shell_walk<Storage, Rank> walk(
+		half_spectrum_shell_walk<Tally, Storage, Rank> walk(
 			geometry,
 			spectrum + offsets[1],
 			shell
@@ -307,7 +285,7 @@ half_spectrum_slab_fold_kernel(
 	}
 }
 
-template <typename Storage, std::size_t Rank>
+template <typename Tally, typename Storage, std::size_t Rank>
 void launch_half_spectrum_slab_sum(
 	cudaStream_t stream,
 	const launch_geometry &geometry,
@@ -323,7 +301,7 @@ void launch_half_spectrum_slab_sum(
 	{
 		return;
 	}
-	half_spectrum_slab_sum_kernel<Storage, Rank><<<
+	half_spectrum_slab_sum_kernel<Tally, Storage, Rank><<<
 		geometry.grid_size,
 		geometry.block_size,
 		0,
@@ -371,19 +349,46 @@ void launch_half_spectrum_slab_fold(
 	REXLIB_CUDA_CHECK( cudaGetLastError() );
 }
 
-template <typename Storage, std::size_t Rank>
+/// Get the launches of a radial average of elements of type In, into
+/// averages of type Out.
+template <typename Tally, std::size_t Rank, typename Out, typename In>
+constexpr half_spectrum_radial_average_launcher
+get_half_spectrum_radial_average_launcher(
+	type_list<Out> /*output_element_types*/,
+	type_list<In> /*input_element_types*/
+) noexcept
+{
+	return half_spectrum_radial_average_launcher{
+		&launch_half_spectrum_slab_sum<
+			Tally,
+			storage_type_t<numerical_type_of<In>::value>,
+			Rank
+		>,
+		&launch_half_spectrum_slab_fold<
+			storage_type_t<numerical_type_of<Out>::value>
+		>
+	};
+}
+
+template <typename Rule, typename Tally, std::size_t Rank, typename Pivot>
 constexpr half_spectrum_radial_average_launcher
 make_half_spectrum_radial_average_launcher(
 	std::true_type /*admitted*/
 ) noexcept
 {
-	return half_spectrum_radial_average_launcher{
-		&launch_half_spectrum_slab_sum<Storage, Rank>,
-		&launch_half_spectrum_slab_fold<Storage>
-	};
+	return get_half_spectrum_radial_average_launcher<Tally, Rank>(
+		type_rule_operand_types_t<
+			typename Rule::output_slot_list_type,
+			type_list<Pivot>
+		>(),
+		type_rule_operand_types_t<
+			typename Rule::input_slot_list_type,
+			type_list<Pivot>
+		>()
+	);
 }
 
-template <typename Storage, std::size_t Rank>
+template <typename Rule, typename Tally, std::size_t Rank, typename Pivot>
 constexpr half_spectrum_radial_average_launcher
 make_half_spectrum_radial_average_launcher(
 	std::false_type /*admitted*/
@@ -392,7 +397,12 @@ make_half_spectrum_radial_average_launcher(
 	return half_spectrum_radial_average_launcher{nullptr, nullptr};
 }
 
-template <typename Rule, std::size_t Rank, std::size_t... Types>
+template <
+	typename Rule,
+	typename Tally,
+	std::size_t Rank,
+	std::size_t... Types
+>
 constexpr half_spectrum_radial_average_launch_table
 make_half_spectrum_radial_average_launch_table(
 	std::index_sequence<Types...> /*types*/
@@ -400,8 +410,10 @@ make_half_spectrum_radial_average_launch_table(
 {
 	return {{
 		make_half_spectrum_radial_average_launcher<
-			storage_type_t<static_cast<numerical_type>(Types)>,
-			Rank
+			Rule,
+			Tally,
+			Rank,
+			typename native_type_of<static_cast<numerical_type>(Types)>::type
 		>(
 			std::integral_constant<
 				bool,
@@ -418,9 +430,13 @@ make_half_spectrum_radial_average_launch_table(
 	}};
 }
 
-template <typename Op, std::size_t Rank>
-const typename half_spectrum_radial_average_launchers<Op, Rank>::table_type&
-half_spectrum_radial_average_launchers<Op, Rank>::get() noexcept
+template <typename Op, typename Tally, std::size_t Rank>
+const typename half_spectrum_radial_average_launchers<
+	Op,
+	Tally,
+	Rank
+>::table_type&
+half_spectrum_radial_average_launchers<Op, Tally, Rank>::get() noexcept
 {
 	static_assert(
 		Op::type_rule_type::pivot_count == 1,
@@ -434,6 +450,7 @@ half_spectrum_radial_average_launchers<Op, Rank>::get() noexcept
 	static constexpr table_type table =
 		make_half_spectrum_radial_average_launch_table<
 			typename Op::type_rule_type,
+			Tally,
 			Rank
 		>(
 			std::make_index_sequence<
