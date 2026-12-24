@@ -56,6 +56,34 @@ void bind_spectrum(nb::module_ &m)
 		nb::arg("out").none() = nb::none()
 	);
 	m.def(
+		"half_spectrum_radial_cross_power_2d",
+		&half_spectrum_radial_cross_power_2d,
+		nb::arg("a"), nb::arg("b"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"half_spectrum_radial_cross_power_3d",
+		&half_spectrum_radial_cross_power_3d,
+		nb::arg("a"), nb::arg("b"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"half_spectrum_radial_correlation_2d",
+		&half_spectrum_radial_correlation_2d,
+		nb::arg("a"), nb::arg("b"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"half_spectrum_radial_correlation_3d",
+		&half_spectrum_radial_correlation_3d,
+		nb::arg("a"), nb::arg("b"),
+		nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
 		"radial_half_spectrum_2d", &radial_half_spectrum_2d,
 		nb::arg("profile"), nb::arg("extent"),
 		nb::arg("context"),

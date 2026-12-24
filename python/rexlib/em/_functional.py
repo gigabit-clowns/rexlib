@@ -1204,6 +1204,131 @@ def half_spectrum_radial_power_3d(
 		out
 	)
 
+def half_spectrum_radial_cross_power_2d(
+	a: Array, b: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Average the cross power of the half spectra of square images over shells.
+
+	The cross power of two elements is the real part of the product of the
+	conjugate of the first and the second. The result is its mean over each
+	shell of the full spectrum, with the shells and the count of the
+	frequencies of `half_spectrum_radial_average_2d`. The products are
+	computed and added in double precision.
+
+	`half_spectrum_radial_cross_power_2d(x, x)` is
+	`half_spectrum_radial_power_2d(x)`. The cross power over the power of `a`
+	is the scale of each shell of `a` that fits `b` best.
+
+	Args:
+		a: The first half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of complex64 or complex128.
+		b: The second half spectra, of the same extent and type. The batch
+			axes of `a` and `b` broadcast.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The mean cross power of each shell, of shape `(..., n // 2 + 1)`
+		and of the real type of `a`.
+	"""
+	return _raw.half_spectrum_radial_cross_power_2d(
+		a, b,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_cross_power_3d(
+	a: Array, b: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Average the cross power of the half spectra of cubic volumes over shells.
+
+	As `half_spectrum_radial_cross_power_2d`, for volumes.
+
+	Args:
+		a: The first half spectra, of shape `(..., n, n, n // 2 + 1)`, as
+			`rfftn` lays them out. Of complex64 or complex128.
+		b: The second half spectra, of the same extent and type. The batch
+			axes of `a` and `b` broadcast.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The mean cross power of each shell, of shape `(..., n // 2 + 1)`
+		and of the real type of `a`.
+	"""
+	return _raw.half_spectrum_radial_cross_power_3d(
+		a, b,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_correlation_2d(
+	a: Array, b: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Correlate the half spectra of square images over each of their shells.
+
+	The Fourier ring correlation: the cross power of a shell over the square
+	root of the product of the powers of the shell in `a` and in `b`, as
+	`half_spectrum_radial_cross_power_2d` and `half_spectrum_radial_power_2d`
+	define them. It is computed in double precision and lies between -1 and
+	1.
+
+	It is 0 where either power is 0, whatever the other spectrum holds. In
+	any other shell a value that is not finite, or a power beyond the range
+	of float64, gives NaN.
+
+	Args:
+		a: The first half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of complex64 or complex128.
+		b: The second half spectra, of the same extent and type. The batch
+			axes of `a` and `b` broadcast.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The correlation of each shell, of shape `(..., n // 2 + 1)`
+		and of the real type of `a`.
+	"""
+	return _raw.half_spectrum_radial_correlation_2d(
+		a, b,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_correlation_3d(
+	a: Array, b: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Correlate the half spectra of cubic volumes over each of their shells.
+
+	The Fourier shell correlation. As `half_spectrum_radial_correlation_2d`,
+	for volumes.
+
+	Args:
+		a: The first half spectra, of shape `(..., n, n, n // 2 + 1)`, as
+			`rfftn` lays them out. Of complex64 or complex128.
+		b: The second half spectra, of the same extent and type. The batch
+			axes of `a` and `b` broadcast.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The correlation of each shell, of shape `(..., n // 2 + 1)`
+		and of the real type of `a`.
+	"""
+	return _raw.half_spectrum_radial_correlation_3d(
+		a, b,
+		_resolve_context(context),
+		out
+	)
+
 def radial_half_spectrum_2d(
 	profile: Array,
 	extent: int,

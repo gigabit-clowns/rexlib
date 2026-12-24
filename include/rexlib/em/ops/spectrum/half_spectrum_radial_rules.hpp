@@ -32,7 +32,8 @@ namespace em
  * profile (N / 2 + 1), one element per shell.
  *
  * The element types are float32 or float64, shared by every operand. Where
- * the half spectrum is complex, it has the complex type of that precision.
+ * a half spectrum is complex, it has the complex type of that precision.
+ * The batch axes of two half spectra broadcast.
  *
  * @{
  */
@@ -78,6 +79,28 @@ using half_spectrum_radial_average_3d_shape_rule = operand_shape_rule<
 	type_list<extent_from_inputs<positive_extent_domain>>,
 	type_list<radial_profile_core>,
 	type_list<cubic_half_spectrum_core>,
+	trailing_core
+>;
+
+/**
+ * @brief Shape rule of half_spectrum_radial_cross_power_2d_operation and
+ * half_spectrum_radial_correlation_2d_operation.
+ */
+using half_spectrum_radial_cross_power_2d_shape_rule = operand_shape_rule<
+	type_list<extent_from_inputs<positive_extent_domain>>,
+	type_list<radial_profile_core>,
+	type_list<image_half_spectrum_core, image_half_spectrum_core>,
+	trailing_core
+>;
+
+/**
+ * @brief Shape rule of half_spectrum_radial_cross_power_3d_operation and
+ * half_spectrum_radial_correlation_3d_operation.
+ */
+using half_spectrum_radial_cross_power_3d_shape_rule = operand_shape_rule<
+	type_list<extent_from_inputs<positive_extent_domain>>,
+	type_list<radial_profile_core>,
+	type_list<cubic_half_spectrum_core, cubic_half_spectrum_core>,
 	trailing_core
 >;
 
@@ -129,14 +152,30 @@ using half_spectrum_radial_type_rule = operand_type_rule<
 >;
 
 /**
+ * @brief The element types of a complex half spectrum the radial operations
+ * take.
+ */
+using complex_half_spectrum_type_domain = domain_union<
+	single_type_domain<numerical_type::complex_float32>,
+	single_type_domain<numerical_type::complex_float64>
+>;
+
+/**
  * @brief Type rule of the radial powers of complex half spectra: the
  * powers have the real type of the half spectrum.
  */
-using half_spectrum_radial_power_type_rule = ops::unary_real_of_rule<
-	domain_union<
-		single_type_domain<numerical_type::complex_float32>,
-		single_type_domain<numerical_type::complex_float64>
-	>
+using half_spectrum_radial_power_type_rule =
+	ops::unary_real_of_rule<complex_half_spectrum_type_domain>;
+
+/**
+ * @brief Type rule of the radial cross powers and correlations of two
+ * complex half spectra: both have the same type, and the results its real
+ * type.
+ */
+using half_spectrum_radial_cross_power_type_rule = operand_type_rule<
+	type_list<pivot_from_input<0, complex_half_spectrum_type_domain>>,
+	type_list<slot_real_of<0>>,
+	type_list<slot_same_as<0>, slot_same_as<0>>
 >;
 
 /** @} */

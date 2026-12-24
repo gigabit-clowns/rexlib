@@ -26,6 +26,7 @@ namespace em
  *
  * @see half_spectrum_radial_power_3d_operation
  * @see half_spectrum_radial_average_2d_operation
+ * @see half_spectrum_radial_cross_power_2d_operation
  */
 REXLIB_DECLARE_OPERATION(
 	half_spectrum_radial_power_2d,

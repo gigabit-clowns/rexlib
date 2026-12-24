@@ -11,10 +11,10 @@ namespace cpu
 {
 
 /**
- * @brief Program builder for the operations that average a half spectrum
- * over its frequency shells.
+ * @brief Program builder for the operations that average one or several
+ * half spectra over their frequency shells.
  *
- * @tparam Op The operation. Its input is a half spectrum of two or three
+ * @tparam Op The operation. Its inputs are half spectra of two or three
  * core axes, and its output has one element per shell.
  * @tparam Tally What is averaged, as half_spectrum_radial_average_kernel
  * takes it.

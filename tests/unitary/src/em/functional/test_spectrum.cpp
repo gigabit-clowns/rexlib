@@ -6,8 +6,12 @@
 
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_2d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
@@ -257,6 +261,54 @@ TEST_CASE_METHOD(
 {
 	check_unary_verb<half_spectrum_radial_power_3d_operation>(
 		&half_spectrum_radial_power_3d
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_cross_power_2d dispatches a "
+	"half_spectrum_radial_cross_power_2d_operation",
+	"[em_spectrum]"
+)
+{
+	check_binary_verb<half_spectrum_radial_cross_power_2d_operation>(
+		&half_spectrum_radial_cross_power_2d
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_cross_power_3d dispatches a "
+	"half_spectrum_radial_cross_power_3d_operation",
+	"[em_spectrum]"
+)
+{
+	check_binary_verb<half_spectrum_radial_cross_power_3d_operation>(
+		&half_spectrum_radial_cross_power_3d
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_correlation_2d dispatches a "
+	"half_spectrum_radial_correlation_2d_operation",
+	"[em_spectrum]"
+)
+{
+	check_binary_verb<half_spectrum_radial_correlation_2d_operation>(
+		&half_spectrum_radial_correlation_2d
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_correlation_3d dispatches a "
+	"half_spectrum_radial_correlation_3d_operation",
+	"[em_spectrum]"
+)
+{
+	check_binary_verb<half_spectrum_radial_correlation_3d_operation>(
+		&half_spectrum_radial_correlation_3d
 	);
 }
 

@@ -115,15 +115,15 @@ std::vector<std::size_t> unravel(
  * @brief Plan the program of an operation whose operands have no batch
  * axes.
  *
- * @tparam Op The operation, of one output and one input.
+ * @tparam Op The operation, of one output.
  * @tparam CoreIndexing The index within the core.
  * @param output_extents The extents of the output, all of them core axes.
- * @param input_extents The extents of the input.
+ * @param input_layouts The layout of each input.
  */
 template <typename Op, typename CoreIndexing>
-batched_core_layout_plan make_core_plan(
+batched_core_layout_plan make_strided_core_plan(
 	const std::vector<std::size_t> &output_extents,
-	const std::vector<std::size_t> &input_extents,
+	const std::vector<strided_layout> &input_layouts,
 	CoreIndexing core_indexing
 )
 {
@@ -140,13 +140,11 @@ batched_core_layout_plan make_core_plan(
 			nullptr
 		)
 	}};
-	const std::array<operand_descriptor, 1> inputs = {{
-		operand_descriptor(
-			strided_layout::make_contiguous_layout(make_span(input_extents)),
-			numerical_type::float64,
-			nullptr
-		)
-	}};
+	std::vector<operand_descriptor> inputs;
+	for (const auto &layout : input_layouts)
+	{
+		inputs.emplace_back(layout, numerical_type::float64, nullptr);
+	}
 
 	return batched_core_layout_plan(
 		core_frame(output_extents, make_span(axes)),
@@ -156,6 +154,29 @@ batched_core_layout_plan make_core_plan(
 		shape_rule_descriptor_of<shape_rule_type>::get().get_placement(),
 		make_span(core_inputs.data(), core_inputs.size()),
 		cpu::to_batched_core_indexing(core_indexing)
+	);
+}
+
+/**
+ * @brief Plan the program of an operation whose operands have no batch
+ * axes and are contiguous.
+ *
+ * @tparam Op The operation, of one output and one input.
+ * @tparam CoreIndexing The index within the core.
+ * @param output_extents The extents of the output, all of them core axes.
+ * @param input_extents The extents of the input.
+ */
+template <typename Op, typename CoreIndexing>
+batched_core_layout_plan make_core_plan(
+	const std::vector<std::size_t> &output_extents,
+	const std::vector<std::size_t> &input_extents,
+	CoreIndexing core_indexing
+)
+{
+	return make_strided_core_plan<Op>(
+		output_extents,
+		{ strided_layout::make_contiguous_layout(make_span(input_extents)) },
+		core_indexing
 	);
 }
 

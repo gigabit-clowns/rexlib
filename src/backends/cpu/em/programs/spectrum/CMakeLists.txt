@@ -5,8 +5,12 @@ target_sources(
 	PRIVATE
 		half_spectrum_radial_average_2d_program.cpp
 		half_spectrum_radial_average_3d_program.cpp
+		half_spectrum_radial_correlation_2d_program.cpp
+		half_spectrum_radial_correlation_3d_program.cpp
 		half_spectrum_radial_count_2d_program.cpp
 		half_spectrum_radial_count_3d_program.cpp
+		half_spectrum_radial_cross_power_2d_program.cpp
+		half_spectrum_radial_cross_power_3d_program.cpp
 		half_spectrum_radial_power_2d_program.cpp
 		half_spectrum_radial_power_3d_program.cpp
 		radial_half_spectrum_2d_program.cpp

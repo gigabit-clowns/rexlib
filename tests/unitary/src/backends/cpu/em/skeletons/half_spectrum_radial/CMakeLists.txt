@@ -3,6 +3,9 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_half_spectrum_correlation_tally.cpp
+		test_half_spectrum_cross_power_tally.cpp
+		test_half_spectrum_mean_tally.cpp
 		test_half_spectrum_power_tally.cpp
 		test_half_spectrum_radial_average_kernel.cpp
 		test_half_spectrum_radial_average_kernel_factory.cpp

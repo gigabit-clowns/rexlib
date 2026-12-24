@@ -171,6 +171,106 @@ array half_spectrum_radial_power_3d(
 );
 
 /**
+ * @brief Average Re(conj(a) b) of the half spectra of square images over
+ * their frequency shells.
+ *
+ * The cross power of a half spectrum with itself is what
+ * half_spectrum_radial_power_2d gives.
+ *
+ * @param a The first half spectra, with the core axes (N, N / 2 + 1). They
+ * have a complex type of single or double precision.
+ * @param b The second half spectra, of the core axes and the type of @p a.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The cross power of each shell, real, with the core axis
+ * (N / 2 + 1) after the batch axes of @p a and @p b, which broadcast.
+ *
+ * @see half_spectrum_radial_cross_power_2d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_cross_power_2d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Average Re(conj(a) b) of the half spectra of cubic volumes over
+ * their frequency shells.
+ *
+ * The cross power of a half spectrum with itself is what
+ * half_spectrum_radial_power_3d gives.
+ *
+ * @param a The first half spectra, with the core axes (N, N, N / 2 + 1). They
+ * have a complex type of single or double precision.
+ * @param b The second half spectra, of the core axes and the type of @p a.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The cross power of each shell, real, with the core axis
+ * (N / 2 + 1) after the batch axes of @p a and @p b, which broadcast.
+ *
+ * @see half_spectrum_radial_cross_power_3d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_cross_power_3d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Correlate the half spectra of square images over each of their
+ * frequency shells: the Fourier ring correlation.
+ *
+ * It is the cross power of a shell over the square root of the product of
+ * the two powers, between -1 and 1, and 0 where either power is 0.
+ *
+ * @param a The first half spectra, with the core axes (N, N / 2 + 1). They
+ * have a complex type of single or double precision.
+ * @param b The second half spectra, of the core axes and the type of @p a.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The correlation of each shell, real, with the core axis
+ * (N / 2 + 1) after the batch axes of @p a and @p b, which broadcast.
+ *
+ * @see half_spectrum_radial_correlation_2d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_correlation_2d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Correlate the half spectra of cubic volumes over each of their
+ * frequency shells: the Fourier shell correlation.
+ *
+ * It is the cross power of a shell over the square root of the product of
+ * the two powers, between -1 and 1, and 0 where either power is 0.
+ *
+ * @param a The first half spectra, with the core axes (N, N, N / 2 + 1). They
+ * have a complex type of single or double precision.
+ * @param b The second half spectra, of the core axes and the type of @p a.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The correlation of each shell, real, with the core axis
+ * (N / 2 + 1) after the batch axes of @p a and @p b, which broadcast.
+ *
+ * @see half_spectrum_radial_correlation_3d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_correlation_3d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
  * @brief Spread a value per frequency shell over the half spectrum of
  * square images.
  *

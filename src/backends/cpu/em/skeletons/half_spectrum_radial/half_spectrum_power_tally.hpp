@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_mean_tally.hpp> // editorconfig-checker-disable-line
+
 #include <complex>
 
 namespace rexlib
@@ -14,6 +16,7 @@ namespace cpu
  * sum of its shell.
  */
 struct half_spectrum_power_tally
+	: half_spectrum_mean_tally
 {
 	/**
 	 * @brief Add the squared modulus of an element to a sum.

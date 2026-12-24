@@ -14,33 +14,6 @@ The entries come from the two programs in `examples/python/`,
 what they still compute with NumPy, and from what a refinement built on
 them would compute for every batch or every iteration.
 
-## 4. Fourier shell correlation
-
-    em::half_spectrum_radial_cross_power_2d(a, b)
-    em::half_spectrum_radial_cross_power_3d(a, b)
-    em::half_spectrum_radial_correlation_2d(a, b)
-    em::half_spectrum_radial_correlation_3d(a, b)
-
-`a` and `b` are half spectra of the same extent, and their batch axes
-broadcast. The results are real, with the core axis (N/2+1).
-
-- The cross power of a shell is the mean of `Re(conj(a) b)` over the shell
-  of the full spectrum. `half_spectrum_radial_cross_power(x, x)` equals
-  `half_spectrum_radial_power(x)`.
-- The correlation of a shell is its cross power over the square root of
-  the product of the two powers, and 0 where either power is 0. In 3D it
-  is the Fourier shell correlation, in 2D the Fourier ring correlation.
-
-The correlation reads both operands once and adds its three sums of a
-shell in double. It is the fused operation, and the cross power and
-`half_spectrum_radial_power` are what it is made of. The cross power over
-the power is also the scale of one map against another.
-
-A refinement computes the correlation of its two half-maps in every
-iteration, and makes the signal spectrum of the next one from it. The
-expectation-maximization example has no half-maps yet (entry 10), and
-takes the signal spectrum from the power of the reference.
-
 ## 7. `add_along_axis` on CUDA
 
 `add_along_axis` has no CUDA program. It adds values by a key: per group
@@ -92,8 +65,8 @@ do. What changes, as RELION does it:
   own sums, its own map and its own model. A particle is never compared
   with the reference of the other half.
 - **The measure of an iteration** is the correlation of the two half-maps
-  per shell (entry 4), and its resolution the shell where that falls
-  below a threshold.
+  per shell (`half_spectrum_radial_correlation_3d`), and its resolution
+  the shell where that falls below a threshold.
 - **The signal spectrum comes from that correlation**, in place of the
   power of the reference. With the correlation of a shell kept within
   0.001 and 0.999:
@@ -109,9 +82,8 @@ do. What changes, as RELION does it:
   in orientation. RELION's `--low_resol_join_halves`. Those shells are
   then not independent, and the correlation says nothing there.
 
-It needs entry 4. `--subset` already selects one half of a file. How the
-two halves are run and named on the command line is left to the plan of
-the task.
+`--subset` already selects one half of a file. How the two halves are run
+and named on the command line is left to the plan of the task.
 
 ## 12. Vector loads in the CUDA reductions
 

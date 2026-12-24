@@ -10,18 +10,35 @@ namespace cpu
 {
 
 template <typename Tally>
-template <typename Op, typename Out, typename In>
+template <typename Op, typename Out, typename... Ins>
 inline
-half_spectrum_radial_average_kernel<Tally, Out, In>
+half_spectrum_radial_average_kernel<Tally, Out, Ins...>
 half_spectrum_radial_average_kernel_factory<Tally>::operator()(
 	const Op& /*operation*/,
 	type_list<Out> /*output_types*/,
-	type_list<In> /*input_types*/,
+	type_list<Ins...> input_types,
 	const batched_core_layout_plan &plan
 ) const noexcept
 {
-	return half_spectrum_radial_average_kernel<Tally, Out, In>(
-		get_input_core(plan, 0),
+	return make_kernel<Out>(
+		input_types,
+		std::index_sequence_for<Ins...>(),
+		plan
+	);
+}
+
+template <typename Tally>
+template <typename Out, typename... Ins, std::size_t... Indices>
+inline
+half_spectrum_radial_average_kernel<Tally, Out, Ins...>
+half_spectrum_radial_average_kernel_factory<Tally>::make_kernel(
+	type_list<Ins...> /*input_types*/,
+	std::index_sequence<Indices...> /*indices*/,
+	const batched_core_layout_plan &plan
+) noexcept
+{
+	return half_spectrum_radial_average_kernel<Tally, Out, Ins...>(
+		{{ get_input_core(plan, Indices)... }},
 		get_output_core(plan, 0).get_stride(0)
 	);
 }

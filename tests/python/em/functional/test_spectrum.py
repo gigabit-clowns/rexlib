@@ -212,6 +212,122 @@ def test_half_spectrum_radial_power_rejects_what_is_not_a_half_spectrum(
 
 @pytest.mark.parametrize("rank", [2, 3])
 @pytest.mark.parametrize("n", [1, 8, 9])
+@pytest.mark.parametrize("dtype", [numpy.complex64, numpy.complex128])
+def test_half_spectra_are_compared_over_the_shells_of_their_full_spectra(
+	rank, n, dtype, __setup_context
+):
+	rng = numpy.random.default_rng(41)
+	a_signal = rng.normal(size=(n,) * rank)
+	b_signal = a_signal + rng.normal(size=(n,) * rank)
+	a, b = (
+		numpy.fft.rfftn(signal).astype(dtype)
+		for signal in (a_signal, b_signal)
+	)
+
+	power = __cross_power(rank)(
+		rexlib.from_dlpack(a), rexlib.from_dlpack(b), __setup_context
+	)
+	correlation = __correlation(rank)(
+		rexlib.from_dlpack(a), rexlib.from_dlpack(b), __setup_context
+	)
+
+	# Every frequency of the full spectra, each once.
+	a_full, b_full = numpy.fft.fftn(a_signal), numpy.fft.fftn(b_signal)
+	axes = numpy.meshgrid(*[numpy.fft.fftfreq(n) * n] * rank, indexing="ij")
+	radius = numpy.sqrt(sum(axis**2 for axis in axes))
+	shells = numpy.floor(radius + 0.5).astype(numpy.int64)
+	expected_power = []
+	expected_correlation = []
+	for shell in range(n // 2 + 1):
+		x, y = a_full[shells == shell], b_full[shells == shell]
+		product = numpy.vdot(x, y)
+		norms = numpy.linalg.norm(x) * numpy.linalg.norm(y)
+		assert abs(product.imag) < 1e-10 * norms
+		expected_power.append(product.real / x.size)
+		expected_correlation.append(product.real / norms)
+	tolerance = 1e-5 if dtype == numpy.complex64 else 1e-11
+	for result, expected in (
+		(power, expected_power), (correlation, expected_correlation)
+	):
+		assert isinstance(result, rexlib.Array)
+		values = numpy.asarray(result)
+		assert values.dtype == a.real.dtype
+		assert values.shape == (n // 2 + 1,)
+		assert numpy.allclose(values, expected, rtol=tolerance, atol=tolerance)
+
+@pytest.mark.parametrize("rank", [2, 3])
+def test_half_spectrum_radial_correlation_is_made_of_the_powers(
+	rank, __setup_context
+):
+	rng = numpy.random.default_rng(43)
+	core = __half_spectrum_shape(rank, 12)
+	a = __random_spectrum(rng, (2, 1, *core))
+	b = __random_spectrum(rng, (3, *core))
+	a_array, b_array = rexlib.from_dlpack(a), rexlib.from_dlpack(b)
+
+	correlation = __correlation(rank)(a_array, b_array, __setup_context)
+
+	values = numpy.asarray(correlation)
+	assert values.shape == (2, 3, 7)
+	cross_power = numpy.asarray(
+		__cross_power(rank)(a_array, b_array, __setup_context)
+	)
+	a_power = numpy.asarray(__power(rank)(a_array, __setup_context))
+	b_power = numpy.asarray(__power(rank)(b_array, __setup_context))
+	expected = cross_power / numpy.sqrt(a_power * b_power)
+	assert numpy.allclose(values, expected, rtol=0, atol=1e-14)
+
+@pytest.mark.parametrize("rank", [2, 3])
+def test_half_spectrum_radial_comparisons_write_into_out(rank, __setup_context):
+	shape = __half_spectrum_shape(rank, 8)
+	a = rexlib.from_dlpack(numpy.full(shape, 3 + 4j, dtype=numpy.complex64))
+	b = rexlib.from_dlpack(numpy.full(shape, 5, dtype=numpy.complex64))
+	memory = numpy.zeros((2, 5), dtype=numpy.float32)
+
+	__cross_power(rank)(
+		a=a, b=b, context=__setup_context, out=rexlib.from_dlpack(memory[0])
+	)
+	__correlation(rank)(
+		a=a, b=b, context=__setup_context, out=rexlib.from_dlpack(memory[1])
+	)
+
+	assert numpy.array_equal(memory[0], numpy.full(5, 15))
+	assert numpy.allclose(memory[1], 0.6)
+
+def test_half_spectrum_radial_comparisons_use_the_active_context():
+	spectrum = rexlib.from_dlpack(numpy.full((4, 3), 2j))
+
+	with rexlib.device("cpu"):
+		power = rexlib.em.half_spectrum_radial_cross_power_2d(
+			spectrum, spectrum
+		)
+		correlation = rexlib.em.half_spectrum_radial_correlation_2d(
+			spectrum, spectrum
+		)
+
+	assert numpy.array_equal(numpy.asarray(power), numpy.full(3, 4.0))
+	assert numpy.allclose(numpy.asarray(correlation), 1, rtol=1e-15)
+
+@pytest.mark.parametrize(
+	"other",
+	[
+		numpy.zeros((9, 5), dtype=numpy.complex128),
+		numpy.zeros((1, 1), dtype=numpy.complex128),
+		numpy.zeros((8, 5), dtype=numpy.complex64),
+		numpy.zeros((8, 5)),
+	]
+)
+def test_half_spectrum_radial_comparisons_reject_different_spectra(
+	other, __setup_context
+):
+	spectrum = rexlib.from_dlpack(numpy.zeros((8, 5), dtype=numpy.complex128))
+
+	for compare in (__cross_power(2), __correlation(2)):
+		with pytest.raises(ValueError):
+			compare(spectrum, rexlib.from_dlpack(other), __setup_context)
+
+@pytest.mark.parametrize("rank", [2, 3])
+@pytest.mark.parametrize("n", [1, 8, 9])
 def test_radial_half_spectrum_matches_a_reference(rank, n, __setup_context):
 	profiles = numpy.arange(2 * (n // 2 + 1), dtype=numpy.float64).reshape(
 		2, n // 2 + 1
@@ -572,6 +688,21 @@ def __power(rank):
 		2: rexlib.em.half_spectrum_radial_power_2d,
 		3: rexlib.em.half_spectrum_radial_power_3d,
 	}[rank]
+
+def __cross_power(rank):
+	return {
+		2: rexlib.em.half_spectrum_radial_cross_power_2d,
+		3: rexlib.em.half_spectrum_radial_cross_power_3d,
+	}[rank]
+
+def __correlation(rank):
+	return {
+		2: rexlib.em.half_spectrum_radial_correlation_2d,
+		3: rexlib.em.half_spectrum_radial_correlation_3d,
+	}[rank]
+
+def __random_spectrum(rng, shape):
+	return rng.normal(size=shape) + 1j * rng.normal(size=shape)
 
 def __spread(rank):
 	return {

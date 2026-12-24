@@ -23,6 +23,7 @@
 #include <cmath>
 #include <complex>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -155,6 +156,80 @@ std::vector<double> square_moduli(const complex_list_type &values)
 		);
 	}
 	return squares;
+}
+
+/**
+ * @brief Values unrelated to those of make_complex_values, whose parts have
+ * both signs.
+ */
+complex_list_type make_other_complex_values(std::size_t count)
+{
+	auto values = make_complex_values(count + 7);
+	values.erase(values.begin(), values.begin() + 7);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		const auto offset = i % 3 == 0 ? 20.0 : 9.0;
+		values[i] = std::complex<double>(
+			values[i].imag() + offset, values[i].real() - 11.0
+		);
+	}
+	return values;
+}
+
+/**
+ * @brief The real part of the product of the conjugate of each value of a
+ * list and that of another.
+ */
+std::vector<double> multiply_conjugated(
+	const complex_list_type &a,
+	const complex_list_type &b
+)
+{
+	std::vector<double> products;
+	products.reserve(a.size());
+	for (std::size_t i = 0; i < a.size(); ++i)
+	{
+		products.push_back((std::conj(a[i]) * b[i]).real());
+	}
+	return products;
+}
+
+/**
+ * @brief The correlation of each shell of two half spectra, from the means
+ * over the full spectra.
+ */
+std::vector<double> reference_correlation(
+	const complex_list_type &a,
+	const complex_list_type &b,
+	const extent_list_type &extents,
+	std::size_t n
+)
+{
+	auto result = reference_average(multiply_conjugated(a, b), extents, n);
+	const auto a_power = reference_average(square_moduli(a), extents, n);
+	const auto b_power = reference_average(square_moduli(b), extents, n);
+	for (std::size_t shell = 0; shell < result.size(); ++shell)
+	{
+		result[shell] /= std::sqrt(a_power[shell] * b_power[shell]);
+	}
+	return result;
+}
+
+/**
+ * @brief The values of one batch element.
+ */
+complex_list_type take_element(
+	const complex_list_type &values,
+	std::size_t element,
+	std::size_t core_count
+)
+{
+	const auto first = values.begin() +
+		static_cast<std::ptrdiff_t>(element * core_count);
+	return complex_list_type(
+		first,
+		first + static_cast<std::ptrdiff_t>(core_count)
+	);
 }
 
 /**
@@ -362,6 +437,13 @@ protected:
 		array*
 	);
 
+	using comparison_function = array (*)(
+		const_array_ref,
+		const_array_ref,
+		const execution_context&,
+		array*
+	);
+
 	using count_function = array (*)(
 		std::size_t,
 		numerical_type,
@@ -461,6 +543,20 @@ protected:
 		return rank == 2
 			? &em::half_spectrum_radial_power_2d
 			: &em::half_spectrum_radial_power_3d;
+	}
+
+	static comparison_function cross_power_of(std::size_t rank)
+	{
+		return rank == 2
+			? &em::half_spectrum_radial_cross_power_2d
+			: &em::half_spectrum_radial_cross_power_3d;
+	}
+
+	static comparison_function correlation_of(std::size_t rank)
+	{
+		return rank == 2
+			? &em::half_spectrum_radial_correlation_2d
+			: &em::half_spectrum_radial_correlation_3d;
 	}
 
 	static spectrum_function spectrum_of(std::size_t rank)
@@ -1003,6 +1099,471 @@ TEST_CASE_METHOD(
 			make_complex_array<float>({ 8, 6, 5 }, {}), context
 		),
 		std::invalid_argument
+	);
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_cross_power and half_spectrum_radial_correlation "
+	"should compare every shell of every pair of half spectra of a batch",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto n = GENERATE(as<std::size_t>(), 1, 8, 7);
+	const auto core = half_spectrum_extents(rank, n);
+	const auto core_count = count_of(core);
+	const auto shell_count = n / 2 + 1;
+	auto extents = core;
+	extents.insert(extents.begin(), 3);
+	const auto a_values = make_complex_values(count_of(extents));
+	const auto b_values = make_other_complex_values(count_of(extents));
+	const auto a = make_complex_array<double>(extents, a_values);
+	const auto b = make_complex_array<double>(extents, b_values);
+
+	const auto cross_power = cross_power_of(rank)(a, b, context, nullptr);
+	const auto correlation = correlation_of(rank)(a, b, context, nullptr);
+
+	for (const auto *output : { &cross_power, &correlation })
+	{
+		const auto &descriptor = output->get_descriptor();
+		extent_list_type output_extents;
+		descriptor.get_layout().get_extents(output_extents);
+		REQUIRE( output_extents == extent_list_type{ 3, shell_count } );
+		CHECK( descriptor.get_data_type() == numerical_type::float64 );
+	}
+
+	const auto powers = read<double>(cross_power);
+	const auto correlations = read<double>(correlation);
+	for (std::size_t element = 0; element < 3; ++element)
+	{
+		const auto left = take_element(a_values, element, core_count);
+		const auto right = take_element(b_values, element, core_count);
+		const auto expected_power =
+			reference_average(multiply_conjugated(left, right), core, n);
+		const auto expected_correlation =
+			reference_correlation(left, right, core, n);
+		for (std::size_t shell = 0; shell < shell_count; ++shell)
+		{
+			INFO( "rank " << rank << ", n " << n << ", shell " << shell );
+			const auto position = element * shell_count + shell;
+			CHECK(
+				std::abs(powers[position] - expected_power[shell]) < 1e-10
+			);
+			CHECK(
+				std::abs(correlations[position] - expected_correlation[shell])
+					< 1e-12
+			);
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_cross_power and half_spectrum_radial_correlation "
+	"should broadcast the batch axes of their operands",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const std::size_t n = 6;
+	const std::size_t shell_count = 4;
+	const auto core = half_spectrum_extents(rank, n);
+	const auto core_count = count_of(core);
+	auto a_extents = core;
+	a_extents.insert(a_extents.begin(), { 2, 1 });
+	auto b_extents = core;
+	b_extents.insert(b_extents.begin(), 3);
+	const auto a_values = make_complex_values(2 * core_count);
+	const auto b_values = make_other_complex_values(3 * core_count);
+	const auto a = make_complex_array<double>(a_extents, a_values);
+	const auto b = make_complex_array<double>(b_extents, b_values);
+
+	const auto cross_power = cross_power_of(rank)(a, b, context, nullptr);
+	const auto correlation = correlation_of(rank)(a, b, context, nullptr);
+
+	extent_list_type output_extents;
+	correlation.get_descriptor().get_layout().get_extents(output_extents);
+	REQUIRE( output_extents == extent_list_type{ 2, 3, shell_count } );
+	const auto powers = read<double>(cross_power);
+	const auto correlations = read<double>(correlation);
+	REQUIRE( powers.size() == correlations.size() );
+	for (std::size_t element = 0; element < 6; ++element)
+	{
+		const auto left = take_element(a_values, element / 3, core_count);
+		const auto right = take_element(b_values, element % 3, core_count);
+		const auto expected_power =
+			reference_average(multiply_conjugated(left, right), core, n);
+		const auto expected_correlation =
+			reference_correlation(left, right, core, n);
+		for (std::size_t shell = 0; shell < shell_count; ++shell)
+		{
+			const auto position = element * shell_count + shell;
+			CHECK(
+				std::abs(powers[position] - expected_power[shell]) < 1e-10
+			);
+			CHECK(
+				std::abs(correlations[position] - expected_correlation[shell])
+					< 1e-12
+			);
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_cross_power and half_spectrum_radial_correlation "
+	"should compare complex64 spectra in float32, into the output they are "
+	"given",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const std::size_t n = 12;
+	const auto extents = half_spectrum_extents(rank, n);
+	const auto a_values = make_complex_values(count_of(extents));
+	const auto b_values = make_other_complex_values(count_of(extents));
+	const auto a = make_complex_array<float>(extents, a_values);
+	const auto b = make_complex_array<float>(extents, b_values);
+	auto powers = make_array<float>({ 7 }, std::vector<double>(7, -9.0));
+	auto correlations = make_array<float>({ 7 }, std::vector<double>(7, -9.0));
+
+	const auto cross_power = cross_power_of(rank)(a, b, context, &powers);
+	const auto correlation = correlation_of(rank)(a, b, context, &correlations);
+
+	CHECK( cross_power.get_storage() == powers.get_storage() );
+	CHECK( correlation.get_storage() == correlations.get_storage() );
+
+	// The values are whole multiples of 1/32, which float32 holds.
+	const auto expected_power =
+		reference_average(multiply_conjugated(a_values, b_values), extents, n);
+	const auto expected_correlation =
+		reference_correlation(a_values, b_values, extents, n);
+	const auto power_result = read<float>(powers);
+	const auto correlation_result = read<float>(correlations);
+	for (std::size_t shell = 0; shell < 7; ++shell)
+	{
+		CHECK(
+			std::abs(power_result[shell] - expected_power[shell]) <
+			1e-7 * std::abs(expected_power[shell])
+		);
+		CHECK(
+			std::abs(correlation_result[shell] - expected_correlation[shell]) <
+			1e-7
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_cross_power of a spectrum with itself should equal "
+	"half_spectrum_radial_power",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto extents = half_spectrum_extents(rank, 21);
+	auto values = make_other_complex_values(count_of(extents));
+	for (auto &value : values)
+	{
+		value /= 3.0;
+	}
+
+	const auto single = make_complex_array<float>(extents, values);
+	const auto single_cross_power =
+		read<float>(cross_power_of(rank)(single, single, context, nullptr));
+	const auto single_power =
+		read<float>(power_of(rank)(single, context, nullptr));
+	CHECK( single_cross_power == single_power );
+
+	const auto wide = make_complex_array<double>(extents, values);
+	const auto wide_cross_power =
+		read<double>(cross_power_of(rank)(wide, wide, context, nullptr));
+	const auto wide_power =
+		read<double>(power_of(rank)(wide, context, nullptr));
+	CHECK( wide_cross_power == wide_power );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_correlation should be 1 for a spectrum and a "
+	"positive multiple of it, and -1 for a negative one",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto scale = GENERATE(1.0, 0.7, -1.0, -300.0);
+	const auto extents = half_spectrum_extents(rank, 21);
+	const auto values = make_other_complex_values(count_of(extents));
+	auto scaled = values;
+	for (auto &value : scaled)
+	{
+		value *= scale;
+	}
+
+	const auto result = read<double>(
+		correlation_of(rank)(
+			make_complex_array<double>(extents, values),
+			make_complex_array<double>(extents, scaled),
+			context,
+			nullptr
+		)
+	);
+
+	REQUIRE( result.size() == 11 );
+	const auto expected = scale > 0.0 ? 1.0 : -1.0;
+	for (const auto correlation : result)
+	{
+		CHECK( std::abs(correlation - expected) < 1e-14 );
+		CHECK( std::abs(correlation) <= 1.0 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_correlation should be 0 in the shells where either "
+	"spectrum has no power, and NaN in the others that hold a NaN",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto extents = half_spectrum_extents(rank, 8);
+	const auto nan_value = std::numeric_limits<double>::quiet_NaN();
+
+	// The first row holds the frequencies 0 to 4 along x alone, one element
+	// in each shell. The shell 1 is empty in one spectrum, 2 in the other
+	// and 3 in both, and the shell 4 holds a NaN in one of them.
+	complex_list_type a(count_of(extents));
+	complex_list_type b(count_of(extents));
+	a[0] = std::complex<double>(3.0, 4.0);
+	b[0] = std::complex<double>(5.0, 0.0);
+	b[1] = std::complex<double>(0.0, 2.0);
+	a[2] = std::complex<double>(1.0, 2.0);
+	a[4] = std::complex<double>(1.0, 1.0);
+	b[4] = std::complex<double>(nan_value, 1.0);
+	const auto is_swapped = GENERATE(false, true);
+	if (is_swapped)
+	{
+		std::swap(a, b);
+	}
+
+	const auto result = read<double>(
+		correlation_of(rank)(
+			make_complex_array<double>(extents, a),
+			make_complex_array<double>(extents, b),
+			context,
+			nullptr
+		)
+	);
+
+	REQUIRE( result.size() == 5 );
+	CHECK( std::abs(result[0] - 0.6) < 1e-15 );
+	CHECK( result[1] == 0.0 );
+	CHECK( result[2] == 0.0 );
+	CHECK( result[3] == 0.0 );
+	CHECK( std::isnan(result[4]) );
+
+	// A shell without power is 0 whatever the other spectrum holds.
+	const auto silent = read<double>(
+		correlation_of(rank)(
+			make_complex_array<double>(extents, a),
+			make_complex_array<double>(
+				extents, complex_list_type(count_of(extents))
+			),
+			context,
+			nullptr
+		)
+	);
+	CHECK( silent == std::vector<double>(5, 0.0) );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_correlation should correlate spectra whose powers, "
+	"or their product, are beyond the range of their type",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const std::size_t n = 8;
+	const auto extents = half_spectrum_extents(rank, n);
+	const auto a_values = make_complex_values(count_of(extents));
+	const auto b_values = make_other_complex_values(count_of(extents));
+	const auto expected =
+		reference_correlation(a_values, b_values, extents, n);
+	const auto scale = [] (complex_list_type values, double factor)
+	{
+		for (auto &value : values)
+		{
+			value *= factor;
+		}
+		return values;
+	};
+
+	// Powers of two, which leave the digits of the values alone.
+	const auto single_exponent = GENERATE(-100, 100);
+	const auto single_factor = std::ldexp(1.0, single_exponent);
+	const auto single = read<float>(
+		correlation_of(rank)(
+			make_complex_array<float>(
+				extents, scale(a_values, single_factor)
+			),
+			make_complex_array<float>(
+				extents, scale(b_values, single_factor)
+			),
+			context,
+			nullptr
+		)
+	);
+	const auto double_factor = std::ldexp(1.0, 4 * single_exponent);
+	const auto wide = read<double>(
+		correlation_of(rank)(
+			make_complex_array<double>(
+				extents, scale(a_values, double_factor)
+			),
+			make_complex_array<double>(
+				extents, scale(b_values, double_factor)
+			),
+			context,
+			nullptr
+		)
+	);
+
+	REQUIRE( single.size() == expected.size() );
+	REQUIRE( wide.size() == expected.size() );
+	for (std::size_t shell = 0; shell < expected.size(); ++shell)
+	{
+		CHECK( std::abs(single[shell] - expected[shell]) < 1e-7 );
+		CHECK( std::abs(wide[shell] - expected[shell]) < 1e-12 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_correlation should be NaN where a power overflows "
+	"float64",
+	"[em_spectrum]"
+)
+{
+	const auto result = read<double>(
+		em::half_spectrum_radial_correlation_2d(
+			make_complex_array<double>({ 1, 1 }, { 1e200 }),
+			make_complex_array<double>({ 1, 1 }, { 1.0 }),
+			context
+		)
+	);
+
+	REQUIRE( result.size() == 1 );
+	CHECK( std::isnan(result[0]) );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_cross_power_3d and "
+	"half_spectrum_radial_correlation_3d should compare views of different "
+	"strides",
+	"[em_spectrum]"
+)
+{
+	const std::size_t n = 6;
+	const extent_list_type extents = { 6, 6, 4 };
+	const auto a_values = make_complex_values(count_of(extents));
+	const auto b_values = make_other_complex_values(count_of(extents));
+
+	// The first takes every other row and column of its array.
+	const extent_list_type wide = { 6, 12, 8 };
+	complex_list_type spread(count_of(wide), -100.0);
+	for (std::size_t position = 0; position < a_values.size(); ++position)
+	{
+		const auto z = position / 24;
+		const auto y = position / 4 % 6;
+		const auto x = position % 4;
+		spread[(z * 12 + 2 * y) * 8 + 2 * x] = a_values[position];
+	}
+	auto whole = make_complex_array<double>(wide, spread);
+	const std::array<dynamic_subscript, 3> subscripts = {{
+		slice(0, 6, 1), slice(0, 6, 2), slice(0, 4, 2)
+	}};
+	const auto a = subarray(whole, make_span(subscripts));
+	const auto b = make_complex_array<double>(extents, b_values);
+
+	const auto powers =
+		read<double>(em::half_spectrum_radial_cross_power_3d(a, b, context));
+	const auto correlations =
+		read<double>(em::half_spectrum_radial_correlation_3d(b, a, context));
+
+	const auto expected_power =
+		reference_average(multiply_conjugated(a_values, b_values), extents, n);
+	const auto expected_correlation =
+		reference_correlation(a_values, b_values, extents, n);
+	REQUIRE( powers.size() == expected_power.size() );
+	REQUIRE( correlations.size() == expected_power.size() );
+	for (std::size_t shell = 0; shell < expected_power.size(); ++shell)
+	{
+		CHECK( std::abs(powers[shell] - expected_power[shell]) < 1e-10 );
+		CHECK(
+			std::abs(correlations[shell] - expected_correlation[shell]) < 1e-12
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_correlation_3d should correlate volumes large "
+	"enough for a device to split them",
+	"[em_spectrum]"
+)
+{
+	const std::size_t n = 64;
+	const auto extents = half_spectrum_extents(3, n);
+	const auto a_values = make_complex_values(count_of(extents));
+	const auto b_values = make_other_complex_values(count_of(extents));
+
+	const auto result = read<double>(
+		em::half_spectrum_radial_correlation_3d(
+			make_complex_array<double>(extents, a_values),
+			make_complex_array<double>(extents, b_values),
+			context
+		)
+	);
+
+	const auto expected =
+		reference_correlation(a_values, b_values, extents, n);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t shell = 0; shell < expected.size(); ++shell)
+	{
+		CHECK( std::abs(result[shell] - expected[shell]) < 1e-12 );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_cross_power and half_spectrum_radial_correlation "
+	"should reject spectra of half precision, of different types and of "
+	"different extents",
+	"[em_spectrum]"
+)
+{
+	const auto compare = GENERATE(
+		&em::half_spectrum_radial_cross_power_2d,
+		&em::half_spectrum_radial_correlation_2d
+	);
+	const auto spectrum = make_complex_array<float>({ 8, 5 }, {});
+	const auto half = upload(
+		make_descriptor({ 8, 5 }, numerical_type::complex_float16),
+		std::vector<std::complex<float16_t>>(40)
+	);
+	const auto wide = make_complex_array<double>({ 8, 5 }, {});
+	const auto odd = make_complex_array<float>({ 9, 5 }, {});
+
+	CHECK_THROWS_AS(
+		compare(half, half, context, nullptr), std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		compare(spectrum, wide, context, nullptr), std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		compare(spectrum, odd, context, nullptr), std::invalid_argument
 	);
 }
 

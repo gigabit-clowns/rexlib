@@ -7,8 +7,12 @@
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
@@ -146,6 +150,70 @@ array half_spectrum_radial_power_3d(
 	return execute_unary(
 		half_spectrum_radial_power_3d_operation(),
 		spectrum,
+		context,
+		out
+	);
+}
+
+array half_spectrum_radial_cross_power_2d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_binary(
+		half_spectrum_radial_cross_power_2d_operation(),
+		a,
+		b,
+		context,
+		out
+	);
+}
+
+array half_spectrum_radial_cross_power_3d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_binary(
+		half_spectrum_radial_cross_power_3d_operation(),
+		a,
+		b,
+		context,
+		out
+	);
+}
+
+array half_spectrum_radial_correlation_2d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_binary(
+		half_spectrum_radial_correlation_2d_operation(),
+		a,
+		b,
+		context,
+		out
+	);
+}
+
+array half_spectrum_radial_correlation_3d(
+	const_array_ref a,
+	const_array_ref b,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_binary(
+		half_spectrum_radial_correlation_3d_operation(),
+		a,
+		b,
 		context,
 		out
 	);
