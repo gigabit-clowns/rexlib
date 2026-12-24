@@ -3,6 +3,7 @@
 #pragma once
 
 #include <rexlib/core/meta/type_list.hpp>
+#include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/numerical/numerical_type_domain_tags.hpp>
 #include <rexlib/core/operation/shape_rule/core_dimensions.hpp>
 #include <rexlib/core/operation/shape_rule/extent_pivot.hpp>
@@ -30,7 +31,8 @@ namespace em
  * (N, N / 2 + 1), that of a cubic volume (N, N, N / 2 + 1), and a radial
  * profile (N / 2 + 1), one element per shell.
  *
- * The element types are float32 or float64, shared by every operand.
+ * The element types are float32 or float64, shared by every operand. Where
+ * the half spectrum is complex, it has the complex type of that precision.
  *
  * @{
  */
@@ -58,7 +60,8 @@ using cubic_half_spectrum_core = core_dimensions<
 using radial_profile_core = core_dimensions<ops::axis_half_spectrum_of<0>>;
 
 /**
- * @brief Shape rule of half_spectrum_radial_average_2d_operation.
+ * @brief Shape rule of half_spectrum_radial_average_2d_operation and
+ * half_spectrum_radial_power_2d_operation.
  */
 using half_spectrum_radial_average_2d_shape_rule = operand_shape_rule<
 	type_list<extent_from_inputs<positive_extent_domain>>,
@@ -68,7 +71,8 @@ using half_spectrum_radial_average_2d_shape_rule = operand_shape_rule<
 >;
 
 /**
- * @brief Shape rule of half_spectrum_radial_average_3d_operation.
+ * @brief Shape rule of half_spectrum_radial_average_3d_operation and
+ * half_spectrum_radial_power_3d_operation.
  */
 using half_spectrum_radial_average_3d_shape_rule = operand_shape_rule<
 	type_list<extent_from_inputs<positive_extent_domain>>,
@@ -116,12 +120,23 @@ using half_spectrum_radial_count_type_rule =
 	ops::nullary_free_rule<single_or_double_type_domain>;
 
 /**
- * @brief Type rule of the radial operations on half spectra.
+ * @brief Type rule of the radial operations on real half spectra.
  */
 using half_spectrum_radial_type_rule = operand_type_rule<
 	type_list<pivot_from_input<0, single_or_double_type_domain>>,
 	type_list<slot_same_as<0>>,
 	type_list<slot_same_as<0>>
+>;
+
+/**
+ * @brief Type rule of the radial powers of complex half spectra: the
+ * powers have the real type of the half spectrum.
+ */
+using half_spectrum_radial_power_type_rule = ops::unary_real_of_rule<
+	domain_union<
+		single_type_domain<numerical_type::complex_float32>,
+		single_type_domain<numerical_type::complex_float64>
+	>
 >;
 
 /** @} */

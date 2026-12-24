@@ -14,19 +14,6 @@ The entries come from the two programs in `examples/python/`,
 what they still compute with NumPy, and from what a refinement built on
 them would compute for every batch or every iteration.
 
-## 3. The power of a half spectrum per shell
-
-    em::half_spectrum_radial_power_2d(spectrum)
-    em::half_spectrum_radial_power_3d(spectrum)
-
-The mean of `abs2` over each frequency shell of the full spectrum: the
-same as `half_spectrum_radial_average_2d(abs2(spectrum))`, with its shells
-and its count of the frequencies. `spectrum` is complex, the result real.
-
-The expectation-maximization example computes it in three places:
-`add_powers` and `add_residual`, for every batch of particles, and
-`measure_signal`, for the padded reference.
-
 ## 4. Fourier shell correlation
 
     em::half_spectrum_radial_cross_power_2d(a, b)
@@ -45,9 +32,9 @@ broadcast. The results are real, with the core axis (N/2+1).
   is the Fourier shell correlation, in 2D the Fourier ring correlation.
 
 The correlation reads both operands once and adds its three sums of a
-shell in double. It is the fused operation, and the power of entry 3 and
-the cross power are what it is made of. The cross power over the power
-is also the scale of one map against another.
+shell in double. It is the fused operation, and the cross power and
+`half_spectrum_radial_power` are what it is made of. The cross power over
+the power is also the scale of one map against another.
 
 A refinement computes the correlation of its two half-maps in every
 iteration, and makes the signal spectrum of the next one from it. The
@@ -617,9 +604,9 @@ Steps of the examples that stay as they are, with the reason.
 - **`sum(abs2(x))` and `mean(abs2(x))` as operations.** Over a half
   spectrum a plain sum is not the power of the signal: an element with a
   positive frequency along x stands for two frequencies of the full
-  spectrum. The power per shell (entry 3) with the size of the shells
-  (`em::half_spectrum_radial_count_2d`) is, and it is what the examples
-  need.
+  spectrum. `em::half_spectrum_radial_power_2d` with the size of the
+  shells, `em::half_spectrum_radial_count_2d`, is, and it is what the
+  examples need.
 - **Euler angles to matrices and back.** They are converted once at the
   beginning of a run and once at its end, on the host.
 - **A fused `finish`.** The regularized division is the combination of

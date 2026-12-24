@@ -15,7 +15,11 @@ namespace cpu
 /**
  * @brief Kernel factory of batched_core_program_builder for the averages
  * of a half spectrum over its frequency shells.
+ *
+ * @tparam Tally What is averaged, as half_spectrum_radial_average_kernel
+ * takes it.
  */
+template <typename Tally>
 struct half_spectrum_radial_average_kernel_factory
 {
 	/**
@@ -23,18 +27,19 @@ struct half_spectrum_radial_average_kernel_factory
 	 *
 	 * @tparam Op The operation. Its input is a half spectrum of two or
 	 * three core axes, and its output has one element per shell.
-	 * @tparam T The real type of both operands.
+	 * @tparam Out The type of the averages.
+	 * @tparam In The type of the half spectrum.
 	 * @param operation The operation. Not read.
 	 * @param output_types Element types of the outputs.
 	 * @param input_types Element types of the inputs.
 	 * @param plan The plan of the program.
-	 * @return half_spectrum_radial_average_kernel<T> The kernel.
+	 * @return half_spectrum_radial_average_kernel<Tally, Out, In> The kernel.
 	 */
-	template <typename Op, typename T>
-	half_spectrum_radial_average_kernel<T> operator()(
+	template <typename Op, typename Out, typename In>
+	half_spectrum_radial_average_kernel<Tally, Out, In> operator()(
 		const Op &operation,
-		type_list<T> output_types,
-		type_list<T> input_types,
+		type_list<Out> output_types,
+		type_list<In> input_types,
 		const batched_core_layout_plan &plan
 	) const noexcept;
 };

@@ -16,12 +16,14 @@ namespace cpu
  *
  * @tparam Op The operation. Its input is a half spectrum of two or three
  * core axes, and its output has one element per shell.
+ * @tparam Tally What is averaged, as half_spectrum_radial_average_kernel
+ * takes it.
  */
-template <typename Op>
+template <typename Op, typename Tally>
 using half_spectrum_radial_average_program_builder =
 	batched_core_program_builder<
 		Op,
-		half_spectrum_radial_average_kernel_factory
+		half_spectrum_radial_average_kernel_factory<Tally>
 	>;
 
 } // namespace cpu

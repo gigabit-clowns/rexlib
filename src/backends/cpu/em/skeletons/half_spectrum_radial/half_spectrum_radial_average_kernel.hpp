@@ -18,8 +18,8 @@ namespace cpu
 {
 
 /**
- * @brief Batch element kernel averaging a half spectrum over its frequency
- * shells.
+ * @brief Batch element kernel averaging what a tally takes of the elements
+ * of a half spectrum over its frequency shells.
  *
  * The half spectrum has two or three axes. Its rows, the runs along its
  * last axis, are cut into slabs of consecutive rows: about as many slabs as
@@ -28,11 +28,16 @@ namespace cpu
  * The slabs depend on the shape of the half spectrum alone, so the result
  * is the same on any number of threads.
  *
- * @tparam T The real type of the half spectrum.
+ * @tparam Tally What is averaged. `Tally()(sum, multiplicity, element)`
+ * returns, in double precision, the sum of a shell with an element added to
+ * it as many times as frequencies it stands for.
+ * @tparam Out The type of the averages.
+ * @tparam In The type of the half spectrum.
  *
- * @see em::half_spectrum_radial_average_3d_operation
+ * @see half_spectrum_value_tally
+ * @see half_spectrum_power_tally
  */
-template <typename T>
+template <typename Tally, typename Out, typename In>
 class half_spectrum_radial_average_kernel
 {
 public:
@@ -59,8 +64,8 @@ public:
 	void operator()(
 		const batched_core_layout_plan &plan,
 		const loop_schedule &inner,
-		T *average,
-		const T *spectrum
+		Out *average,
+		const In *spectrum
 	) const;
 
 	/**
@@ -89,7 +94,7 @@ private:
 
 	void sum_slab(
 		std::size_t slab,
-		const T *spectrum,
+		const In *spectrum,
 		double *sums,
 		std::uint64_t *counts
 	) const noexcept;

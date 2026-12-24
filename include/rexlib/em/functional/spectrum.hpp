@@ -125,6 +125,52 @@ array half_spectrum_radial_count_3d(
 );
 
 /**
+ * @brief Average the squared modulus of the half spectrum of square images
+ * over its frequency shells.
+ *
+ * It is the radial average of what abs2 gives, computed in double
+ * precision.
+ *
+ * @param spectrum The half spectra, with the core axes (N, N / 2 + 1). They
+ * have a complex type of single or double precision.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The mean power of each shell, real, with the core axis
+ * (N / 2 + 1) after the batch axes of @p spectrum.
+ *
+ * @see half_spectrum_radial_power_2d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_power_2d(
+	const_array_ref spectrum,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Average the squared modulus of the half spectrum of cubic volumes
+ * over its frequency shells.
+ *
+ * It is the radial average of what abs2 gives, computed in double
+ * precision.
+ *
+ * @param spectrum The half spectra, with the core axes (N, N, N / 2 + 1). They
+ * have a complex type of single or double precision.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The mean power of each shell, real, with the core axis
+ * (N / 2 + 1) after the batch axes of @p spectrum.
+ *
+ * @see half_spectrum_radial_power_3d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_power_3d(
+	const_array_ref spectrum,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
  * @brief Spread a value per frequency shell over the half spectrum of
  * square images.
  *

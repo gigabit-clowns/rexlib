@@ -6,6 +6,8 @@
 
 #include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_radial_average_kernel.hpp> // editorconfig-checker-disable-line
 
+#include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_power_tally.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/em/skeletons/half_spectrum_radial/half_spectrum_value_tally.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
@@ -18,6 +20,7 @@
 #include "fixtures/half_spectrum_cases.hpp"
 
 #include <array>
+#include <complex>
 #include <cstddef>
 #include <vector>
 
@@ -28,6 +31,11 @@ using Catch::Matchers::WithinRel;
 
 namespace
 {
+
+template <typename T>
+using average_kernel = half_spectrum_radial_average_kernel<
+	half_spectrum_value_tally, T, T
+>;
 
 // A plan of any half spectrum: the kernel does not read it.
 batched_core_layout_plan make_plan()
@@ -108,9 +116,7 @@ TEST_CASE(
 	const auto extents = half_spectrum_extents(rank, extent);
 	const auto plan = make_plan();
 	const auto values = make_values(count_elements(extents));
-	const half_spectrum_radial_average_kernel<double> kernel(
-		make_core(extents), 1
-	);
+	const average_kernel<double> kernel(make_core(extents), 1);
 
 	std::vector<double> average(extent / 2 + 1, -1.0);
 	kernel(plan, loop_schedule(), average.data(), values.data());
@@ -124,6 +130,39 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"half_spectrum_radial_average_kernel should average what its tally "
+	"takes of the elements, of a type other than the averages",
+	"[half_spectrum_radial_average_kernel]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto extent = GENERATE(as<std::size_t>(), 1, 2, 5, 8, 21);
+	const auto extents = half_spectrum_extents(rank, extent);
+	const auto plan = make_plan();
+	const auto parts = make_values(2 * count_elements(extents));
+	std::vector<std::complex<double>> values;
+	std::vector<double> powers;
+	for (std::size_t i = 0; i < parts.size(); i += 2)
+	{
+		values.emplace_back(parts[i], -parts[i + 1]);
+		powers.push_back(parts[i] * parts[i] + parts[i + 1] * parts[i + 1]);
+	}
+	const half_spectrum_radial_average_kernel<
+		half_spectrum_power_tally, double, std::complex<double>
+	> kernel(make_core(extents), 1);
+
+	std::vector<double> power(extent / 2 + 1, -1.0);
+	kernel(plan, loop_schedule(), power.data(), values.data());
+
+	const auto expected = average_reference(powers, extents, extent);
+	for (std::size_t shell = 0; shell < expected.size(); ++shell)
+	{
+		INFO( "rank " << rank << ", extent " << extent << ", shell " << shell );
+		CHECK_THAT( power[shell], WithinRel(expected[shell], 1e-13) );
+	}
+}
+
+TEST_CASE(
 	"half_spectrum_radial_average_kernel should give the value of a "
 	"constant half spectrum to every shell",
 	"[half_spectrum_radial_average_kernel]"
@@ -133,9 +172,7 @@ TEST_CASE(
 	const auto extents = half_spectrum_extents(rank, 12);
 	const auto plan = make_plan();
 	const std::vector<float> values(count_elements(extents), 2.5F);
-	const half_spectrum_radial_average_kernel<float> kernel(
-		make_core(extents), 1
-	);
+	const average_kernel<float> kernel(make_core(extents), 1);
 
 	std::vector<float> average(7, -1.0F);
 	kernel(plan, loop_schedule(), average.data(), values.data());
@@ -167,7 +204,7 @@ TEST_CASE(
 			indices[0] * 66 + indices[1] * 11 + indices[2] * 2
 		] = values[position];
 	}
-	const half_spectrum_radial_average_kernel<double> kernel(
+	const average_kernel<double> kernel(
 		operand_core(3, {{ 6, 6, 4 }}, strides), 3
 	);
 
@@ -189,7 +226,7 @@ TEST_CASE(
 	"[half_spectrum_radial_average_kernel]"
 )
 {
-	using kernel_type = half_spectrum_radial_average_kernel<double>;
+	using kernel_type = average_kernel<double>;
 
 	CHECK( kernel_type(make_core({ 8, 8, 5 }), 1).get_slab_count() == 8 );
 	CHECK( kernel_type(make_core({ 16, 9 }), 1).get_slab_count() == 4 );
@@ -203,9 +240,7 @@ TEST_CASE(
 	"[half_spectrum_radial_average_kernel]"
 )
 {
-	const half_spectrum_radial_average_kernel<double> kernel(
-		make_core({ 8, 8, 5 }), 1
-	);
+	const average_kernel<double> kernel(make_core({ 8, 8, 5 }), 1);
 
 	CHECK( kernel.get_element_cost() == 320 );
 	CHECK( kernel.get_inner_count() == 320 );
@@ -223,7 +258,7 @@ TEST_CASE(
 	const auto plan = make_plan();
 	const auto core = make_core(extents);
 	const auto values = make_values(count_elements(extents));
-	const half_spectrum_radial_average_kernel<double> kernel(core, 1);
+	const average_kernel<double> kernel(core, 1);
 
 	std::vector<double> serial(extent / 2 + 1);
 	kernel(plan, loop_schedule(), serial.data(), values.data());

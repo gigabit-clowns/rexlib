@@ -125,6 +125,93 @@ def test_half_spectrum_radial_count_rejects_an_extent_or_a_type(
 
 @pytest.mark.parametrize("rank", [2, 3])
 @pytest.mark.parametrize("n", [1, 8, 9])
+@pytest.mark.parametrize("dtype", [numpy.complex64, numpy.complex128])
+def test_half_spectrum_radial_power_matches_a_reference(
+	rank, n, dtype, __setup_context
+):
+	rng = numpy.random.default_rng(31)
+	shape = (2, *__half_spectrum_shape(rank, n))
+	spectrum = (rng.normal(size=shape) + 1j * rng.normal(size=shape)).astype(
+		dtype
+	)
+
+	result = __power(rank)(rexlib.from_dlpack(spectrum), __setup_context)
+
+	assert isinstance(result, rexlib.Array)
+	values = numpy.asarray(result)
+	assert values.dtype == spectrum.real.dtype
+	assert values.shape == (2, n // 2 + 1)
+	wide = spectrum.astype(numpy.complex128)
+	expected = [
+		__reference_average(element.real**2 + element.imag**2, n)
+		for element in wide
+	]
+	tolerance = 1e-7 if dtype == numpy.complex64 else 1e-12
+	assert numpy.allclose(values, expected, rtol=tolerance, atol=0)
+
+@pytest.mark.parametrize("rank", [2, 3])
+def test_half_spectrum_radial_power_is_the_power_of_a_random_signal(
+	rank, __setup_context
+):
+	n = 9
+	signal = numpy.random.default_rng(37).normal(size=(n,) * rank)
+	spectrum = numpy.fft.rfftn(signal)
+
+	result = __power(rank)(rexlib.from_dlpack(spectrum), __setup_context)
+
+	# Every frequency of the full spectrum, each once.
+	full = numpy.abs(numpy.fft.fftn(signal)) ** 2
+	axes = numpy.meshgrid(*[numpy.fft.fftfreq(n) * n] * rank, indexing="ij")
+	radius = numpy.sqrt(sum(axis**2 for axis in axes))
+	shells = numpy.floor(radius + 0.5).astype(numpy.int64)
+	expected = [full[shells == shell].mean() for shell in range(n // 2 + 1)]
+	assert numpy.allclose(numpy.asarray(result), expected, rtol=1e-12, atol=0)
+
+@pytest.mark.parametrize("rank", [2, 3])
+def test_half_spectrum_radial_power_writes_into_out(rank, __setup_context):
+	n = 8
+	spectrum = numpy.full(
+		__half_spectrum_shape(rank, n), 3 - 4j, dtype=numpy.complex64
+	)
+	memory = numpy.zeros(n // 2 + 1, dtype=numpy.float32)
+
+	__power(rank)(
+		spectrum=rexlib.from_dlpack(spectrum),
+		context=__setup_context,
+		out=rexlib.from_dlpack(memory)
+	)
+
+	assert numpy.array_equal(memory, numpy.full(n // 2 + 1, 25))
+
+def test_half_spectrum_radial_power_uses_the_active_context():
+	spectrum = numpy.full((4, 3), 2j, dtype=numpy.complex128)
+
+	with rexlib.device("cpu"):
+		power = rexlib.em.half_spectrum_radial_power_2d(
+			rexlib.from_dlpack(spectrum)
+		)
+
+	assert numpy.array_equal(numpy.asarray(power), numpy.full(3, 4.0))
+
+@pytest.mark.parametrize(
+	"spectrum",
+	[
+		numpy.zeros((8, 8), dtype=numpy.complex128),
+		numpy.zeros((8, 7, 5), dtype=numpy.complex128),
+		numpy.zeros((8, 8, 5)),
+	]
+)
+@pytest.mark.parametrize("rank", [2, 3])
+def test_half_spectrum_radial_power_rejects_what_is_not_a_half_spectrum(
+	rank, spectrum, __setup_context
+):
+	power = __power(rank)
+
+	with pytest.raises(ValueError):
+		power(rexlib.from_dlpack(spectrum), __setup_context)
+
+@pytest.mark.parametrize("rank", [2, 3])
+@pytest.mark.parametrize("n", [1, 8, 9])
 def test_radial_half_spectrum_matches_a_reference(rank, n, __setup_context):
 	profiles = numpy.arange(2 * (n // 2 + 1), dtype=numpy.float64).reshape(
 		2, n // 2 + 1
@@ -478,6 +565,12 @@ def __count(rank):
 	return {
 		2: rexlib.em.half_spectrum_radial_count_2d,
 		3: rexlib.em.half_spectrum_radial_count_3d,
+	}[rank]
+
+def __power(rank):
+	return {
+		2: rexlib.em.half_spectrum_radial_power_2d,
+		3: rexlib.em.half_spectrum_radial_power_3d,
 	}[rank]
 
 def __spread(rank):

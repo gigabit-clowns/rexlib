@@ -13,9 +13,10 @@ namespace rexlib
 namespace cpu
 {
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-half_spectrum_radial_average_kernel<T>::half_spectrum_radial_average_kernel(
+half_spectrum_radial_average_kernel<Tally, Out, In>::
+half_spectrum_radial_average_kernel(
 	const operand_core &spectrum_core,
 	std::ptrdiff_t average_stride
 ) noexcept
@@ -27,13 +28,13 @@ half_spectrum_radial_average_kernel<T>::half_spectrum_radial_average_kernel(
 {
 }
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-void half_spectrum_radial_average_kernel<T>::operator()(
+void half_spectrum_radial_average_kernel<Tally, Out, In>::operator()(
 	const batched_core_layout_plan& /*plan*/,
 	const loop_schedule &inner,
-	T *average,
-	const T *spectrum
+	Out *average,
+	const In *spectrum
 ) const
 {
 	const auto shell_count = m_frequencies.get_shell_count();
@@ -75,38 +76,38 @@ void half_spectrum_radial_average_kernel<T>::operator()(
 		const auto mean = sums[shell] / static_cast<double>(counts[shell]);
 		store(
 			average + static_cast<std::ptrdiff_t>(shell) * m_average_stride,
-			static_cast<T>(mean)
+			static_cast<Out>(mean)
 		);
 	}
 }
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-std::size_t
-half_spectrum_radial_average_kernel<T>::get_element_cost() const noexcept
+std::size_t half_spectrum_radial_average_kernel<Tally, Out, In>::
+get_element_cost() const noexcept
 {
 	return m_row_count * m_frequencies.get_shell_count();
 }
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-std::size_t
-half_spectrum_radial_average_kernel<T>::get_inner_count() const noexcept
+std::size_t half_spectrum_radial_average_kernel<Tally, Out, In>::
+get_inner_count() const noexcept
 {
 	return m_row_count * m_frequencies.get_shell_count();
 }
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-std::size_t
-half_spectrum_radial_average_kernel<T>::get_slab_count() const noexcept
+std::size_t half_spectrum_radial_average_kernel<Tally, Out, In>::
+get_slab_count() const noexcept
 {
 	return static_cast<std::size_t>(m_slabs.get_slab_count());
 }
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-std::size_t half_spectrum_radial_average_kernel<T>::count_rows(
+std::size_t half_spectrum_radial_average_kernel<Tally, Out, In>::count_rows(
 	const operand_core &spectrum_core
 ) noexcept
 {
@@ -119,15 +120,16 @@ std::size_t half_spectrum_radial_average_kernel<T>::count_rows(
 	return count;
 }
 
-template <typename T>
+template <typename Tally, typename Out, typename In>
 inline
-void half_spectrum_radial_average_kernel<T>::sum_slab(
+void half_spectrum_radial_average_kernel<Tally, Out, In>::sum_slab(
 	std::size_t slab,
-	const T *spectrum,
+	const In *spectrum,
 	double *sums,
 	std::uint64_t *counts
 ) const noexcept
 {
+	const Tally tally{};
 	const auto extent = m_frequencies.get_extent();
 	const auto shell_count = m_frequencies.get_shell_count();
 	const auto last_axis = m_spectrum_core.get_rank() - 1;
@@ -161,10 +163,13 @@ void half_spectrum_radial_average_kernel<T>::sum_slab(
 			}
 
 			const auto multiplicity = m_frequencies.get_multiplicity(column);
-			const auto value = static_cast<double>(load(
-				values + static_cast<std::ptrdiff_t>(column) * column_stride
-			));
-			sums[shell] += static_cast<double>(multiplicity) * value;
+			sums[shell] = tally(
+				sums[shell],
+				static_cast<double>(multiplicity),
+				load(
+					values + static_cast<std::ptrdiff_t>(column) * column_stride
+				)
+			);
 			counts[shell] += multiplicity;
 			run.advance();
 		}

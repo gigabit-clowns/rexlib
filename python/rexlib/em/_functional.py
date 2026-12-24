@@ -1150,6 +1150,60 @@ def half_spectrum_radial_count_3d(
 		out
 	)
 
+def half_spectrum_radial_power_2d(
+	spectrum: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Average the power of the half spectrum of square images over its shells.
+
+	The power of an element is its squared modulus. The result is
+	`half_spectrum_radial_average_2d(abs2(spectrum))`, with its shells and
+	its count of the frequencies, but the squared moduli are computed in
+	double precision and never rounded to float32: those beyond its range,
+	or below it, count for what they are.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n // 2 + 1)`, as
+			`rfft2` lays them out. Of complex64 or complex128.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The mean power of each shell, of shape `(..., n // 2 + 1)` and of
+		the real type of `spectrum`.
+	"""
+	return _raw.half_spectrum_radial_power_2d(
+		spectrum,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_power_3d(
+	spectrum: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Average the power of the half spectrum of cubic volumes over its shells.
+
+	As `half_spectrum_radial_power_2d`, for volumes.
+
+	Args:
+		spectrum: The half spectra, of shape `(..., n, n, n // 2 + 1)`, as
+			`rfftn` lays them out. Of complex64 or complex128.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The mean power of each shell, of shape `(..., n // 2 + 1)` and of
+		the real type of `spectrum`.
+	"""
+	return _raw.half_spectrum_radial_power_3d(
+		spectrum,
+		_resolve_context(context),
+		out
+	)
+
 def radial_half_spectrum_2d(
 	profile: Array,
 	extent: int,

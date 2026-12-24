@@ -142,6 +142,22 @@ complex_list_type make_complex_values(std::size_t count)
 }
 
 /**
+ * @brief The squared modulus of each value.
+ */
+std::vector<double> square_moduli(const complex_list_type &values)
+{
+	std::vector<double> squares;
+	squares.reserve(values.size());
+	for (const auto &value : values)
+	{
+		squares.push_back(
+			value.real() * value.real() + value.imag() * value.imag()
+		);
+	}
+	return squares;
+}
+
+/**
  * @brief The frequency of an index along a full axis of n samples.
  */
 double frequency_of(std::size_t index, std::size_t n)
@@ -440,6 +456,13 @@ protected:
 			: &em::half_spectrum_radial_count_3d;
 	}
 
+	static average_function power_of(std::size_t rank)
+	{
+		return rank == 2
+			? &em::half_spectrum_radial_power_2d
+			: &em::half_spectrum_radial_power_3d;
+	}
+
 	static spectrum_function spectrum_of(std::size_t rank)
 	{
 		return rank == 2
@@ -733,6 +756,252 @@ TEST_CASE_METHOD(
 	);
 	CHECK_THROWS_AS(
 		count(8, numerical_type::complex_float32),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power should average the squared modulus over "
+	"every shell of every half spectrum of a batch",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto n = GENERATE(as<std::size_t>(), 1, 8, 7);
+	const auto core = half_spectrum_extents(rank, n);
+	const auto shell_count = n / 2 + 1;
+	auto extents = core;
+	extents.insert(extents.begin(), 3);
+	const auto values = make_complex_values(count_of(extents));
+	const auto squares = square_moduli(values);
+
+	const auto power = power_of(rank)(
+		make_complex_array<double>(extents, values), context, nullptr
+	);
+
+	extent_list_type power_extents;
+	power.get_descriptor().get_layout().get_extents(power_extents);
+	REQUIRE( power_extents == extent_list_type{ 3, shell_count } );
+	CHECK( power.get_descriptor().get_data_type() == numerical_type::float64 );
+
+	const auto result = read<double>(power);
+	const auto core_count = count_of(core);
+	for (std::size_t element = 0; element < 3; ++element)
+	{
+		const auto first =
+			squares.begin() + static_cast<std::ptrdiff_t>(element * core_count);
+		const auto expected = reference_average(
+			std::vector<double>(
+				first,
+				first + static_cast<std::ptrdiff_t>(core_count)
+			),
+			core,
+			n
+		);
+		for (std::size_t shell = 0; shell < shell_count; ++shell)
+		{
+			INFO( "rank " << rank << ", n " << n << ", shell " << shell );
+			const auto value = result[element * shell_count + shell];
+			const auto mean = expected[shell];
+			CHECK( std::abs(value - mean) < 1e-12 * mean );
+		}
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power should average a complex64 spectrum in "
+	"float32, into the output it is given",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const std::size_t n = 12;
+	const auto extents = half_spectrum_extents(rank, n);
+	const auto values = make_complex_values(count_of(extents));
+	auto out = make_array<float>({ 7 }, std::vector<double>(7, -1.0));
+
+	const auto power = power_of(rank)(
+		make_complex_array<float>(extents, values), context, &out
+	);
+
+	CHECK( power.get_storage() == out.get_storage() );
+
+	const auto result = read<float>(out);
+	const auto expected = reference_average(square_moduli(values), extents, n);
+	for (std::size_t shell = 0; shell < 7; ++shell)
+	{
+		CHECK(
+			std::abs(result[shell] - expected[shell]) < 1e-7 * expected[shell]
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power should average squared moduli that float32 "
+	"does not hold where it holds their mean",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto extents = half_spectrum_extents(rank, 4);
+
+	// The square of 2^64 overflows float32. The shell 1 of an image holds 8
+	// frequencies, and that of a volume 18.
+	const auto large = 18446744073709551616.0;
+	complex_list_type values(count_of(extents));
+	values[1] = std::complex<double>(0.0, large);
+	const auto count = rank == 2 ? 8.0 : 18.0;
+
+	const auto result = read<float>(
+		power_of(rank)(
+			make_complex_array<float>(extents, values), context, nullptr
+		)
+	);
+
+	const auto expected = 2.0 * large * large / count;
+	CHECK( result[0] == 0.0 );
+	CHECK( std::abs(result[1] - expected) < 1e-7 * expected );
+	CHECK( result[2] == 0.0 );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power_3d should average a view of every other "
+	"element of a larger array",
+	"[em_spectrum]"
+)
+{
+	const std::size_t n = 6;
+	const extent_list_type extents = { 6, 6, 4 };
+	const auto values = make_complex_values(count_of(extents));
+
+	// The half spectrum takes every other row and column of the array.
+	const extent_list_type wide = { 6, 12, 8 };
+	complex_list_type spread(count_of(wide), -100.0);
+	for (std::size_t position = 0; position < values.size(); ++position)
+	{
+		const auto z = position / 24;
+		const auto y = position / 4 % 6;
+		const auto x = position % 4;
+		spread[(z * 12 + 2 * y) * 8 + 2 * x] = values[position];
+	}
+	auto whole = make_complex_array<double>(wide, spread);
+	const std::array<dynamic_subscript, 3> subscripts = {{
+		slice(0, 6, 1), slice(0, 6, 2), slice(0, 4, 2)
+	}};
+
+	const auto result = read<double>(
+		em::half_spectrum_radial_power_3d(
+			subarray(whole, make_span(subscripts)), context
+		)
+	);
+
+	const auto expected = reference_average(square_moduli(values), extents, n);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t shell = 0; shell < expected.size(); ++shell)
+	{
+		CHECK(
+			std::abs(result[shell] - expected[shell]) < 1e-12 * expected[shell]
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power_3d should average a volume large enough for "
+	"a device to split it",
+	"[em_spectrum]"
+)
+{
+	const std::size_t n = 64;
+	const auto extents = half_spectrum_extents(3, n);
+	const auto values = make_complex_values(count_of(extents));
+
+	const auto result = read<double>(
+		em::half_spectrum_radial_power_3d(
+			make_complex_array<double>(extents, values), context
+		)
+	);
+
+	const auto expected = reference_average(square_moduli(values), extents, n);
+	REQUIRE( result.size() == expected.size() );
+	for (std::size_t shell = 0; shell < expected.size(); ++shell)
+	{
+		CHECK(
+			std::abs(result[shell] - expected[shell]) < 1e-12 * expected[shell]
+		);
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power should give the mean square of an image, "
+	"added over the shells of its spectrum",
+	"[em_spectrum]"
+)
+{
+	// The frequencies of the image are all 3 or less along each axis, and
+	// lie in the shells of an extent of 16.
+	const std::size_t n = 16;
+	const auto image = make_band_limited_image(n);
+
+	const auto power = read<double>(
+		em::half_spectrum_radial_power_2d(
+			rfft2(make_array<double>({ n, n }, image), context), context
+		)
+	);
+
+	const auto counts = reference_count(2, n);
+	double spectral = 0.0;
+	for (std::size_t shell = 0; shell < counts.size(); ++shell)
+	{
+		spectral += counts[shell] * power[shell];
+	}
+	double spatial = 0.0;
+	for (const auto pixel : image)
+	{
+		spatial += pixel * pixel;
+	}
+	const auto pixel_count = static_cast<double>(n * n);
+	CHECK( std::abs(spectral / pixel_count - spatial) < 1e-10 * spatial );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_power should reject a real spectrum, one of half "
+	"precision and one that is not that of a square image or a cubic volume",
+	"[em_spectrum]"
+)
+{
+	CHECK_THROWS_AS(
+		em::half_spectrum_radial_power_2d(
+			make_array<float>({ 8, 5 }, {}), context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::half_spectrum_radial_power_2d(
+			upload(
+				make_descriptor({ 8, 5 }, numerical_type::complex_float16),
+				std::vector<std::complex<float16_t>>(40)
+			),
+			context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::half_spectrum_radial_power_2d(
+			make_complex_array<float>({ 8, 8 }, {}), context
+		),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		em::half_spectrum_radial_power_3d(
+			make_complex_array<float>({ 8, 6, 5 }, {}), context
+		),
 		std::invalid_argument
 	);
 }
