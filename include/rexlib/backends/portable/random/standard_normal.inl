@@ -27,7 +27,7 @@ double uniform_open_closed(std::uint64_t bits) noexcept
 }
 
 REXLIB_PORTABLE_FUNCTION inline
-std::array<double, 2> standard_normal_pair(
+std::array<double, 2> standard_normal_arguments(
 	std::uint64_t key,
 	std::uint64_t block
 ) noexcept
@@ -39,9 +39,21 @@ std::array<double, 2> standard_normal_pair(
 		)
 	);
 
-	const auto radius =
-		std::sqrt(-2.0 * std::log(uniform_open_closed(halves[0])));
-	const auto angle = detail::two_pi * uniform_open_closed(halves[1]);
+	return {{
+		uniform_open_closed(halves[0]),
+		detail::two_pi * uniform_open_closed(halves[1])
+	}};
+}
+
+REXLIB_PORTABLE_FUNCTION inline
+std::array<double, 2> standard_normal_pair(
+	std::uint64_t key,
+	std::uint64_t block
+) noexcept
+{
+	const auto arguments = standard_normal_arguments(key, block);
+	const auto radius = std::sqrt(-2.0 * std::log(arguments[0]));
+	const auto angle = arguments[1];
 
 	return {{ radius * std::cos(angle), radius * std::sin(angle) }};
 }

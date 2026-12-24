@@ -15,7 +15,7 @@ standardize_background_kernel::standardize_background_kernel(
 	centred_ball background,
 	double lower_bound,
 	double upper_bound
-) noexcept
+)
 	: m_background(std::move(background))
 	, m_lower_bound(lower_bound)
 	, m_upper_bound(upper_bound)
@@ -63,7 +63,8 @@ standardization_map_kernel standardize_background_kernel::make_map(
 		m_lower_bound,
 		m_upper_bound,
 		*std::get<1>(inputs),
-		counter
+		counter,
+		m_draws
 	);
 }
 

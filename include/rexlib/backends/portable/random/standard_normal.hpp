@@ -25,14 +25,30 @@ REXLIB_PORTABLE_FUNCTION
 double uniform_open_closed(std::uint64_t bits) noexcept;
 
 /**
+ * @brief Draw what a pair of standard normal values is a function of.
+ *
+ * With u and a the values drawn, the pair is sqrt(-2 log u) cos a and
+ * sqrt(-2 log u) sin a, the Box-Muller transform of a Philox4x32-10 block
+ * keyed by @p key. The counter of the block is @p block in stream 0 of the
+ * draw domain. The first half of the block gives u, and the second half the
+ * uniform value a is a fraction of a turn by.
+ *
+ * @param key The key.
+ * @param block The index of the pair.
+ * @return std::array<double, 2> u, in (0, 1], and a, in (0, 2 pi].
+ */
+REXLIB_PORTABLE_FUNCTION
+std::array<double, 2> standard_normal_arguments(
+	std::uint64_t key,
+	std::uint64_t block
+) noexcept;
+
+/**
  * @brief Draw a pair of independent standard normal values.
  *
- * The pair is the Box-Muller transform of a Philox4x32-10 block keyed by
- * @p key. The counter of the block is @p block in stream 0 of the draw
- * domain. The first half of the block gives the uniform value of the
- * radius, and the second half gives the uniform value of the angle. The
- * first value of the pair is the cosine branch and the second value is the
- * sine branch.
+ * The pair is the Box-Muller transform of the values
+ * @ref standard_normal_arguments draws. The first value of the pair is the
+ * cosine branch and the second value is the sine branch.
  *
  * @param key The key.
  * @param block The index of the pair.

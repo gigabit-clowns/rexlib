@@ -47,7 +47,7 @@ public:
 		centred_ball background,
 		double lower_bound,
 		double upper_bound
-	) noexcept;
+	);
 
 	/**
 	 * @brief Make the reduction of a pass.
@@ -82,6 +82,7 @@ private:
 	centred_ball m_background;
 	double m_lower_bound;
 	double m_upper_bound;
+	standard_normal_run m_draws;
 };
 
 } // namespace cpu

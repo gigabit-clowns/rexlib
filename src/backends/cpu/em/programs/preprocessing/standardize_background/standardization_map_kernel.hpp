@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "standard_normal_run.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
@@ -33,6 +35,7 @@ public:
 	 * @param key The key of the draws.
 	 * @param counter The counter of the first element of the image, added to
 	 * the counter of every element within it.
+	 * @param draws Draws the values.
 	 */
 	standardization_map_kernel(
 		double mean,
@@ -40,7 +43,8 @@ public:
 		double lower_bound,
 		double upper_bound,
 		std::uint64_t key,
-		std::uint64_t counter
+		std::uint64_t counter,
+		const standard_normal_run &draws
 	) noexcept;
 
 	/**
@@ -65,7 +69,7 @@ public:
 		const std::tuple<OutStride, InStride> &strides,
 		std::size_t count,
 		const IndexRun &index
-	) const noexcept;
+	) const;
 
 private:
 	template <typename T>
@@ -77,6 +81,7 @@ private:
 	double m_upper_bound;
 	std::uint64_t m_key;
 	std::uint64_t m_counter;
+	standard_normal_run m_draws;
 };
 
 } // namespace cpu

@@ -45,6 +45,22 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"standard_normal_arguments should draw a uniform value and an angle from "
+	"the words of the Philox block",
+	"[standard_normal]"
+)
+{
+	// Block 0 under seed 0 is the first known answer of Random123.
+	const auto arguments = standard_normal_arguments(0, 0);
+
+	CHECK( arguments[0] == uniform_open_closed(0xe169c58d6627e8d5u) );
+	CHECK(
+		arguments[1] ==
+		6.283185307179586476925 * uniform_open_closed(0x9b00dbd8bc57ac4cu)
+	);
+}
+
+TEST_CASE(
 	"standard_normal_pair should take its radius and its angle from the "
 	"words of the Philox block",
 	"[standard_normal]"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 // editorconfig-checker-disable-next-line
 #include <backends/cpu/em/programs/preprocessing/standardize_background/standardize_background_kernel.hpp> // editorconfig-checker-disable-line
@@ -114,5 +115,8 @@ TEST_CASE(
 	);
 
 	CHECK( result[0] == 1 );
-	CHECK( result[1] == standard_normal(seed, 43) );
+	CHECK_THAT(
+		result[1],
+		Catch::Matchers::WithinULP(standard_normal(seed, 43), 8)
+	);
 }

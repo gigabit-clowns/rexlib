@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <backends/cpu/em/programs/preprocessing/standardize_background/standardization_map_kernel.hpp> // editorconfig-checker-disable-line
 
@@ -26,6 +27,37 @@ REXLIB_CONST_CONSTEXPR double infinity =
 REXLIB_CONST_CONSTEXPR double not_a_number =
 	std::numeric_limits<double>::quiet_NaN();
 REXLIB_CONST_CONSTEXPR std::uint64_t seed = 77;
+
+/**
+ * @brief Make a kernel with draws of its own.
+ */
+standardization_map_kernel make_kernel(
+	double mean,
+	double scale,
+	double lower_bound,
+	double upper_bound,
+	std::uint64_t key,
+	std::uint64_t counter
+)
+{
+	return standardization_map_kernel(
+		mean,
+		scale,
+		lower_bound,
+		upper_bound,
+		key,
+		counter,
+		standard_normal_run()
+	);
+}
+
+/**
+ * @brief The draw of a counter, within the errors of its functions.
+ */
+Catch::Matchers::WithinUlpsMatcher is_draw(std::uint64_t counter)
+{
+	return Catch::Matchers::WithinULP(standard_normal(seed, counter), 8);
+}
 
 /**
  * @brief Map a contiguous run whose first element has counter @p first.
@@ -54,7 +86,7 @@ TEST_CASE(
 	"[standardization_map_kernel]"
 )
 {
-	const standardization_map_kernel kernel(2, 0.5, -10, 10, seed, 0);
+	const auto kernel = make_kernel(2, 0.5, -10, 10, seed, 0);
 
 	CHECK(
 		map_run(kernel, std::vector<double>{ 1, 2, 3, 6 }) ==
@@ -72,14 +104,7 @@ TEST_CASE(
 	"[standardization_map_kernel]"
 )
 {
-	const standardization_map_kernel kernel(
-		0,
-		1,
-		-infinity,
-		infinity,
-		seed,
-		100
-	);
+	const auto kernel = make_kernel(0, 1, -infinity, infinity, seed, 100);
 	const std::vector<double> values = {
 		not_a_number, 1, not_a_number, 2, infinity, 3, -infinity, not_a_number
 	};
@@ -90,10 +115,14 @@ TEST_CASE(
 	{
 		INFO( "element " << i );
 		const auto kept = i == 1 || i == 3 || i == 5;
-		CHECK(
-			result[i] ==
-			(kept ? values[i] : standard_normal(seed, 104 + i))
-		);
+		if (kept)
+		{
+			CHECK( result[i] == values[i] );
+		}
+		else
+		{
+			CHECK_THAT( result[i], is_draw(104 + i) );
+		}
 	}
 }
 
@@ -103,7 +132,7 @@ TEST_CASE(
 	"[standardization_map_kernel]"
 )
 {
-	const standardization_map_kernel kernel(0, 1, -3, 3, seed, 0);
+	const auto kernel = make_kernel(0, 1, -3, 3, seed, 0);
 	const std::vector<float> values(5, static_cast<float>(not_a_number));
 
 	const auto result = map_run(kernel, values, 7);
@@ -111,8 +140,12 @@ TEST_CASE(
 	for (std::size_t i = 0; i < values.size(); ++i)
 	{
 		INFO( "element " << i );
-		CHECK(
-			result[i] == static_cast<float>(standard_normal(seed, 7 + i))
+		CHECK_THAT(
+			result[i],
+			Catch::Matchers::WithinULP(
+				static_cast<float>(standard_normal(seed, 7 + i)),
+				1
+			)
 		);
 	}
 }
@@ -123,14 +156,14 @@ TEST_CASE(
 	"[standardization_map_kernel]"
 )
 {
-	const standardization_map_kernel kernel(1, 1, -2, 3, seed, 10);
+	const auto kernel = make_kernel(1, 1, -2, 3, seed, 10);
 
 	const auto result = map_run(kernel, std::vector<double>{ -5, 1, 4, 5 });
 
-	CHECK( result[0] == standard_normal(seed, 10) );
+	CHECK_THAT( result[0], is_draw(10) );
 	CHECK( result[1] == 0 );
 	CHECK( result[2] == 3 );
-	CHECK( result[3] == standard_normal(seed, 13) );
+	CHECK_THAT( result[3], is_draw(13) );
 }
 
 TEST_CASE(
@@ -138,7 +171,7 @@ TEST_CASE(
 	"[standardization_map_kernel]"
 )
 {
-	const standardization_map_kernel kernel(0, 2, -10, 10, seed, 0);
+	const auto kernel = make_kernel(0, 2, -10, 10, seed, 0);
 	const std::vector<double> values = { 1, -1, not_a_number, -1, 3 };
 	std::vector<double> result(6, -1);
 
@@ -151,9 +184,35 @@ TEST_CASE(
 	);
 
 	CHECK( result[5] == 2 );
-	CHECK( result[3] == standard_normal(seed, 4) );
+	CHECK_THAT( result[3], is_draw(4) );
 	CHECK( result[1] == 6 );
 	CHECK( result[0] == -1 );
 	CHECK( result[2] == -1 );
 	CHECK( result[4] == -1 );
+}
+
+TEST_CASE(
+	"standardization_map_kernel should replace more elements than it draws "
+	"at once",
+	"[standardization_map_kernel]"
+)
+{
+	const auto kernel = make_kernel(0, 1, -3, 3, seed, 1);
+	std::vector<double> values(300, not_a_number);
+	values[10] = 2;
+
+	const auto result = map_run(kernel, values);
+
+	for (std::size_t i = 0; i < values.size(); ++i)
+	{
+		INFO( "element " << i );
+		if (i == 10)
+		{
+			CHECK( result[i] == 2 );
+		}
+		else
+		{
+			CHECK_THAT( result[i], is_draw(1 + i) );
+		}
+	}
 }

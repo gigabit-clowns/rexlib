@@ -5,7 +5,7 @@
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 
-#include <rexlib/backends/portable/random/standard_normal.hpp>
+#include <rexlib/core/platform/constexpr.hpp>
 
 #include <array>
 #include <cmath>
@@ -25,7 +25,8 @@ standardization_map_kernel::standardization_map_kernel(
 	double lower_bound,
 	double upper_bound,
 	std::uint64_t key,
-	std::uint64_t counter
+	std::uint64_t counter,
+	const standard_normal_run &draws
 ) noexcept
 	: m_mean(mean)
 	, m_scale(scale)
@@ -33,6 +34,7 @@ standardization_map_kernel::standardization_map_kernel(
 	, m_upper_bound(upper_bound)
 	, m_key(key)
 	, m_counter(counter)
+	, m_draws(draws)
 {
 }
 
@@ -49,7 +51,7 @@ void standardization_map_kernel::operator()(
 	const std::tuple<OutStride, InStride> &strides,
 	std::size_t count,
 	const IndexRun &index
-) const noexcept
+) const
 {
 	using compute_type = typename element_compute_type<In>::type;
 
@@ -90,28 +92,38 @@ void standardization_map_kernel::operator()(
 		return;
 	}
 
-	bool has_pair = false;
-	std::uint64_t pair_block = 0;
-	std::array<double, 2> pair = {{ 0.0, 0.0 }};
+	// A guess. It is not tuned to any machine.
+	REXLIB_CONST_CONSTEXPR std::size_t block_size = 64;
+
+	// NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
+	std::array<std::ptrdiff_t, block_size> positions;
+	std::array<std::uint64_t, block_size> counters;
+	std::array<double, block_size> values;
+	// NOLINTEND(cppcoreguidelines-pro-type-member-init)
+	std::size_t pending = 0;
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		const auto n = static_cast<std::ptrdiff_t>(i);
 		const auto standardized =
 			(static_cast<compute_type>(load(&value[n])) - mean) * scale;
-		if (is_kept(standardized, lower_bound, upper_bound))
+		if (!is_kept(standardized, lower_bound, upper_bound))
 		{
-			continue;
+			positions[pending] = n;
+			counters[pending] = m_counter + index.advanced(i).get_index();
+			++pending;
 		}
-
-		const std::uint64_t counter =
-			m_counter + index.advanced(i).get_index();
-		if (!has_pair || counter / 2 != pair_block)
+		if (pending == block_size || (i + 1 == count && pending > 0))
 		{
-			pair_block = counter / 2;
-			pair = portable::standard_normal_pair(m_key, pair_block);
-			has_pair = true;
+			m_draws(m_key, counters.data(), pending, values.data());
+			for (std::size_t j = 0; j < pending; ++j)
+			{
+				store(
+					&result[positions[j]],
+					static_cast<compute_type>(values[j])
+				);
+			}
+			pending = 0;
 		}
-		store(&result[n], static_cast<compute_type>(pair[counter % 2]));
 	}
 }
 

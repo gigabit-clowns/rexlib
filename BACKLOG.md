@@ -58,68 +58,25 @@ values. Either one thread adds a whole line, which suits many short lines,
 or a sort by index and position first gathers the values of each index.
 Integers and booleans have the same bits in any order.
 
-## 8. Elementary functions in vector form
+## 8. The elementary functions that still call the C library per element
 
-The CPU backend calls the C library once per element wherever it needs
-`exp`, `log`, `sin`, `cos`, `tan` or one of their relatives. Without
-`-ffast-math`, which the build does not use, the compiler has no vector
-variant to call, and the loop around the call is not vectorized. The
-pattern recurs:
+`numerical/elementary_run_functions.hpp` of the CPU backend evaluates the
+elementary functions of float32 and float64 elements in vector form, with
+the functions of Highway 1.4.0, for every operation that needs them (see
+[performance](docs/agents/performance.md#elementary-functions)). What it does
+not have calls the C library once per element:
 
-- the elementwise programs of `programs/power/` and
-  `programs/trigonometric/`: `exp`, `log`, `sin`, `cos`, `tan`, `sincos`,
-  `power`, the hyperbolic and the inverse functions;
-- `logsumexp` and `softmax`: one and two `exp` per element of a table of
-  scores;
-- the phases of a shift: a `cos` and a `sin` per sample of a table,
-  through `fill_axis_phase` for every shift of a matching and an
-  insertion, and `portable::half_spectrum_translation` for a translation;
-- the CTF: `evaluate_sine_run` splits its loop so that the phase is
-  vectorized around a `sin` per sample;
-- the normal random numbers: a `log`, a `cos` and a `sin` per pair.
-
-What is added is one place in `numerical/` of the CPU backend that
-evaluates such a function over a run of float32 or float64 elements in
-vector form, which all of the above call.
-
-- The result of an element depends on its value alone: not on its
-  position in the run, the length of the run, the strides or the threads.
-  The end of a run is loaded into a partial vector, with `LoadN`, and goes
-  through the same code as the rest of it.
-- Highway evaluates the functions, with `hwy/contrib/math`; none is
-  written here. It is the programming library
-  [backend layout](docs/agents/backend-layout.md) names: the code is
-  compiled once per target, and the target is resolved once, when the
-  program is built. It joins the dependencies as
-  [dependencies](docs/agents/dependencies.md) says, at its release 1.4.0,
-  with `REXLIB_USE_SYSTEM_HIGHWAY`.
-- Release 1.4.0 has, for float32 and float64: `exp`, `exp2`, `expm1`,
-  `log`, `log2`, `log10`, `log1p`, `sin`, `cos`, `sincos`, `sinh`, `tanh`,
-  `asin`, `acos`, `atan`, `atan2`, `asinh`, `acosh`, `atanh` and `hypot`.
-  `tan`, `pow`, `cbrt` and `cosh` are in Highway's master and not in a
-  release; they move over with the release that has them.
-- Highway states the largest error of each function in units in the last
-  place: 1 for `exp` and `sincos`; 2 for `exp2`, `log2`, `log10`,
-  `log1p`, `asin` and `acos`; 3 for `sin`, `cos`, `atan`, `asinh`,
-  `acosh` and `atanh`; 4 for `log`, `expm1`, `sinh`, `tanh` and `hypot`.
-  `atan2` has none. Each is tested against those bounds over the arguments
-  the callers reach: the phase of a CTF is hundreds of radians.
-- Highway also states a valid range for each, such as [-39000, +39000]
-  for `sin`, `cos` and `sincos`, and [0, +max] for `log1p`. An argument
-  outside it, an infinity or a NaN gives what the C library gives for it.
-  Which code an element goes through depends on its value alone.
-- A function Highway lacks keeps its call per element, and so do float16
-  and the complex types.
-- The bits may differ between targets, as between one with FMA and one
-  without. On one machine they do not.
-- Highway asks for C++17. Its per-target sources are the second exception
-  to C++14 that [building](docs/agents/building.md) lists, after
-  `parse_device_index`.
-- Eigen, already a dependency, is not used for this. Its functions on
-  vectors are internal, its width is fixed when it is compiled, and the
-  end of a run goes through the C library. Nor is SLEEF, which has every
-  function within 1 ULP but is a second library beside Highway.
-- The bits of every operation that moves over change once.
+- `tan`, `power`, `cbrt` and `cosh`. Highway's master has them and no release
+  does but as approximations, such as `FastTan` and `FastPow`, whose relative
+  error is far from the type's precision. They move over with the release that
+  has them. Each is tested against the largest error Highway states for it, and
+  an argument outside the range it states, an infinity or a NaN gives what the
+  C library gives for it.
+- `sincos` is a sine and a cosine, two functions. Highway's `SinCos`
+  costs little more than one, but near the multiples of pi / 2 its result
+  lies up to 10^5 units in the last place away in float64, and in float32
+  up to 700 with FMA and 10^7 without it, over the range it states. It
+  moves over with a release that reduces its argument as `Sin` does.
 
 ## 10. Half-maps in the expectation-maximization example
 
