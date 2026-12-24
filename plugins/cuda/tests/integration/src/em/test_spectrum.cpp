@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "../differential/check_agreement.hpp"
 #include "../differential/differential_case.hpp"
@@ -22,8 +23,12 @@
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
@@ -479,6 +484,75 @@ differential_case make_radial_power_case(
 			)
 		},
 		{ is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0) },
+		{ cuda::tolerance() }
+	);
+}
+
+/// The operation that compares two half spectra of images or volumes over
+/// their shells.
+enum class radial_comparison
+{
+	cross_power,
+	correlation
+};
+
+std::shared_ptr<const operation> make_radial_comparison(
+	radial_comparison comparison,
+	std::size_t rank
+)
+{
+	if (comparison == radial_comparison::cross_power)
+	{
+		if (rank == 2)
+		{
+			return std::make_shared<
+				em::half_spectrum_radial_cross_power_2d_operation
+			>();
+		}
+		return std::make_shared<
+			em::half_spectrum_radial_cross_power_3d_operation
+		>();
+	}
+	if (rank == 2)
+	{
+		return std::make_shared<
+			em::half_spectrum_radial_correlation_2d_operation
+		>();
+	}
+	return std::make_shared<
+		em::half_spectrum_radial_correlation_3d_operation
+	>();
+}
+
+/// The case of a radial comparison of the complex half spectra of a real
+/// type, the second without batch axes if asked for. The device multiplies
+/// and adds the elements of each shell in the CPU's order and rounds as it
+/// does, the square roots and the division included, so the results agree
+/// bit for bit.
+differential_case make_radial_comparison_case(
+	radial_comparison comparison,
+	numerical_type type,
+	const radial_shape &shape,
+	bool is_broadcast,
+	bool is_notable
+)
+{
+	const auto domain =
+		is_notable ? value_domain::make_notable() : value_domain(-1.0, 1.0);
+	const radial_shape second = {
+		is_broadcast ? shape_type() : shape.batch, shape.extent, shape.rank
+	};
+	return differential_case(
+		make_radial_comparison(comparison, shape.rank),
+		{
+			operand_specification(
+				make_half_spectrum_shape(shape), make_complex(type)
+			),
+			operand_specification(
+				make_half_spectrum_shape(second), make_complex(type)
+			)
+		},
+		{ domain, domain },
 		{ cuda::tolerance() }
 	);
 }
@@ -1122,6 +1196,85 @@ TEST_CASE(
 		[] (numerical_type type, const radial_shape &shape)
 		{
 			return make_radial_power_case(type, shape, true);
+		},
+		make_contiguous
+	);
+}
+
+TEST_CASE(
+	"the radial cross powers and correlations should agree with the CPU bit "
+	"for bit wherever their operands lie",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto comparison = GENERATE(
+		radial_comparison::cross_power, radial_comparison::correlation
+	);
+	const auto is_broadcast = GENERATE(false, true);
+	check_radial(
+		runner,
+		swept_radials,
+		[comparison, is_broadcast]
+		(numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_comparison_case(
+				comparison, type, shape, is_broadcast, false
+			);
+		},
+		make_device_sweep
+	);
+}
+
+TEST_CASE(
+	"the radial cross powers and correlations should agree with the CPU bit "
+	"for bit on large, empty and notable operands",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	const auto comparison = GENERATE(
+		radial_comparison::cross_power, radial_comparison::correlation
+	);
+	const auto make_case = [comparison]
+		(numerical_type type, const radial_shape &shape)
+	{
+		return make_radial_comparison_case(
+			comparison, type, shape, false, false
+		);
+	};
+	check_radial(runner, large_radials, make_case, make_contiguous);
+	check_radial(runner, empty_radials, make_case, make_contiguous);
+	check_radial(
+		runner,
+		{
+			{ { 40 }, 8, 2 },
+			{ { 40 }, 9, 2 },
+			{ { 10 }, 7, 3 },
+			{ { 4000 }, 8, 2 },
+			{ { 4000 }, 1, 2 },
+		},
+		[comparison] (numerical_type type, const radial_shape &shape)
+		{
+			return make_radial_comparison_case(
+				comparison, type, shape, false, true
+			);
 		},
 		make_contiguous
 	);

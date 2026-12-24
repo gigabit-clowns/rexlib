@@ -18,8 +18,12 @@
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_correlation_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_2d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_cross_power_3d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_power_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
@@ -39,11 +43,13 @@ namespace cuda
 {
 
 /// An entry of the table of a radial average holds a launcher when it has
-/// its launch functions, all of them.
-inline bool has_launcher(const half_spectrum_radial_average_launcher &launcher)
+/// its launch functions, all of them, and the size of what they share.
+template <std::size_t Inputs>
+bool has_launcher(const half_spectrum_radial_average_launcher<Inputs> &launcher)
 {
 	const bool has_sum = launcher.sum_slabs != nullptr;
 	CHECK( (launcher.fold_slabs != nullptr) == has_sum );
+	CHECK( (launcher.partial_size != 0) == has_sum );
 	return has_sum;
 }
 
@@ -248,6 +254,86 @@ TEST_CASE(
 				3
 			>::get(),
 			same_type,
+			{ 8, 8, 5 }
+		) == 2
+	);
+}
+
+TEST_CASE(
+	"the launchers of half_spectrum_radial_cross_power_2d and "
+	"half_spectrum_radial_cross_power_3d should be those of the types they "
+	"take",
+	"[spectrum][launch_table]"
+)
+{
+	const auto both_types = [] (numerical_type pivot)
+	{
+		return std::vector<numerical_type>{ pivot, pivot };
+	};
+
+	// Half spectra of images or volumes of 8 samples per axis: complex64
+	// and complex128.
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_cross_power_2d_operation(),
+			cuda::half_spectrum_radial_average_launchers<
+				em::half_spectrum_radial_cross_power_2d_operation,
+				cuda::half_spectrum_cross_power_tally,
+				2
+			>::get(),
+			both_types,
+			{ 8, 5 }
+		) == 2
+	);
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_cross_power_3d_operation(),
+			cuda::half_spectrum_radial_average_launchers<
+				em::half_spectrum_radial_cross_power_3d_operation,
+				cuda::half_spectrum_cross_power_tally,
+				3
+			>::get(),
+			both_types,
+			{ 8, 8, 5 }
+		) == 2
+	);
+}
+
+TEST_CASE(
+	"the launchers of half_spectrum_radial_correlation_2d and "
+	"half_spectrum_radial_correlation_3d should be those of the types they "
+	"take",
+	"[spectrum][launch_table]"
+)
+{
+	const auto both_types = [] (numerical_type pivot)
+	{
+		return std::vector<numerical_type>{ pivot, pivot };
+	};
+
+	// Half spectra of images or volumes of 8 samples per axis: complex64
+	// and complex128.
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_correlation_2d_operation(),
+			cuda::half_spectrum_radial_average_launchers<
+				em::half_spectrum_radial_correlation_2d_operation,
+				cuda::half_spectrum_correlation_tally,
+				2
+			>::get(),
+			both_types,
+			{ 8, 5 }
+		) == 2
+	);
+	CHECK(
+		cuda::check_launch_table(
+			em::half_spectrum_radial_correlation_3d_operation(),
+			cuda::half_spectrum_radial_average_launchers<
+				em::half_spectrum_radial_correlation_3d_operation,
+				cuda::half_spectrum_correlation_tally,
+				3
+			>::get(),
+			both_types,
 			{ 8, 8, 5 }
 		) == 2
 	);

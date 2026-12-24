@@ -870,6 +870,18 @@ one. A tally rounds as the CPU's does: the squares of a complex64 element
 are exact in double precision, so it adds them by `fma`, and those of a
 complex128 element go through `__dmul_rn` and `__dadd_rn`.
 
+The radial cross powers and correlations, `half_spectrum_radial_cross_power_2d`,
+`half_spectrum_radial_correlation_2d` and their 3D siblings, are the same
+builder over two half spectra, each with its own strides. The builder, its
+plan, program and launchers take the number of half spectra as a template
+parameter, and the tally says the rest: `sum_type`, what a thread keeps of a
+shell and leaves in scratch; the call that adds the elements at one position;
+`merge`, which the second launch folds the slabs with; and `finalize`, the
+value of a shell. The tallies of a mean take the last two from
+`half_spectrum_mean_tally`. `half_spectrum_correlation_tally` keeps the sum
+of the cross power and those of the two powers, and its `finalize` rounds the
+square roots, their product and the division as the CPU does.
+
 The counts of the shells, `half_spectrum_radial_count_2d` and
 `half_spectrum_radial_count_3d`, are elementwise programs of functors that
 hold the extent, `portable::half_spectrum_radial_count_2d_functor` and its

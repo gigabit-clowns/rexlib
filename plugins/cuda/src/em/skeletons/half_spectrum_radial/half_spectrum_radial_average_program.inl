@@ -9,6 +9,7 @@
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <utility>
 
@@ -17,10 +18,12 @@ namespace rexlib
 namespace cuda
 {
 
+template <std::size_t Inputs>
 inline
-half_spectrum_radial_average_program::half_spectrum_radial_average_program(
-	half_spectrum_radial_average_plan plan,
-	half_spectrum_radial_average_launcher launcher
+half_spectrum_radial_average_program<Inputs>::
+half_spectrum_radial_average_program(
+	half_spectrum_radial_average_plan<Inputs> plan,
+	half_spectrum_radial_average_launcher<Inputs> launcher
 )
 	: m_plan(std::move(plan))
 	, m_launcher(launcher)
@@ -30,24 +33,23 @@ half_spectrum_radial_average_program::half_spectrum_radial_average_program(
 	{
 		m_scratch_requirements.emplace_back(
 			size,
-			std::max<std::size_t>(
-				alignof(half_spectrum_shell_partial),
-				REXLIB_CUDA_COALESCE_ALIGN_BYTES
-			),
+			REXLIB_CUDA_COALESCE_ALIGN_BYTES,
 			memory_resource_affinity::device
 		);
 	}
 }
 
+template <std::size_t Inputs>
 inline
 span<const program_scratch_requirement>
-half_spectrum_radial_average_program::get_scratch_requirements() const
+half_spectrum_radial_average_program<Inputs>::get_scratch_requirements() const
 {
 	return make_span(m_scratch_requirements);
 }
 
+template <std::size_t Inputs>
 inline
-void half_spectrum_radial_average_program::launch(
+void half_spectrum_radial_average_program<Inputs>::launch(
 	span<const std::shared_ptr<buffer>> output_operands,
 	span<const std::shared_ptr<const buffer>> input_operands,
 	span<const std::shared_ptr<buffer>> scratch_operands,
@@ -56,8 +58,12 @@ void half_spectrum_radial_average_program::launch(
 {
 	void *const average =
 		cuda_buffer::cast(*output_operands[0]).get_device_ptr();
-	const void *const spectrum =
-		cuda_buffer::cast(*input_operands[0]).get_device_ptr();
+	std::array<const void*, Inputs> spectra = {};
+	for (std::size_t input = 0; input < Inputs; ++input)
+	{
+		spectra[input] =
+			cuda_buffer::cast(*input_operands[input]).get_device_ptr();
+	}
 	void *const partials = m_scratch_requirements.empty()
 		? nullptr
 		: cuda_buffer::cast(*scratch_operands[0]).get_device_ptr();
@@ -72,7 +78,7 @@ void half_spectrum_radial_average_program::launch(
 	const auto launch_count = layout.get_launch_count();
 	for (std::size_t launch = 0; launch < launch_count; ++launch)
 	{
-		const auto flat = layout.template make_flat_layout<2>(launch);
+		const auto flat = layout.template make_flat_layout<Inputs + 1>(launch);
 		const auto group_size = m_plan.get_group_size();
 		for (std::uint64_t first = 0; first < batch_count; first += group_size)
 		{
@@ -85,7 +91,7 @@ void half_spectrum_radial_average_program::launch(
 				first,
 				count,
 				partials,
-				spectrum
+				spectra
 			);
 			m_launcher.fold_slabs(
 				stream,

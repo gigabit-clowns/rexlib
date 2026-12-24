@@ -80,9 +80,11 @@ half_spectrum_radial_average_program_builder<Op, Launchers>::make_program(
 		);
 	}
 
-	return std::make_shared<half_spectrum_radial_average_program>(
-		half_spectrum_radial_average_plan(
+	constexpr std::size_t input_count = sizeof...(Ins);
+	return std::make_shared<half_spectrum_radial_average_program<input_count>>(
+		half_spectrum_radial_average_plan<input_count>(
 			std::move(plan),
+			launcher.partial_size,
 			REXLIB_CUDA_HALF_SPECTRUM_RADIAL_SCRATCH_BYTES
 		),
 		launcher

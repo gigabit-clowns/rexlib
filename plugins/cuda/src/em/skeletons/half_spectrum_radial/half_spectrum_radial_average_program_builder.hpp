@@ -23,9 +23,9 @@ namespace cuda
 {
 
 /**
- * @brief Builds the programs of an operation that averages a half spectrum
- * of two or three core axes over its frequency shells, as the CPU's
- * `half_spectrum_radial_average_kernel` does, with its bits.
+ * @brief Builds the programs of an operation that averages one or several
+ * half spectra of two or three core axes over their frequency shells, as the
+ * CPU's `half_spectrum_radial_average_kernel` does, with its bits.
  *
  * It plans as a batched-core program does, by
  * `make_batched_core_layout_plan`, and @ref
@@ -34,10 +34,10 @@ namespace cuda
  * the CPU's order and in double precision, and a second launch over
  * scratch adds the sums of the slabs in order.
  *
- * The averages may not overlap the half spectrum; nothing checks for it.
+ * The averages may not overlap the half spectra; nothing checks for it.
  *
- * @tparam Op The operation: averages of one core axis from a half spectrum
- * of two or three. Its type rule has one pivot.
+ * @tparam Op The operation: averages of one core axis from half spectra of
+ * two or three. Its type rule has one pivot.
  * @tparam Launchers Its static `get()` returns a
  * @ref half_spectrum_radial_average_launch_table.
  */

@@ -4,6 +4,7 @@
 
 // Device code: included by `.cu` files only.
 
+#include "half_spectrum_mean_tally.hpp"
 #include "half_spectrum_radial_average_launchers.hpp"
 
 #include <cuda_runtime.h>
@@ -22,6 +23,7 @@ namespace cuda
  * contracted.
  */
 struct half_spectrum_value_tally
+	: half_spectrum_mean_tally
 {
 	__device__ double operator()(
 		double sum,
