@@ -10,6 +10,7 @@
 #include <backends/cpu/em/skeletons/central_slice/volume_tile.hpp>
 #include <backends/cpu/em/skeletons/central_slice/volume_tiling.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/dispatch/slice_insertion_layout_plan.hpp>
@@ -260,6 +261,7 @@ private:
 		const volume_tile &tile
 	) const noexcept;
 
+	sincos_run_function<double> m_sincos;
 	slice_insertion_layout_plan m_plan;
 	em::gridding_window m_window;
 	parameters_type m_parameters;

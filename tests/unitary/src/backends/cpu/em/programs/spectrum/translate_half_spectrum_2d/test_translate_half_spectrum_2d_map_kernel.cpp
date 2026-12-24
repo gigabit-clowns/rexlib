@@ -6,6 +6,7 @@
 #include <backends/cpu/em/programs/spectrum/translate_half_spectrum_2d/translate_half_spectrum_2d_map_kernel.hpp> // editorconfig-checker-disable-line
 
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <boost/math/constants/constants.hpp>
 
@@ -77,7 +78,10 @@ TEST_CASE(
 	const auto inner_axis = GENERATE(as<std::size_t>(), 0, 1);
 	const std::array<std::size_t, 2> extents = {{ extent, extent / 2 + 1 }};
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, shift_along_x, shift_along_y
+		resolve_run_function<double>(sincos_elementary_function()),
+		extent,
+		shift_along_x,
+		shift_along_y
 	);
 	std::array<std::ptrdiff_t, 2> position = {{ 5, 3 }};
 	position[inner_axis] = 0;
@@ -118,7 +122,10 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, shift_along_x, shift_along_y
+		resolve_run_function<double>(sincos_elementary_function()),
+		extent,
+		shift_along_x,
+		shift_along_y
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 6, 2 }};
 	const std::vector<std::complex<double>> spectrum = {
@@ -147,7 +154,10 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, shift_along_x, shift_along_y
+		resolve_run_function<double>(sincos_elementary_function()),
+		extent,
+		shift_along_x,
+		shift_along_y
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 3, 4 }};
 	const auto value = value_at(3, 4);
@@ -171,7 +181,10 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<float> kernel(
-		extent, shift_along_x, shift_along_y
+		resolve_run_function<double>(sincos_elementary_function()),
+		extent,
+		shift_along_x,
+		shift_along_y
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 1, 0 }};
 	std::vector<std::complex<float>> spectrum(15, -9.0F);
@@ -204,7 +217,10 @@ TEST_CASE(
 {
 	const std::size_t extent = 8;
 	const translate_half_spectrum_2d_map_kernel<double> kernel(
-		extent, 0.0, 0.5
+		resolve_run_function<double>(sincos_elementary_function()),
+		extent,
+		0.0,
+		0.5
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 4, 0 }};
 	const std::complex<double> value = 1.0;
@@ -228,7 +244,10 @@ TEST_CASE(
 {
 	const std::size_t extent = 7;
 	const translate_half_spectrum_2d_map_kernel<float> kernel(
-		extent, 0.0, 0.0
+		resolve_run_function<double>(sincos_elementary_function()),
+		extent,
+		0.0,
+		0.0
 	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 5, 0 }};
 	std::vector<std::complex<float>> spectrum(4);

@@ -530,8 +530,8 @@ element reads the spectrum through the input's core. The translation's factor
 is `portable::half_spectrum_translation`, computed per element in the type of
 the shift from the shift reduced and split once per image in double precision,
 which keeps complex64 at the bandwidth of a copy where a double precision sine
-per element reaches a sixth of it; the CPU tabulates the same point form per
-axis in double precision. The resizings are gathers by
+per element reaches a sixth of it; the CPU tabulates the factors of the same
+phase per axis in double precision. The resizings are gathers by
 `portable::get_resized_source_row` along each full axis, exact. The
 translation's differential case bounds each element by its modulus (see
 `tests/integration/src/em/spectrum_tolerance.hpp`).

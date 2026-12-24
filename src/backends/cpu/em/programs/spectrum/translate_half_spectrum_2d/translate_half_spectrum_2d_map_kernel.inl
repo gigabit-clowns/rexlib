@@ -4,11 +4,7 @@
 
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
-
-#include <rexlib/backends/portable/em/programs/spectrum/half_spectrum_translation.hpp> // editorconfig-checker-disable-line
-#include <rexlib/backends/portable/em/programs/spectrum/signed_frequency.hpp> // editorconfig-checker-disable-line
-
-#include <cstdint>
+#include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 
 namespace rexlib
 {
@@ -19,6 +15,7 @@ template <typename T>
 inline
 translate_half_spectrum_2d_map_kernel<T>::
 translate_half_spectrum_2d_map_kernel(
+	sincos_run_function<double> sincos,
 	std::size_t extent,
 	double shift_x,
 	double shift_y
@@ -26,25 +23,25 @@ translate_half_spectrum_2d_map_kernel(
 	: m_y_factors(extent)
 	, m_x_factors(extent / 2 + 1)
 {
-	// The factors are computed in double precision whatever T is.
-	const portable::half_spectrum_translation<std::complex<double>>
-		translation(extent, shift_x, shift_y);
-	const auto to_factor = [] (const std::complex<double> &factor)
+	fill_axis_phase(
+		sincos,
+		m_y_factors.data(),
+		m_y_factors.size(),
+		extent,
+		-shift_y
+	);
+	fill_axis_phase(
+		sincos,
+		m_x_factors.data(),
+		m_x_factors.size(),
+		extent,
+		-shift_x
+	);
+	if (extent % 2 == 0)
 	{
-		return std::complex<T>(
-			static_cast<T>(factor.real()),
-			static_cast<T>(factor.imag())
-		);
-	};
-	const auto n = static_cast<std::int32_t>(extent);
-	for (std::int32_t i = 0; i < n; ++i)
-	{
-		m_y_factors[static_cast<std::size_t>(i)] =
-			to_factor(translation(0, portable::signed_frequency(i, n)));
-	}
-	for (std::int32_t j = 0; j <= n / 2; ++j)
-	{
-		m_x_factors[static_cast<std::size_t>(j)] = to_factor(translation(j, 0));
+		// The row n / 2 holds the frequency -n / 2, and not n / 2.
+		auto &nyquist = m_y_factors[extent / 2];
+		nyquist = std::conj(nyquist);
 	}
 }
 

@@ -6,6 +6,7 @@
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
@@ -35,8 +36,11 @@ public:
 	translate_half_spectrum_2d_kernel(
 		std::size_t extent,
 		std::ptrdiff_t shift_stride
-	) noexcept
-		: m_extent(extent)
+	)
+		: m_sincos(
+			resolve_run_function<double>(sincos_elementary_function())
+		)
+		, m_extent(extent)
 		, m_shift_stride(shift_stride)
 	{
 	}
@@ -48,6 +52,7 @@ public:
 	{
 		const auto *shift = std::get<1>(inputs);
 		return translate_half_spectrum_2d_map_kernel<T>(
+			m_sincos,
 			m_extent,
 			static_cast<double>(load(shift)),
 			static_cast<double>(load(shift + m_shift_stride))
@@ -55,6 +60,7 @@ public:
 	}
 
 private:
+	sincos_run_function<double> m_sincos;
 	std::size_t m_extent;
 	std::ptrdiff_t m_shift_stride;
 };

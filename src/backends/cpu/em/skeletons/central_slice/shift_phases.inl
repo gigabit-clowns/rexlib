@@ -16,7 +16,8 @@ namespace cpu
 template <typename T>
 inline
 shift_phases<T>::shift_phases(std::size_t extent)
-	: m_extent(extent)
+	: m_sincos(resolve_run_function<double>(sincos_elementary_function()))
+	, m_extent(extent)
 	, m_count(0)
 	, m_factors(extent)
 {
@@ -114,7 +115,7 @@ template <typename T>
 inline
 void shift_phases<T>::fill(T *parts, std::size_t count, double shift) noexcept
 {
-	fill_axis_phase(m_factors.data(), count, m_extent, shift);
+	fill_axis_phase(m_sincos, m_factors.data(), count, m_extent, shift);
 	for (std::size_t j = 0; j < count; ++j)
 	{
 		parts[j] = m_factors[j].real();

@@ -7,6 +7,7 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_frame.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <core/layout/operand_core.hpp>
 
@@ -123,6 +124,7 @@ private:
 		const slice_disc &disc
 	) const;
 
+	sincos_run_function<double> m_sincos;
 	gridding_window_evaluator<T> m_window;
 	operand_core m_slice_core;
 	operand_core m_volume_core;

@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
+
 #include <rexlib/core/span.hpp>
 
 #include <complex>
@@ -121,6 +123,7 @@ public:
 private:
 	void fill(T *parts, std::size_t count, double shift) noexcept;
 
+	sincos_run_function<double> m_sincos;
 	std::size_t m_extent;
 	std::size_t m_count;
 	std::vector<std::complex<T>> m_factors;

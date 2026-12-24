@@ -2,6 +2,7 @@
 
 #include "tabulated_phase.hpp"
 
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 #include <backends/cpu/skeletons/fourier/axis_phase.hpp>
 
 namespace rexlib
@@ -17,7 +18,13 @@ tabulated_phase<T>::tabulated_phase(std::size_t extent)
 {
 	const auto half = extent / 2;
 	const auto shift = -static_cast<double>(half);
-	fill_axis_phase(m_full.data(), m_full.size(), extent, shift);
+	fill_axis_phase(
+		resolve_run_function<double>(sincos_elementary_function()),
+		m_full.data(),
+		m_full.size(),
+		extent,
+		shift
+	);
 }
 
 template <typename T>

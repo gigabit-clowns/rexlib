@@ -61,8 +61,16 @@ public:
 		const auto h = n / 2 + 1;
 		const auto &transform = m_data.get_transforms();
 		const auto centre = static_cast<double>(n / 2);
-		fill_axis_phase(m_phases.data(), h, n, centre + transform[3]);
-		fill_axis_phase(m_phases.data() + h, n, n, centre + transform[7]);
+		const auto sincos =
+			resolve_run_function<double>(sincos_elementary_function());
+		fill_axis_phase(sincos, m_phases.data(), h, n, centre + transform[3]);
+		fill_axis_phase(
+			sincos,
+			m_phases.data() + h,
+			n,
+			n,
+			centre + transform[7]
+		);
 	}
 
 	const insertion_case<double>& get_data() const { return m_data; }

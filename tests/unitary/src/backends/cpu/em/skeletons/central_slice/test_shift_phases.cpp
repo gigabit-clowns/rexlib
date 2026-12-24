@@ -99,8 +99,10 @@ TEST_CASE(
 	{
 		std::vector<std::complex<double>> along_x(h);
 		std::vector<std::complex<double>> along_y(n);
-		fill_axis_phase(along_x.data(), h, n, xs[index]);
-		fill_axis_phase(along_y.data(), n, n, ys[index]);
+		const auto sincos =
+			resolve_run_function<double>(sincos_elementary_function());
+		fill_axis_phase(sincos, along_x.data(), h, n, xs[index]);
+		fill_axis_phase(sincos, along_y.data(), n, n, ys[index]);
 
 		for (std::size_t j = 0; j < h; ++j)
 		{

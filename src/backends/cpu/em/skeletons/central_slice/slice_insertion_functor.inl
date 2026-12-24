@@ -38,7 +38,8 @@ slice_insertion_functor<T, SampleWeight>::slice_insertion_functor(
 	const parameters_type &parameters,
 	const slice_insertion_tuning &tuning
 )
-	: m_plan(std::move(plan))
+	: m_sincos(resolve_run_function<double>(sincos_elementary_function()))
+	, m_plan(std::move(plan))
 	, m_window(window)
 	, m_parameters(parameters)
 	, m_tuning(tuning)
@@ -525,10 +526,18 @@ void slice_insertion_functor<T, SampleWeight>::fill_phases(
 	const auto half = n / 2;
 	const auto centre = static_cast<double>(half);
 	fill_axis_phase(
-		phases, h, n, centre + read_transform(transform, 0, 3) + shift_x
+		m_sincos,
+		phases,
+		h,
+		n,
+		centre + read_transform(transform, 0, 3) + shift_x
 	);
 	fill_axis_phase(
-		phases + h, n, n, centre + read_transform(transform, 1, 3) + shift_y
+		m_sincos,
+		phases + h,
+		n,
+		n,
+		centre + read_transform(transform, 1, 3) + shift_y
 	);
 }
 

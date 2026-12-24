@@ -25,7 +25,8 @@ slice_extractor<T>::slice_extractor(
 	const operand_core &volume_core,
 	const operand_core &transform_core
 )
-	: m_window(window)
+	: m_sincos(resolve_run_function<double>(sincos_elementary_function()))
+	, m_window(window)
 	, m_slice_core(slice_core)
 	, m_volume_core(volume_core)
 	, m_transform_core(transform_core)
@@ -76,8 +77,8 @@ void slice_extractor<T>::extract(
 	const auto half_extent = n / 2;
 	const auto centre = static_cast<double>(half_extent);
 	std::vector<complex_type> phases(h + n);
-	fill_axis_phase(phases.data(), h, n, -(centre + at(0, 3)));
-	fill_axis_phase(phases.data() + h, n, n, -(centre + at(1, 3)));
+	fill_axis_phase(m_sincos, phases.data(), h, n, -(centre + at(0, 3)));
+	fill_axis_phase(m_sincos, phases.data() + h, n, n, -(centre + at(1, 3)));
 
 	m_window.visit(
 		[&] (const auto &window)

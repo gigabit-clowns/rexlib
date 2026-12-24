@@ -3,6 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <complex>
 #include <cstddef>
@@ -33,11 +34,13 @@ public:
 	/**
 	 * @brief Construct the map of one image.
 	 *
+	 * @param sincos Evaluates the sine and the cosine.
 	 * @param extent The number of pixels n along each axis of the image.
 	 * @param shift_x The translation along x, in pixels.
 	 * @param shift_y The translation along y, in pixels.
 	 */
 	translate_half_spectrum_2d_map_kernel(
+		sincos_run_function<double> sincos,
 		std::size_t extent,
 		double shift_x,
 		double shift_y

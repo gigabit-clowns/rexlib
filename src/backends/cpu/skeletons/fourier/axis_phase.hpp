@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
+
 #include <complex>
 #include <cstddef>
 
@@ -21,9 +23,11 @@ namespace cpu
  * The phase is reduced to a fraction of a turn before it rounds, as
  * portable::half_spectrum_translation computes it, so a shift of any size
  * costs no accuracy, and the factors are computed in double precision
- * whatever T is.
+ * whatever T is. A factor depends on its frequency alone, not on how many are
+ * filled.
  *
  * @tparam T The real type of the factors.
+ * @param sincos Evaluates the sine and the cosine.
  * @param out Receives the factors.
  * @param count The number of factors.
  * @param extent The number of samples of the axis.
@@ -31,6 +35,7 @@ namespace cpu
  */
 template <typename T>
 void fill_axis_phase(
+	sincos_run_function<double> sincos,
 	std::complex<T> *out,
 	std::size_t count,
 	std::size_t extent,
