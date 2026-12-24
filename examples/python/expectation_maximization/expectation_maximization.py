@@ -13,7 +13,7 @@ poses of the particles and the next map, as a global search in two passes:
 	and centred with `rexlib.em.translate_half_spectrum_2d`.
 3. The weight of each frequency shell comes from the noise spectrum,
 	which is the mean power of the first particles minus the power of
-	their mean (`rexlib.em.half_spectrum_radial_average_2d`).
+	their mean (`rexlib.em.half_spectrum_radial_power_2d`).
 4. The spectra are cropped with `rexlib.em.resize_half_spectrum_2d`, and
 	`rexlib.em.match_ctf_slices_likelihood` scores every particle at every
 	orientation and shift of the search.
@@ -28,7 +28,7 @@ poses of the particles and the next map, as a global search in two passes:
 	denominator at each of its hypotheses, weighted by its probability.
 8. The next map is the numerator over the denominator plus a prior, one
 	over the power of the reference in each frequency shell
-	(`rexlib.em.half_spectrum_radial_average_3d`), as in RELION.
+	(`rexlib.em.half_spectrum_radial_power_3d`), as in RELION.
 9. `rexlib.em.correlate_ctf_slices` correlates every particle with its
 	projections at the hypotheses of its fine pass, shell by shell. What
 	is left of the particles is the noise spectrum of the next iteration,
@@ -934,9 +934,8 @@ def replace_negatives(variance: np.ndarray) -> np.ndarray:
 
 def measure_signal(reference: rexlib.Array) -> np.ndarray:
 	"""Get the mean power of a reference in each shell of its spectrum."""
-	power = rexlib.abs2(reference)
-	average = rexlib.em.half_spectrum_radial_average_3d(power)
-	return to_host_array(average).astype(np.float64)
+	power = rexlib.em.half_spectrum_radial_power_3d(reference)
+	return to_host_array(power).astype(np.float64)
 
 
 def add_powers(
@@ -945,9 +944,7 @@ def add_powers(
 	"""Start adding the power of each batch per shell, and its spectra."""
 	for batch in batches:
 		batch.spectra = rexlib.rfft2(batch.images)
-		shells = rexlib.em.half_spectrum_radial_average_2d(
-			rexlib.abs2(batch.spectra)
-		)
+		shells = rexlib.em.half_spectrum_radial_power_2d(batch.spectra)
 		rexlib.add(power, rexlib.sum(shells, axes=(0,)), out=power)
 		rexlib.add(total, rexlib.sum(batch.spectra, axes=(0,)), out=total)
 		yield batch
@@ -1266,9 +1263,7 @@ def add_residual(
 	in RELION. The scale squared takes the three terms from the particle
 	over its scale to the particle itself.
 	"""
-	power = rexlib.em.half_spectrum_radial_average_2d(
-		rexlib.abs2(batch.spectra)
-	)
+	power = rexlib.em.half_spectrum_radial_power_2d(batch.spectra)
 	residual = (
 		power * shells.frequencies * rexlib.square(batch.scale)
 		- correlation.cross * scalar(2)

@@ -18,7 +18,7 @@ a coarse and a fine pass that ignores the orientations the file holds.
 3. Without a previous model the noise spectrum is estimated once, from
    the first 1000 particles, as RELION does before its first iteration:
    the mean power of the particles in each frequency shell
-   (`rexlib.em.half_spectrum_radial_average_2d`) minus the power of their
+   (`rexlib.em.half_spectrum_radial_power_2d`) minus the power of their
    mean. The weight of a shell is one over twice its noise. A particle
    is divided by the scale of its group and its shells weigh the scale
    squared more, which is the same as multiplying its projections by the
@@ -44,7 +44,7 @@ a coarse and a fine pass that ignores the orientations the file holds.
    is 0 adds nothing.
 8. The next map is the numerator over the denominator plus a prior, as
    RELION regularizes it: one over the power of the reference in each
-   frequency shell (`rexlib.em.half_spectrum_radial_average_3d`), times
+   frequency shell (`rexlib.em.half_spectrum_radial_power_3d`), times
    `--tau2-fudge` and the padding cubed. The first 5 shells get no prior.
    A shell where the data weigh much less than the prior stays near 0.
    The quotient is taken back to real space, cropped and corrected for
