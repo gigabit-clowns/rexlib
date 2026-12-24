@@ -51,6 +51,24 @@ The model written holds the noise spectrum and the scales found. Given to
 the next run with `--previous-model`, they take the place of the first
 estimate of the noise and of scales of 1.
 
+With `--halves` the particles of each `rlnRandomSubset` go through steps 1
+to 7 and 9 on their own, one half after the other, each with a reference,
+sums and a model that the other half never meets. Then:
+
+1. `--join-resolution` gives both halves the mean of their sums below a
+	resolution.
+2. Each half makes a map without a prior, and
+	`rexlib.em.half_spectrum_radial_correlation_3d` correlates the two shell
+	by shell, which measures the iteration.
+3. Each half makes its next map as in step 8, with a prior that comes from
+	that correlation in place of the power of the reference.
+
+The files of the first half are named on the command line, with `half1` in
+their names, and those of the second half have `half2` there:
+
+	python expectation_maximization.py particles.star reference.mrc \
+		aligned.star volume_half1.mrc model_half1.star --halves
+
 The STAR file holds an optics and a particles table. Image names are
 relative to `--root`, the directory of the STAR file unless given.
 """
@@ -80,6 +98,12 @@ FIRST_PRIOR_SHELL = 5
 UNDEFINED_RESOLUTION = 999.0
 SCALED_DATA_VS_PRIOR = 3.0
 WIDEST_SCALE = 5.0
+HALVES = (1, 2)
+FIRST_HALF = "half1"
+HALVES_SEED = 0
+SMALLEST_CORRELATION = 0.001
+LARGEST_CORRELATION = 0.999
+RESOLVED_CORRELATION = 0.143
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -94,10 +118,14 @@ def parse_arguments() -> argparse.Namespace:
 	parser.add_argument(
 		"output", type=Path, help="STAR file of the aligned particles"
 	)
-	parser.add_argument("volume", type=Path, help="MRC file of the next map")
+	parser.add_argument(
+		"volume", type=Path,
+		help="MRC file of the next map, that of the first half with --halves"
+	)
 	parser.add_argument(
 		"model", type=Path,
-		help="STAR file of the spectra found, in the tables of a RELION model"
+		help="STAR file of the spectra found, in the tables of a RELION "
+		"model, that of the first half with --halves"
 	)
 	parser.add_argument(
 		"-d", "--device", default="cpu",
@@ -160,9 +188,22 @@ def parse_arguments() -> argparse.Namespace:
 		default="linear",
 		help="gridding window (default: %(default)s)"
 	)
-	parser.add_argument(
-		"--subset", type=int, choices=(1, 2), default=None,
+	parts = parser.add_mutually_exclusive_group()
+	parts.add_argument(
+		"--subset", type=int, choices=HALVES, default=None,
 		help="only the particles of this rlnRandomSubset"
+	)
+	parts.add_argument(
+		"--halves", action="store_true",
+		help="give the particles of each rlnRandomSubset a reference, a map "
+		"and a model of their own, and take the prior from the correlation "
+		f"of the two maps; a file with {FIRST_HALF} in its name is that of "
+		"the first half"
+	)
+	parser.add_argument(
+		"--join-resolution", type=float, default=None,
+		help="with --halves, resolution up to which the halves share their "
+		"sums, in angstroms (default: they share none)"
 	)
 	parser.add_argument(
 		"--limit", type=int, default=None,
@@ -196,21 +237,85 @@ def parse_arguments() -> argparse.Namespace:
 		parser.error("--threads counts the threads of the cpu device")
 	if arguments.in_flight < 1:
 		parser.error("--in-flight is at least 1")
+	if arguments.join_resolution is not None and not arguments.halves:
+		parser.error("--join-resolution joins the halves of --halves")
+	outputs = (arguments.volume, arguments.model)
+	if arguments.halves and any(FIRST_HALF not in p.name for p in outputs):
+		parser.error(
+			f"with --halves the names of the map and of the model written "
+			f"hold {FIRST_HALF}"
+		)
 	return arguments
+
+
+@dataclasses.dataclass(frozen=True)
+class Files:
+	"""What an iteration against one reference reads and writes.
+
+	The names of the images are relative to `root`. `previous_model` is None
+	when there is none.
+	"""
+
+	root: Path
+	reference: Path
+	previous_model: Path | None
+	volume: Path
+	model: Path
+
+	def of_half(self, half: int) -> Files:
+		"""Name the files of a half from those of the first one.
+
+		A file whose name does not tell the first half is read by both.
+		"""
+		def rename(path: Path | None) -> Path | None:
+			if path is None:
+				return None
+			return path.with_name(path.name.replace(FIRST_HALF, f"half{half}"))
+
+		return Files(
+			root=self.root,
+			reference=rename(self.reference),
+			previous_model=rename(self.previous_model),
+			volume=rename(self.volume),
+			model=rename(self.model),
+		)
 
 
 # -- STAR file ------------------------------------------------------------
 
-def read_particles(star: Path, subset: int | None, limit: int | None):
-	"""Read the particles and the optics groups of a RELION STAR file."""
+def read_particles(
+	star: Path, subset: int | None, halves: bool, limit: int | None
+):
+	"""Read the particles and the optics groups of a RELION STAR file.
+
+	With `halves` each particle is in one of the two.
+	"""
 	data = starfile.read(star, always_dict=True)
 	particles = data["particles"]
 	optics = data["optics"].set_index("rlnOpticsGroup")
+	if halves and "rlnRandomSubset" not in particles:
+		particles = particles.assign(
+			rlnRandomSubset=draw_halves(len(particles))
+		)
 	if subset is not None:
 		particles = particles[particles["rlnRandomSubset"] == subset]
 	if limit is not None:
 		particles = particles.iloc[:limit]
+	if halves and set(particles["rlnRandomSubset"]) != set(HALVES):
+		raise SystemExit(
+			"rlnRandomSubset does not split the particles in halves 1 and 2"
+		)
 	return particles.reset_index(drop=True), optics
+
+
+def draw_halves(count: int) -> np.ndarray:
+	"""Draw the half of each particle, the same ones in every run.
+
+	The halves have the same number of particles, or differ by one.
+	"""
+	halves = np.resize(HALVES, count)
+	np.random.default_rng(HALVES_SEED).shuffle(halves)
+	return halves
 
 
 def origin_columns(particles) -> tuple[str, str]:
@@ -285,10 +390,8 @@ def locate_images(
 	return images
 
 
-def write_particles(
-	particles, optics, poses: Poses, pixel_size: float, output: Path
-) -> None:
-	"""Write the particles with the poses found for them."""
+def set_poses(particles, poses: Poses, pixel_size: float):
+	"""Give the particles the poses found for them."""
 	rot, tilt, psi = euler_angles(poses.matrices)
 	particles = particles.copy()
 	particles["rlnAngleRot"] = rot
@@ -300,9 +403,15 @@ def write_particles(
 	particles[columns[1]] = poses.origins[:, 1] * unit
 	particles["rlnMaxValueProbDistribution"] = poses.probabilities
 	particles["rlnNrOfSignificantSamples"] = poses.significant
+	return particles
+
+
+def write_particles(particles, optics, output: Path) -> None:
+	"""Write the particles and their optics groups."""
 	starfile.write(
 		{"optics": optics.reset_index(), "particles": particles}, output
 	)
+	print(f"Aligned particles written to {output}")
 
 
 def read_model(
@@ -386,6 +495,8 @@ def write_model(run: Run, spectra: Spectra, output: Path) -> None:
 		"rlnSsnrMap": sample_shells(spectra.data_vs_prior, size),
 		"rlnReferenceTau2": sample_shells(run.model.signal, size) / unit,
 	})
+	if spectra.correlation is not None:
+		signal["rlnGoldStandardFsc"] = spectra.correlation
 	groups = pd.DataFrame({
 		"rlnGroupNumber": np.arange(len(run.groups.names)) + 1,
 		"rlnGroupName": run.groups.names,
@@ -407,6 +518,7 @@ def write_model(run: Run, spectra: Spectra, output: Path) -> None:
 		output,
 		float_format="%.6g",
 	)
+	print(f"Model of {len(run.groups.names)} groups written to {output}")
 
 
 # -- Device ---------------------------------------------------------------
@@ -653,8 +765,9 @@ class Model:
 
 	`variance` is the mean of the squared amplitudes of the noise over
 	each frequency shell of the spectrum of a particle. `signal` is the
-	mean of the squared amplitudes of the reference over each frequency
-	shell of its padded spectrum. `data_vs_prior` tells how much the
+	mean of the squared amplitudes of the signal over each frequency shell
+	of the padded spectrum of a map: that of the reference, or with halves
+	the one their correlation gives. `data_vs_prior` tells how much the
 	particles weigh against the prior in each frequency shell of an image.
 	`scales` holds the scale of each group: its particles are that many
 	times their projections.
@@ -788,12 +901,14 @@ class Spectra:
 	each frequency shell of the spectrum of a particle. `data_vs_prior`
 	tells how much the particles weigh against the prior in each
 	frequency shell of the padded spectrum of the map. `scales` holds the
-	scale of each group.
+	scale of each group. `correlation` is that of the maps of the two halves
+	in each frequency shell of an image, or None without halves.
 	"""
 
 	variance: np.ndarray
 	data_vs_prior: np.ndarray
 	scales: np.ndarray
+	correlation: np.ndarray | None = None
 
 
 def make_window(name: str) -> rexlib.em.GriddingWindow:
@@ -1338,8 +1453,13 @@ def weigh_data_against_prior(sums: Accumulators, run: Run) -> np.ndarray:
 	of the padded spectrum, over what the prior would add to it.
 	"""
 	big = sums.denominator.shape[0]
-	data = rexlib.em.half_spectrum_radial_average_3d(sums.denominator)
-	return to_host_array(data).astype(np.float64) * spread_signal(run, big)
+	return average_denominator(sums) * spread_signal(run, big)
+
+
+def average_denominator(sums: Accumulators) -> np.ndarray:
+	"""Get the mean of the denominator in each shell of the padded spectrum."""
+	average = rexlib.em.half_spectrum_radial_average_3d(sums.denominator)
+	return to_host_array(average).astype(np.float64)
 
 
 def spread_signal(run: Run, big: int) -> np.ndarray:
@@ -1352,6 +1472,11 @@ def spread_signal(run: Run, big: int) -> np.ndarray:
 	return run.model.signal * run.fudge * (big / run.imaging.size) ** 3
 
 
+def nearest_shells(big: int, size: int) -> np.ndarray:
+	"""Get the shell of an image nearest to each shell of a padded spectrum."""
+	return np.floor(np.arange(big // 2 + 1) * size / big + 0.5)
+
+
 def make_prior(run: Run, big: int) -> np.ndarray:
 	"""Make what the prior of the map adds to each shell of the denominator.
 
@@ -1362,8 +1487,7 @@ def make_prior(run: Run, big: int) -> np.ndarray:
 	"""
 	with np.errstate(divide="ignore"):
 		prior = 1 / spread_signal(run, big)
-	shells = np.floor(np.arange(len(prior)) * run.imaging.size / big + 0.5)
-	prior[shells < FIRST_PRIOR_SHELL] = 0
+	prior[nearest_shells(big, run.imaging.size) < FIRST_PRIOR_SHELL] = 0
 	return prior.astype(REAL)
 
 
@@ -1391,20 +1515,27 @@ def divide(sums: Accumulators, prior: rexlib.Array) -> rexlib.Array:
 
 
 def finish(
-	sums: Accumulators, run: Run, copy: rexlib.dispatch.ExecutionContext
+	sums: Accumulators, prior: np.ndarray, imaging: Imaging,
+	copy: rexlib.dispatch.ExecutionContext,
 ) -> rexlib.Array:
-	"""Make the next map: divide, go to real space, crop, correct the window.
+	"""Make a map: divide, go to real space, crop, correct the window.
 
 	The arrays of the division are gone before the transform, which needs
 	the most memory of the device.
 	"""
-	size, window = run.imaging.size, run.imaging.window
+	size, window = imaging.size, imaging.window
 	big = sums.numerator.shape[0]
-	spectrum = divide(sums, to_device_array(make_prior(run, big), copy))
+	spectrum = divide(sums, to_device_array(prior, copy))
 	volume = rexlib.irfft3(spectrum, big)
 	start = big // 2 - size // 2
 	box = rexlib.subarray(volume, (slice(start, start + size),) * 3)
 	return rexlib.em.correct_gridding_3d(box, window, big)
+
+
+def write_map(volume: rexlib.Array, output: Path) -> None:
+	"""Write a map, once it is computed."""
+	vio.write_single(to_host_array(volume), output)
+	print(f"Map of {volume.shape[0]} px written to {output}")
 
 
 def read_poses(findings: Findings, origins: np.ndarray) -> Poses:
@@ -1418,6 +1549,137 @@ def read_poses(findings: Findings, origins: np.ndarray) -> Poses:
 		origins=origins - to_host_array(findings.shifts),
 		probabilities=to_host_array(findings.probabilities),
 		significant=to_host_array(findings.significant),
+	)
+
+
+# -- Halves ---------------------------------------------------------------
+
+def set_aside(sums: Accumulators) -> Accumulators:
+	"""Move the sums of a map to the host, out of the memory of the device."""
+	aside = dataclasses.replace(
+		sums,
+		numerator=rexlib.to_host(sums.numerator),
+		denominator=rexlib.to_host(sums.denominator),
+	)
+	rexlib.wait(aside.numerator)
+	rexlib.wait(aside.denominator)
+	return aside
+
+
+def take_back(
+	aside: Accumulators, copy: rexlib.dispatch.ExecutionContext
+) -> Accumulators:
+	"""Copy sums that were set aside to the device.
+
+	The numerator, which `divide` writes over, is a copy on the CPU too.
+	"""
+	return dataclasses.replace(
+		aside,
+		numerator=rexlib.to_device_copy(aside.numerator, copy),
+		denominator=rexlib.to_device(aside.denominator, copy),
+	)
+
+
+def join_halves(
+	halves: list[Accumulators], last: int, size: int,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> list[Accumulators]:
+	"""Give both halves the mean of their sums, up to a shell of an image.
+
+	The sums are set aside, before and after. This is what RELION does for
+	its `--low_resol_join_halves`.
+	"""
+	big = halves[0].numerator.shape[0]
+	shared = (nearest_shells(big, size) <= last).astype(REAL)
+	inside = rexlib.greater(
+		rexlib.em.radial_half_spectrum_3d(to_device_array(shared, copy), big),
+		scalar(0),
+	)
+
+	def join(name: str) -> list[rexlib.Array]:
+		first, second = (
+			rexlib.to_device(getattr(sums, name), copy) for sums in halves
+		)
+		mean = rexlib.add(first, second)
+		rexlib.multiply(mean, scalar(0.5), out=mean)
+		return [
+			rexlib.to_host(rexlib.where(inside, mean, own, out=own))
+			for own in (first, second)
+		]
+
+	return [
+		dataclasses.replace(sums, numerator=numerator, denominator=denominator)
+		for sums, numerator, denominator in zip(
+			halves, join("numerator"), join("denominator"), strict=True
+		)
+	]
+
+
+def correlate_halves(
+	halves: list[Accumulators], last: int, imaging: Imaging,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> np.ndarray:
+	"""Correlate the maps of the two halves in each shell of an image.
+
+	The maps are made without a prior, and have the box of the particles.
+	Beyond the last shell compared the correlation is 0.
+	"""
+	big = halves[0].numerator.shape[0]
+	no_prior = np.zeros(big // 2 + 1, dtype=REAL)
+	first, second = (
+		rexlib.rfft3(finish(take_back(sums, copy), no_prior, imaging, copy))
+		for sums in halves
+	)
+	correlation = to_host_array(
+		rexlib.em.half_spectrum_radial_correlation_3d(first, second)
+	).astype(np.float64)
+	return np.where(np.arange(len(correlation)) <= last, correlation, 0)
+
+
+def estimate_signal(
+	sums: Accumulators, correlation: np.ndarray, last: int, size: int
+) -> np.ndarray:
+	"""Estimate the signal of the padded spectrum from the two halves.
+
+	As RELION, maps that correlate by c hold a signal of c / (1 - c) times
+	their noise. The noise of a map in the box of the particles is one over
+	the mean of the denominator and the padding cubed, the part of the
+	padded volume that the box is. A shell without data gets no signal, nor
+	does one beyond the last shell compared.
+	"""
+	big = sums.denominator.shape[0]
+	bounded = np.clip(
+		np.interp(
+			np.arange(big // 2 + 1) * size / big,
+			np.arange(size // 2 + 1), correlation,
+		),
+		SMALLEST_CORRELATION, LARGEST_CORRELATION,
+	)
+	data = average_denominator(sums) * (big / size) ** 3
+	known = (data > 0) & (nearest_shells(big, size) <= last)
+	noise = np.divide(1, data, out=np.zeros_like(data), where=known)
+	return bounded / (1 - bounded) * noise
+
+
+def describe_resolution(
+	correlation: np.ndarray, joined: int, last: int, imaging: Imaging
+) -> str:
+	"""Tell the last shell before the maps of the halves stop agreeing.
+
+	`joined` is the last shell the halves share and `last` the last one
+	compared.
+	"""
+	below = np.flatnonzero(correlation[1:last + 1] < RESOLVED_CORRELATION)
+	resolved = below[0] if len(below) else last
+	if resolved <= joined:
+		return (
+			f"The correlation of the halves is above {RESOLVED_CORRELATION} "
+			"in no shell of their own"
+		)
+	resolution = imaging.size * imaging.pixel_size / resolved
+	return (
+		f"The correlation of the halves is above {RESOLVED_CORRELATION} up "
+		f"to {resolution:.1f} A"
 	)
 
 
@@ -1614,21 +1876,20 @@ def summarize(
 
 def make_model(
 	particles, reference: Reference, groups: Groups, imaging: Imaging,
-	root: Path, arguments: argparse.Namespace,
+	files: Files, arguments: argparse.Namespace,
 	copy: rexlib.dispatch.ExecutionContext,
 ) -> Model:
 	"""Read the previous model, or estimate one from the particles."""
 	signal = measure_signal(reference.spectrum)
-	previous = arguments.previous_model
-	if previous is not None:
-		model = read_model(previous, signal, imaging, groups)
-		print(f"Noise spectrum and scales of {previous}")
+	if files.previous_model is not None:
+		model = read_model(files.previous_model, signal, imaging, groups)
+		print(f"Noise spectrum and scales of {files.previous_model}")
 		return model
 
 	first = particles.iloc[:NOISE_PARTICLES]
 	count, size = len(first), imaging.size
 	batches = read_batches(
-		first, np.ones(count), imaging, root, arguments, copy
+		first, np.ones(count), imaging, files.root, arguments, copy
 	)
 	variance = estimate_noise(
 		upload(batches, size, copy), count, size, arguments.in_flight, copy
@@ -1645,8 +1906,8 @@ def make_model(
 
 
 def iterate(
-	particles, imaging: Imaging, root: Path, arguments: argparse.Namespace,
-	copy: rexlib.dispatch.ExecutionContext,
+	particles, imaging: Imaging, files: Files,
+	arguments: argparse.Namespace, copy: rexlib.dispatch.ExecutionContext,
 ) -> tuple[Run, Accumulators, Findings]:
 	"""Find the pose of every particle and add it to the sums of the next map.
 
@@ -1664,15 +1925,16 @@ def iterate(
 	)
 
 	groups = find_groups(particles)
-	reference = make_reference(arguments.reference, imaging, big, copy)
+	reference = make_reference(files.reference, imaging, big, copy)
 	model = make_model(
-		particles, reference, groups, imaging, root, arguments, copy
+		particles, reference, groups, imaging, files, arguments, copy
 	)
 	run = Run(imaging, search, model, groups, arguments.tau2_fudge)
 
 	sums, findings = make_sums(big, size), make_findings(count)
 	batches = read_batches(
-		particles, model.scales[groups.index], imaging, root, arguments, copy
+		particles, model.scales[groups.index], imaging, files.root, arguments,
+		copy
 	)
 	aligned = align(
 		upload(batches, size, copy), reference,
@@ -1682,40 +1944,93 @@ def iterate(
 	return run, sums, findings
 
 
+def refine(
+	particles, optics, imaging: Imaging, files: Files,
+	arguments: argparse.Namespace, copy: rexlib.dispatch.ExecutionContext,
+) -> None:
+	"""Run an iteration of all the particles against one reference."""
+	run, sums, findings = iterate(particles, imaging, files, arguments, copy)
+	pixel_size = imaging.pixel_size
+	poses = read_poses(findings, make_origins(particles, pixel_size))
+	write_particles(
+		set_poses(particles, poses, pixel_size), optics, arguments.output
+	)
+	write_model(run, summarize(sums, findings, run), files.model)
+	prior = make_prior(run, sums.numerator.shape[0])
+	write_map(finish(sums, prior, imaging, copy), files.volume)
+
+
+def refine_halves(
+	particles, optics, imaging: Imaging, files: Files,
+	arguments: argparse.Namespace, copy: rexlib.dispatch.ExecutionContext,
+) -> None:
+	"""Run an iteration of each half of the particles, and compare the two.
+
+	The halves run one after the other. The sums of a half wait on the host,
+	so the device holds one reference and the sums of one map at a time.
+	"""
+	size, pixel_size = imaging.size, imaging.pixel_size
+	aligned, runs, halves, findings = [], [], [], []
+	for half in HALVES:
+		members = particles[particles["rlnRandomSubset"] == half]
+		own = files.of_half(half)
+		print(f"Half {half}, against {own.reference}")
+		run, sums, found = iterate(members, imaging, own, arguments, copy)
+		poses = read_poses(found, make_origins(members, pixel_size))
+		aligned.append(set_poses(members, poses, pixel_size))
+		runs.append(run)
+		halves.append(set_aside(sums))
+		findings.append(found)
+		del sums
+	write_particles(
+		pd.concat(aligned).sort_index(), optics, arguments.output
+	)
+
+	last = last_shell(size, pixel_size, arguments.max_resolution)
+	joined = 0
+	if arguments.join_resolution is not None:
+		joined = last_shell(size, pixel_size, arguments.join_resolution)
+		halves = join_halves(halves, joined, size, copy)
+	correlation = correlate_halves(halves, last, imaging, copy)
+	print(describe_resolution(correlation, joined, last, imaging))
+
+	for half, before, aside, found in zip(
+		HALVES, runs, halves, findings, strict=True
+	):
+		own, sums = files.of_half(half), take_back(aside, copy)
+		run = dataclasses.replace(before, model=dataclasses.replace(
+			before.model, signal=estimate_signal(sums, correlation, last, size)
+		))
+		spectra = dataclasses.replace(
+			summarize(sums, found, run), correlation=correlation
+		)
+		write_model(run, spectra, own.model)
+		prior = make_prior(run, sums.numerator.shape[0])
+		write_map(finish(sums, prior, imaging, copy), own.volume)
+
+
 def main() -> None:
 	"""Run the iteration the command line names."""
 	arguments = parse_arguments()
 	particles, optics = read_particles(
-		arguments.star, arguments.subset, arguments.limit
+		arguments.star, arguments.subset, arguments.halves, arguments.limit
 	)
 	imaging = make_imaging(particles, optics, arguments.window)
-	root = arguments.star.parent if arguments.root is None else arguments.root
+	files = Files(
+		root=arguments.star.parent if arguments.root is None
+		else arguments.root,
+		reference=arguments.reference,
+		previous_model=arguments.previous_model,
+		volume=arguments.volume,
+		model=arguments.model,
+	)
 
 	begin = time.perf_counter()
 	with open_device(arguments) as compute:
 		copy = make_copy_context(compute)
-		run, sums, findings = iterate(
-			particles, imaging, root, arguments, copy
-		)
-		poses = read_poses(
-			findings, make_origins(particles, imaging.pixel_size)
-		)
-		write_particles(
-			particles, optics, poses, imaging.pixel_size, arguments.output
-		)
-		print(f"Aligned particles written to {arguments.output}")
-
-		write_model(run, summarize(sums, findings, run), arguments.model)
-		print(
-			f"Model of {len(run.groups.names)} groups written to "
-			f"{arguments.model}"
-		)
-		volume = to_host_array(finish(sums, run, copy))
-		vio.write_single(volume, arguments.volume)
-	print(
-		f"Map of {imaging.size} px written to {arguments.volume} "
-		f"in {time.perf_counter() - begin:.1f} s"
-	)
+		refinement = refine_halves if arguments.halves else refine
+		refinement(particles, optics, imaging, files, arguments, copy)
+	print(f"Finished in {time.perf_counter() - begin:.1f} s")
 
 
 if __name__ == "__main__":

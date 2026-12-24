@@ -46,6 +46,7 @@ a coarse and a fine pass that ignores the orientations the file holds.
    RELION regularizes it: one over the power of the reference in each
    frequency shell (`rexlib.em.half_spectrum_radial_power_3d`), times
    `--tau2-fudge` and the padding cubed. The first 5 shells get no prior.
+   With `--halves` the prior comes from [two halves](#two-halves) instead.
    A shell where the data weigh much less than the prior stays near 0.
    The quotient is taken back to real space, cropped and corrected for
    the window, as in [reconstruct](../reconstruct/).
@@ -112,12 +113,14 @@ python expectation_maximization.py particles.star reference.mrc \
 | `-k`, `--candidates` | 64 | Hypotheses of the coarse pass refined for each particle, at most |
 | `-m`, `--mass` | 0.999 | Posterior probability the refined hypotheses of a particle hold |
 | `-p`, `--previous-model` | none | Model of a previous run, whose noise spectrum and scales this one starts from |
-| `-t`, `--tau2-fudge` | 4 | Factor on the power of the reference in the prior of the next map, RELION's T |
+| `-t`, `--tau2-fudge` | 4 | Factor on the power of the signal in the prior of the next map, RELION's T |
 | `--max-resolution` | Nyquist | Highest resolution compared, in angstroms |
 | `--coarse-resolution` | twice `--max-resolution` | Highest resolution of the coarse pass, in angstroms |
 | `--pad` | 2 | Padding of the volume over the box of the particles |
 | `--window` | `linear` | Gridding window: `nearest`, `linear` or `kaiser-bessel` |
 | `--subset` | all | Only the particles of this `rlnRandomSubset`, 1 or 2 |
+| `--halves` | off | Give each half of the particles a reference, a map and a model of its own, see [two halves](#two-halves). Excludes `--subset` |
+| `--join-resolution` | none | With `--halves`, resolution up to which the halves share their sums, in angstroms |
 | `--limit` | all | Only the first particles |
 | `--root` | the STAR file's directory | Directory the image names are relative to |
 | `--prefetch` | 4 | Batches read ahead |
@@ -140,7 +143,7 @@ The third output is a STAR file with some of the tables of a RELION
 | Table | Columns |
 |---|---|
 | `model_general` | `rlnOriginalImageSize`, `rlnPixelSize`, `rlnPaddingFactor`, `rlnNrGroups`, `rlnTau2FudgeFactor` |
-| `model_class_1` | For each frequency shell, `rlnReferenceTau2`, half the power of the reference, and `rlnSsnrMap`, how much the particles weigh against the prior in the next map |
+| `model_class_1` | For each frequency shell, `rlnReferenceTau2`, half the power of the signal, which is that of the reference or, with `--halves`, the one their correlation gives, and `rlnSsnrMap`, how much the particles weigh against the prior in the next map. With `--halves` also `rlnGoldStandardFsc`, the correlation of the two maps |
 | `model_groups` | For each group, `rlnGroupName`, `rlnGroupNrParticles` and `rlnGroupScaleCorrection`, its scale |
 | `model_optics_group_1` | For each frequency shell, `rlnSigma2Noise`, the noise spectrum found from the differences between the particles and their projections |
 
@@ -167,15 +170,82 @@ A previous model gives the run:
   selects the shells the new scales are found over.
 
 Its image size and pixel size have to be those of the particles. The
-power of the reference is not read from it: it is measured on the
-reference of the run.
+power of the signal is not read from it: it is measured on the reference
+of the run, or on its two halves.
 
 The orientations of the input are still ignored, so every run is a
 global search. Other things RELION does are left out: the particles are
 not masked, their norm is not corrected, the mean of an image (shell 0)
-is neither compared nor inserted, all the particles share one noise
-spectrum, as one optics group, and the power of the reference does not
-come from the Fourier shell correlation of two half-maps.
+is neither compared nor inserted, and all the particles share one noise
+spectrum, as one optics group.
+
+## Two halves
+
+A map aligned to a reference holds some of that reference, and comparing
+the two does not tell that part from signal. With `--halves` the particles
+of each `rlnRandomSubset` are aligned on their own, in one run:
+
+```
+python expectation_maximization.py particles.star reference.mrc \
+    aligned.star volume_half1.mrc model_half1.star --halves
+python expectation_maximization.py aligned.star volume_half1.mrc \
+    aligned_2.star volume_2_half1.mrc model_2_half1.star --halves \
+    -p model_half1.star
+```
+
+The command line names the files of the first half, with `half1` in their
+names, as RELION names them. Those of the second half have `half2` in its
+place, in the same directory. The map and the model written need `half1` in
+their names. A reference or a previous model without it is read by both
+halves, as the first reference is above. The particles go to one file, in
+their order.
+
+A file without `rlnRandomSubset` gets one: the particles are split at
+random in two halves of the same size, the same ones in every run, and the
+output holds the split for the next run.
+
+Each half has its own reference, noise spectrum, scales, sums, map and
+model. What it finds is what a run with its `--subset` finds, but for the
+prior of the map.
+
+**What is compared.** Each half makes a map of its sums without a prior, in
+the box of the particles, and
+`rexlib.em.half_spectrum_radial_correlation_3d` correlates the two spectra
+shell by shell: `rlnGoldStandardFsc` in both models. The program prints the
+resolution of the last shell before it falls below 0.143. The prior of this
+iteration is not in the maps compared, so what the last iteration took for
+signal does not decide which voxels of a shell count. The maps written do
+have the prior: their correlation is another one. The maps are not masked,
+so the noise around the particle counts, and the correlation is lower than
+that of masked maps. RELION compares the same quotient, on sums it averages
+down to the box.
+
+**The prior** comes from that correlation, FSC, kept between 0.001 and
+0.999, in place of the power of the reference. What it adds to the
+denominator in a shell is
+
+    mean of the denominator / (tau2_fudge FSC / (1 - FSC))
+
+over the shell of the padded spectrum, whose correlation is that of the
+image at the same frequency. FSC / (1 - FSC) is the power of the signal over
+that of the noise in a map of the box of the particles, whose noise is one
+over the mean of the denominator and over the padding cubed. The data versus
+prior of the model, `rlnSsnrMap`, is `tau2_fudge FSC / (1 - FSC)`. The first
+5 shells get no prior here either, and nothing beyond `--max-resolution` is
+in the map. The default of `--tau2-fudge` is that of RELION's
+classification; its refinement of two halves takes 1.
+
+**The first reference** is the one thing the halves have in common. As far
+as it has signal the two maps agree because of it, whatever the particles
+hold, so it is low-pass filtered beforehand, well below the resolution
+looked for. Beyond that the halves agree on nothing but the particles.
+
+**Joining the halves.** `--join-resolution 40` replaces the sums of both
+halves by their mean in the shells up to 40 A, before the maps are made, so
+that the halves do not drift apart in orientation. It is RELION's
+`--low_resol_join_halves`. The halves are not independent there, and the
+correlation, close to 1, says nothing. The resolution has to be one the
+particles are known to reach.
 
 ## Devices
 
@@ -207,6 +277,11 @@ copy of it the device prepares to read slices from, and the two sums, one
 of which is real. That is 28 bytes per voxel of a half spectrum, 2.7 GB for
 288 px at a padding of 2. `--pad` lowers it. The reference and its copy are
 gone before the next map is made.
+
+With `--halves` the halves run one after the other, and need no more memory
+of the device than one of them. The sums of a half wait in the memory of the
+host until the other half is done: 12 bytes per voxel of a half spectrum for
+each half, of page locked memory with a CUDA device.
 
 The table of scores of a batch holds one float32 per particle,
 orientation and shift, which is what bounds the batch size.

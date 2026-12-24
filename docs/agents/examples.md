@@ -49,3 +49,7 @@ A map is never scored against the reference its particles were aligned to:
 the agreement holds the bias as well as the signal. A check randomises the
 phases of the reference beyond a shell, and reports the signal and the bias
 apart.
+
+A program that measures its own maps compares two halves of the particles,
+which share no reference beyond the resolution of the first one, by the
+Fourier shell correlation of maps made without a prior.
