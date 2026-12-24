@@ -16,7 +16,7 @@ namespace em
 {
 
 REXLIB_DECLARE_OPERATION_TRAITS(
-	match_ctf_slices,
+	match_ctf_slices_likelihood,
 	em_component,
 	REXLIB_OPERANDS("log_posterior"),
 	REXLIB_OPERANDS(
@@ -129,10 +129,10 @@ REXLIB_DECLARE_OPERATION_TRAITS(
  * @see weight_precision
  */
 REXLIB_BEGIN_TEMPLATE_BASE
-class REXLIB_API match_ctf_slices_operation final
+class REXLIB_API match_ctf_slices_likelihood_operation final
 	: public trivial_operation<
-		match_ctf_slices_operation,
-		match_ctf_slices_operation_traits
+		match_ctf_slices_likelihood_operation,
+		match_ctf_slices_likelihood_operation_traits
 	>
 {
 public:
@@ -147,7 +147,7 @@ public:
 	 * @throws std::invalid_argument When the pixel size is not finite and
 	 * positive.
 	 */
-	match_ctf_slices_operation(
+	match_ctf_slices_likelihood_operation(
 		const gridding_window &window,
 		const ctf_optics &optics,
 		double pixel_size,

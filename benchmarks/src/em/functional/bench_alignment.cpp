@@ -185,7 +185,7 @@ array match_once(
 	array *out
 )
 {
-	return em::match_ctf_slices(
+	return em::match_ctf_slices_likelihood(
 		*operands[0],
 		*operands[1],
 		*operands[2],
@@ -457,8 +457,8 @@ TEST_CASE(
 			);
 
 			std::ostringstream name;
-			name << "match_ctf_slices, n = " << n << ", N = " << 2 * n
-				<< ", 32 images, 256 orientations, 16 shifts, "
+			name << "match_ctf_slices_likelihood, n = " << n
+				<< ", N = " << 2 * n << ", 32 images, 256 orientations, 16 shifts, "
 				<< masked_fraction << " masked";
 			benchmark_matching(
 				context, name.str(), search.get_operands()
@@ -477,8 +477,8 @@ TEST_CASE(
 
 	benchmark_matching(
 		context,
-		"match_ctf_slices, n = 64, N = 128, 1024 images, 8 orientations, "
-		"16 shifts",
+		"match_ctf_slices_likelihood, n = 64, N = 128, 1024 images, 8 "
+		"orientations, 16 shifts",
 		search.get_operands()
 	);
 }
@@ -491,13 +491,13 @@ TEST_CASE(
 	benchmark_tilt_series(
 		4,
 		64,
-		"match_ctf_slices, n = 64, N = 128, 4 particles of 8 tilts, "
+		"match_ctf_slices_likelihood, n = 64, N = 128, 4 particles of 8 tilts, "
 		"64 orientations, 16 shifts"
 	);
 	benchmark_tilt_series(
 		1,
 		16,
-		"match_ctf_slices, n = 64, N = 128, 1 particle of 8 tilts, "
+		"match_ctf_slices_likelihood, n = 64, N = 128, 1 particle of 8 tilts, "
 		"16 orientations, 16 shifts"
 	);
 }
@@ -529,8 +529,8 @@ TEST_CASE(
 
 	benchmark_matching(
 		context,
-		"match_ctf_slices, n = 64, N = 128, 32 images, 256 orientations, "
-		"a shift each",
+		"match_ctf_slices_likelihood, n = 64, N = 128, 32 images, 256 "
+		"orientations, a shift each",
 		{{ &priors, &images, &volume, &transforms, &shifts, &ctf, &radial }}
 	);
 }
@@ -545,7 +545,7 @@ TEST_CASE(
 	for (const double masked_fraction : { 0.0, 0.95 })
 	{
 		DYNAMIC_SECTION(
-			"match_ctf_slices, n = 64, 8 images, 32 orientations, "
+			"match_ctf_slices_likelihood, n = 64, 8 images, 32 orientations, "
 			"16 shifts, " << masked_fraction << " masked"
 		)
 		{

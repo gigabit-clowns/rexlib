@@ -10,7 +10,7 @@
 #include <rexlib/core/layout/joint_layout_builder.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/alignment/correlate_ctf_slices_operation.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
@@ -71,7 +71,7 @@ TEST_CASE(
 	SECTION( "a matching" )
 	{
 		const auto parameters = ctf_transfer::make_parameters(
-			em::match_ctf_slices_operation(window, optics, 1.25),
+			em::match_ctf_slices_likelihood_operation(window, optics, 1.25),
 			96
 		);
 

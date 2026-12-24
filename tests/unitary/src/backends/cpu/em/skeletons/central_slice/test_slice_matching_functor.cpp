@@ -5,12 +5,12 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_functor.hpp>
 
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_statistic.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
 #include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_shell_statistic.hpp>
 #include <backends/cpu/hardware/functor_program.hpp>
 
@@ -54,9 +54,11 @@ std::vector<T> run_matching_functor(
 		make_span(operands.get_output_descriptors()),
 		make_span(operands.get_input_descriptors())
 	);
-	slice_matching_functor<T, ctf_transfer, slice_score_statistic> functor(
+	slice_matching_functor<T, ctf_transfer, slice_likelihood_statistic> functor(
 		std::move(plan),
-		operands.get_input_descriptors()[slice_score_statistic::volume_index],
+		operands.get_input_descriptors()[
+			slice_likelihood_statistic::volume_index
+		],
 		std::make_shared<prepared_slice_volumes<T>>(),
 		gridding,
 		make_ctf_phase_coefficients(

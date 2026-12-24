@@ -22,7 +22,7 @@
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/alignment/correlate_ctf_slices_operation.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 #include <rexlib/em/ops/parameters/ctf_optics.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 #include <rexlib/em/ops/parameters/weight_precision.hpp>
@@ -194,7 +194,7 @@ differential_case make_matching_case(
 	const auto optics = make_optics();
 
 	differential_case result(
-		std::make_shared<em::match_ctf_slices_operation>(
+		std::make_shared<em::match_ctf_slices_likelihood_operation>(
 			window,
 			optics,
 			pixel_size,
@@ -624,7 +624,8 @@ std::vector<placement_assignment> make_own_in_place(
 } // anonymous namespace
 
 TEST_CASE(
-	"match_ctf_slices should agree with the CPU wherever its operands lie",
+	"match_ctf_slices_likelihood should agree with the CPU wherever its "
+	"operands lie",
 	"[cuda][em][alignment]"
 )
 {
@@ -654,7 +655,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices with coarse weights should agree with the CPU "
+	"match_ctf_slices_likelihood with coarse weights should agree with the CPU "
 	"within what they allow",
 	"[cuda][em][alignment]"
 )
@@ -691,8 +692,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should agree with the CPU on images and volumes of "
-	"every parity",
+	"match_ctf_slices_likelihood should agree with the CPU on images and "
+	"volumes of every parity",
 	"[cuda][em][alignment]"
 )
 {
@@ -769,8 +770,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should agree with the CPU over batches of images, "
-	"orientations and shifts",
+	"match_ctf_slices_likelihood should agree with the CPU over batches of "
+	"images, orientations and shifts",
 	"[cuda][em][alignment]"
 )
 {
@@ -877,8 +878,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should leave at minus infinity the scores that are "
-	"not scored",
+	"match_ctf_slices_likelihood should leave at minus infinity the scores "
+	"that are not scored",
 	"[cuda][em][alignment]"
 )
 {
@@ -938,8 +939,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should agree with the CPU where radial weights are "
-	"zero",
+	"match_ctf_slices_likelihood should agree with the CPU where radial "
+	"weights are zero",
 	"[cuda][em][alignment]"
 )
 {
@@ -1000,8 +1001,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should agree with the CPU written over its scores to "
-	"add to",
+	"match_ctf_slices_likelihood should agree with the CPU written over its "
+	"scores to add to",
 	"[cuda][em][alignment]"
 )
 {
@@ -1051,8 +1052,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should give the scores to add to when it has no "
-	"hypothesis",
+	"match_ctf_slices_likelihood should give the scores to add to when it has "
+	"no hypothesis",
 	"[cuda][em][alignment]"
 )
 {

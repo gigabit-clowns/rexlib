@@ -211,7 +211,7 @@ struct slice_matching_statistic_stages
 /**
  * @brief A statistic of a slice matching, as its skeleton takes it.
  *
- * @see slice_score_statistic
+ * @see slice_likelihood_statistic
  * @see slice_shell_statistic
  */
 struct slice_matching_statistic

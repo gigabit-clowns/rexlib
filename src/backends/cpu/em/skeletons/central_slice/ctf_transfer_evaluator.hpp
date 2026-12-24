@@ -24,7 +24,7 @@ namespace cpu
  *
  * @tparam T The real type of the images.
  *
- * @see em::match_ctf_slices_operation
+ * @see em::match_ctf_slices_likelihood_operation
  */
 template <typename T>
 class ctf_transfer_evaluator

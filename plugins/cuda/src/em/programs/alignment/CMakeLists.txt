@@ -5,5 +5,5 @@ target_sources(
 	PRIVATE
 		correlate_ctf_slices_program.cpp
 		ctf_transfer_rows_launch_table.cu
-		match_ctf_slices_program.cpp
+		match_ctf_slices_likelihood_program.cpp
 )

@@ -3,7 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 
 #include <rexlib/core/operation/operand_specification.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
@@ -56,7 +56,7 @@ specification_list make_inputs()
 
 specification_list deduce(const specification_list &inputs)
 {
-	const match_ctf_slices_operation operation(
+	const match_ctf_slices_likelihood_operation operation(
 		gridding_window::linear(),
 		make_optics(),
 		1.5
@@ -73,12 +73,12 @@ specification_list deduce(const specification_list &inputs)
 } // anonymous namespace
 
 TEST_CASE(
-	"match_ctf_slices_operation should keep the window, the optics and the "
-	"pixel size it was given",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should keep the window, the optics "
+	"and the pixel size it was given",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
-	const match_ctf_slices_operation operation(
+	const match_ctf_slices_likelihood_operation operation(
 		gridding_window::nearest(),
 		ctf_optics(200, 2.0, 0.07),
 		1.25
@@ -92,17 +92,17 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should weigh exactly unless told "
+	"match_ctf_slices_likelihood_operation should weigh exactly unless told "
 	"otherwise",
-	"[match_ctf_slices_operation]"
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
-	const match_ctf_slices_operation exact(
+	const match_ctf_slices_likelihood_operation exact(
 		gridding_window::linear(),
 		make_optics(),
 		1.5
 	);
-	const match_ctf_slices_operation coarse(
+	const match_ctf_slices_likelihood_operation coarse(
 		gridding_window::linear(),
 		make_optics(),
 		1.5,
@@ -114,11 +114,11 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should belong to the em component",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should belong to the em component",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
-	const match_ctf_slices_operation operation(
+	const match_ctf_slices_likelihood_operation operation(
 		gridding_window::linear(),
 		make_optics(),
 		1.0
@@ -130,7 +130,7 @@ TEST_CASE(
 	);
 	CHECK(
 		std::string(operation.get_descriptor().get_name()) ==
-		"match_ctf_slices"
+		"match_ctf_slices_likelihood"
 	);
 	CHECK(
 		operation.get_signature().get_arity() == operation_arity(1, 7)
@@ -138,15 +138,15 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should reject a pixel size that is not "
-	"finite and positive",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should reject a pixel size that is "
+	"not finite and positive",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
 	const auto pixel_size = GENERATE(0.0, -1.0, infinity, not_a_number);
 
 	CHECK_THROWS_AS(
-		match_ctf_slices_operation(
+		match_ctf_slices_likelihood_operation(
 			gridding_window::linear(),
 			make_optics(),
 			pixel_size
@@ -156,9 +156,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should give the output the shape and type "
-	"of the prior",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should give the output the shape "
+	"and type of the prior",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
 	const auto outputs = deduce(make_inputs());
@@ -167,9 +167,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should reduce the axes the prior lacks or "
-	"holds with an extent of one",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should reduce the axes the prior "
+	"lacks or holds with an extent of one",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
 	const auto prior = GENERATE(
@@ -186,8 +186,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should score in double precision",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should score in double precision",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
 	const auto float64 = numerical_type::float64;
@@ -206,9 +206,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should reject a prior that does not "
+	"match_ctf_slices_likelihood_operation should reject a prior that does not "
 	"broadcast against the other inputs",
-	"[match_ctf_slices_operation]"
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
 	auto inputs = make_inputs();
@@ -218,9 +218,9 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices_operation should reject an operand of the wrong shape "
-	"or type",
-	"[match_ctf_slices_operation]"
+	"match_ctf_slices_likelihood_operation should reject an operand of the "
+	"wrong shape or type",
+	"[match_ctf_slices_likelihood_operation]"
 )
 {
 	std::size_t input = 0;

@@ -496,7 +496,7 @@ protected:
 		array *out = nullptr
 	) const
 	{
-		return em::match_ctf_slices(
+		return em::match_ctf_slices_likelihood(
 			inputs[0],
 			inputs[1],
 			inputs[2],

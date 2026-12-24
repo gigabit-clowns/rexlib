@@ -37,7 +37,7 @@ using namespace rexlib::test::alignment_cases;
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should add to every score the sum over the "
+	"match_ctf_slices_likelihood should add to every score the sum over the "
 	"frequencies of 2 Re(conj(P) X) - |P|^2, with P the slice of "
 	"extract_slices times the image of ctf_2d",
 	"[em_alignment]"
@@ -65,8 +65,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should sum into a score the batch axes the scores "
-	"lack or hold with an extent of one",
+	"match_ctf_slices_likelihood should sum into a score the batch axes the "
+	"scores lack or hold with an extent of one",
 	"[em_alignment]"
 )
 {
@@ -152,9 +152,9 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should leave a score of minus infinity as it is, read "
-	"none of its operands, and give the other scores what they have without "
-	"it",
+	"match_ctf_slices_likelihood should leave a score of minus infinity as it "
+	"is, read none of its operands, and give the other scores what they have "
+	"without it",
 	"[em_alignment]"
 )
 {
@@ -208,8 +208,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should evaluate a score that is not a number or is "
-	"plus infinity",
+	"match_ctf_slices_likelihood should evaluate a score that is not a number "
+	"or is plus infinity",
 	"[em_alignment]"
 )
 {
@@ -234,8 +234,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should give the scores to add to when every radial "
-	"weight is 0",
+	"match_ctf_slices_likelihood should give the scores to add to when every "
+	"radial weight is 0",
 	"[em_alignment]"
 )
 {
@@ -251,8 +251,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should give the scores to add to when an axis they "
-	"sum has no element, and no score when an axis of theirs has none",
+	"match_ctf_slices_likelihood should give the scores to add to when an axis "
+	"they sum has no element, and no score when an axis of theirs has none",
 	"[em_alignment]"
 )
 {
@@ -337,8 +337,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should score a shift as the same translation of the "
-	"transform",
+	"match_ctf_slices_likelihood should score a shift as the same translation "
+	"of the transform",
 	"[em_alignment]"
 )
 {
@@ -362,8 +362,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should score an image made from a slice highest at "
-	"the transform and the shift it was made with",
+	"match_ctf_slices_likelihood should score an image made from a slice "
+	"highest at the transform and the shift it was made with",
 	"[em_alignment]"
 )
 {
@@ -421,8 +421,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"insert_ctf_slices should insert an image at the transform and the "
-	"shift match_ctf_slices scores highest as it inserts the image made "
+	"insert_ctf_slices should insert an image at the transform and the shift "
+	"match_ctf_slices_likelihood scores highest as it inserts the image made "
 	"without the shift",
 	"[em_alignment]"
 )
@@ -550,8 +550,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should give the same scores into the output it is "
-	"given and in place",
+	"match_ctf_slices_likelihood should give the same scores into the output "
+	"it is given and in place",
 	"[em_alignment]"
 )
 {
@@ -584,8 +584,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should keep the axes along which the scores to add to "
-	"repeat one element",
+	"match_ctf_slices_likelihood should keep the axes along which the scores "
+	"to add to repeat one element",
 	"[em_alignment]"
 )
 {
@@ -615,8 +615,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should read views of every other element of larger "
-	"arrays",
+	"match_ctf_slices_likelihood should read views of every other element of "
+	"larger arrays",
 	"[em_alignment]"
 )
 {
@@ -697,7 +697,7 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should reject operands of the wrong shape or "
+	"match_ctf_slices_likelihood should reject operands of the wrong shape or "
 	"precision, and a pixel size that is not positive",
 	"[em_alignment]"
 )
@@ -759,7 +759,7 @@ TEST_CASE_METHOD(
 	SECTION( "a pixel size of 0" )
 	{
 		CHECK_THROWS_AS(
-			em::match_ctf_slices(
+			em::match_ctf_slices_likelihood(
 				inputs[0],
 				inputs[1],
 				inputs[2],
@@ -819,8 +819,8 @@ TEST_CASE_METHOD(
 TEST_CASE_METHOD(
 	alignment_fixture,
 	"correlate_ctf_slices should give, under a weight of 1, sums whose "
-	"2 cross - power added over the shells is what match_ctf_slices adds "
-	"to a score",
+	"2 cross - power added over the shells is what "
+	"match_ctf_slices_likelihood adds to a score",
 	"[em_alignment]"
 )
 {

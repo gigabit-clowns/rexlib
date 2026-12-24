@@ -161,7 +161,7 @@ std::shared_ptr<program> make_slice_matching_program(
  * frequency for an image (image_state). See ctf_transfer.
  * @tparam Statistic Which input is which (inputs), the mark of a
  * hypothesis that adds nothing (skipping_mark) and what finds its stages
- * (find). See slice_score_statistic.
+ * (find). See slice_likelihood_statistic.
  * @tparam RowsLaunchers Finds the row side of a real type, which the
  * launch table of the operation instantiates with the transfer. See
  * launch_slice_matching_rows.

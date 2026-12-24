@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <backends/cpu/em/skeletons/central_slice/slice_score_tally.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_tally.hpp>
 
 #include <rexlib/core/platform/constexpr.hpp>
 
@@ -22,9 +22,9 @@ namespace cpu
  * whose score is minus infinity is skipped. Every other hypothesis adds
  * 2 cross - power to its score.
  *
- * @see em::match_ctf_slices_operation
+ * @see em::match_ctf_slices_likelihood_operation
  */
-class slice_score_statistic
+class slice_likelihood_statistic
 {
 public:
 	/**
@@ -34,7 +34,7 @@ public:
 	 * @tparam T The real type of the operands.
 	 */
 	template <typename T>
-	using tally_type = slice_score_tally<T>;
+	using tally_type = slice_likelihood_tally<T>;
 
 	/**
 	 * @brief Index of the marks of the hypotheses among the inputs.
@@ -84,4 +84,4 @@ public:
 } // namespace cpu
 } // namespace rexlib
 
-#include "slice_score_statistic.inl"
+#include "slice_likelihood_statistic.inl"

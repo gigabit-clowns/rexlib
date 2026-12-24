@@ -4,9 +4,9 @@
 
 #include <config.hpp>
 #include <em/programs/alignment/ctf_transfer_rows_launchers.hpp>
+#include <em/skeletons/central_slice/slice_likelihood_statistic.hpp>
 #include <em/skeletons/central_slice/slice_matching_launchers.hpp>
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
-#include <em/skeletons/central_slice/slice_score_statistic.hpp>
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
@@ -15,9 +15,9 @@
 #include <cstddef>
 
 using namespace rexlib;
-using cuda::measure_score_scratch;
+using cuda::measure_likelihood_scratch;
 using cuda::slice_matching_launchers;
-using cuda::slice_score_statistic;
+using cuda::slice_likelihood_statistic;
 
 namespace
 {
@@ -159,22 +159,22 @@ TEST_CASE(
 {
 	for (const auto type : real_types)
 	{
-		const auto *stages = slice_score_statistic::find(type);
+		const auto *stages = slice_likelihood_statistic::find(type);
 
 		REQUIRE( stages != nullptr );
 		CHECK( stages->run != nullptr );
 		CHECK( stages->finish != nullptr );
-		CHECK( stages->runs.measure == &measure_score_scratch );
+		CHECK( stages->runs.measure == &measure_likelihood_scratch );
 		CHECK_FALSE( stages->runs.takes_kept_columns );
 	}
 	CHECK(
-		slice_score_statistic::find(numerical_type::float32)->run !=
-		slice_score_statistic::find(numerical_type::float64)->run
+		slice_likelihood_statistic::find(numerical_type::float32)->run !=
+		slice_likelihood_statistic::find(numerical_type::float64)->run
 	);
 
 	for (const auto type : other_types)
 	{
-		CHECK( slice_score_statistic::find(type) == nullptr );
+		CHECK( slice_likelihood_statistic::find(type) == nullptr );
 	}
 }
 
@@ -185,7 +185,7 @@ TEST_CASE(
 )
 {
 	const auto single =
-		slice_score_statistic::find(numerical_type::float32)->runs.tiles;
+		slice_likelihood_statistic::find(numerical_type::float32)->runs.tiles;
 	REQUIRE( single.size() == 3 );
 	CHECK( single[0].rows == 8 );
 	CHECK( single[0].columns == 128 );
@@ -195,7 +195,7 @@ TEST_CASE(
 	CHECK( single[2].columns == 64 );
 
 	const auto wide =
-		slice_score_statistic::find(numerical_type::float64)->runs.tiles;
+		slice_likelihood_statistic::find(numerical_type::float64)->runs.tiles;
 	REQUIRE( wide.size() == 1 );
 	CHECK( wide[0].rows == 32 );
 	CHECK( wide[0].columns == 64 );

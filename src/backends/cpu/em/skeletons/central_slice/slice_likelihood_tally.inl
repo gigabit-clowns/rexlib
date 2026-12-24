@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "slice_score_tally.hpp"
+#include "slice_likelihood_tally.hpp"
 
 #include "slice_matching_operand_cores.hpp"
 
@@ -13,7 +13,7 @@ namespace cpu
 
 template <typename T>
 inline
-slice_score_tally<T>::slice_score_tally(
+slice_likelihood_tally<T>::slice_likelihood_tally(
 	const slice_matching_layout_plan &plan,
 	std::size_t image_input
 )
@@ -26,7 +26,7 @@ slice_score_tally<T>::slice_score_tally(
 
 template <typename T>
 inline
-void slice_score_tally<T>::add(
+void slice_likelihood_tally<T>::add(
 	const complex_type *slice,
 	const complex_type *image,
 	const T *transfer,

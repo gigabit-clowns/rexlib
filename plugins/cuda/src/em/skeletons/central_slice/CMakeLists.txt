@@ -15,13 +15,13 @@ target_sources(
 		slice_insertion_offsets.cpp
 		slice_insertion_program.cpp
 		slice_insertion_program_builder.cpp
+		slice_likelihood_launch_table.cu
+		slice_likelihood_statistic.cpp
 		slice_matching_launch_table.cu
 		slice_matching_layout.cpp
 		slice_matching_program.cpp
 		slice_matching_program_builder.cpp
 		slice_samples.cpp
-		slice_score_launch_table.cu
-		slice_score_statistic.cpp
 		slice_shell_launch_table.cu
 		slice_shell_statistic.cpp
 		slice_window_arguments.cpp

@@ -40,9 +40,9 @@ using namespace rexlib::test::alignment_cases;
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should leave a score of minus infinity as it is, read "
-	"none of its operands, and give the other scores the bits they have "
-	"without it",
+	"match_ctf_slices_likelihood should leave a score of minus infinity as it "
+	"is, read none of its operands, and give the other scores the bits they "
+	"have without it",
 	"[em_alignment][cpu]"
 )
 {
@@ -93,8 +93,8 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	alignment_fixture,
-	"match_ctf_slices should give every score of a batch the bits of its "
-	"own call, into the output it is given and in place",
+	"match_ctf_slices_likelihood should give every score of a batch the bits "
+	"of its own call, into the output it is given and in place",
 	"[em_alignment][cpu]"
 )
 {

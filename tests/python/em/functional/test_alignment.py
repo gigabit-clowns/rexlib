@@ -17,7 +17,7 @@ SKEWED = numpy.array(
 
 @pytest.mark.parametrize("n", [7, 8])
 @pytest.mark.parametrize("dtype", [numpy.float32, numpy.float64])
-def test_match_ctf_slices_scores_as_its_constituents(
+def test_match_ctf_slices_likelihood_scores_as_its_constituents(
 	n, dtype, __setup_context
 ):
 	operands = __setup_operands(n, dtype)
@@ -33,7 +33,9 @@ def test_match_ctf_slices_scores_as_its_constituents(
 	tolerance = 1e-3 if dtype == numpy.float32 else 1e-9
 	assert numpy.allclose(values, expected, rtol=tolerance, atol=tolerance)
 
-def test_match_ctf_slices_sums_the_axes_the_prior_lacks(__setup_context):
+def test_match_ctf_slices_likelihood_sums_the_axes_the_prior_lacks(
+	__setup_context,
+):
 	n = 8
 	operands = __setup_operands(n, numpy.float64)
 	log_prior = numpy.array([[0.5], [-1.0], [2.0]])
@@ -45,7 +47,9 @@ def test_match_ctf_slices_sums_the_axes_the_prior_lacks(__setup_context):
 	assert numpy.asarray(result).shape == (3, 1)
 	assert numpy.allclose(numpy.asarray(result), expected)
 
-def test_match_ctf_slices_leaves_a_masked_hypothesis(__setup_context):
+def test_match_ctf_slices_likelihood_leaves_a_masked_hypothesis(
+	__setup_context,
+):
 	n = 7
 	operands = __setup_operands(n, numpy.float64)
 	log_prior = numpy.zeros((2, 3, 2))
@@ -60,7 +64,9 @@ def test_match_ctf_slices_leaves_a_masked_hypothesis(__setup_context):
 	assert numpy.all(numpy.isneginf(result[masked]))
 	assert numpy.array_equal(result[~masked], scored[~masked])
 
-def test_match_ctf_slices_updates_the_prior_in_place(__setup_context):
+def test_match_ctf_slices_likelihood_updates_the_prior_in_place(
+	__setup_context,
+):
 	n = 8
 	operands = __setup_operands(n, numpy.float64)
 	memory = numpy.full((2, 3, 2), 0.25)
@@ -71,13 +77,13 @@ def test_match_ctf_slices_updates_the_prior_in_place(__setup_context):
 
 	assert numpy.array_equal(memory, expected)
 
-def test_match_ctf_slices_uses_the_active_context():
+def test_match_ctf_slices_likelihood_uses_the_active_context():
 	n = 4
 	images = numpy.ones((n, n // 2 + 1), dtype=numpy.complex128)
 	volumes = numpy.zeros((n, n, n // 2 + 1), dtype=numpy.complex128)
 
 	with rexlib.device("cpu"):
-		result = rexlib.em.match_ctf_slices(
+		result = rexlib.em.match_ctf_slices_likelihood(
 			log_prior=rexlib.from_dlpack(numpy.array(3.0)),
 			images=rexlib.from_dlpack(images),
 			volumes=rexlib.from_dlpack(volumes),
@@ -95,7 +101,7 @@ def test_match_ctf_slices_uses_the_active_context():
 @pytest.mark.parametrize(
 	"precision", ["exact", rexlib.em.WeightPrecision.exact]
 )
-def test_match_ctf_slices_weighs_exactly_unless_told_otherwise(
+def test_match_ctf_slices_likelihood_weighs_exactly_unless_told_otherwise(
 	precision, __setup_context
 ):
 	n = 8
@@ -112,7 +118,9 @@ def test_match_ctf_slices_weighs_exactly_unless_told_otherwise(
 @pytest.mark.parametrize(
 	"precision", ["coarse", rexlib.em.WeightPrecision.coarse]
 )
-def test_match_ctf_slices_accepts_coarse_weights(precision, __setup_context):
+def test_match_ctf_slices_likelihood_accepts_coarse_weights(
+	precision, __setup_context,
+):
 	n = 8
 	operands = __setup_operands(n, numpy.float64)
 	log_prior = numpy.zeros((2, 3, 2))
@@ -125,7 +133,7 @@ def test_match_ctf_slices_accepts_coarse_weights(precision, __setup_context):
 	# The CPU weighs every voxel exactly, which the contract allows.
 	assert numpy.array_equal(numpy.asarray(exact), numpy.asarray(coarse))
 
-def test_match_ctf_slices_rejects_an_unknown_weight_precision(
+def test_match_ctf_slices_likelihood_rejects_an_unknown_weight_precision(
 	__setup_context
 ):
 	operands = __setup_operands(8, numpy.float64)
@@ -152,7 +160,7 @@ def test_match_ctf_slices_rejects_an_unknown_weight_precision(
 		("pixel_size", 0.0),
 	]
 )
-def test_match_ctf_slices_rejects_mismatched_arguments(
+def test_match_ctf_slices_likelihood_rejects_mismatched_arguments(
 	name, value, __setup_context
 ):
 	arguments = {
@@ -172,7 +180,7 @@ def test_match_ctf_slices_rejects_mismatched_arguments(
 	optics = __setup_optics()
 
 	with pytest.raises(ValueError):
-		rexlib.em.match_ctf_slices(
+		rexlib.em.match_ctf_slices_likelihood(
 			*operands, window, optics, pixel_size, __setup_context
 		)
 
@@ -203,7 +211,9 @@ def test_correlate_ctf_slices_sums_each_shell_as_its_constituents(
 		expected = start + weights[..., None] * terms
 		assert numpy.allclose(values, expected, rtol=tolerance, atol=tolerance)
 
-def test_correlate_ctf_slices_agrees_with_match_ctf_slices(__setup_context):
+def test_correlate_ctf_slices_agrees_with_match_ctf_slices_likelihood(
+	__setup_context,
+):
 	n = 8
 	operands = __setup_operands(n, numpy.float64)
 	zeros = numpy.zeros((2, 3, 2, n // 2 + 1))
@@ -467,7 +477,7 @@ def __setup_optics():
 def __match(log_prior, operands, context, out=None, **options):
 	if not isinstance(log_prior, rexlib.Array):
 		log_prior = rexlib.from_dlpack(log_prior)
-	return rexlib.em.match_ctf_slices(
+	return rexlib.em.match_ctf_slices_likelihood(
 		log_prior,
 		*(rexlib.from_dlpack(array) for array in operands.values()),
 		rexlib.em.GriddingWindow.linear(),

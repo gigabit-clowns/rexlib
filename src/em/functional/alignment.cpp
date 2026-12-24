@@ -5,7 +5,7 @@
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/em/ops/alignment/correlate_ctf_slices_operation.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 
 #include <array>
 #include <utility>
@@ -15,7 +15,7 @@ namespace rexlib
 namespace em
 {
 
-array match_ctf_slices(
+array match_ctf_slices_likelihood(
 	const_array_ref log_prior,
 	const_array_ref images,
 	const_array_ref volumes,
@@ -30,7 +30,7 @@ array match_ctf_slices(
 	array *out
 )
 {
-	return match_ctf_slices(
+	return match_ctf_slices_likelihood(
 		log_prior,
 		images,
 		volumes,
@@ -47,7 +47,7 @@ array match_ctf_slices(
 	);
 }
 
-array match_ctf_slices(
+array match_ctf_slices_likelihood(
 	const_array_ref log_prior,
 	const_array_ref images,
 	const_array_ref volumes,
@@ -73,7 +73,9 @@ array match_ctf_slices(
 		radial_weights
 	};
 	return execute(
-		match_ctf_slices_operation(window, optics, pixel_size, precision),
+		match_ctf_slices_likelihood_operation(
+			window, optics, pixel_size, precision
+		),
 		make_span(inputs),
 		context,
 		out

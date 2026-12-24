@@ -37,7 +37,7 @@ namespace em
 using slice_score_core = core_dimensions<>;
 
 /**
- * @brief Shape rule of match_ctf_slices_operation.
+ * @brief Shape rule of match_ctf_slices_likelihood_operation.
  */
 using ctf_slice_matching_shape_rule = operand_shape_rule<
 	slice_insertion_pivots,
@@ -56,7 +56,7 @@ using ctf_slice_matching_shape_rule = operand_shape_rule<
 >;
 
 /**
- * @brief Type rule of match_ctf_slices_operation.
+ * @brief Type rule of match_ctf_slices_likelihood_operation.
  */
 using ctf_slice_matching_type_rule = operand_type_rule<
 	type_list<pivot_from_input<0, single_or_double_type_domain>>,

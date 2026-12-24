@@ -29,7 +29,7 @@ namespace cpu
  * @see slice_match_kernel
  */
 template <typename T>
-class slice_score_tally
+class slice_likelihood_tally
 {
 public:
 	using complex_type = std::complex<T>;
@@ -40,7 +40,7 @@ public:
 	 * @param plan The plan of the operands, with one sum per element.
 	 * @param image_input Index of the images among the inputs.
 	 */
-	slice_score_tally(
+	slice_likelihood_tally(
 		const slice_matching_layout_plan &plan,
 		std::size_t image_input
 	);
@@ -76,4 +76,4 @@ private:
 } // namespace cpu
 } // namespace rexlib
 
-#include "slice_score_tally.inl"
+#include "slice_likelihood_tally.inl"

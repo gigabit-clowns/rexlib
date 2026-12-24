@@ -23,7 +23,7 @@ namespace nb = nanobind;
 void bind_alignment(nb::module_ &m)
 {
 	m.def(
-		"match_ctf_slices",
+		"match_ctf_slices_likelihood",
 		nb::overload_cast<
 			const_array_ref,
 			const_array_ref,
@@ -38,7 +38,7 @@ void bind_alignment(nb::module_ &m)
 			weight_precision,
 			const execution_context&,
 			array*
-		>(&match_ctf_slices),
+		>(&match_ctf_slices_likelihood),
 		nb::arg("log_prior"), nb::arg("images"), nb::arg("volumes"),
 		nb::arg("transforms"), nb::arg("shifts"), nb::arg("ctf"),
 		nb::arg("radial_weights"),

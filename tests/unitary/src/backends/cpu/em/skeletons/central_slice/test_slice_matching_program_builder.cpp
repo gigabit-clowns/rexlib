@@ -7,13 +7,13 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_program_builder.hpp> // editorconfig-checker-disable-line
 
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_statistic.hpp> // editorconfig-checker-disable-line
 #include <rexlib/backends/cpu/hardware/cpu_command_queue.hpp>
 
 #include <rexlib/backends/cpu/hardware/cpu_program.hpp>
 #include <rexlib/backends/cpu/hardware/thread_pool.hpp>
 #include <rexlib/core/span.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 #include <rexlib/em/ops/parameters/gridding_window.hpp>
 
 #include "../../../hardware/mock/serial_pool.hpp"
@@ -31,7 +31,7 @@ namespace
 {
 
 /**
- * @brief Build the program of match_ctf_slices and run it over the
+ * @brief Build the program of match_ctf_slices_likelihood and run it over the
  * operands of a case.
  *
  * @param in_place Whether the output is the scores themselves.
@@ -45,16 +45,16 @@ std::vector<T> run_matching_program(
 )
 {
 	using builder_type = slice_matching_program_builder<
-		em::match_ctf_slices_operation,
+		em::match_ctf_slices_likelihood_operation,
 		ctf_transfer,
-		slice_score_statistic
+		slice_likelihood_statistic
 	>;
 
 	const matching_operands<T> operands(data, in_place);
 	const builder_type builder;
 	cpu_command_queue queue(get_serial_pool());
 	const auto program = builder.build(
-		em::match_ctf_slices_operation(
+		em::match_ctf_slices_likelihood_operation(
 			gridding, make_optics(), case_pixel_size
 		),
 		make_span(operands.get_output_descriptors()),
@@ -69,8 +69,8 @@ std::vector<T> run_matching_program(
 } // anonymous namespace
 
 TEST_CASE(
-	"the match_ctf_slices program should match as the contract states, for "
-	"either parity and every window",
+	"the match_ctf_slices_likelihood program should match as the contract "
+	"states, for either parity and every window",
 	"[slice_matching_program_builder]"
 )
 {
@@ -95,8 +95,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"the match_ctf_slices program should sum the batch axes the scores "
-	"lack or hold with one element",
+	"the match_ctf_slices_likelihood program should sum the batch axes the "
+	"scores lack or hold with one element",
 	"[slice_matching_program_builder]"
 )
 {
@@ -131,8 +131,8 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"the match_ctf_slices program should give the same bits on any number "
-	"of threads and in place",
+	"the match_ctf_slices_likelihood program should give the same bits on any "
+	"number of threads and in place",
 	"[slice_matching_program_builder]"
 )
 {

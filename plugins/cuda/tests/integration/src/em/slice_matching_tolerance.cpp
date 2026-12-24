@@ -32,7 +32,7 @@ namespace cuda
 namespace
 {
 
-/// Which input of match_ctf_slices is which.
+/// Which input of match_ctf_slices_likelihood is which.
 enum matching_input : std::size_t
 {
 	prior_input = 0,

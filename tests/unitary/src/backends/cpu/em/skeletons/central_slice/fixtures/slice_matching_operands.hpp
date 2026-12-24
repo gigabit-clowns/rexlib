@@ -7,7 +7,7 @@
 #include <backends/cpu/em/skeletons/central_slice/prepared_slice_volumes.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_statistic.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <core/layout/operand_core.hpp>
@@ -599,7 +599,7 @@ prepare_matched_volumes(
 {
 	const auto descriptors = make_matching_descriptors(data);
 	const cpu::prepared_slice_volumes_source source{
-		descriptors[cpu::slice_score_statistic::volume_index],
+		descriptors[cpu::slice_likelihood_statistic::volume_index],
 		extractor.get_guard()
 	};
 	cpu::prepared_slice_volumes<T> volumes;
@@ -609,7 +609,7 @@ prepare_matched_volumes(
 }
 
 /**
- * @brief Plan operands laid out as the inputs of match_ctf_slices.
+ * @brief Plan operands laid out as the inputs of match_ctf_slices_likelihood.
  */
 inline
 slice_matching_layout_plan make_matching_plan(
@@ -617,7 +617,7 @@ slice_matching_layout_plan make_matching_plan(
 	span<const operand_descriptor> inputs
 )
 {
-	using statistic_type = cpu::slice_score_statistic;
+	using statistic_type = cpu::slice_likelihood_statistic;
 
 	const std::array<std::size_t, matching_input_count> core_ranks = {{
 		0, 2, 3, 2, 1, 1, 1

@@ -5,8 +5,8 @@
 #include "slice_matching_test_support.hpp"
 
 #include <em/skeletons/central_slice/prepared_volumes.hpp>
+#include <em/skeletons/central_slice/slice_likelihood_statistic.hpp>
 #include <em/skeletons/central_slice/slice_matching_program_builder.hpp>
-#include <em/skeletons/central_slice/slice_score_statistic.hpp>
 
 #include "../../../hardware/test_driver.hpp"
 
@@ -129,8 +129,8 @@ std::vector<array> make_inputs(
 	return inputs;
 }
 
-/// The program of match_ctf_slices for some operands, cut by the limits
-/// given instead of those of the configuration.
+/// The program of match_ctf_slices_likelihood for some operands, cut by the
+/// limits given instead of those of the configuration.
 made_program make_program(
 	const std::vector<array> &inputs,
 	const em::gridding_window &window,
@@ -142,7 +142,7 @@ made_program make_program(
 	return cuda::matching_test::make_program(
 		inputs,
 		make_span(core_ranks),
-		make_statistic<cuda::slice_score_statistic>(),
+		make_statistic<cuda::slice_likelihood_statistic>(),
 		window,
 		limits,
 		context
@@ -157,7 +157,7 @@ std::vector<unsigned char> match(
 )
 {
 	return read_bits(
-		em::match_ctf_slices(
+		em::match_ctf_slices_likelihood(
 			inputs[0], inputs[1], inputs[2], inputs[3], inputs[4],
 			inputs[5], inputs[6], window, make_optics(), pixel_size, context
 		),
@@ -580,7 +580,7 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"match_ctf_slices should read the volumes extract_slices keeps",
+	"match_ctf_slices_likelihood should read the volumes extract_slices keeps",
 	"[slice_matching_program]"
 )
 {
@@ -616,7 +616,7 @@ TEST_CASE(
 		&inputs[6]
 	};
 	const auto again = read_bits(
-		em::match_ctf_slices(
+		em::match_ctf_slices_likelihood(
 			*others[0], *others[1], *others[2], *others[3], *others[4],
 			*others[5], *others[6], window, make_optics(), pixel_size,
 			on_device

@@ -19,8 +19,8 @@ namespace cuda
 {
 
 /**
- * @brief Work out how far each score of match_ctf_slices may lie from the
- * CPU's.
+ * @brief Work out how far each score of match_ctf_slices_likelihood may lie
+ * from the CPU's.
  *
  * A score is its score to add to plus, for each of its hypotheses, an
  * image with a slice and a shift, sum_k m r (2 Re(conj(P) X) - |P|^2)
@@ -72,7 +72,7 @@ std::vector<double> measure_slice_matching_distances(
 );
 
 /**
- * @brief Make the tolerance of match_ctf_slices.
+ * @brief Make the tolerance of match_ctf_slices_likelihood.
  *
  * @param window The window.
  * @param optics The optics.

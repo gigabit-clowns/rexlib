@@ -32,7 +32,7 @@ namespace cpu
  * @tparam T The real type of the operands.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
  * @tparam Statistic The statistic of the hypotheses. See
- * slice_score_statistic.
+ * slice_likelihood_statistic.
  */
 template <typename T, typename Transfer, typename Statistic>
 class slice_image_matcher

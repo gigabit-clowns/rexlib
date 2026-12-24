@@ -5,7 +5,7 @@
 #include <rexlib/em/functional/alignment.hpp>
 
 #include <rexlib/em/ops/alignment/correlate_ctf_slices_operation.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 
 #include "../../functional/fixtures/verb_dispatch_fixture.hpp"
 
@@ -77,8 +77,9 @@ bool has_ctf_parameters(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"match_ctf_slices dispatches a match_ctf_slices_operation carrying the "
-	"window, the optics and the pixel size over its seven inputs in order",
+	"match_ctf_slices_likelihood dispatches a "
+	"match_ctf_slices_likelihood_operation carrying the window, the optics and "
+	"the pixel size over its seven inputs in order",
 	"[em_alignment]"
 )
 {
@@ -98,16 +99,16 @@ TEST_CASE_METHOD(
 	const array radial_weights = make_operand(storages[6]);
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
-		.WITH( is_operation<match_ctf_slices_operation>(_1) )
+		.WITH( is_operation<match_ctf_slices_likelihood_operation>(_1) )
 		.WITH(
-			has_window<match_ctf_slices_operation>(
+			has_window<match_ctf_slices_likelihood_operation>(
 				_1,
 				gridding_profile::kaiser_bessel,
 				2.0
 			)
 		)
 		.WITH(
-			has_ctf_parameters<match_ctf_slices_operation>(
+			has_ctf_parameters<match_ctf_slices_likelihood_operation>(
 				_1,
 				300,
 				2.7,
@@ -116,7 +117,7 @@ TEST_CASE_METHOD(
 			)
 		)
 		.WITH(
-			has_precision<match_ctf_slices_operation>(
+			has_precision<match_ctf_slices_likelihood_operation>(
 				_1,
 				weight_precision::exact
 			)
@@ -133,7 +134,7 @@ TEST_CASE_METHOD(
 		.LR_WITH( storage_of(_3, 5) == storages[5].get() )
 		.LR_WITH( storage_of(_3, 6) == storages[6].get() );
 
-	match_ctf_slices(
+	match_ctf_slices_likelihood(
 		log_prior,
 		images,
 		volumes,
@@ -150,7 +151,7 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"match_ctf_slices dispatches the weight precision it is given",
+	"match_ctf_slices_likelihood dispatches the weight precision it is given",
 	"[em_alignment]"
 )
 {
@@ -171,20 +172,20 @@ TEST_CASE_METHOD(
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
 		.WITH(
-			has_precision<match_ctf_slices_operation>(
+			has_precision<match_ctf_slices_likelihood_operation>(
 				_1,
 				weight_precision::coarse
 			)
 		)
 		.WITH(
-			has_window<match_ctf_slices_operation>(
+			has_window<match_ctf_slices_likelihood_operation>(
 				_1,
 				gridding_profile::triangle,
 				1.0
 			)
 		)
 		.WITH(
-			has_ctf_parameters<match_ctf_slices_operation>(
+			has_ctf_parameters<match_ctf_slices_likelihood_operation>(
 				_1,
 				300,
 				2.7,
@@ -194,7 +195,7 @@ TEST_CASE_METHOD(
 		)
 		.LR_WITH( in_session(_4) );
 
-	match_ctf_slices(
+	match_ctf_slices_likelihood(
 		log_prior,
 		images,
 		volumes,
@@ -212,7 +213,7 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"match_ctf_slices passes the prior it is given as the output",
+	"match_ctf_slices_likelihood passes the prior it is given as the output",
 	"[em_alignment]"
 )
 {
@@ -232,11 +233,11 @@ TEST_CASE_METHOD(
 	const array radial_weights = make_operand(storages[6]);
 
 	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
-		.WITH( is_operation<match_ctf_slices_operation>(_1) )
+		.WITH( is_operation<match_ctf_slices_likelihood_operation>(_1) )
 		.LR_WITH( storage_of(_2, 0) == storages[0].get() )
 		.LR_WITH( storage_of(_3, 0) == storages[0].get() );
 
-	const auto result = match_ctf_slices(
+	const auto result = match_ctf_slices_likelihood(
 		log_prior,
 		images,
 		volumes,
@@ -256,7 +257,7 @@ TEST_CASE_METHOD(
 
 TEST_CASE_METHOD(
 	verb_dispatch_fixture,
-	"match_ctf_slices rejects a pixel size that is not positive",
+	"match_ctf_slices_likelihood rejects a pixel size that is not positive",
 	"[em_alignment]"
 )
 {
@@ -276,7 +277,7 @@ TEST_CASE_METHOD(
 	const array radial_weights = make_operand(storages[6]);
 
 	CHECK_THROWS_AS(
-		match_ctf_slices(
+		match_ctf_slices_likelihood(
 			log_prior,
 			images,
 			volumes,

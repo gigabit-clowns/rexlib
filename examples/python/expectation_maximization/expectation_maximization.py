@@ -15,15 +15,15 @@ poses of the particles and the next map, as a global search in two passes:
 	which is the mean power of the first particles minus the power of
 	their mean (`rexlib.em.half_spectrum_radial_average_2d`).
 4. The spectra are cropped with `rexlib.em.resize_half_spectrum_2d`, and
-	`rexlib.em.match_ctf_slices` scores every particle at every
+	`rexlib.em.match_ctf_slices_likelihood` scores every particle at every
 	orientation and shift of the search.
 5. `rexlib.logsumexp`, `rexlib.top_k` and `rexlib.cumulative_sum` keep
 	the hypotheses that hold nearly all the posterior probability of each
 	particle, and `rexlib.take_along_axis` gathers their orientations and
 	shifts.
 6. Each one is refined into finer orientations and shifts, scored at the
-	full size by `rexlib.em.match_ctf_slices` and turned into posterior
-	probabilities by `rexlib.softmax`.
+	full size by `rexlib.em.match_ctf_slices_likelihood` and turned into
+	posterior probabilities by `rexlib.softmax`.
 7. `rexlib.em.insert_ctf_slices` adds every particle to a numerator and a
 	denominator at each of its hypotheses, weighted by its probability.
 8. The next map is the numerator over the denominator plus a prior, one
@@ -830,9 +830,9 @@ def make_reference(
 ) -> Reference:
 	"""Read a map and make the half spectrum of its padded volume.
 
-	`match_ctf_slices` interpolates the spectrum with the gridding window,
-	which multiplies the volume by the transform of the window. The map is
-	divided by it first.
+	`match_ctf_slices_likelihood` interpolates the spectrum with the gridding
+	window, which multiplies the volume by the transform of the window. The map
+	is divided by it first.
 	"""
 	size = imaging.size
 	volume = np.asarray(vio.read(str(path), data_type=REAL))
@@ -1034,7 +1034,7 @@ def match_coarse(
 		(len(batch), search.matrices.shape[0], search.shifts.shape[0]),
 	)
 	each_particle = (slice(None), None, None)
-	return rexlib.em.match_ctf_slices(
+	return rexlib.em.match_ctf_slices_likelihood(
 		prior,
 		rexlib.subarray(cropped, each_particle),
 		reference.spectrum,
@@ -1115,7 +1115,7 @@ def match_fine(
 	search, imaging = run.search, run.imaging
 	each_particle = (slice(None), None, None, None)
 	weights = rexlib.where(search.shells, batch.weights, scalar(0))
-	scores = rexlib.em.match_ctf_slices(
+	scores = rexlib.em.match_ctf_slices_likelihood(
 		children.prior,
 		rexlib.subarray(batch.spectra, each_particle),
 		reference.spectrum,

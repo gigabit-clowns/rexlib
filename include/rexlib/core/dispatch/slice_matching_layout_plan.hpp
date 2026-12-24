@@ -62,7 +62,7 @@ namespace rexlib
  * The core of an operand is kept as its extents and strides, which a
  * backend makes a core of its own from.
  *
- * @see em::match_ctf_slices_operation
+ * @see em::match_ctf_slices_likelihood_operation
  */
 class slice_matching_layout_plan
 {

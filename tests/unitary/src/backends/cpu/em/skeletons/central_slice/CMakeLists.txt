@@ -35,6 +35,8 @@ target_sources(
 		test_slice_insertion_functor.cpp
 		test_slice_insertion_program_builder.cpp
 		test_slice_insertion_tuning.cpp
+		test_slice_likelihood_statistic.cpp
+		test_slice_likelihood_tally.cpp
 		test_slice_match_chunk.cpp
 		test_slice_match_kernel.cpp
 		test_slice_match_weights.cpp
@@ -43,8 +45,6 @@ target_sources(
 		test_slice_matching_task.cpp
 		test_slice_matching_tuning.cpp
 		test_slice_row_reader.cpp
-		test_slice_score_statistic.cpp
-		test_slice_score_tally.cpp
 		test_slice_shell_map.cpp
 		test_slice_shell_statistic.cpp
 		test_slice_shell_tally.cpp

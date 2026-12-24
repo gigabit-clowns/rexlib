@@ -2,9 +2,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <em/skeletons/central_slice/slice_likelihood_statistic.hpp>
 #include <em/skeletons/central_slice/slice_matching_layout.hpp>
 #include <em/skeletons/central_slice/slice_samples.hpp>
-#include <em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <em/skeletons/central_slice/slice_shell_statistic.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -45,7 +45,7 @@ const std::array<slice_matching_tile, 3> tiles = {{
 }};
 
 const slice_matching_run_rules score_rules = {
-	make_span(tiles), false, &measure_score_scratch
+	make_span(tiles), false, &measure_likelihood_scratch
 };
 
 operand_descriptor make_descriptor(
@@ -959,7 +959,11 @@ TEST_CASE(
 			plan,
 			inputs,
 			4,
-			{ span<const slice_matching_tile>(), false, &measure_score_scratch },
+			{
+				span<const slice_matching_tile>(),
+				false,
+				&measure_likelihood_scratch
+			},
 			16,
 			no_limit
 		),

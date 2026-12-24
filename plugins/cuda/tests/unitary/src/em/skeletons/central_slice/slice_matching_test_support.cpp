@@ -29,7 +29,7 @@
 #include <rexlib/core/ndarray/array_wait.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
 #include <rexlib/core/ndarray/host_access.hpp>
-#include <rexlib/em/ops/alignment/match_ctf_slices_operation.hpp>
+#include <rexlib/em/ops/alignment/match_ctf_slices_likelihood_operation.hpp>
 #include <rexlib/em/ops/parameters/weight_precision.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/transfer.hpp>
@@ -201,7 +201,7 @@ made_program make_program(
 	result.runs = build.runs;
 
 	// The CTF of both matchings reads the optics and the size of a pixel.
-	const em::match_ctf_slices_operation operation(
+	const em::match_ctf_slices_likelihood_operation operation(
 		window, make_optics(), pixel_size
 	);
 	const auto parameters = ctf_transfer::make_parameters(

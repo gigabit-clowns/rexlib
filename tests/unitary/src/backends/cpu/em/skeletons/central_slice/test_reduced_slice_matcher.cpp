@@ -5,6 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/reduced_slice_matcher.hpp>
 
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_statistic.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
@@ -13,7 +14,6 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_shell_statistic.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
@@ -129,7 +129,7 @@ private:
 	ctf_transfer::table_type<double> m_table;
 };
 
-using scored_call = reduced_matching_call<slice_score_statistic>;
+using scored_call = reduced_matching_call<slice_likelihood_statistic>;
 
 std::tuple<
 	const double*,

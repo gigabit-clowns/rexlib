@@ -4,6 +4,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_image_matcher.hpp>
 
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_statistic.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
@@ -11,7 +12,6 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
 #include <rexlib/core/dispatch/operand_descriptor.hpp>
@@ -36,7 +36,7 @@ namespace
 {
 
 using matcher_type =
-	slice_image_matcher<double, ctf_transfer, slice_score_statistic>;
+	slice_image_matcher<double, ctf_transfer, slice_likelihood_statistic>;
 
 const std::size_t matcher_image_count = 2;
 const std::size_t matcher_shift_count = 2;
@@ -64,8 +64,12 @@ public:
 				make_ctf_phase_coefficients(
 					make_optics(), case_pixel_size, data.get_slice_extent()
 				),
-				get_input_core(m_plan, slice_score_statistic::transfer_index),
-				m_plan.get_input_layout(slice_score_statistic::transfer_index),
+				get_input_core(
+					m_plan, slice_likelihood_statistic::transfer_index
+				),
+				m_plan.get_input_layout(
+					slice_likelihood_statistic::transfer_index
+				),
 				data.get_parameters().data(),
 				m_disc,
 				slice_matching_tuning(),
@@ -85,8 +89,8 @@ public:
 		const slice_extractor<double> extractor(
 			gridding,
 			make_matched_slice_core(data.get_slice_extent()),
-			get_input_core(m_plan, slice_score_statistic::volume_index),
-			get_input_core(m_plan, slice_score_statistic::transform_index)
+			get_input_core(m_plan, slice_likelihood_statistic::volume_index),
+			get_input_core(m_plan, slice_likelihood_statistic::transform_index)
 		);
 		const double unit_weight = 1.0;
 		extractor.extract(
@@ -94,12 +98,12 @@ public:
 			m_slice.data(),
 			prepare_matched_volume(
 				data.get_volumes().data() +
-					m_offsets[slice_score_statistic::volume_index],
+					m_offsets[slice_likelihood_statistic::volume_index],
 				data.get_volume_extent(),
 				extractor
 			),
 			data.get_transforms().data() +
-				m_offsets[slice_score_statistic::transform_index],
+				m_offsets[slice_likelihood_statistic::transform_index],
 			&unit_weight,
 			0,
 			m_disc

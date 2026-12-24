@@ -52,10 +52,10 @@ namespace em
  * @throws std::invalid_argument When the pixel size is not finite and
  * positive.
  *
- * @see match_ctf_slices_operation
+ * @see match_ctf_slices_likelihood_operation
  */
 REXLIB_API
-array match_ctf_slices(
+array match_ctf_slices_likelihood(
 	const_array_ref log_prior,
 	const_array_ref images,
 	const_array_ref volumes,
@@ -102,10 +102,10 @@ array match_ctf_slices(
  * @throws std::invalid_argument When the pixel size is not finite and
  * positive.
  *
- * @see match_ctf_slices_operation
+ * @see match_ctf_slices_likelihood_operation
  */
 REXLIB_API
-array match_ctf_slices(
+array match_ctf_slices_likelihood(
 	const_array_ref log_prior,
 	const_array_ref images,
 	const_array_ref volumes,

@@ -5,6 +5,7 @@
 
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_task.hpp>
 
+#include <backends/cpu/em/skeletons/central_slice/slice_likelihood_statistic.hpp> // editorconfig-checker-disable-line
 #include <rexlib/core/dispatch/slice_matching_layout_plan.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/em/skeletons/central_slice/ctf_transfer.hpp>
@@ -12,7 +13,6 @@
 #include <backends/cpu/em/skeletons/central_slice/slice_extractor.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_operand_cores.hpp> // editorconfig-checker-disable-line
 #include <backends/cpu/em/skeletons/central_slice/slice_matching_tuning.hpp>
-#include <backends/cpu/em/skeletons/central_slice/slice_score_statistic.hpp>
 #include <backends/cpu/em/skeletons/central_slice/slice_shell_statistic.hpp>
 #include <backends/cpu/loops/loop_schedule.hpp>
 
@@ -190,15 +190,15 @@ std::vector<T> run_task(
 	const slice_extractor<T> extractor(
 		gridding,
 		make_matched_slice_core(n),
-		get_input_core(plan, slice_score_statistic::volume_index),
-		get_input_core(plan, slice_score_statistic::transform_index)
+		get_input_core(plan, slice_likelihood_statistic::volume_index),
+		get_input_core(plan, slice_likelihood_statistic::transform_index)
 	);
 	const auto volumes = prepare_matched_volumes(data, extractor);
 	const slice_disc call_disc(n, last_shell);
 	const auto transfers = ctf_transfer::make_table(
 		make_ctf_phase_coefficients(make_optics(), case_pixel_size, n),
-		get_input_core(plan, slice_score_statistic::transfer_index),
-		plan.get_input_layout(slice_score_statistic::transfer_index),
+		get_input_core(plan, slice_likelihood_statistic::transfer_index),
+		plan.get_input_layout(slice_likelihood_statistic::transfer_index),
 		data.get_parameters().data(),
 		call_disc,
 		slice_matching_tuning(),
@@ -215,7 +215,7 @@ std::vector<T> run_task(
 		data.get_parameters().data(),
 		data.get_radial().data()
 	);
-	slice_matching_task<T, ctf_transfer, slice_score_statistic> task(
+	slice_matching_task<T, ctf_transfer, slice_likelihood_statistic> task(
 		plan, extractor, *volumes, call_disc, transfers, tuning, inner
 	);
 	for (const auto kept : order)

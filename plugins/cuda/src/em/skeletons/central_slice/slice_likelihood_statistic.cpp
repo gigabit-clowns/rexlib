@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include "slice_score_statistic.hpp"
+#include "slice_likelihood_statistic.hpp"
 
 #include <algorithm>
 
@@ -9,7 +9,7 @@ namespace rexlib
 namespace cuda
 {
 
-void measure_score_scratch(
+void measure_likelihood_scratch(
 	const slice_matching_layout &layout,
 	const slice_matching_run_extents &extents,
 	slice_matching_scratch_sizes &sizes

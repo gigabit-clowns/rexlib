@@ -25,7 +25,7 @@ namespace cpu
  * @tparam Op The operation. Its shape rule gives the core of each input.
  * @tparam Transfer The transfer of an image. See ctf_transfer.
  * @tparam Statistic The statistic of the hypotheses. See
- * slice_score_statistic.
+ * slice_likelihood_statistic.
  */
 template <typename Op, typename Transfer, typename Statistic>
 class slice_matching_program_builder final

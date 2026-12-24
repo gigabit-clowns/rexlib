@@ -679,7 +679,7 @@ runs under a 20 W cap, so its clocks, and every time, move with the load
 before a run: compare variants back to back, and against the spike after
 the same warm-up.
 
-`match_ctf_slices` and `correlate_ctf_slices`, the builder
+`match_ctf_slices_likelihood` and `correlate_ctf_slices`, the builder
 `slice_matching_program_builder<Op, Transfer, Statistic, RowsLaunchers>`
 of `em/skeletons/central_slice/`, are a product of four groups of axes
 cut into tiles. Core's `slice_matching_layout_plan`,
@@ -789,7 +789,7 @@ orientations in no order, the extraction taking 0.44 ns a sample against
 2.5. What this leaves open is BACKLOG entry 21.
 
 What a statistic owns is a parameter of the builder, as on the CPU:
-`slice_score_statistic` and `slice_shell_statistic` say which input is
+`slice_likelihood_statistic` and `slice_shell_statistic` say which input is
 which, the mark that skips a hypothesis (minus infinity for a score to
 add to, 0 for a weight), the tiles, the measure of their scratch, and the
 stages of a run and of the last launch. The uses, the extraction, the

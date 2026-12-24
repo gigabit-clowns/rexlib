@@ -25,9 +25,9 @@ namespace cuda
  * by a tile of the columns their row group keeps, the power of each slice
  * per image, and a fold that adds them up in the order of the CPU.
  *
- * @see em::match_ctf_slices_operation
+ * @see em::match_ctf_slices_likelihood_operation
  */
-struct slice_score_statistic
+struct slice_likelihood_statistic
 {
 	/// Which input is which.
 	static constexpr slice_matching_inputs inputs = {
@@ -61,7 +61,7 @@ struct slice_score_statistic
  *
  * @see slice_matching_run_rules
  */
-void measure_score_scratch(
+void measure_likelihood_scratch(
 	const slice_matching_layout &layout,
 	const slice_matching_run_extents &extents,
 	slice_matching_scratch_sizes &sizes

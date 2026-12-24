@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include "slice_likelihood_statistic.hpp"
 #include "slice_matching_device.hpp"
 #include "slice_matching_launchers.hpp"
-#include "slice_score_statistic.hpp"
 #include "slice_tile_product.hpp"
 
 #include <array>
@@ -1260,7 +1260,7 @@ constexpr slice_matching_statistic_stages make_stages() noexcept
 				product_shapes<T>::tiles.size()
 			),
 			false,
-			&measure_score_scratch
+			&measure_likelihood_scratch
 		},
 		&launch_run<T>,
 		&launch_finish<T>
@@ -1269,7 +1269,7 @@ constexpr slice_matching_statistic_stages make_stages() noexcept
 
 } // anonymous namespace
 
-const slice_matching_statistic_stages* slice_score_statistic::find(
+const slice_matching_statistic_stages* slice_likelihood_statistic::find(
 	numerical_type real_type
 ) noexcept
 {

@@ -25,14 +25,14 @@ What the operations of an expectation step still lack.
 - `em::resize_half_spectrum_3d(spectrum, extent)`. The copy rule of
   `resize_half_spectrum_2d` for the half spectrum of a volume: an element
   is the input element of the same signed frequency, or 0. Not scaled.
-- `em::match_slices` and `em::match_weighted_slices`. `match_ctf_slices`
+- `em::match_slices_likelihood` and
+  `em::match_weighted_slices_likelihood`. `match_ctf_slices_likelihood`
   without a CTF, and with a real image of core (n, n/2+1) in its place:
   the CTF of a dose-weighted tilt, an aberration, a CTF that is already in
   the image. The same pair for the sums per shell,
   `em::correlate_slices` and `em::correlate_weighted_slices`. They mirror
   `insert_slices` and `insert_weighted_slices`. The CPU skeleton of the
-  matching already takes what stands for the CTF as a policy. Entry 11
-  is about the names of the matching operations.
+  matching already takes what stands for the CTF as a policy.
 
 ## 2. `abs2`
 
@@ -229,42 +229,6 @@ do. What changes, as RELION does it:
 It needs entry 4. `--subset` already selects one half of a file. How the
 two halves are run and named on the command line is left to the plan of
 the task.
-
-## 11. The cost model in the names of the matching operations
-
-`match_ctf_slices` scores a hypothesis by one cost model: the logarithm
-of the likelihood of the image under Gaussian noise with a variance per
-shell, the score of a maximum-likelihood refinement. Its name says only
-that it matches. An operation takes no mode flag, as
-[operations](docs/agents/operations.md) says, so a second cost model is a
-second operation, and the two names have to tell them apart.
-
-    em::match_ctf_slices       ->  em::match_ctf_slices_likelihood
-    em::match_slices           ->  em::match_slices_likelihood
-    em::match_weighted_slices  ->  em::match_weighted_slices_likelihood
-
-The last two are those of entry 1. The function, the operation class,
-the Python wrapper, the CPU program, the tests and the benchmark cases of
-each take the new name.
-
-- **Written in full.** `ml` reads as machine learning, and maximum
-  likelihood is the estimate a refinement makes from these scores, not
-  what the operation computes.
-- **The operands keep their names.** `log_prior` and `log_posterior`
-  already belong to this cost model.
-- **The correlations keep theirs.** The sums per shell of
-  `correlate_ctf_slices` belong to no cost model. This score is
-  `2 cross - power`, and a correlation coefficient is the cross over the
-  square root of the power times the power of the image.
-- **The CPU skeleton keeps `slice_matching`.** It compares images with
-  slices and takes what a comparison adds as a policy. The policy of this
-  score, `slice_score_statistic` with `slice_score_tally`, takes the name
-  of the cost model.
-
-No second cost model is decided here. The ones in use elsewhere are the
-cross-correlation and its normalized coefficient, in projection matching,
-in template matching and in the first iteration of RELION
-(`--firstiter_cc`).
 
 ## 12. Vector loads in the CUDA reductions
 
@@ -511,7 +475,7 @@ time per image stack against a copy, and the draws compared exactly.
 
 ## 20. Few shifts and images with their own orientations in the CUDA matching of slices
 
-`match_ctf_slices` on CUDA (see
+`match_ctf_slices_likelihood` on CUDA (see
 [CUDA conventions](docs/agents/cuda-conventions.md)) is tuned for images
 that share many orientations and have many shifts each. Three cases fall
 behind it. On an RTX A500 with CUDA 12.9, slices and a volume of 128, the
@@ -564,7 +528,7 @@ orientations of a batch lie a few angular steps apart, as those of an
 image in a local search, a sample of every slice lands within a few
 voxels of the same place. The device finds those voxels in its cache only
 if its blocks in flight, which share one, read little else in between.
-The extraction of `match_ctf_slices` (see
+The extraction of `match_ctf_slices_likelihood` (see
 [CUDA conventions](docs/agents/cuda-conventions.md)) launches the slices
 fastest, so its blocks in flight are the same samples of consecutive
 slices. `extract_slices` runs as a core map, whose blocks each take a run
@@ -576,8 +540,8 @@ shifts, the orientations of an image being one at random turned by
 rotation vectors of up to 3 steps an axis, a step moving the Nyquist
 frequency by a pixel:
 
-- `match_ctf_slices` takes 19.5 ms, and 71.5 with every orientation at
-  random. Its extraction takes 0.44 ns a sample against 2.5.
+- `match_ctf_slices_likelihood` takes 19.5 ms, and 71.5 with every orientation
+  at random. Its extraction takes 0.44 ns a sample against 2.5.
 - Wider neighbourhoods lose it gradually: 24, 26, 29, 36 and 48 ms at
   1.5, 3, 6, 12 and 24 steps, against 76 at random in that session.
 - `extract_slices` takes 49 ms for the same 1025 slices and 56 at random:

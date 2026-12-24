@@ -171,7 +171,7 @@ scored score(
 )
 {
 	const auto inputs = make_inputs(values, type, context);
-	const auto result = em::match_ctf_slices(
+	const auto result = em::match_ctf_slices_likelihood(
 		inputs[0], inputs[1], inputs[2], inputs[3], inputs[4], inputs[5],
 		inputs[6], window, make_optics(), pixel_size, context
 	);

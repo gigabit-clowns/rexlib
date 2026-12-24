@@ -44,9 +44,9 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 ) -> tuple[Array, Array]:
 	"""Correlate images with the slices of volumes, shell by shell.
 
-	The hypotheses are those of `match_ctf_slices`, each with a weight.
-	With `P`, `X`, `r` and `m` as `match_ctf_slices` defines them and `w`
-	the weight of a hypothesis, the hypothesis adds
+	The hypotheses are those of `match_ctf_slices_likelihood`, each with a
+	weight. With `P`, `X`, `r` and `m` as `match_ctf_slices_likelihood` defines
+	them and `w` the weight of a hypothesis, the hypothesis adds
 	`w r sum(m Re(conj(P) X))` to its element of `cross` and
 	`w r sum(m |P|^2)` to its element of `power`, for every shell, the sums
 	being over the frequencies of the shell. The shell of a frequency is
@@ -55,8 +55,8 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 	contract.
 
 	Under weights of 1, `2 cross - power` added over the shells is what
-	`match_ctf_slices` adds to a prior. `cross / power` is the scale of
-	the images against their projections.
+	`match_ctf_slices_likelihood` adds to a prior. `cross / power` is the scale
+	of the images against their projections.
 
 	The sums along a batch axis that `cross` and `power` lack, or hold with
 	one element, are added up. A hypothesis whose weight is 0 adds nothing
@@ -123,7 +123,7 @@ def correlate_ctf_slices(  # noqa: PLR0913, PLR0917
 		power_out
 	)
 
-def match_ctf_slices(  # noqa: PLR0913, PLR0917
+def match_ctf_slices_likelihood(  # noqa: PLR0913, PLR0917
 	log_prior: Array,
 	images: Array,
 	volumes: Array,
@@ -156,7 +156,7 @@ def match_ctf_slices(  # noqa: PLR0913, PLR0917
 	and 2 elsewhere, so the sum covers the full spectrum. It is
 	`-sum(m r |P - X|^2)` without the term `sum(m r |X|^2)`, which no
 	hypothesis changes. See the documentation of
-	`match_ctf_slices_operation` for the whole contract.
+	`match_ctf_slices_likelihood_operation` for the whole contract.
 
 	The scores along a batch axis that `log_prior` lacks, or holds with one
 	element, are summed. A hypothesis whose prior is `-inf` is not scored
@@ -199,7 +199,7 @@ def match_ctf_slices(  # noqa: PLR0913, PLR0917
 		if isinstance(weight_precision, WeightPrecision)
 		else WeightPrecision[weight_precision]
 	)
-	return _raw.match_ctf_slices(
+	return _raw.match_ctf_slices_likelihood(
 		log_prior,
 		images,
 		volumes,

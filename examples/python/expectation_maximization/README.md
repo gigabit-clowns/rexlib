@@ -24,8 +24,8 @@ a coarse and a fine pass that ignores the orientations the file holds.
    squared more, which is the same as multiplying its projections by the
    scale.
 4. The coarse pass: `rexlib.em.resize_half_spectrum_2d` crops the spectra
-   to the resolution of the pass, and `rexlib.em.match_ctf_slices` scores
-   every particle at every orientation and shift.
+   to the resolution of the pass, and `rexlib.em.match_ctf_slices_likelihood`
+   scores every particle at every orientation and shift.
 5. The candidates: `rexlib.top_k` takes the best hypotheses of each
    particle, `rexlib.logsumexp` and `rexlib.exp` turn their scores into
    posterior probabilities, and `rexlib.cumulative_sum` tells which of
@@ -33,10 +33,10 @@ a coarse and a fine pass that ignores the orientations the file holds.
    gathers their orientations and shifts.
 6. The fine pass: every candidate is refined into 8 orientations
    (`rexlib.matmul`) and 4 shifts, a quarter of a step to each side.
-   `rexlib.em.match_ctf_slices` scores them at the full size, with a prior
-   of minus infinity for the candidates that are not needed, which are
-   then not scored. `rexlib.softmax` gives the posterior probability of
-   every hypothesis.
+   `rexlib.em.match_ctf_slices_likelihood` scores them at the full size, with a
+   prior of minus infinity for the candidates that are not needed, which are
+   then not scored. `rexlib.softmax` gives the posterior probability of every
+   hypothesis.
 7. The maximization step: `rexlib.em.insert_ctf_slices` adds every
    particle to a numerator and a denominator at each hypothesis of its
    fine pass, with the transforms and shifts the matching took and the
