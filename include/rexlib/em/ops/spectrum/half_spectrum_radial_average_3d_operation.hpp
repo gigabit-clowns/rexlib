@@ -33,6 +33,7 @@ namespace em
  * even N, N / 2.
  *
  * @see half_spectrum_radial_average_2d_operation
+ * @see half_spectrum_radial_count_3d_operation
  * @see radial_half_spectrum_3d_operation
  */
 REXLIB_DECLARE_OPERATION(

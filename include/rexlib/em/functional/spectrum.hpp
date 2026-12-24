@@ -2,8 +2,10 @@
 
 #pragma once
 
+#include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/ndarray/const_array_ref.hpp>
+#include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/platform/dynamic_shared_object.h>
 
 #include <cstddef>
@@ -50,6 +52,74 @@ array half_spectrum_radial_average_2d(
 REXLIB_API
 array half_spectrum_radial_average_3d(
 	const_array_ref spectrum,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Count the frequencies of the spectrum of a square image in each
+ * frequency shell.
+ *
+ * The counts are over the full spectrum, as
+ * half_spectrum_radial_average_2d takes its means: the mean of a shell
+ * times its count is the sum over the shell.
+ *
+ * With an even N the last shell counts the frequencies whose x or y
+ * component is N / 2 or -N / 2, which the sums of correlate_ctf_slices
+ * leave out.
+ *
+ * @param extent The number of pixels N along each axis of the image.
+ * @param data_type The element type of the counts, float32 or float64. A
+ * count it does not represent is rounded to the nearest value.
+ * @param affinity Affinity used to select the memory resource where the
+ * array is allocated.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The number of frequencies of each shell, of shape
+ * (N / 2 + 1).
+ *
+ * @throws std::invalid_argument When @p extent is zero or @p data_type is
+ * neither float32 nor float64.
+ *
+ * @see half_spectrum_radial_count_2d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_count_2d(
+	std::size_t extent,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
+ * @brief Count the frequencies of the spectrum of a cubic volume in each
+ * frequency shell.
+ *
+ * The counts are over the full spectrum, as
+ * half_spectrum_radial_average_3d takes its means: the mean of a shell
+ * times its count is the sum over the shell.
+ *
+ * @param extent The number of voxels N along each axis of the volume.
+ * @param data_type The element type of the counts, float32 or float64. A
+ * count it does not represent is rounded to the nearest value.
+ * @param affinity Affinity used to select the memory resource where the
+ * array is allocated.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The number of frequencies of each shell, of shape
+ * (N / 2 + 1).
+ *
+ * @throws std::invalid_argument When @p extent is zero or @p data_type is
+ * neither float32 nor float64.
+ *
+ * @see half_spectrum_radial_count_3d_operation
+ */
+REXLIB_API
+array half_spectrum_radial_count_3d(
+	std::size_t extent,
+	numerical_type data_type,
+	memory_resource_affinity affinity,
 	const execution_context &context,
 	array *out = nullptr
 );

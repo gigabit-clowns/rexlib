@@ -6,6 +6,8 @@
 
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_2d_operation.hpp> // editorconfig-checker-disable-line
 #include <rexlib/em/ops/spectrum/half_spectrum_radial_average_3d_operation.hpp> // editorconfig-checker-disable-line
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_count_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/half_spectrum_radial_count_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
@@ -59,6 +61,176 @@ TEST_CASE_METHOD(
 {
 	check_unary_verb<half_spectrum_radial_average_3d_operation>(
 		&half_spectrum_radial_average_3d
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_count_2d dispatches a "
+	"half_spectrum_radial_count_2d_operation into an array of the affinity",
+	"[em_spectrum]"
+)
+{
+	const auto buffer = std::make_shared<mock_buffer>();
+	const auto descriptor = make_descriptor({ 33 }, numerical_type::float64);
+	const auto size = compute_storage_requirement(descriptor);
+
+	ALLOW_CALL(*device_allocator, get_max_alignment())
+		.RETURN(std::size_t(256));
+	REQUIRE_CALL(
+		*device_allocator,
+		allocate(size, _, default_queue.get(), _)
+	)
+		.RETURN(buffer);
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<half_spectrum_radial_count_2d_operation>(_1) )
+		.WITH( has_extent<half_spectrum_radial_count_2d_operation>(_1, 64) )
+		.WITH( _2.size() == 1 )
+		.WITH( _3.empty() )
+		.LR_WITH( in_session(_4) )
+		.LR_WITH( storage_of(_2, 0) == buffer.get() );
+
+	const auto result = half_spectrum_radial_count_2d(
+		64,
+		numerical_type::float64,
+		memory_resource_affinity::device,
+		context
+	);
+
+	CHECK( result.get_descriptor() == descriptor );
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_count_2d passes the output it is given",
+	"[em_spectrum]"
+)
+{
+	std::shared_ptr<mock_buffer> storage;
+	array out = make_operand(storage);
+	const auto descriptor = make_descriptor({ 5 });
+
+	ALLOW_CALL(*storage, get_memory_resource())
+		.LR_RETURN(host_resource);
+	ALLOW_CALL(*storage, get_size())
+		.RETURN(std::size_t(24));
+	ALLOW_CALL(*host_allocator, get_memory_resource())
+		.LR_RETURN(host_resource);
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<half_spectrum_radial_count_2d_operation>(_1) )
+		.LR_WITH( storage_of(_2, 0) == storage.get() );
+
+	half_spectrum_radial_count_2d(
+		9,
+		numerical_type::float32,
+		memory_resource_affinity::host,
+		context,
+		&out
+	);
+
+	CHECK( out.get_storage() == storage.get() );
+	CHECK( out.get_descriptor() == descriptor );
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_count_2d rejects an extent of 0",
+	"[em_spectrum]"
+)
+{
+	CHECK_THROWS_AS(
+		half_spectrum_radial_count_2d(
+			0,
+			numerical_type::float32,
+			memory_resource_affinity::host,
+			context
+		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_count_3d dispatches a "
+	"half_spectrum_radial_count_3d_operation into an array of the affinity",
+	"[em_spectrum]"
+)
+{
+	const auto buffer = std::make_shared<mock_buffer>();
+	const auto descriptor = make_descriptor({ 33 }, numerical_type::float64);
+	const auto size = compute_storage_requirement(descriptor);
+
+	ALLOW_CALL(*device_allocator, get_max_alignment())
+		.RETURN(std::size_t(256));
+	REQUIRE_CALL(
+		*device_allocator,
+		allocate(size, _, default_queue.get(), _)
+	)
+		.RETURN(buffer);
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<half_spectrum_radial_count_3d_operation>(_1) )
+		.WITH( has_extent<half_spectrum_radial_count_3d_operation>(_1, 64) )
+		.WITH( _2.size() == 1 )
+		.WITH( _3.empty() )
+		.LR_WITH( in_session(_4) )
+		.LR_WITH( storage_of(_2, 0) == buffer.get() );
+
+	const auto result = half_spectrum_radial_count_3d(
+		64,
+		numerical_type::float64,
+		memory_resource_affinity::device,
+		context
+	);
+
+	CHECK( result.get_descriptor() == descriptor );
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_count_3d passes the output it is given",
+	"[em_spectrum]"
+)
+{
+	std::shared_ptr<mock_buffer> storage;
+	array out = make_operand(storage);
+	const auto descriptor = make_descriptor({ 5 });
+
+	ALLOW_CALL(*storage, get_memory_resource())
+		.LR_RETURN(host_resource);
+	ALLOW_CALL(*storage, get_size())
+		.RETURN(std::size_t(24));
+	ALLOW_CALL(*host_allocator, get_memory_resource())
+		.LR_RETURN(host_resource);
+	REQUIRE_CALL(*dispatcher, dispatch(_, _, _, _))
+		.WITH( is_operation<half_spectrum_radial_count_3d_operation>(_1) )
+		.LR_WITH( storage_of(_2, 0) == storage.get() );
+
+	half_spectrum_radial_count_3d(
+		9,
+		numerical_type::float32,
+		memory_resource_affinity::host,
+		context,
+		&out
+	);
+
+	CHECK( out.get_storage() == storage.get() );
+	CHECK( out.get_descriptor() == descriptor );
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"half_spectrum_radial_count_3d rejects an extent of 0",
+	"[em_spectrum]"
+)
+{
+	CHECK_THROWS_AS(
+		half_spectrum_radial_count_3d(
+			0,
+			numerical_type::float32,
+			memory_resource_affinity::host,
+			context
+		),
+		std::invalid_argument
 	);
 }
 

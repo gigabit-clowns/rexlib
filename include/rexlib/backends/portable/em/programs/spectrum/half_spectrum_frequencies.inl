@@ -76,6 +76,24 @@ half_spectrum_column_run half_spectrum_frequencies::get_shell_columns(
 }
 
 REXLIB_PORTABLE_FUNCTION inline
+std::uint64_t half_spectrum_frequencies::count_frequencies(
+	const half_spectrum_column_run &run
+) const noexcept
+{
+	if (run.first >= run.end)
+	{
+		return 0;
+	}
+
+	// Two per column, less one for each end of the last axis in the run
+	// that is its own opposite.
+	auto count = 2 * (run.end - run.first);
+	count -= run.first == 0 ? 1 : 0;
+	count -= 2 * (run.end - 1) == m_extent ? 1 : 0;
+	return count;
+}
+
+REXLIB_PORTABLE_FUNCTION inline
 half_spectrum_slabs::half_spectrum_slabs(std::uint64_t row_count) noexcept
 	: m_row_count(row_count)
 	, m_rows_per_slab(rounded_square_root(row_count))

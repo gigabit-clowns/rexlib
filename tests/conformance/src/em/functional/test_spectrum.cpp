@@ -152,6 +152,35 @@ double frequency_of(std::size_t index, std::size_t n)
 }
 
 /**
+ * @brief The number of frequencies of a full spectrum of extent n in each
+ * shell, counted one by one.
+ */
+std::vector<double> reference_count(std::size_t rank, std::size_t n)
+{
+	std::vector<double> counts(n / 2 + 1);
+	const auto total = count_of(extent_list_type(rank, n));
+	for (std::size_t position = 0; position < total; ++position)
+	{
+		auto squared_radius = 0.0;
+		auto remaining = position;
+		for (std::size_t axis = 0; axis < rank; ++axis)
+		{
+			const auto frequency = frequency_of(remaining % n, n);
+			remaining /= n;
+			squared_radius += frequency * frequency;
+		}
+
+		const auto shell =
+			static_cast<std::size_t>(std::sqrt(squared_radius) + 0.5);
+		if (shell < counts.size())
+		{
+			counts[shell] += 1.0;
+		}
+	}
+	return counts;
+}
+
+/**
  * @brief The half spectrum of an image of n by n pixels, moved by a shift.
  */
 complex_list_type reference_translation(
@@ -317,6 +346,14 @@ protected:
 		array*
 	);
 
+	using count_function = array (*)(
+		std::size_t,
+		numerical_type,
+		memory_resource_affinity,
+		const execution_context&,
+		array*
+	);
+
 	using spectrum_function = array (*)(
 		const_array_ref,
 		std::size_t,
@@ -394,6 +431,13 @@ protected:
 		return rank == 2
 			? &em::half_spectrum_radial_average_2d
 			: &em::half_spectrum_radial_average_3d;
+	}
+
+	static count_function count_of_rank(std::size_t rank)
+	{
+		return rank == 2
+			? &em::half_spectrum_radial_count_2d
+			: &em::half_spectrum_radial_count_3d;
 	}
 
 	static spectrum_function spectrum_of(std::size_t rank)
@@ -559,6 +603,136 @@ TEST_CASE_METHOD(
 		em::half_spectrum_radial_average_3d(
 			make_array<float>({ 8, 6, 5 }, {}), context
 		),
+		std::invalid_argument
+	);
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_count should count the frequencies of the full "
+	"spectrum in each shell",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto n = GENERATE(as<std::size_t>(), 1, 2, 3, 4, 7, 8, 33, 64);
+	const auto affinity = GENERATE(
+		memory_resource_affinity::device,
+		memory_resource_affinity::host
+	);
+
+	const auto count = count_of_rank(rank)(
+		n, numerical_type::float64, affinity, context, nullptr
+	);
+
+	extent_list_type extents;
+	count.get_descriptor().get_layout().get_extents(extents);
+	CHECK( extents == extent_list_type{ n / 2 + 1 } );
+	CHECK( count.get_descriptor().get_data_type() == numerical_type::float64 );
+	INFO( "rank " << rank << ", n " << n );
+	CHECK( read<double>(count) == reference_count(rank, n) );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_count should count in float32, into the output it "
+	"is given",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const std::size_t n = 12;
+	auto out = make_array<float>({ 7 }, std::vector<double>(7, -1.0));
+
+	const auto count = count_of_rank(rank)(
+		n,
+		numerical_type::float32,
+		memory_resource_affinity::device,
+		context,
+		&out
+	);
+
+	CHECK( count.get_storage() == out.get_storage() );
+	CHECK( out.get_descriptor().get_data_type() == numerical_type::float32 );
+	CHECK( read<float>(out) == reference_count(rank, n) );
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_count should turn the averages of a half spectrum "
+	"into the sums over its full spectrum",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto n = GENERATE(as<std::size_t>(), 8, 9);
+	const auto extents = half_spectrum_extents(rank, n);
+	const auto values = make_values(count_of(extents));
+
+	const auto average = read<double>(
+		average_of(rank)(make_array<double>(extents, values), context, nullptr)
+	);
+	const auto count = read<double>(
+		count_of_rank(rank)(
+			n,
+			numerical_type::float64,
+			memory_resource_affinity::device,
+			context,
+			nullptr
+		)
+	);
+
+	std::vector<double> sums(n / 2 + 1);
+	for (std::size_t position = 0; position < values.size(); ++position)
+	{
+		const auto shell = shell_of(position, extents, n);
+		if (shell < sums.size())
+		{
+			const auto column = position % extents.back();
+			const bool own_opposite = column == 0 || 2 * column == n;
+			sums[shell] += (own_opposite ? 1.0 : 2.0) * values[position];
+		}
+	}
+	REQUIRE( average.size() == sums.size() );
+	REQUIRE( count.size() == sums.size() );
+	for (std::size_t shell = 0; shell < sums.size(); ++shell)
+	{
+		INFO( "rank " << rank << ", n " << n << ", shell " << shell );
+		const auto sum = average[shell] * count[shell];
+		CHECK( std::abs(sum - sums[shell]) < 1e-12 * sums[shell] );
+	}
+}
+
+TEST_CASE_METHOD(
+	spectrum_fixture,
+	"half_spectrum_radial_count should reject an extent of 0 and a type "
+	"other than float32 and float64",
+	"[em_spectrum]"
+)
+{
+	const auto rank = GENERATE(as<std::size_t>(), 2, 3);
+	const auto count = [this, rank] (std::size_t n, numerical_type data_type)
+	{
+		return count_of_rank(rank)(
+			n,
+			data_type,
+			memory_resource_affinity::device,
+			this->context,
+			nullptr
+		);
+	};
+
+	CHECK_THROWS_AS(
+		count(0, numerical_type::float32),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS( count(8, numerical_type::int64), std::invalid_argument );
+	CHECK_THROWS_AS(
+		count(8, numerical_type::float16),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		count(8, numerical_type::complex_float32),
 		std::invalid_argument
 	);
 }

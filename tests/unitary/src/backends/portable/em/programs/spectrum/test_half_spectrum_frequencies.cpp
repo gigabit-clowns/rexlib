@@ -178,6 +178,38 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"half_spectrum_frequencies should count the frequencies of a run as the "
+	"sum of those of its columns",
+	"[half_spectrum_frequencies]"
+)
+{
+	const half_spectrum_frequencies even(8);
+	CHECK( even.count_frequencies({0, 5}) == 8 );
+	CHECK( even.count_frequencies({0, 1}) == 1 );
+	CHECK( even.count_frequencies({1, 4}) == 6 );
+	CHECK( even.count_frequencies({3, 5}) == 3 );
+	CHECK( even.count_frequencies({4, 5}) == 1 );
+
+	const half_spectrum_frequencies odd(9);
+	CHECK( odd.count_frequencies({0, 5}) == 9 );
+	CHECK( odd.count_frequencies({3, 5}) == 4 );
+
+	CHECK( half_spectrum_frequencies(1).count_frequencies({0, 1}) == 1 );
+	CHECK( half_spectrum_frequencies(2).count_frequencies({0, 2}) == 2 );
+}
+
+TEST_CASE(
+	"half_spectrum_frequencies should count no frequencies in an empty run",
+	"[half_spectrum_frequencies]"
+)
+{
+	const half_spectrum_frequencies frequencies(8);
+
+	CHECK( frequencies.count_frequencies({0, 0}) == 0 );
+	CHECK( frequencies.count_frequencies({5, 5}) == 0 );
+}
+
+TEST_CASE(
 	"half_spectrum_slabs should cut the rows into about as many slabs as "
 	"rows in a slab",
 	"[half_spectrum_slabs]"

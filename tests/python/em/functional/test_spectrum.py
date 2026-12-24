@@ -26,6 +26,104 @@ def test_half_spectrum_radial_average_matches_a_reference(
 	assert numpy.allclose(values, expected, rtol=tolerance, atol=0)
 
 @pytest.mark.parametrize("rank", [2, 3])
+@pytest.mark.parametrize("n", [1, 2, 3, 8, 9, 32])
+@pytest.mark.parametrize(
+	("data_type", "dtype"),
+	[
+		(rexlib.NumericalType.float32, numpy.float32),
+		(rexlib.NumericalType.float64, numpy.float64),
+	]
+)
+def test_half_spectrum_radial_count_counts_the_full_spectrum(
+	rank, n, data_type, dtype, __setup_context
+):
+	result = __count(rank)(n, data_type, context=__setup_context)
+
+	assert isinstance(result, rexlib.Array)
+	values = numpy.asarray(result)
+	assert values.dtype == dtype
+	assert numpy.array_equal(values, __reference_count(rank, n))
+
+@pytest.mark.parametrize("n", [8, 9])
+def test_half_spectrum_radial_count_counts_what_correlate_ctf_slices_adds(
+	n, __setup_context
+):
+	# A constant spectrum of 1 seen through a CTF of modulus 1: the power
+	# of a shell is the number of frequencies the correlation adds.
+	shells = n // 2 + 1
+	ones = numpy.ones((n, n, shells), dtype=numpy.complex128)
+	zeros = rexlib.from_dlpack(numpy.zeros(shells))
+	_, power = rexlib.em.correlate_ctf_slices(
+		zeros,
+		zeros,
+		rexlib.from_dlpack(ones[0]),
+		rexlib.from_dlpack(ones),
+		rexlib.from_dlpack(numpy.eye(3, 4)),
+		rexlib.from_dlpack(numpy.zeros(2)),
+		rexlib.from_dlpack(numpy.array([0.0, 0.0, 0.0, numpy.pi / 2])),
+		rexlib.from_dlpack(numpy.array(1.0)),
+		rexlib.from_dlpack(numpy.ones(shells)),
+		rexlib.em.GriddingWindow.linear(),
+		rexlib.em.CtfOptics(300, 0, 0),
+		1.0,
+		__setup_context
+	)
+
+	count = numpy.asarray(
+		rexlib.em.half_spectrum_radial_count_2d(
+			n, rexlib.NumericalType.float64, context=__setup_context
+		)
+	)
+
+	summed = numpy.asarray(power)
+	assert numpy.allclose(summed[:-1], count[:-1])
+	if n % 2 == 0:
+		assert summed[-1] < count[-1] - 1
+	else:
+		assert numpy.allclose(summed[-1], count[-1])
+
+@pytest.mark.parametrize("rank", [2, 3])
+def test_half_spectrum_radial_count_writes_into_out(rank, __setup_context):
+	memory = numpy.zeros(5)
+
+	__count(rank)(
+		8,
+		rexlib.NumericalType.float64,
+		affinity=rexlib.hardware.MemoryResourceAffinity.host,
+		context=__setup_context,
+		out=rexlib.from_dlpack(memory)
+	)
+
+	assert numpy.array_equal(memory, __reference_count(rank, 8))
+
+def test_half_spectrum_radial_count_uses_the_active_context():
+	with rexlib.device("cpu"):
+		image = rexlib.em.half_spectrum_radial_count_2d(
+			extent=3, data_type=rexlib.NumericalType.float32
+		)
+		volume = rexlib.em.half_spectrum_radial_count_3d(
+			extent=3, data_type=rexlib.NumericalType.float32
+		)
+
+	assert numpy.array_equal(numpy.asarray(image), [1, 8])
+	assert numpy.array_equal(numpy.asarray(volume), [1, 18])
+
+@pytest.mark.parametrize("rank", [2, 3])
+@pytest.mark.parametrize(
+	("extent", "data_type"),
+	[
+		(0, rexlib.NumericalType.float32),
+		(8, rexlib.NumericalType.int64),
+		(8, rexlib.NumericalType.float16),
+	]
+)
+def test_half_spectrum_radial_count_rejects_an_extent_or_a_type(
+	rank, extent, data_type, __setup_context
+):
+	with pytest.raises(ValueError):
+		__count(rank)(extent, data_type, context=__setup_context)
+
+@pytest.mark.parametrize("rank", [2, 3])
 @pytest.mark.parametrize("n", [1, 8, 9])
 def test_radial_half_spectrum_matches_a_reference(rank, n, __setup_context):
 	profiles = numpy.arange(2 * (n // 2 + 1), dtype=numpy.float64).reshape(
@@ -376,6 +474,12 @@ def __average(rank):
 		3: rexlib.em.half_spectrum_radial_average_3d,
 	}[rank]
 
+def __count(rank):
+	return {
+		2: rexlib.em.half_spectrum_radial_count_2d,
+		3: rexlib.em.half_spectrum_radial_count_3d,
+	}[rank]
+
 def __spread(rank):
 	return {
 		2: rexlib.em.radial_half_spectrum_2d,
@@ -449,6 +553,13 @@ def __shells(rank, n):
 	grids = numpy.meshgrid(*axes, indexing="ij")
 	radius = numpy.sqrt(sum(grid**2 for grid in grids))
 	return numpy.floor(radius + 0.5).astype(numpy.int64)
+
+def __reference_count(rank, n):
+	axes = [numpy.fft.fftfreq(n) * n] * rank
+	grids = numpy.meshgrid(*axes, indexing="ij")
+	radius = numpy.sqrt(sum(grid**2 for grid in grids))
+	shells = numpy.floor(radius + 0.5).astype(numpy.int64)
+	return numpy.bincount(shells.ravel())[:n // 2 + 1]
 
 def __reference_average(spectrum, n):
 	rank = spectrum.ndim

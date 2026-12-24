@@ -18,7 +18,9 @@ from .._binding.em.ops.parameters import (
 	GriddingWindow,
 	WeightPrecision,
 )
+from .._binding.hardware import MemoryResourceAffinity
 from .._binding.ndarray import Array
+from .._binding.numerical import NumericalType
 from .._functional import _resolve_context, ones, zeros
 
 # -- alignment ------------------------------------------------------------
@@ -783,6 +785,86 @@ def half_spectrum_radial_average_3d(
 	"""
 	return _raw.half_spectrum_radial_average_3d(
 		spectrum,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_count_2d(
+	extent: int,
+	data_type: NumericalType,
+	*,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Count the frequencies of a square image's spectrum in each shell.
+
+	The shells and the count are those of `half_spectrum_radial_average_2d`
+	and cover the full spectrum: the mean of a shell times its count is the
+	sum over the shell.
+
+	With an even `n` the last shell counts the frequencies whose x or y
+	component is `n / 2` or `-n / 2`, which the sums of
+	`correlate_ctf_slices` leave out. The sums of its other shells, and of
+	every shell with an odd `n`, are over as many frequencies as the count.
+
+
+	Args:
+		extent: The number of pixels `n` along each axis of the image.
+		data_type: Element type of the result, float32 or float64. A count
+			it does not represent is rounded to the nearest value.
+		affinity: Affinity of the memory resource the array is allocated
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The number of frequencies of each shell, of shape
+		`(n // 2 + 1,)`.
+	"""
+	return _raw.half_spectrum_radial_count_2d(
+		extent,
+		data_type,
+		affinity,
+		_resolve_context(context),
+		out
+	)
+
+def half_spectrum_radial_count_3d(
+	extent: int,
+	data_type: NumericalType,
+	*,
+	affinity: MemoryResourceAffinity = MemoryResourceAffinity.device,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Count the frequencies of a cubic volume's spectrum in each shell.
+
+	As `half_spectrum_radial_count_2d`, for volumes and the shells of
+	`half_spectrum_radial_average_3d`.
+
+
+	Args:
+		extent: The number of voxels `n` along each axis of the volume.
+		data_type: Element type of the result, float32 or float64. A count
+			it does not represent is rounded to the nearest value: float32
+			holds every count up to `2 ** 24`, which a volume exceeds only
+			past 2300 voxels along each axis.
+		affinity: Affinity of the memory resource the array is allocated
+			in. Defaults to the device's, which is host memory when the
+			device is the CPU.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into.
+
+	Returns:
+		The number of frequencies of each shell, of shape
+		`(n // 2 + 1,)`.
+	"""
+	return _raw.half_spectrum_radial_count_3d(
+		extent,
+		data_type,
+		affinity,
 		_resolve_context(context),
 		out
 	)

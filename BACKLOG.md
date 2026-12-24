@@ -67,24 +67,6 @@ iteration, and makes the signal spectrum of the next one from it. The
 expectation-maximization example has no half-maps yet (entry 10), and
 takes the signal spectrum from the power of the reference.
 
-## 5. The size of the shells
-
-    em::half_spectrum_radial_count_2d(extent, data_type, affinity)
-    em::half_spectrum_radial_count_3d(extent, data_type, affinity)
-
-The number of frequencies of the full spectrum in each shell, as the
-radial averages count them. The result has the shape (extent/2+1). A
-radial average times it is the sum over the shell.
-
-It replaces `count_frequencies` of the expectation-maximization example,
-which repeats in NumPy the shells and the count of
-`half_spectrum_radial_average_2d` to turn a mean per shell into a sum and
-a sum back into a mean. The operation keeps that definition in one place.
-
-Its documentation says where the sums of `correlate_ctf_slices` cover
-fewer frequencies: that operation leaves out the Nyquist frequencies of an
-even extent, and the radial averages count them.
-
 ## 6. A complex array by a real one
 
 `multiply` and `divide` admit a complex operand with a real one of the
@@ -649,7 +631,8 @@ Steps of the examples that stay as they are, with the reason.
   spectrum a plain sum is not the power of the signal: an element with a
   positive frequency along x stands for two frequencies of the full
   spectrum. The power per shell (entry 3) with the size of the shells
-  (entry 5) is, and it is what the examples need.
+  (`em::half_spectrum_radial_count_2d`) is, and it is what the examples
+  need.
 - **Euler angles to matrices and back.** They are converted once at the
   beginning of a run and once at its end, on the host.
 - **A fused `finish`.** The regularized division is the combination of
@@ -663,6 +646,7 @@ Steps of the examples that stay as they are, with the reason.
   median of the scales.
 - **Zero padding in real space.** `zeros`, and `copy` into a `subarray`.
 - **A mask in real space.** A product with a mask image made once.
-- **A sum per shell.** The radial average times entry 5.
+- **A sum per shell.** The radial average times the size of the shell,
+  `em::half_spectrum_radial_count_2d`.
 - **The arithmetic per shell of the prior**, and the tables of the STAR
   files. A few dozen values, on the host.

@@ -13,6 +13,7 @@
 #include <rexlib/core/operation/type_rule/operand_type_rule.hpp>
 #include <rexlib/ops/rules/axis_half_spectrum_of.hpp>
 #include <rexlib/ops/rules/extent_of.hpp>
+#include <rexlib/ops/rules/type_rules.hpp>
 
 namespace rexlib
 {
@@ -29,7 +30,7 @@ namespace em
  * (N, N / 2 + 1), that of a cubic volume (N, N, N / 2 + 1), and a radial
  * profile (N / 2 + 1), one element per shell.
  *
- * The element types are float32 or float64, shared by both operands.
+ * The element types are float32 or float64, shared by every operand.
  *
  * @{
  */
@@ -95,6 +96,24 @@ using radial_half_spectrum_3d_shape_rule = operand_shape_rule<
 	type_list<radial_profile_core>,
 	trailing_core
 >;
+
+/**
+ * @brief Shape rule of half_spectrum_radial_count_2d_operation and
+ * half_spectrum_radial_count_3d_operation.
+ */
+using half_spectrum_radial_count_shape_rule = operand_shape_rule<
+	type_list<extent_from_operation<ops::extent_of, positive_extent_domain>>,
+	type_list<radial_profile_core>,
+	type_list<>,
+	trailing_core
+>;
+
+/**
+ * @brief Type rule of half_spectrum_radial_count_2d_operation and
+ * half_spectrum_radial_count_3d_operation.
+ */
+using half_spectrum_radial_count_type_rule =
+	ops::nullary_free_rule<single_or_double_type_domain>;
 
 /**
  * @brief Type rule of the radial operations on half spectra.

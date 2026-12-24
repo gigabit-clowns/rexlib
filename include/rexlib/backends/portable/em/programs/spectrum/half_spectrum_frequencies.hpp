@@ -80,6 +80,9 @@ public:
 	 * @brief Get the number of frequencies an element of the last axis
 	 * stands for.
 	 *
+	 * It is also the number of elements of any other axis whose frequency
+	 * has the magnitude @p column.
+	 *
 	 * @param column The index of the element along the last axis. At most
 	 * N / 2.
 	 * @return std::uint64_t 1 for the frequency 0 and, with an even N, for
@@ -107,6 +110,18 @@ public:
 	half_spectrum_column_run get_shell_columns(
 		std::uint64_t shell,
 		std::uint64_t leading_squared_radius
+	) const noexcept;
+
+	/**
+	 * @brief Count the frequencies a run of columns of a row stands for.
+	 *
+	 * @param run The columns, within the last axis.
+	 * @return std::uint64_t The sum of @ref get_multiplicity over the
+	 * columns, 0 for an empty run.
+	 */
+	REXLIB_PORTABLE_FUNCTION
+	std::uint64_t count_frequencies(
+		const half_spectrum_column_run &run
 	) const noexcept;
 
 private:

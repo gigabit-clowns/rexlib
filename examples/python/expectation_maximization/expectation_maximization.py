@@ -1205,17 +1205,11 @@ def insert(
 def count_frequencies(size: int) -> np.ndarray:
 	"""Count the frequencies of the spectrum of an image in each shell.
 
-	As `rexlib.em.half_spectrum_radial_average_2d` counts them: a
-	frequency of the half spectrum counts twice when it also stands for its
-	opposite.
+	They are counted on the CPU, where the arithmetic per shell is done.
 	"""
-	rows = np.fft.fftfreq(size) * size
-	columns = np.fft.rfftfreq(size) * size
-	shell = np.floor(np.hypot(rows[:, None], columns) + 0.5).astype(int)
-	twice = (columns > 0) & (columns < size / 2)
-	weight = np.broadcast_to(np.where(twice, 2.0, 1.0), shell.shape)
-	inside = shell <= size // 2
-	return np.bincount(shell[inside], weight[inside])
+	with rexlib.device("cpu"):
+		counts = rexlib.em.half_spectrum_radial_count_2d(size, FLOAT64)
+		return np.asarray(counts)
 
 
 def correlate(
