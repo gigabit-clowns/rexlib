@@ -5,4 +5,5 @@ target_sources(
 	PRIVATE
 		test_larger_first.cpp
 		test_ranks_before.cpp
+		test_smaller_first.cpp
 )

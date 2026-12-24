@@ -18,10 +18,6 @@ them would compute for every batch or every iteration.
 
 What the operations of an expectation step still lack.
 
-- `sort(x, axis)` and `argsort(x, axis)`. Increasing, stable, in the order
-  of `top_k`: NaN after every number, and the smaller index first among
-  equal elements. Any type but complex. `argsort` returns int64. They are
-  what `top_k` selects from, for the case where k is near the extent.
 - `em::resize_half_spectrum_3d(spectrum, extent)`. The copy rule of
   `resize_half_spectrum_2d` for the half spectrum of a volume: an element
   is the input element of the same signed frequency, or 0. Not scaled.

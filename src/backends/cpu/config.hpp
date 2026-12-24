@@ -148,6 +148,27 @@
 	#define REXLIB_TOP_SELECTION_GROUP_SIZE 16UL
 #endif
 
+// The elements of a line a merge sort arranges by insertion, before it
+// merges any.
+//
+// An insertion sort takes a number of steps that grows with the square of
+// the elements, but moves them within a few cache lines and makes no call.
+// The value is a guess of where merging starts to pay. It is not tuned to
+// any machine.
+#ifndef REXLIB_MERGE_SORT_RUN_SIZE
+	#define REXLIB_MERGE_SORT_RUN_SIZE 16UL
+#endif
+
+// The bytes of the lines that a sort gathers together at one position of
+// the axis, when the lines are not contiguous.
+//
+// Neighbouring lines then share the cache lines the axis steps through, so
+// gathering them together reads each cache line once. The value is the
+// size of the cache line of most processors.
+#ifndef REXLIB_SORT_BLOCK_BYTES
+	#define REXLIB_SORT_BLOCK_BYTES 64UL
+#endif
+
 // The runs of a slab that are scanned together, from the first slab to the
 // last, before the next ones are.
 //

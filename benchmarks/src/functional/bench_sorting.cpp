@@ -53,8 +53,7 @@ std::string describe(
 	const char *verb,
 	const char *type,
 	const extent_list_type &extents,
-	std::ptrdiff_t axis,
-	std::size_t count
+	std::ptrdiff_t axis
 )
 {
 	std::ostringstream oss;
@@ -63,7 +62,7 @@ std::string describe(
 	{
 		oss << (i ? "x" : " ") << extents[i];
 	}
-	oss << ", axis " << axis << ", k " << count;
+	oss << ", axis " << axis;
 	return oss.str();
 }
 
@@ -82,7 +81,8 @@ void benchmark_selection(
 )
 {
 	std::pair<array, array> selected;
-	const auto label = describe(verb, type, shape, axis, count);
+	const auto label =
+		describe(verb, type, shape, axis) + ", k " + std::to_string(count);
 	measure(label, [&]() -> const std::pair<array, array>&
 	{
 		selected = top_k(
@@ -95,6 +95,35 @@ void benchmark_selection(
 		);
 		return selected;
 	});
+}
+
+/**
+ * @brief Benchmark sort and argsort along an axis of an array.
+ */
+void benchmark_sorts(
+	const execution_context &context,
+	const char *type,
+	const array &values,
+	const extent_list_type &shape,
+	std::ptrdiff_t axis
+)
+{
+	array sorted;
+	measure(describe("sort", type, shape, axis), [&]() -> const array&
+	{
+		sorted = sort(values, axis, context, &sorted);
+		return sorted;
+	});
+
+	array indices;
+	measure(
+		describe("argsort", type, shape, axis),
+		[&]() -> const array&
+		{
+			indices = argsort(values, axis, context, &indices);
+			return indices;
+		}
+	);
 }
 
 /**
@@ -160,7 +189,53 @@ void benchmark_tall_table(const char *type)
 	benchmark_selection(context, "top_k", type, values, shape, 1, 4);
 }
 
+/**
+ * @brief Benchmark sort and argsort of a million elements in few long lines
+ * and in many short ones, along each axis of the tables.
+ */
+template <typename T>
+void benchmark_sorts_of_tables(const char *type)
+{
+	const auto context = make_benchmark_context();
+	const std::vector<extent_list_type> shapes = {
+		{ 16, 65536 },
+		{ 1024, 1024 },
+		{ 65536, 16 }
+	};
+	for (const auto &shape : shapes)
+	{
+		const auto values = make_random<T>(context, shape);
+		benchmark_sorts(context, type, values, shape, 0);
+		benchmark_sorts(context, type, values, shape, 1);
+	}
+}
+
 } // anonymous namespace
+
+TEST_CASE(
+	"sort and argsort along each axis of a table of a million elements",
+	"[sorting][sort]"
+)
+{
+	benchmark_sorts_of_tables<float>("float32");
+	benchmark_sorts_of_tables<double>("float64");
+}
+
+TEST_CASE(
+	"sort and argsort of one line of a million elements",
+	"[sorting][sort]"
+)
+{
+	const auto context = make_benchmark_context();
+	const extent_list_type shape = { 1048576 };
+	const auto values = make_random<float>(context, shape);
+	double position = 0;
+	const auto ascending =
+		make_filled<float>(context, shape, [&] { return position++; });
+
+	benchmark_sorts(context, "float32", values, shape, 0);
+	benchmark_sorts(context, "ascending float32", ascending, shape, 0);
+}
 
 TEST_CASE(
 	"top_k along the last axis of a table of a million elements",

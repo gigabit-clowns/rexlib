@@ -72,7 +72,7 @@ src/backends/cpu/
   loops/          strides/  indices/  layouts/
   skeletons/      elementwise/  reduction/  reduce_map/  batched_core/
                   lookup/  fourier/  matrix_product/  roll/  scan/
-                  scatter/  top_selection/
+                  scatter/  sort/  top_selection/
   libraries/      eigen/gemm/  pocketfft/fft/
   programs/       arithmetic/  assignment/  bitwise/  compare/  complex/
                   creation/  floating_point/  fourier/  indexing/  linalg/
@@ -387,6 +387,11 @@ all of it:
    backend selects the same ones in the same order. A comparison only a
    backend's loops want, such as one without a branch, is that backend's,
    in a class derived from the order.
+
+   A sort keeps every element of a line and takes an order too: `sort` and
+   `argsort` take `smaller_first`, which is `exceeds` with its arguments
+   exchanged, so a NaN goes after every number. It is stable, which is the
+   same tie rule: the smaller position first.
 6. The values are in the types the backend computes in, which are not its
    storage types: half precision is computed in `float`, and a complex is
    whatever complex type the backend's kernels have. Portable code
@@ -500,7 +505,8 @@ lays them out, through the overload of `reduction_layout_plan` over
 layouts, since they are no array of a numerical type. `scan_layout_plan`,
 the slab and batch axes of a scan along one axis, is there too: the CPU
 walks slabs of at least `REXLIB_MINIMUM_SCAN_SLAB_SIZE` elements, and a
-backend that scans line by line asks for a minimum no slab reaches.
+backend that scans line by line, or a program that sorts line by line, asks
+for a minimum no slab reaches.
 `lookup_layout_plan`, the walk over every element of the outputs with
 the inputs looked up placed at the start of their cores, is there as
 well. It hands each such core over as a `strided_layout` and takes the

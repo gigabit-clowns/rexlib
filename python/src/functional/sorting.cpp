@@ -20,6 +20,16 @@ namespace nb = nanobind;
 void bind_sorting(nb::module_ &m)
 {
 	m.def(
+		"sort", &rexlib::sort,
+		nb::arg("x"), nb::arg("axis"),
+		nb::arg("context"), nb::arg("out").none() = nb::none()
+	);
+	m.def(
+		"argsort", &rexlib::argsort,
+		nb::arg("x"), nb::arg("axis"),
+		nb::arg("context"), nb::arg("out").none() = nb::none()
+	);
+	m.def(
 		"top_k", &rexlib::top_k,
 		nb::arg("x"), nb::arg("k"), nb::arg("axis"),
 		nb::arg("context"),

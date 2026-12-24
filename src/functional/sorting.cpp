@@ -6,12 +6,48 @@
 
 #include <rexlib/core/dispatch/execute.hpp>
 #include <rexlib/core/span.hpp>
+#include <rexlib/ops/sorting/argsort_operation.hpp>
+#include <rexlib/ops/sorting/sort_operation.hpp>
 #include <rexlib/ops/sorting/top_k_operation.hpp>
 
 #include <array>
 
 namespace rexlib
 {
+
+array sort(
+	const_array_ref x,
+	std::ptrdiff_t axis,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		ops::sort_operation(
+			resolve_axes(x, span<const std::ptrdiff_t>(&axis, 1))
+		),
+		x,
+		context,
+		out
+	);
+}
+
+array argsort(
+	const_array_ref x,
+	std::ptrdiff_t axis,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(
+		ops::argsort_operation(
+			resolve_axes(x, span<const std::ptrdiff_t>(&axis, 1))
+		),
+		x,
+		context,
+		out
+	);
+}
 
 std::pair<array, array> top_k(
 	const_array_ref x,

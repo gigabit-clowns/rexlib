@@ -1737,6 +1737,59 @@ def minimum(
 
 # -- sorting ------------------------------------------------------------
 
+def sort(
+	x: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Sort the elements of an array along one axis.
+
+	The result holds the elements of x along the axis in increasing order.
+
+	A not-a-number goes after every number. Elements that compare equal,
+	such as zeros of opposite signs, keep the order they have in x, and so
+	do the not-a-numbers.
+
+	Args:
+		x: The array to sort. It has any type but a complex one.
+		axis: The axis to sort along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. It may be x.
+
+	Returns:
+		The sorted array, with the shape and the type of x.
+	"""
+	return _raw.sort(x, axis, _resolve_context(context), out)
+
+def argsort(
+	x: Array,
+	axis: int,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Locate the elements of an array along one axis in increasing order.
+
+	The result holds the positions of the elements of x along the axis, in
+	the order sort puts them: take_along_axis of x at them is the sorted
+	array.
+
+	A not-a-number goes after every number, and among equal elements the one
+	at the smaller position comes first.
+
+	Args:
+		x: The array to locate the elements of. It has any type but a
+			complex one.
+		axis: The axis to sort along. Negative values count from the end.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the result into. It may be x, when that is
+			an int64 array.
+
+	Returns:
+		The positions, an int64 array of the shape of x.
+	"""
+	return _raw.argsort(x, axis, _resolve_context(context), out)
+
 def top_k(
 	x: Array, k: int,
 	axis: int,

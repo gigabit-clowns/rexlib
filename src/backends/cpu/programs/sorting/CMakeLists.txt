@@ -3,5 +3,7 @@
 target_sources(
 	rexlib-cpu-programs-obj
 	PRIVATE
+		argsort_program.cpp
+		sort_program.cpp
 		top_k_program.cpp
 )
