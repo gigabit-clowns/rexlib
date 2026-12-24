@@ -24,6 +24,11 @@ back earlier is reused by the next copy, which then waits for the
 computation. A timing the program prints says what the host waited for, not
 what the device did, which is for a profiler.
 
+The operations that read slices of a volume keep a prepared copy of it, as
+large as the volume, in the program cache of their dispatcher. A program that
+needs that memory afterwards gives them a dispatcher of its own, and drops
+it.
+
 An example whose work is bound by reading and writing runs on the CPU alone,
 and says so where it opens the device.
 

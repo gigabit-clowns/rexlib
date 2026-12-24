@@ -35,6 +35,15 @@ poses of the particles and the next map, as a global search in two passes:
 	and the correlation over the power of the projections is the scale of
 	each group of particles.
 
+It runs on any device. The particles stream through three stages, each
+batch of them under way while the batches before it are in the next stages:
+`read_batches` reads them on vitrio's thread pool, `upload` copies them to
+the device on a queue of its own, and `align` does steps 2, 4 to 7 and 9.
+The last two only enqueue work. `complete` draws batches through the stages
+and waits for the one `--in-flight` places behind the newest, which is all
+that holds the host back. The sums and what is found for each particle stay
+on the device until the last batch is done.
+
 	python expectation_maximization.py particles.star reference.mrc \
 		aligned.star volume.mrc model.star
 
@@ -52,6 +61,8 @@ import argparse
 import dataclasses
 import math
 import time
+from collections import deque
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import numpy as np
@@ -63,7 +74,6 @@ import vitrio.data
 from tqdm import tqdm
 
 REAL = np.float32
-COMPLEX = np.complex64
 GOLDEN_ANGLE = math.pi * (3 - math.sqrt(5))
 NOISE_PARTICLES = 1000
 FIRST_PRIOR_SHELL = 5
@@ -88,6 +98,10 @@ def parse_arguments() -> argparse.Namespace:
 	parser.add_argument(
 		"model", type=Path,
 		help="STAR file of the spectra found, in the tables of a RELION model"
+	)
+	parser.add_argument(
+		"-d", "--device", default="cpu",
+		help="device computing, as 'cpu' or 'cuda:0' (default: %(default)s)"
 	)
 	parser.add_argument(
 		"-b", "--batch-size", type=int, default=32,
@@ -164,15 +178,25 @@ def parse_arguments() -> argparse.Namespace:
 		help="batches read ahead (default: %(default)s)"
 	)
 	parser.add_argument(
+		"--in-flight", type=int, default=1,
+		help="batches enqueued ahead of the one the device is done with "
+		"(default: %(default)s)"
+	)
+	parser.add_argument(
 		"-j", "--threads", type=int, default=None,
-		help="threads computing (default: one per hardware thread, or "
-		"REXLIB_NUM_THREADS)"
+		help="threads computing, for the cpu device (default: one per "
+		"hardware thread, or REXLIB_NUM_THREADS)"
 	)
 	parser.add_argument(
 		"--io-threads", type=int, default=8,
 		help="threads reading the particles (default: %(default)s)"
 	)
-	return parser.parse_args()
+	arguments = parser.parse_args()
+	if arguments.threads is not None and arguments.device != "cpu":
+		parser.error("--threads counts the threads of the cpu device")
+	if arguments.in_flight < 1:
+		parser.error("--in-flight is at least 1")
+	return arguments
 
 
 # -- STAR file ------------------------------------------------------------
@@ -241,33 +265,24 @@ def find_groups(particles) -> Groups:
 	)
 
 
-def make_batches(
-	particles,
-	columns: dict[str, np.ndarray],
-	root: Path,
-	arguments: argparse.Namespace,
-) -> vitrio.data.DataLoader:
-	"""Make the loader of the batches of images.
+def locate_images(
+	particles, root: Path, size: int
+) -> vitrio.data.ImageSource:
+	"""Locate the images of the particles, checking that they fit the box.
 
-	A batch also holds the elements of each of `columns` for its
-	particles.
+	A stack may declare its images as volumes of one section, which gives
+	each a leading axis of extent 1.
 	"""
-	dataset = vitrio.data.Dataset({
-		"image": vitrio.data.ImageSource(
-			vitrio.data.parse_locations(particles["rlnImageName"], root=root),
-			data_type=REAL,
-		),
-		**columns,
-	})
-	stacks = particles["rlnImageName"].str.partition("@")[2].nunique()
-	return vitrio.data.DataLoader(
-		dataset,
-		batch_size=arguments.batch_size,
-		loader=vio.loader(
-			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
-		),
-		prefetch=arguments.prefetch,
+	images = vitrio.data.ImageSource(
+		vitrio.data.parse_locations(particles["rlnImageName"], root=root),
+		data_type=np.float32,
 	)
+	if images.shape not in ((size, size), (1, size, size)):
+		raise SystemExit(
+			f"the images are of shape {images.shape}, and rlnImageSize "
+			f"is {size}"
+		)
+	return images
 
 
 def write_particles(
@@ -394,6 +409,76 @@ def write_model(run: Run, spectra: Spectra, output: Path) -> None:
 	)
 
 
+# -- Device ---------------------------------------------------------------
+
+HOST = rexlib.hardware.MemoryResourceAffinity.host
+FLOAT32 = rexlib.NumericalType.float32
+FLOAT64 = rexlib.NumericalType.float64
+INT64 = rexlib.NumericalType.int64
+COMPLEX64 = rexlib.NumericalType.complex_float32
+NUMERICAL_TYPES = {
+	np.dtype(np.float32): FLOAT32,
+	np.dtype(np.int64): INT64,
+}
+
+
+def open_device(arguments: argparse.Namespace):
+	"""Activate the device the command line names."""
+	if arguments.device == "cpu":
+		return rexlib.device(
+			rexlib.cpu.create_cpu_device_session(arguments.threads)
+		)
+	return rexlib.device(arguments.device)
+
+
+def make_copy_context(compute: rexlib.dispatch.ExecutionContext):
+	"""Derive a context of the same device that submits to a queue of its own."""
+	device_context = compute.device_context
+	queue = device_context.device_session.device.create_command_queue()
+	return compute.with_device_context(device_context.on_queue(queue))
+
+
+def make_staging_allocator(context: rexlib.dispatch.ExecutionContext):
+	"""Make the allocator of the arrays vitrio reads into.
+
+	They are `rexlib.Array`s in memory of the host affinity of a context. On
+	a device with memory of its own that memory is page locked, which the
+	device copies from asynchronously and at the speed of the bus. On the CPU
+	it is the memory the computation uses, and the copy is an alias.
+	"""
+	def allocate(shape: tuple[int, ...], dtype: np.dtype) -> rexlib.Array:
+		return rexlib.empty(
+			list(shape), NUMERICAL_TYPES[np.dtype(dtype)],
+			affinity=HOST, context=context,
+		)
+
+	return allocate
+
+
+def to_device_array(
+	values: np.ndarray, context: rexlib.dispatch.ExecutionContext
+) -> rexlib.Array:
+	"""Copy values of the host to the device of a context."""
+	staging = rexlib.empty(
+		list(values.shape), NUMERICAL_TYPES[values.dtype],
+		affinity=HOST, context=context,
+	)
+	np.asarray(staging)[...] = values
+	return rexlib.to_device(staging, context=context)
+
+
+def to_host_array(array: rexlib.Array) -> np.ndarray:
+	"""Read an array of the device, once it is computed."""
+	return np.asarray(rexlib.to_host(array))
+
+
+def scalar(
+	value: float, data_type: rexlib.NumericalType = FLOAT32
+) -> rexlib.Array:
+	"""Make an array of one element on the device, to compute with."""
+	return rexlib.full([1], value, data_type)
+
+
 # -- Orientations and shifts ----------------------------------------------
 
 def euler_matrices(rot, tilt, psi) -> np.ndarray:
@@ -505,6 +590,20 @@ class Imaging:
 
 
 @dataclasses.dataclass(frozen=True)
+class Reference:
+	"""The half spectrum of the padded reference, and what matches it.
+
+	The operations that read slices of a volume keep a copy of it, prepared
+	for that and about as large, in the program cache of their dispatcher.
+	`context` has a dispatcher of its own, so that the copy is gone from the
+	device with the reference.
+	"""
+
+	spectrum: rexlib.Array
+	context: rexlib.dispatch.ExecutionContext
+
+
+@dataclasses.dataclass(frozen=True)
 class Search:
 	"""The hypotheses every particle is scored at.
 
@@ -601,7 +700,7 @@ class Children:
 
 @dataclasses.dataclass(frozen=True)
 class Poses:
-	"""What is found for each particle.
+	"""What is found for each particle, on the host.
 
 	The matrix and the origin, in pixels, of its best hypothesis, the
 	posterior probability of that hypothesis and the number of hypotheses
@@ -615,22 +714,59 @@ class Poses:
 
 
 @dataclasses.dataclass(frozen=True)
+class Findings:
+	"""What is found for each particle, on the device, one row for each.
+
+	`transforms` and `shifts` are those of its best hypothesis,
+	`probabilities` the posterior probability of that hypothesis and
+	`significant` the number of hypotheses of the coarse pass that were
+	refined. `products` holds the product of the particle and its
+	projections, and `powers` the power of the projections, which the
+	scale of its group comes from.
+	"""
+
+	transforms: rexlib.Array
+	shifts: rexlib.Array
+	probabilities: rexlib.Array
+	significant: rexlib.Array
+	products: rexlib.Array
+	powers: rexlib.Array
+
+	def rows(self, rows: slice) -> Findings:
+		"""View the rows of some of the particles."""
+		return Findings(*(
+			rexlib.subarray(getattr(self, field.name), rows)
+			for field in dataclasses.fields(self)
+		))
+
+
+@dataclasses.dataclass(frozen=True)
 class Accumulators:
-	"""The sums of an iteration.
+	"""The sums of an iteration over the particles, on the device.
 
 	`numerator` and `denominator` are the half spectra the next map is the
 	quotient of. `residual` adds up, for each frequency shell, the squared
-	differences between the particles and their projections.
-	`signal_product` adds up, for each group, the products of its
-	particles and their projections, and `reference_power` the power of
-	the projections.
+	differences between the particles and their projections, in double
+	precision.
 	"""
 
 	numerator: rexlib.Array
 	denominator: rexlib.Array
-	residual: np.ndarray
-	signal_product: np.ndarray
-	reference_power: np.ndarray
+	residual: rexlib.Array
+
+
+@dataclasses.dataclass(frozen=True)
+class Shells:
+	"""What every batch takes for each frequency shell of an image.
+
+	`weights` holds the weight of the shell in a score, `frequencies` how
+	many frequencies it has, and `selected` 1 for the shells the scales are
+	found over and 0 for the rest.
+	"""
+
+	weights: rexlib.Array
+	frequencies: rexlib.Array
+	selected: rexlib.Array
 
 
 @dataclasses.dataclass(frozen=True)
@@ -658,11 +794,6 @@ class Spectra:
 	variance: np.ndarray
 	data_vs_prior: np.ndarray
 	scales: np.ndarray
-
-
-def scalar(value: float, data_type: type = REAL) -> rexlib.Array:
-	"""Make an array of one element, to compute with."""
-	return rexlib.from_dlpack(np.array([value], dtype=data_type))
 
 
 def make_window(name: str) -> rexlib.em.GriddingWindow:
@@ -693,7 +824,10 @@ def select_shells(size: int, last: int) -> np.ndarray:
 	return shells
 
 
-def make_reference(path: Path, imaging: Imaging, big: int) -> rexlib.Array:
+def make_reference(
+	path: Path, imaging: Imaging, big: int,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> Reference:
 	"""Read a map and make the half spectrum of its padded volume.
 
 	`match_ctf_slices` interpolates the spectrum with the gridding window,
@@ -709,17 +843,27 @@ def make_reference(path: Path, imaging: Imaging, big: int) -> rexlib.Array:
 		)
 		raise SystemExit(message)
 
-	corrected = rexlib.em.correct_gridding_3d(
-		rexlib.from_dlpack(volume), imaging.window, big
-	)
-	padded = np.zeros((big,) * 3, dtype=REAL)
+	padded = rexlib.zeros([big] * 3, FLOAT32)
 	start = big // 2 - size // 2
-	box = (slice(start, start + size),) * 3
-	padded[box] = np.asarray(corrected)
-	return rexlib.rfft3(rexlib.from_dlpack(padded))
+	rexlib.em.correct_gridding_3d(
+		to_device_array(volume, copy), imaging.window, big,
+		out=rexlib.subarray(padded, (slice(start, start + size),) * 3),
+	)
+	service = rexlib.dispatch.get_program_service(
+		rexlib.get_default_catalog()
+	)
+	return Reference(
+		spectrum=rexlib.rfft3(padded),
+		context=rexlib.get_active_execution_context().with_dispatcher(
+			rexlib.dispatch.make_eager_dispatcher(service)
+		),
+	)
 
 
-def make_search(arguments: argparse.Namespace, imaging: Imaging) -> Search:
+def make_search(
+	arguments: argparse.Namespace, imaging: Imaging,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> Search:
 	"""Make the hypotheses of the search the command line asks for.
 
 	The coarse pass compares images cropped in Fourier space to the
@@ -744,28 +888,30 @@ def make_search(arguments: argparse.Namespace, imaging: Imaging) -> Search:
 	centre = (size // 2) * scale - coarse_size // 2
 	zero = scalar(0)
 	return Search(
-		matrices=rexlib.from_dlpack(matrices),
-		shifts=rexlib.from_dlpack(shifts),
+		matrices=to_device_array(matrices, copy),
+		shifts=to_device_array(shifts, copy),
 		size=coarse_size,
-		transforms=rexlib.from_dlpack(
-			(matrices * scale).astype(REAL)[:, None]
+		transforms=to_device_array(
+			(matrices * scale).astype(REAL)[:, None], copy
 		),
-		offsets=rexlib.from_dlpack((shifts * scale + centre).astype(REAL)),
+		offsets=to_device_array(
+			(shifts * scale + centre).astype(REAL), copy
+		),
 		pixel_size=pixel_size / scale,
 		shells=rexlib.greater(
-			rexlib.from_dlpack(select_shells(size, last)), zero
+			to_device_array(select_shells(size, last), copy), zero
 		),
 		coarse_shells=rexlib.greater(
-			rexlib.from_dlpack(select_shells(size, coarse_last)), zero
+			to_device_array(select_shells(size, coarse_last), copy), zero
 		),
-		measured=rexlib.from_dlpack(
-			(np.arange(size // 2 + 1) <= last).astype(REAL)
+		measured=to_device_array(
+			(np.arange(size // 2 + 1) <= last).astype(REAL), copy
 		),
-		child_rotations=rexlib.from_dlpack(
-			make_child_rotations(arguments.angular_step)[:, None]
+		child_rotations=to_device_array(
+			make_child_rotations(arguments.angular_step)[:, None], copy
 		),
-		child_shifts=rexlib.from_dlpack(
-			make_child_shifts(arguments.offset_step)
+		child_shifts=to_device_array(
+			make_child_shifts(arguments.offset_step), copy
 		),
 		candidates=min(arguments.candidates, len(matrices) * len(shifts)),
 		mass=arguments.mass,
@@ -789,13 +935,27 @@ def replace_negatives(variance: np.ndarray) -> np.ndarray:
 def measure_signal(reference: rexlib.Array) -> np.ndarray:
 	"""Get the mean power of a reference in each shell of its spectrum."""
 	power = rexlib.square(rexlib.abs(reference))
-	return np.asarray(
-		rexlib.em.half_spectrum_radial_average_3d(power), dtype=np.float64
-	)
+	average = rexlib.em.half_spectrum_radial_average_3d(power)
+	return to_host_array(average).astype(np.float64)
+
+
+def add_powers(
+	batches: Iterable[Batch], power: rexlib.Array, total: rexlib.Array
+) -> Iterator[Batch]:
+	"""Start adding the power of each batch per shell, and its spectra."""
+	for batch in batches:
+		batch.spectra = rexlib.rfft2(batch.images)
+		shells = rexlib.em.half_spectrum_radial_average_2d(
+			rexlib.square(rexlib.abs(batch.spectra))
+		)
+		rexlib.add(power, rexlib.sum(shells, axes=(0,)), out=power)
+		rexlib.add(total, rexlib.sum(batch.spectra, axes=(0,)), out=total)
+		yield batch
 
 
 def estimate_noise(
-	batches: vitrio.data.DataLoader, count: int
+	batches: Iterable[Batch], count: int, size: int, in_flight: int,
+	copy: rexlib.dispatch.ExecutionContext,
 ) -> np.ndarray:
 	"""Estimate the variance of the noise from the particles alone.
 
@@ -804,80 +964,61 @@ def estimate_noise(
 	are taken as they are read, not centred. What they hold of the signal
 	beyond their mean counts as noise.
 	"""
-	power = None
-	total = None
-	for images in batches:
-		spectra = rexlib.rfft2(rexlib.from_dlpack(images["image"]))
-		shells = rexlib.sum(
-			rexlib.em.half_spectrum_radial_average_2d(
-				rexlib.square(rexlib.abs(spectra))
-			),
-			axes=(0,),
-		)
-		part = rexlib.sum(spectra, axes=(0,))
-		power = shells if power is None else power + shells
-		total = part if total is None else total + part
+	power = rexlib.zeros([size // 2 + 1], FLOAT32)
+	total = rexlib.zeros([size, size // 2 + 1], COMPLEX64)
+	complete(
+		add_powers(batches, power, total), in_flight, count,
+		"Estimating noise"
+	)
 
-	mean = np.abs(np.asarray(total) / count) ** 2
+	mean = np.abs(to_host_array(total) / count) ** 2
 	of_mean = rexlib.em.half_spectrum_radial_average_2d(
-		rexlib.from_dlpack(mean.astype(REAL))
+		to_device_array(mean.astype(REAL), copy)
 	)
 	variance = (
-		np.asarray(power, dtype=np.float64) / count - np.asarray(of_mean)
+		to_host_array(power).astype(np.float64) / count
+		- to_host_array(of_mean)
 	)
 	return replace_negatives(variance)
 
 
-def weigh_shells(variance: np.ndarray) -> rexlib.Array:
-	"""Make the weight of each frequency shell from the variance of its noise.
+def make_shells(
+	model: Model, size: int, copy: rexlib.dispatch.ExecutionContext
+) -> Shells:
+	"""Make what every batch takes for each frequency shell.
 
-	One over twice the variance: the scores add over the whole spectrum,
-	which holds every independent frequency twice.
+	The weight of a shell is one over twice the variance of its noise: the
+	scores add over the whole spectrum, which holds every independent
+	frequency twice.
 	"""
-	return rexlib.from_dlpack((0.5 / variance).astype(REAL))
+	return Shells(
+		weights=to_device_array((0.5 / model.variance).astype(REAL), copy),
+		frequencies=to_device_array(
+			count_frequencies(size).astype(REAL), copy
+		),
+		selected=to_device_array(
+			(model.data_vs_prior > SCALED_DATA_VS_PRIOR).astype(REAL), copy
+		),
+	)
 
 
-@dataclasses.dataclass(frozen=True)
-class Batch:
-	"""The particles of a batch, in Fourier space.
-
-	`spectra` are the centred half spectra, divided by the scale of each
-	particle, and `ctf` the CTF parameters. `weights` has the shape
-	(particles, shells) and holds the weight of each frequency shell,
-	multiplied by the scale of the particle squared. `scale` has the
-	shape (particles, 1).
-	"""
-
-	spectra: rexlib.Array
-	ctf: rexlib.Array
-	weights: rexlib.Array
-	scale: rexlib.Array
-
-
-def make_batch(images: dict, weights: rexlib.Array) -> Batch:
+def transform(batch: Batch, shells: Shells) -> None:
 	"""Take the particles of a batch to Fourier space.
 
 	A particle is moved by its origin. It is also divided by its scale,
 	and its shells weigh the scale squared more: the same as multiplying
 	its projections by the scale.
 	"""
-	scale = rexlib.from_dlpack(images["scale"])
-	count = scale.shape[0]
-	scaled = rexlib.from_dlpack(images["image"]) / rexlib.reshape(
-		scale, (count, 1, 1)
+	scale = batch.scale
+	scaled = batch.images / rexlib.reshape(scale, (len(batch), 1, 1))
+	batch.spectra = rexlib.em.translate_half_spectrum_2d(
+		rexlib.rfft2(scaled), batch.origins
 	)
-	return Batch(
-		spectra=rexlib.em.translate_half_spectrum_2d(
-			rexlib.rfft2(scaled), rexlib.from_dlpack(images["origin"])
-		),
-		ctf=rexlib.from_dlpack(images["ctf"]),
-		weights=weights * rexlib.square(scale),
-		scale=scale,
-	)
+	batch.weights = shells.weights * rexlib.square(scale)
 
 
 def match_coarse(
-	batch: Batch, reference: rexlib.Array, run: Run
+	batch: Batch, reference: Reference, run: Run
 ) -> rexlib.Array:
 	"""Score every particle at every orientation and shift of the search.
 
@@ -886,17 +1027,17 @@ def match_coarse(
 	is extracted once for all the particles and shifts.
 	"""
 	search, imaging = run.search, run.imaging
-	count = batch.spectra.shape[0]
 	cropped = rexlib.em.resize_half_spectrum_2d(batch.spectra, search.size)
 	weights = rexlib.where(search.coarse_shells, batch.weights, scalar(0))
-	prior = np.zeros(
-		(count, search.matrices.shape[0], search.shifts.shape[0]), dtype=REAL
+	prior = rexlib.broadcast_to(
+		scalar(0),
+		(len(batch), search.matrices.shape[0], search.shifts.shape[0]),
 	)
 	each_particle = (slice(None), None, None)
 	return rexlib.em.match_ctf_slices(
-		rexlib.from_dlpack(prior),
+		prior,
 		rexlib.subarray(cropped, each_particle),
-		reference,
+		reference.spectrum,
 		search.transforms,
 		search.offsets,
 		rexlib.subarray(batch.ctf, each_particle),
@@ -906,6 +1047,7 @@ def match_coarse(
 		imaging.window,
 		imaging.optics,
 		search.pixel_size,
+		context=reference.context,
 	)
 
 
@@ -926,7 +1068,7 @@ def refine_candidates(scores: rexlib.Array, search: Search) -> Children:
 	before = rexlib.cumulative_sum(probability, 1) - probability
 	refined = rexlib.less(before, scalar(search.mass))
 
-	orientation, shift = rexlib.divmod(position, scalar(shifts, np.int64))
+	orientation, shift = rexlib.divmod(position, scalar(shifts, INT64))
 	each_candidate = (count, search.candidates)
 	matrices = rexlib.take_along_axis(
 		rexlib.subarray(search.matrices, None),
@@ -962,7 +1104,7 @@ def refine_candidates(scores: rexlib.Array, search: Search) -> Children:
 
 
 def match_fine(
-	batch: Batch, reference: rexlib.Array, children: Children, run: Run
+	batch: Batch, reference: Reference, children: Children, run: Run
 ) -> rexlib.Array:
 	"""Get the posterior probability of every hypothesis of the fine pass.
 
@@ -976,7 +1118,7 @@ def match_fine(
 	scores = rexlib.em.match_ctf_slices(
 		children.prior,
 		rexlib.subarray(batch.spectra, each_particle),
-		reference,
+		reference.spectrum,
 		children.transforms,
 		children.shifts,
 		rexlib.subarray(batch.ctf, each_particle),
@@ -984,43 +1126,44 @@ def match_fine(
 		imaging.window,
 		imaging.optics,
 		imaging.pixel_size,
+		context=reference.context,
 	)
 	return rexlib.softmax(scores, axes=(1, 2, 3))
 
 
-def pick_best(posterior: rexlib.Array, children: Children) -> Poses:
+def pick_best(
+	posterior: rexlib.Array, children: Children, found: Findings
+) -> None:
 	"""Pick the most probable hypothesis of each particle.
 
-	The origins of the result are the shifts of the hypotheses. The
-	position of a hypothesis among those of its particle holds its
+	The position of a hypothesis among those of its particle holds its
 	candidate, its rotation and its shift, in that order.
 	"""
 	count, candidates, rotations, shifts = posterior.shape
 	hypotheses = candidates * rotations * shifts
-	probability, position = rexlib.top_k(
-		rexlib.reshape(posterior, (count, hypotheses)), 1, 1
+	each_particle = (slice(None), None)
+	_, position = rexlib.top_k(
+		rexlib.reshape(posterior, (count, hypotheses)), 1, 1,
+		values_out=rexlib.subarray(found.probabilities, each_particle),
 	)
-	shift_count = scalar(shifts, np.int64)
+	shift_count = scalar(shifts, INT64)
 	rotation, shift = rexlib.divmod(position, shift_count)
-	candidate = rexlib.floor_divide(rotation, scalar(rotations, np.int64))
-	matrices = rexlib.take_along_axis(
+	candidate = rexlib.floor_divide(rotation, scalar(rotations, INT64))
+	rexlib.take_along_axis(
 		rexlib.reshape(
 			children.transforms, (count, candidates * rotations, 3, 4)
 		),
 		rexlib.reshape(rotation, (count, 1, 1, 1)),
 		1,
+		out=rexlib.subarray(found.transforms, each_particle),
 	)
-	moves = rexlib.take_along_axis(
+	rexlib.take_along_axis(
 		rexlib.reshape(children.shifts, (count, candidates * shifts, 2)),
 		rexlib.reshape(candidate * shift_count + shift, (count, 1, 1)),
 		1,
+		out=rexlib.subarray(found.shifts, each_particle),
 	)
-	return Poses(
-		matrices=np.asarray(matrices)[:, 0, :, :3],
-		origins=np.asarray(moves)[:, 0],
-		probabilities=np.asarray(probability)[:, 0],
-		significant=np.asarray(children.significant),
-	)
+	rexlib.copy(children.significant, out=found.significant)
 
 
 def insert(
@@ -1077,7 +1220,7 @@ def count_frequencies(size: int) -> np.ndarray:
 
 def correlate(
 	batch: Batch,
-	reference: rexlib.Array,
+	reference: Reference,
 	children: Children,
 	run: Run,
 	posterior: rexlib.Array,
@@ -1090,15 +1233,15 @@ def correlate(
 	scale of the particle squared, as wherever its spectrum is compared.
 	"""
 	search, imaging = run.search, run.imaging
-	count, shells = batch.spectra.shape[0], imaging.size // 2 + 1
+	count, shells = len(batch), imaging.size // 2 + 1
 	each_particle = (slice(None), None, None, None)
 	weights = search.measured * rexlib.square(batch.scale)
-	sums = np.zeros((2, count, 1, 1, 1, shells), dtype=REAL)
+	zeros = rexlib.broadcast_to(scalar(0), (count, 1, 1, 1, shells))
 	cross, power = rexlib.em.correlate_ctf_slices(
-		rexlib.from_dlpack(sums[0]),
-		rexlib.from_dlpack(sums[1]),
+		zeros,
+		zeros,
 		rexlib.subarray(batch.spectra, each_particle),
-		reference,
+		reference.spectrum,
 		children.transforms,
 		children.shifts,
 		rexlib.subarray(batch.ctf, each_particle),
@@ -1107,6 +1250,7 @@ def correlate(
 		imaging.window,
 		imaging.optics,
 		imaging.pixel_size,
+		context=reference.context,
 	)
 	return Correlation(
 		cross=rexlib.reshape(cross, (count, shells)),
@@ -1114,9 +1258,10 @@ def correlate(
 	)
 
 
-def measure_residual(
-	batch: Batch, correlation: Correlation, frequencies: rexlib.Array
-) -> np.ndarray:
+def add_residual(
+	batch: Batch, correlation: Correlation, shells: Shells,
+	sums: Accumulators,
+) -> None:
 	"""Add up the squared differences of a batch, for each frequency shell.
 
 	The squared difference between a particle and a projection is the
@@ -1131,37 +1276,42 @@ def measure_residual(
 		rexlib.square(rexlib.abs(batch.spectra))
 	)
 	residual = (
-		power * frequencies * rexlib.square(batch.scale)
+		power * shells.frequencies * rexlib.square(batch.scale)
 		- correlation.cross * scalar(2)
 		+ correlation.power
 	)
-	return np.asarray(rexlib.sum(residual, axes=(0,)), dtype=np.float64)
+	total = rexlib.cast(rexlib.sum(residual, axes=(0,)), FLOAT64)
+	rexlib.add(sums.residual, total, out=sums.residual)
 
 
-def add_scale_sums(
-	batch: Batch,
-	correlation: Correlation,
-	selected: rexlib.Array,
-	group: np.ndarray,
-	sums: Accumulators,
+def measure_scales(
+	batch: Batch, correlation: Correlation, shells: Shells, found: Findings
 ) -> None:
-	"""Add the correlation of a batch to the sums of its groups.
+	"""Find what each particle of a batch adds to the scale of its group.
 
-	Each particle adds to its group, over the selected shells alone, which
-	hold 1 against the 0 of the rest. The correlation comes with the scale
-	of the particle in it, once in the product and twice in the power,
-	and is divided by it: the sums are of the projections as they are.
+	It adds over the selected shells alone. The correlation comes with the
+	scale of the particle in it, once in the product and twice in the
+	power, and is divided by it: the sums are of the projections as they
+	are.
 	"""
-	scale = batch.scale
-	product = rexlib.sum(correlation.cross * selected / scale, axes=(1,))
-	power = rexlib.sum(
-		correlation.power * selected / rexlib.square(scale), axes=(1,)
+	selected, scale = shells.selected, batch.scale
+	rexlib.sum(
+		correlation.cross * selected / scale, axes=(1,), out=found.products
 	)
-	np.add.at(sums.signal_product, group, np.asarray(product))
-	np.add.at(sums.reference_power, group, np.asarray(power))
+	rexlib.sum(
+		correlation.power * selected / rexlib.square(scale), axes=(1,),
+		out=found.powers,
+	)
 
 
-def estimate_scales(sums: Accumulators, groups: Groups) -> np.ndarray:
+def add_by_group(values: rexlib.Array, groups: Groups) -> np.ndarray:
+	"""Add up a value of each particle over the particles of each group."""
+	sums = np.zeros(len(groups.names))
+	np.add.at(sums, groups.index, to_host_array(values))
+	return sums
+
+
+def estimate_scales(findings: Findings, groups: Groups) -> np.ndarray:
 	"""Estimate the scale of each group of particles against the reference.
 
 	The scale that brings the projections closest to the particles of a
@@ -1169,7 +1319,8 @@ def estimate_scales(sums: Accumulators, groups: Groups) -> np.ndarray:
 	As RELION, a scale is kept within 5 times the median, and the scales
 	are divided by their mean over the particles.
 	"""
-	product, power = sums.signal_product, sums.reference_power
+	product = add_by_group(findings.products, groups)
+	power = add_by_group(findings.powers, groups)
 	measured = power > 0
 	scales = np.where(measured, product / np.where(measured, power, 1), 1.0)
 	median = np.sort(scales)[len(scales) // 2]
@@ -1198,11 +1349,8 @@ def weigh_data_against_prior(sums: Accumulators, run: Run) -> np.ndarray:
 	of the padded spectrum, over what the prior would add to it.
 	"""
 	big = sums.denominator.shape[0]
-	data = np.asarray(
-		rexlib.em.half_spectrum_radial_average_3d(sums.denominator),
-		dtype=np.float64,
-	)
-	return data * spread_signal(run, big)
+	data = rexlib.em.half_spectrum_radial_average_3d(sums.denominator)
+	return to_host_array(data).astype(np.float64) * spread_signal(run, big)
 
 
 def spread_signal(run: Run, big: int) -> np.ndarray:
@@ -1230,20 +1378,16 @@ def make_prior(run: Run, big: int) -> np.ndarray:
 	return prior.astype(REAL)
 
 
-def finish(sums: Accumulators, run: Run) -> rexlib.Array:
-	"""Divide, go back to real space, crop and correct for the window.
+def divide(sums: Accumulators, prior: rexlib.Array) -> rexlib.Array:
+	"""Divide the numerator by the denominator plus the prior, in place.
 
-	The divisor is the denominator plus the prior, and at least a
-	thousandth of its mean over the shell.
+	The divisor is at least a thousandth of its mean over the shell.
 	"""
 	numerator, denominator = sums.numerator, sums.denominator
-	imaging = run.imaging
 	big = numerator.shape[0]
 	thousandth, zero, one = (scalar(value) for value in (1e-3, 0, 1))
-	prior = rexlib.em.radial_half_spectrum_3d(
-		rexlib.from_dlpack(make_prior(run, big)), big
-	)
-	weights = rexlib.add(denominator, prior, out=prior)
+	spread = rexlib.em.radial_half_spectrum_3d(prior, big)
+	weights = rexlib.add(denominator, spread, out=spread)
 
 	# The floor is 0 where a shell holds neither data nor prior, and so is
 	# the quotient.
@@ -1255,104 +1399,174 @@ def finish(sums: Accumulators, run: Run) -> rexlib.Array:
 	for part in (rexlib.real(numerator), rexlib.imag(numerator)):
 		rexlib.divide(part, divisor, out=part)
 		rexlib.where(inside, part, zero, out=part)
-
-	volume = rexlib.irfft3(numerator, big)
-	start = big // 2 - imaging.size // 2
-	box = rexlib.subarray(
-		volume, (slice(start, start + imaging.size),) * 3
-	)
-	return rexlib.em.correct_gridding_3d(box, imaging.window, big)
+	return numerator
 
 
-def gather(poses: list[Poses]) -> Poses:
-	"""Put the poses of the batches together."""
-	return Poses(*(
-		np.concatenate([getattr(part, field.name) for part in poses])
-		for field in dataclasses.fields(Poses)
-	))
+def finish(
+	sums: Accumulators, run: Run, copy: rexlib.dispatch.ExecutionContext
+) -> rexlib.Array:
+	"""Make the next map: divide, go to real space, crop, correct the window.
 
-
-def iterate(
-	batches: vitrio.data.DataLoader,
-	reference: rexlib.Array,
-	sums: Accumulators,
-	run: Run,
-	total: int,
-) -> Poses:
-	"""Find the pose of every particle and add it to the sums of the next map.
-
-	A particle is moved by its origin first, so the shifts of the search
-	are the same for all of them, and its new origin is the old one minus
-	the shift found.
+	The arrays of the division are gone before the transform, which needs
+	the most memory of the device.
 	"""
-	stages = ("wait", "fft", "coarse", "fine", "insert", "correlate")
-	timings = dict.fromkeys(stages, 0.0)
-	poses = []
-	started = time.perf_counter()
-	progress = tqdm(
-		total=total, unit="particle", unit_scale=True,
-		desc="Aligning", smoothing=0.1,
+	size, window = run.imaging.size, run.imaging.window
+	big = sums.numerator.shape[0]
+	spectrum = divide(sums, to_device_array(make_prior(run, big), copy))
+	volume = rexlib.irfft3(spectrum, big)
+	start = big // 2 - size // 2
+	box = rexlib.subarray(volume, (slice(start, start + size),) * 3)
+	return rexlib.em.correct_gridding_3d(box, window, big)
+
+
+def read_poses(findings: Findings, origins: np.ndarray) -> Poses:
+	"""Read the poses found from the device.
+
+	A particle is moved by its origin first, so its new origin is the old
+	one minus the shift found.
+	"""
+	return Poses(
+		matrices=to_host_array(findings.transforms)[:, :, :3],
+		origins=origins - to_host_array(findings.shifts),
+		probabilities=to_host_array(findings.probabilities),
+		significant=to_host_array(findings.significant),
 	)
-	with progress:
-		weights = weigh_shells(run.model.variance)
-		frequencies = rexlib.from_dlpack(
-			count_frequencies(run.imaging.size).astype(REAL)
-		)
-		selected = rexlib.from_dlpack(
-			(run.model.data_vs_prior > SCALED_DATA_VS_PRIOR).astype(REAL)
-		)
-		iterator = iter(batches)
-		while True:
-			begin = time.perf_counter()
-			images = next(iterator, None)
-			timings["wait"] += time.perf_counter() - begin
-			if images is None:
-				break
 
-			begin = time.perf_counter()
-			batch = make_batch(images, weights)
-			timings["fft"] += time.perf_counter() - begin
 
-			begin = time.perf_counter()
-			scores = match_coarse(batch, reference, run)
-			children = refine_candidates(scores, run.search)
-			timings["coarse"] += time.perf_counter() - begin
+# -- Stages ---------------------------------------------------------------
 
-			begin = time.perf_counter()
-			posterior = match_fine(batch, reference, children, run)
-			best = pick_best(posterior, children)
-			timings["fine"] += time.perf_counter() - begin
+@dataclasses.dataclass(eq=False)
+class Batch:
+	"""Particles on the device, and what is made of them.
 
-			begin = time.perf_counter()
-			insert(batch, children, posterior, sums, run)
-			timings["insert"] += time.perf_counter() - begin
+	`rows` tells which particles of the run they are. `spectra` are their
+	half spectra. In the alignment those are centred and divided by the
+	`scale` of each particle, which has the shape (particles, 1), and
+	`weights` holds the weight of each frequency shell, multiplied by the
+	scale squared, of shape (particles, shells).
 
-			begin = time.perf_counter()
-			correlation = correlate(batch, reference, children, run, posterior)
-			sums.residual[:] += measure_residual(
-				batch, correlation, frequencies
-			)
-			add_scale_sums(
-				batch, correlation, selected, images["group"], sums
-			)
-			timings["correlate"] += time.perf_counter() - begin
+	A batch is kept until the device is done with it. Memory given back
+	earlier would be reused by the copy of a later batch, which would then
+	wait for this one.
+	"""
 
-			poses.append(dataclasses.replace(
-				best, origins=images["origin"] - best.origins
-			))
-			progress.update(len(images["image"]))
+	rows: slice
+	images: rexlib.Array
+	origins: rexlib.Array
+	ctf: rexlib.Array
+	scale: rexlib.Array
+	spectra: rexlib.Array | None = None
+	weights: rexlib.Array | None = None
 
-	total_time = time.perf_counter() - started
-	print(
-		f"{total} particles in {total_time:.1f} s: "
-		f"waiting for reads {timings['wait']:.1f} s, "
-		f"FFT {timings['fft']:.1f} s, coarse pass {timings['coarse']:.1f} s, "
-		f"fine pass {timings['fine']:.1f} s, "
-		f"insertion {timings['insert']:.1f} s, "
-		f"correlation {timings['correlate']:.1f} s"
+	def __len__(self) -> int:
+		"""Count the particles."""
+		return self.images.shape[0]
+
+	def wait(self) -> None:
+		"""Wait until the last use of the spectra of the batch."""
+		rexlib.wait(self.spectra)
+
+
+def read_batches(
+	particles, scales: np.ndarray, imaging: Imaging, root: Path,
+	arguments: argparse.Namespace, copy: rexlib.dispatch.ExecutionContext,
+) -> vitrio.data.DataLoader:
+	"""Read the particles in batches, ahead of their use.
+
+	A batch holds the images, origins, CTF parameters and scales of its
+	particles.
+	"""
+	dataset = vitrio.data.Dataset({
+		"image": locate_images(particles, root, imaging.size),
+		"origin": make_origins(particles, imaging.pixel_size),
+		"ctf": make_ctf(particles),
+		"scale": scales.astype(REAL)[:, None],
+	})
+	stacks = particles["rlnImageName"].str.partition("@")[2].nunique()
+	return vitrio.data.DataLoader(
+		dataset,
+		batch_size=arguments.batch_size,
+		loader=vio.loader(
+			cache=stacks, executor=vio.ThreadPoolExecutor(arguments.io_threads)
+		),
+		prefetch=arguments.prefetch,
+		allocator=make_staging_allocator(copy),
 	)
-	return gather(poses)
 
+
+def upload(
+	batches: Iterable[dict[str, rexlib.Array]],
+	size: int,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> Iterator[Batch]:
+	"""Start copying each batch to the device."""
+	start = 0
+	for batch in batches:
+		count = len(batch["image"])
+		images = rexlib.reshape(batch["image"], [count, size, size])
+		yield Batch(
+			slice(start, start + count),
+			rexlib.to_device(images, copy),
+			rexlib.to_device(batch["origin"], copy),
+			rexlib.to_device(batch["ctf"], copy),
+			rexlib.to_device(batch["scale"], copy),
+		)
+		start += count
+
+
+def align(
+	batches: Iterable[Batch],
+	reference: Reference,
+	shells: Shells,
+	sums: Accumulators,
+	findings: Findings,
+	run: Run,
+) -> Iterator[Batch]:
+	"""Start aligning each batch and adding it to the sums."""
+	for batch in batches:
+		found = findings.rows(batch.rows)
+		transform(batch, shells)
+		scores = match_coarse(batch, reference, run)
+		children = refine_candidates(scores, run.search)
+		posterior = match_fine(batch, reference, children, run)
+		pick_best(posterior, children, found)
+		insert(batch, children, posterior, sums, run)
+		correlation = correlate(batch, reference, children, run, posterior)
+		measure_scales(batch, correlation, shells, found)
+		add_residual(batch, correlation, shells, sums)
+		yield batch
+
+
+def keep_in_flight(batches: Iterable[Batch], count: int) -> Iterator[Batch]:
+	"""Yield the batches in order, with `count` more already drawn.
+
+	Drawing a batch is what starts its work. So while one is waited for,
+	the next ones are under way.
+	"""
+	window: deque[Batch] = deque()
+	for batch in batches:
+		window.append(batch)
+		if len(window) > count:
+			yield window.popleft()
+	while window:
+		yield window.popleft()
+
+
+def complete(
+	batches: Iterable[Batch], in_flight: int, total: int, description: str
+) -> None:
+	"""Draw every batch through the stages, and wait for each in turn.
+
+	No batch is left when it returns, so the memory of the device is free
+	for what follows.
+	"""
+	with tqdm(total=total, unit="particle", desc=description) as progress:
+		for batch in keep_in_flight(batches, in_flight):
+			batch.wait()
+			progress.update(len(batch))
+
+
+# -- Iteration ------------------------------------------------------------
 
 def make_imaging(particles, optics, window: str) -> Imaging:
 	"""Gather what the particles share, from the optics group of the first."""
@@ -1369,20 +1583,31 @@ def make_imaging(particles, optics, window: str) -> Imaging:
 	)
 
 
-def make_sums(big: int, run: Run) -> Accumulators:
-	"""Make the sums of an iteration, all of them 0."""
-	shape = (big, big, big // 2 + 1)
-	groups = len(run.groups.names)
+def make_sums(big: int, size: int) -> Accumulators:
+	"""Make the sums of an iteration on the device, all of them 0."""
+	shape = [big, big, big // 2 + 1]
 	return Accumulators(
-		numerator=rexlib.from_dlpack(np.zeros(shape, dtype=COMPLEX)),
-		denominator=rexlib.from_dlpack(np.zeros(shape, dtype=REAL)),
-		residual=np.zeros(run.imaging.size // 2 + 1),
-		signal_product=np.zeros(groups),
-		reference_power=np.zeros(groups),
+		numerator=rexlib.zeros(shape, COMPLEX64),
+		denominator=rexlib.zeros(shape, FLOAT32),
+		residual=rexlib.zeros([size // 2 + 1], FLOAT64),
 	)
 
 
-def summarize(sums: Accumulators, run: Run) -> Spectra:
+def make_findings(count: int) -> Findings:
+	"""Make the rows of the particles on the device, not yet written."""
+	return Findings(
+		transforms=rexlib.empty([count, 3, 4], FLOAT32),
+		shifts=rexlib.empty([count, 2], FLOAT32),
+		probabilities=rexlib.empty([count], FLOAT32),
+		significant=rexlib.empty([count], INT64),
+		products=rexlib.empty([count], FLOAT32),
+		powers=rexlib.empty([count], FLOAT32),
+	)
+
+
+def summarize(
+	sums: Accumulators, findings: Findings, run: Run
+) -> Spectra:
 	"""Turn the sums of an iteration into its spectra and scales.
 
 	The variance of the noise in a shell is the mean of the squared
@@ -1391,10 +1616,82 @@ def summarize(sums: Accumulators, run: Run) -> Spectra:
 	count = run.groups.sizes.sum()
 	frequencies = count_frequencies(run.imaging.size)
 	return Spectra(
-		variance=replace_negatives(sums.residual / (count * frequencies)),
+		variance=replace_negatives(
+			to_host_array(sums.residual) / (count * frequencies)
+		),
 		data_vs_prior=weigh_data_against_prior(sums, run),
-		scales=estimate_scales(sums, run.groups),
+		scales=estimate_scales(findings, run.groups),
 	)
+
+
+def make_model(
+	particles, reference: Reference, groups: Groups, imaging: Imaging,
+	root: Path, arguments: argparse.Namespace,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> Model:
+	"""Read the previous model, or estimate one from the particles."""
+	signal = measure_signal(reference.spectrum)
+	previous = arguments.previous_model
+	if previous is not None:
+		model = read_model(previous, signal, imaging, groups)
+		print(f"Noise spectrum and scales of {previous}")
+		return model
+
+	first = particles.iloc[:NOISE_PARTICLES]
+	count, size = len(first), imaging.size
+	batches = read_batches(
+		first, np.ones(count), imaging, root, arguments, copy
+	)
+	variance = estimate_noise(
+		upload(batches, size, copy), count, size, arguments.in_flight, copy
+	)
+	print(f"Noise spectrum estimated from {count} particles")
+	return Model(
+		variance=variance,
+		signal=signal,
+		data_vs_prior=predict_data_vs_prior(
+			variance, signal, size, len(particles) * arguments.tau2_fudge
+		),
+		scales=np.ones(len(groups.names)),
+	)
+
+
+def iterate(
+	particles, imaging: Imaging, root: Path, arguments: argparse.Namespace,
+	copy: rexlib.dispatch.ExecutionContext,
+) -> tuple[Run, Accumulators, Findings]:
+	"""Find the pose of every particle and add it to the sums of the next map.
+
+	The reference is gone when it returns, so the memory of the device is
+	free for the next map.
+	"""
+	size, count = imaging.size, len(particles)
+	big = round(arguments.pad * size / 2) * 2
+	search = make_search(arguments, imaging, copy)
+	print(
+		f"{count} particles of {size} px at {imaging.pixel_size} A, "
+		f"compared at {search.size} px with "
+		f"{search.matrices.shape[0]} orientations and "
+		f"{search.shifts.shape[0]} shifts"
+	)
+
+	groups = find_groups(particles)
+	reference = make_reference(arguments.reference, imaging, big, copy)
+	model = make_model(
+		particles, reference, groups, imaging, root, arguments, copy
+	)
+	run = Run(imaging, search, model, groups, arguments.tau2_fudge)
+
+	sums, findings = make_sums(big, size), make_findings(count)
+	batches = read_batches(
+		particles, model.scales[groups.index], imaging, root, arguments, copy
+	)
+	aligned = align(
+		upload(batches, size, copy), reference,
+		make_shells(model, size, copy), sums, findings, run
+	)
+	complete(aligned, arguments.in_flight, count, "Aligning")
+	return run, sums, findings
 
 
 def main() -> None:
@@ -1404,68 +1701,32 @@ def main() -> None:
 		arguments.star, arguments.subset, arguments.limit
 	)
 	imaging = make_imaging(particles, optics, arguments.window)
-	big = round(arguments.pad * imaging.size / 2) * 2
-	root = arguments.root
-	if root is None:
-		root = arguments.star.parent
-	cpu = rexlib.cpu.create_cpu_device_session(arguments.threads)
+	root = arguments.star.parent if arguments.root is None else arguments.root
 
-	with rexlib.device(cpu):
-		reference = make_reference(arguments.reference, imaging, big)
-		signal = measure_signal(reference)
-		search = make_search(arguments, imaging)
-	print(
-		f"{len(particles)} particles of {imaging.size} px at "
-		f"{imaging.pixel_size} A, compared at {search.size} px with "
-		f"{search.matrices.shape[0]} orientations and "
-		f"{search.shifts.shape[0]} shifts"
-	)
-
-	fudge = arguments.tau2_fudge
-	groups = find_groups(particles)
-	if arguments.previous_model is None:
-		first = particles.iloc[:NOISE_PARTICLES]
-		with rexlib.device(cpu):
-			variance = estimate_noise(
-				make_batches(first, {}, root, arguments), len(first)
-			)
-		print(f"Noise spectrum estimated from {len(first)} particles")
-		model = Model(
-			variance=variance,
-			signal=signal,
-			data_vs_prior=predict_data_vs_prior(
-				variance, signal, imaging.size, len(particles) * fudge
-			),
-			scales=np.ones(len(groups.names)),
+	begin = time.perf_counter()
+	with open_device(arguments) as compute:
+		copy = make_copy_context(compute)
+		run, sums, findings = iterate(
+			particles, imaging, root, arguments, copy
 		)
-	else:
-		model = read_model(arguments.previous_model, signal, imaging, groups)
-		print(f"Noise spectrum and scales of {arguments.previous_model}")
-	run = Run(imaging, search, model, groups, fudge)
+		poses = read_poses(
+			findings, make_origins(particles, imaging.pixel_size)
+		)
+		write_particles(
+			particles, optics, poses, imaging.pixel_size, arguments.output
+		)
+		print(f"Aligned particles written to {arguments.output}")
 
-	columns = {
-		"origin": make_origins(particles, imaging.pixel_size),
-		"ctf": make_ctf(particles),
-		"group": groups.index,
-		"scale": model.scales[groups.index].astype(REAL)[:, None],
-	}
-	batches = make_batches(particles, columns, root, arguments)
-	sums = make_sums(big, run)
-	with rexlib.device(cpu):
-		poses = iterate(batches, reference, sums, run, len(particles))
-	write_particles(
-		particles, optics, poses, imaging.pixel_size, arguments.output
-	)
-	print(f"Aligned particles written to {arguments.output}")
-
-	with rexlib.device(cpu):
-		spectra = summarize(sums, run)
-		volume = np.asarray(finish(sums, run))
-	vio.write_single(volume, arguments.volume)
-	print(f"Map of {imaging.size} px written to {arguments.volume}")
-	write_model(run, spectra, arguments.model)
+		write_model(run, summarize(sums, findings, run), arguments.model)
+		print(
+			f"Model of {len(run.groups.names)} groups written to "
+			f"{arguments.model}"
+		)
+		volume = to_host_array(finish(sums, run, copy))
+		vio.write_single(volume, arguments.volume)
 	print(
-		f"Model of {len(groups.names)} groups written to {arguments.model}"
+		f"Map of {imaging.size} px written to {arguments.volume} "
+		f"in {time.perf_counter() - begin:.1f} s"
 	)
 
 

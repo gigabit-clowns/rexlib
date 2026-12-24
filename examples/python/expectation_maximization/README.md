@@ -8,7 +8,9 @@ a coarse and a fine pass that ignores the orientations the file holds.
 1. The reference map is divided by the transform of the gridding window
    (`rexlib.em.correct_gridding_3d`), padded and taken to Fourier space
    with `rexlib.rfft3`.
-2. vitrio reads the particle images in batches, ahead of their use.
+2. vitrio reads the particle images in batches, ahead of their use, into
+   memory of the device's host affinity, and each batch is copied to the
+   device on a queue of its own.
    `rexlib.rfft2` takes each batch to Fourier space and
    `rexlib.em.translate_half_spectrum_2d` moves every particle by the
    origin the file gives it, so the shifts searched are the same for all
@@ -83,6 +85,9 @@ amplitude contrast for all of them.
 The image names are relative to the directory of the STAR file, or to
 `--root`.
 
+The images have to be of the box size of the optics group. A stack that
+declares them as volumes of one section is read as one of images.
+
 The reference has to be on the scale of the particles, as a map
 reconstructed from them is, for example by
 [reconstruct](../reconstruct/). Without a previous model the noise
@@ -99,6 +104,7 @@ python expectation_maximization.py particles.star reference.mrc \
 
 | Option | Default | Meaning |
 |---|---|---|
+| `-d`, `--device` | `cpu` | Device computing, as `cpu` or `cuda:0` |
 | `-b`, `--batch-size` | 32 | Particles aligned per call |
 | `-a`, `--angular-step` | 15 | Step between orientations, in degrees |
 | `-s`, `--offset-step` | 2 | Step between shifts, in pixels |
@@ -115,7 +121,8 @@ python expectation_maximization.py particles.star reference.mrc \
 | `--limit` | all | Only the first particles |
 | `--root` | the STAR file's directory | Directory the image names are relative to |
 | `--prefetch` | 4 | Batches read ahead |
-| `-j`, `--threads` | one per hardware thread, or `REXLIB_NUM_THREADS` | Threads computing |
+| `--in-flight` | 1 | Batches enqueued ahead of the one the device is done with |
+| `-j`, `--threads` | one per hardware thread, or `REXLIB_NUM_THREADS` | Threads computing, for the `cpu` device |
 | `--io-threads` | 8 | Threads reading the particles |
 
 The first output is the STAR file of the input with `rlnAngleRot`,
@@ -169,6 +176,37 @@ not masked, their norm is not corrected, the mean of an image (shell 0)
 is neither compared nor inserted, all the particles share one noise
 spectrum, as one optics group, and the power of the reference does not
 come from the Fourier shell correlation of two half-maps.
+
+## Devices
+
+The same program runs on any device. The batches stream through three
+stages, each a generator that starts the work of a batch and hands it on
+without waiting for it:
+
+| Stage | Where it runs |
+|---|---|
+| `read_batches` | The threads of vitrio, `--prefetch` batches ahead |
+| `upload` | The copy queue of the device |
+| `align` | The compute queue of the device |
+
+The loop in `complete` holds the only wait: for the batch `--in-flight`
+places behind the newest one. A batch keeps its memory on the device until
+then. One batch in flight is enough to keep a CUDA device busy: a batch
+takes hundreds of kernels, and the driver holds the host back once about a
+thousand of them wait on a queue, so more of them only take memory.
+
+Nothing is read back while the batches run. The sums stay on the device,
+and so does what is found for each particle, in a row of its own: its
+pose, its probability and what it adds to the scale of its group, 76
+bytes. They are read once, after the last batch, and the values of the
+particles of a group are added up on the host.
+
+What bounds the box size is the memory of the device. It holds four half
+spectra of the padded volume while the batches run: the reference, the
+copy of it the device prepares to read slices from, and the two sums, one
+of which is real. That is 28 bytes per voxel of a half spectrum, 2.7 GB for
+288 px at a padding of 2. `--pad` lowers it. The reference and its copy are
+gone before the next map is made.
 
 The table of scores of a batch holds one float32 per particle,
 orientation and shift, which is what bounds the batch size.
