@@ -25,6 +25,7 @@
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/resize_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 #include <rexlib/functional/creation.hpp>
 #include <rexlib/functional/transfer.hpp>
@@ -216,15 +217,17 @@ void check_translations(
 	CHECK( compared > 0 );
 }
 
-/// A resizing of a batch of spectra.
+/// A resizing of a batch of spectra of images or volumes.
 struct resize_shape
 {
 	/// The batch extents of the spectra.
 	shape_type batch;
-	/// The number of pixels n along each axis of an image.
+	/// The number of samples n along each axis of a signal.
 	std::size_t extent;
-	/// The number of pixels m along each axis of a resized image.
+	/// The number of samples m along each axis of a resized signal.
 	std::size_t resized_extent;
+	/// The number of axes of a signal, 2 or 3.
+	std::size_t rank;
 };
 
 /// The case of a resizing, its spectra drawn from the notable values,
@@ -235,12 +238,23 @@ differential_case make_resize_case(
 )
 {
 	auto spectra = shape.batch;
-	spectra.push_back(shape.extent);
+	spectra.insert(spectra.end(), shape.rank - 1, shape.extent);
 	spectra.push_back(shape.extent / 2 + 1);
-	return differential_case(
-		std::make_shared<em::resize_half_spectrum_2d_operation>(
+	std::shared_ptr<const operation> op;
+	if (shape.rank == 2)
+	{
+		op = std::make_shared<em::resize_half_spectrum_2d_operation>(
 			shape.resized_extent
-		),
+		);
+	}
+	else
+	{
+		op = std::make_shared<em::resize_half_spectrum_3d_operation>(
+			shape.resized_extent
+		);
+	}
+	return differential_case(
+		std::move(op),
 		{ operand_specification(spectra, type) },
 		{ value_domain::make_notable() },
 		{ cuda::tolerance() }
@@ -310,8 +324,9 @@ const std::vector<translation_shape> swept_translations = {
 	{ { 3, 1 }, { 1, 4 }, 6 },
 };
 
-/// Every pair of the extents 1 to 5, 8 and 9 into each other.
-std::vector<resize_shape> list_resize_pairs()
+/// Every pair of the extents 1 to 5, 8 and 9 into each other, of images or
+/// volumes.
+std::vector<resize_shape> list_resize_pairs(std::size_t rank)
 {
 	const std::vector<std::size_t> extents = { 1, 2, 3, 4, 5, 8, 9 };
 	std::vector<resize_shape> result;
@@ -319,7 +334,7 @@ std::vector<resize_shape> list_resize_pairs()
 	{
 		for (const auto resized : extents)
 		{
-			result.push_back({ { 3 }, extent, resized });
+			result.push_back({ { 3 }, extent, resized, rank });
 		}
 	}
 	return result;
@@ -328,13 +343,24 @@ std::vector<resize_shape> list_resize_pairs()
 /// Cropping, padding and copying, odd and even, over a batch of every rank
 /// the kernel walks and one of more than three axes.
 const std::vector<resize_shape> swept_resizes = {
-	{ { 5 }, 8, 5 },
-	{ { 5 }, 5, 8 },
-	{ { 5 }, 7, 7 },
-	{ {}, 64, 33 },
-	{ { 3, 4 }, 6, 9 },
-	{ { 2, 3, 2 }, 9, 4 },
-	{ { 2, 1, 3, 2 }, 4, 6 },
+	{ { 5 }, 8, 5, 2 },
+	{ { 5 }, 5, 8, 2 },
+	{ { 5 }, 7, 7, 2 },
+	{ {}, 64, 33, 2 },
+	{ { 3, 4 }, 6, 9, 2 },
+	{ { 2, 3, 2 }, 9, 4, 2 },
+	{ { 2, 1, 3, 2 }, 4, 6, 2 },
+};
+
+/// As swept_resizes, of volumes.
+const std::vector<resize_shape> swept_volume_resizes = {
+	{ { 3 }, 8, 5, 3 },
+	{ { 3 }, 5, 8, 3 },
+	{ { 3 }, 7, 7, 3 },
+	{ {}, 16, 9, 3 },
+	{ { 2, 3 }, 4, 7, 3 },
+	{ { 2, 3, 2 }, 5, 4, 3 },
+	{ { 2, 1, 3, 2 }, 3, 4, 3 },
 };
 
 /// The types of a radial operation.
@@ -703,7 +729,7 @@ TEST_CASE(
 		fixture.get_cpu_context(),
 		fixture.get_context()
 	);
-	check_resizes(runner, list_resize_pairs(), make_contiguous);
+	check_resizes(runner, list_resize_pairs(2), make_contiguous);
 }
 
 TEST_CASE(
@@ -724,12 +750,84 @@ TEST_CASE(
 	check_resizes(
 		runner,
 		{
-			{ {}, 2048, 1024 },
-			{ { 20 }, 256, 512 },
+			{ {}, 2048, 1024, 2 },
+			{ { 20 }, 256, 512, 2 },
 			// A block rebuilds the maps of many groups of images.
-			{ { 60000 }, 8, 6 },
-			{ { 0 }, 8, 4 },
-			{ { 3, 0 }, 5, 9 },
+			{ { 60000 }, 8, 6, 2 },
+			{ { 0 }, 8, 4, 2 },
+			{ { 3, 0 }, 5, 9, 2 },
+		},
+		make_contiguous
+	);
+}
+
+TEST_CASE(
+	"resize_half_spectrum_3d should agree with the CPU bit for bit wherever "
+	"its operands lie",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	check_resizes(
+		runner,
+		swept_volume_resizes,
+		[] (const differential_case &test)
+		{
+			return cuda::make_layout_sweep(test, make_span(device_memories));
+		}
+	);
+}
+
+TEST_CASE(
+	"resize_half_spectrum_3d should agree with the CPU bit for bit between "
+	"every pair of small extents",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	check_resizes(runner, list_resize_pairs(3), make_contiguous);
+}
+
+TEST_CASE(
+	"resize_half_spectrum_3d should agree with the CPU bit for bit on large "
+	"spectra, large batches and empty batches",
+	"[cuda][em][spectrum]"
+)
+{
+	const cuda::cuda_fixture fixture;
+	if (!fixture.has_device())
+	{
+		SKIP( "No CUDA capable device is available." );
+	}
+	const differential_run runner(
+		fixture.get_cpu_context(),
+		fixture.get_context()
+	);
+	check_resizes(
+		runner,
+		{
+			{ {}, 128, 192, 3 },
+			{ { 20 }, 64, 32, 3 },
+			// A block rebuilds the maps of many groups of volumes.
+			{ { 20000 }, 4, 6, 3 },
+			{ { 0 }, 8, 4, 3 },
+			{ { 3, 0 }, 5, 9, 3 },
 		},
 		make_contiguous
 	);

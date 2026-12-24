@@ -7,6 +7,7 @@
 #include <em/programs/spectrum/radial_half_spectrum_2d_launchers.hpp>
 #include <em/programs/spectrum/radial_half_spectrum_3d_launchers.hpp>
 #include <em/programs/spectrum/resize_half_spectrum_2d_launchers.hpp>
+#include <em/programs/spectrum/resize_half_spectrum_3d_launchers.hpp>
 #include <em/programs/spectrum/translate_half_spectrum_2d_launchers.hpp>
 #include <em/skeletons/half_spectrum_radial/half_spectrum_radial_average_launchers.hpp> // editorconfig-checker-disable-line
 
@@ -16,6 +17,7 @@
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_2d_operation.hpp>
 #include <rexlib/em/ops/spectrum/radial_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/resize_half_spectrum_2d_operation.hpp>
+#include <rexlib/em/ops/spectrum/resize_half_spectrum_3d_operation.hpp>
 #include <rexlib/em/ops/spectrum/translate_half_spectrum_2d_operation.hpp>
 
 #include <vector>
@@ -66,24 +68,34 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"the launchers of resize_half_spectrum_2d should be those of the types "
-	"it takes",
+	"the launchers of resize_half_spectrum_2d and resize_half_spectrum_3d "
+	"should be those of the types they take",
 	"[spectrum][launch_table]"
 )
 {
-	// The spectrum of an image of 4 by 4 pixels, resized to 6.
-	const auto count = cuda::check_launch_table(
-		em::resize_half_spectrum_2d_operation(6),
-		cuda::resize_half_spectrum_2d_launchers::get(),
-		[] (numerical_type pivot)
-		{
-			return std::vector<numerical_type>{ pivot };
-		},
-		{ 4, 3 }
-	);
+	const auto same_type = [] (numerical_type pivot)
+	{
+		return std::vector<numerical_type>{ pivot };
+	};
 
-	// The three complex types: elements are copied as they are stored.
-	CHECK( count == 3 );
+	// The spectrum of an image or a volume of 4 samples per axis, resized to
+	// 6, of the three complex types: elements are copied as they are stored.
+	CHECK(
+		cuda::check_launch_table(
+			em::resize_half_spectrum_2d_operation(6),
+			cuda::resize_half_spectrum_2d_launchers::get(),
+			same_type,
+			{ 4, 3 }
+		) == 3
+	);
+	CHECK(
+		cuda::check_launch_table(
+			em::resize_half_spectrum_3d_operation(6),
+			cuda::resize_half_spectrum_3d_launchers::get(),
+			same_type,
+			{ 4, 4, 3 }
+		) == 3
+	);
 }
 
 TEST_CASE(

@@ -520,17 +520,17 @@ in the plugin's `em/programs/optics/`, which take the coefficients the
 library's `make_ctf_phase_coefficients` derives, the CPU's too, and the
 portable point forms. Their differential case bounds each element by the
 terms of its phase (see `tests/integration/src/em/ctf_tolerance.hpp`).
-`translate_half_spectrum_2d` and `resize_half_spectrum_2d`, in
-`em/programs/spectrum/`, read their input at the position as well: a map
-holds where the batch element's operands start, and the element reads the
-spectrum through the input's core. The translation's factor is
-`portable::half_spectrum_translation`, computed per element in the type of
-the shift from the shift reduced and split once per image in double
-precision, which keeps complex64 at the bandwidth of a copy where a double
-precision sine per element reaches a sixth of it; the CPU tabulates the
-same point form per axis in double precision. The resizing is a gather by
-`portable::get_resized_source_row`, exact. The translation's differential
-case bounds each element by its modulus (see
+`translate_half_spectrum_2d`, `resize_half_spectrum_2d` and
+`resize_half_spectrum_3d`, in `em/programs/spectrum/`, read their input at the
+position as well: a map holds where the batch element's operands start, and the
+element reads the spectrum through the input's core. The translation's factor
+is `portable::half_spectrum_translation`, computed per element in the type of
+the shift from the shift reduced and split once per image in double precision,
+which keeps complex64 at the bandwidth of a copy where a double precision sine
+per element reaches a sixth of it; the CPU tabulates the same point form per
+axis in double precision. The resizings are gathers by
+`portable::get_resized_source_row` along each full axis, exact. The
+translation's differential case bounds each element by its modulus (see
 `tests/integration/src/em/spectrum_tolerance.hpp`).
 `radial_half_spectrum_2d` and `radial_half_spectrum_3d` gather too: an
 element reads the profile at its shell, `portable::rounded_square_root` of
