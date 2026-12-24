@@ -52,6 +52,31 @@ using binary_homogeneous_rule = operand_type_rule<
 >;
 
 /**
+ * @brief Binary operation of a complex operand and one of its real
+ * counterpart, with a complex output.
+ *
+ * Models operations that act on both parts of a complex value alike, such as
+ * scaling it. An alternative of @ref binary_homogeneous_rule.
+ */
+using binary_complex_by_real_rule = operand_type_rule<
+	type_list<pivot_from_input<0, complex_type_domain>>,
+	type_list<slot_same_as<0>>,
+	type_list<slot_same_as<0>, slot_real_of<0>>
+>;
+
+/**
+ * @brief Binary operation of a real operand and one of its complex
+ * counterpart, with a complex output.
+ *
+ * The @ref binary_complex_by_real_rule of the operands in the other order.
+ */
+using binary_real_by_complex_rule = operand_type_rule<
+	type_list<pivot_from_input<0, floating_point_type_domain>>,
+	type_list<slot_complex_of<0>>,
+	type_list<slot_same_as<0>, slot_complex_of<0>>
+>;
+
+/**
  * @brief Ternary operation whose operands share one element type.
  *
  * @tparam Domain The admissible element types.

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <rexlib/core/operation/type_rule/type_pivot_descriptor.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_descriptor.hpp>
 #include <rexlib/core/operation/type_rule/type_rule_resolution.hpp>
 #include <rexlib/core/operation/type_rule/type_slot_descriptor.hpp>
 
@@ -10,6 +11,8 @@
 #include <rexlib/core/operation/operation_descriptor.hpp>
 #include <rexlib/core/platform/attributes.hpp>
 #include <rexlib/core/span.hpp>
+
+#include <vector>
 
 namespace rexlib
 {
@@ -96,6 +99,25 @@ type_rule_resolution check_slots(
 ) noexcept;
 
 /**
+ * @brief List the data types the other alternatives of a rule require of an
+ * input operand that one of them rejects.
+ *
+ * The inputs before the rejected one have the types the rejecting
+ * alternative gives them. An alternative that does not admit those, or whose
+ * pivots they do not resolve, requires nothing.
+ *
+ * @param alternatives The alternatives of the rule.
+ * @param rejection The failed resolution of one of them.
+ * @return std::vector<numerical_type> The types, each once and without the
+ * one the rejecting alternative requires. Empty when the rejection is not a
+ * type that disagrees with the slot of an input.
+ */
+std::vector<numerical_type> list_other_required_types(
+	span<const type_rule_descriptor> alternatives,
+	const type_rule_resolution &rejection
+);
+
+/**
  * @brief Turn a failed resolution into an exception.
  *
  * @param descriptor Description of the operation, used to name it and its
@@ -104,6 +126,8 @@ type_rule_resolution check_slots(
  * @param slots Slot table of the operand kind the failure refers to. May
  * be empty when the failure is not attributed to a slot.
  * @param pivots The rule's pivot table.
+ * @param other_types Data types the operand may also have, besides the one
+ * its slot requires.
  * @throws std::invalid_argument Always.
  */
 REXLIB_NORETURN
@@ -111,7 +135,8 @@ void throw_type_rule_error(
 	const operation_descriptor &descriptor,
 	const type_rule_resolution &resolution,
 	span<const type_slot_descriptor> slots,
-	span<const type_pivot_descriptor> pivots
+	span<const type_pivot_descriptor> pivots,
+	span<const numerical_type> other_types = span<const numerical_type>()
 );
 
 /** @} */

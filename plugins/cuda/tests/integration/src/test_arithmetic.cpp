@@ -50,6 +50,21 @@ bool is_inexact(numerical_type type) noexcept
 		get_category(type) == numerical_type_category::floating_point;
 }
 
+/// The inputs of an operation on a complex operand and a real one of its
+/// precision, and types no operation takes for any other type.
+std::vector<numerical_type> make_complex_by_real_types(numerical_type type)
+{
+	return { type, is_complex(type) ? make_real(type) : numerical_type::unknown };
+}
+
+/// The same inputs in the other order, from the type of the real one.
+std::vector<numerical_type> make_real_by_complex_types(numerical_type type)
+{
+	const auto is_real =
+		get_category(type) == numerical_type_category::floating_point;
+	return { type, is_real ? make_complex(type) : numerical_type::unknown };
+}
+
 /// The dividends and divisors of a type: all of them. For integers, over
 /// their whole range, and again around zero, where a quotient is large and
 /// a divisor may be zero or minus one.
@@ -74,7 +89,8 @@ std::vector<domain_set> make_division_domains(numerical_type type)
 	return { { whole, whole }, domain_set(2) };
 }
 
-/// The subjects: every arithmetic operation the plugin has a program for.
+/// The subjects: every arithmetic operation the plugin has a program for, once
+/// per alternative of its type rule.
 std::vector<elementwise_subject> make_subjects()
 {
 	const auto anywhere = elementwise_subject::anywhere;
@@ -177,6 +193,14 @@ std::vector<elementwise_subject> make_subjects()
 			quotient,
 		},
 		{
+			// One division per part, as that of two real values.
+			std::make_shared<ops::divide_operation>(),
+			3,
+			make_complex_by_real_types,
+			anywhere(2),
+			exactly(1),
+		},
+		{
 			std::make_shared<ops::divmod_operation>(),
 			12,
 			make_division_domains,
@@ -199,6 +223,21 @@ std::vector<elementwise_subject> make_subjects()
 			16,
 			anywhere(2),
 			product,
+		},
+		{
+			// One product per part, as that of two real values.
+			std::make_shared<ops::multiply_operation>(),
+			3,
+			make_complex_by_real_types,
+			anywhere(2),
+			exactly(1),
+		},
+		{
+			std::make_shared<ops::multiply_operation>(),
+			3,
+			make_real_by_complex_types,
+			anywhere(2),
+			exactly(1),
 		},
 		{
 			std::make_shared<ops::negate_operation>(),

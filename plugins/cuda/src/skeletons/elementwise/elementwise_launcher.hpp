@@ -65,17 +65,24 @@ using elementwise_launcher =
 /**
  * @brief The launchers of an elementwise program whose type rule has one
  * pivot: one for each element type of the pivot, in the order of
- * numerical_type, null where the rule does not admit the type.
+ * numerical_type, null where the rule does not admit the type. With a rule of
+ * alternatives, those of each follow those of the one before it.
  *
  * @tparam Outputs Number of outputs.
  * @tparam Inputs Number of inputs.
  * @tparam Indices Number of indices the kernels are handed with every
  * element.
+ * @tparam Alternatives Number of alternatives of the type rule.
  */
-template <std::size_t Outputs, std::size_t Inputs, std::size_t Indices = 0>
+template <
+	std::size_t Outputs,
+	std::size_t Inputs,
+	std::size_t Indices = 0,
+	std::size_t Alternatives = 1
+>
 using elementwise_launch_table = std::array<
 	elementwise_launcher<Outputs, Inputs, Indices>,
-	static_cast<std::size_t>(numerical_type::count)
+	Alternatives * static_cast<std::size_t>(numerical_type::count)
 >;
 
 } // namespace cuda

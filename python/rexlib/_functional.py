@@ -77,7 +77,21 @@ def multiply(
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
-	"""Compute the element-wise product of two arrays."""
+	"""Compute the element-wise product of two arrays.
+
+	Both have one data type, or one is complex and the other real of the same
+	precision. The product is then complex: each part of a complex element
+	times the real one.
+
+	Args:
+		x: The first factor.
+		y: The second factor.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the product into.
+
+	Returns:
+		The product.
+	"""
 	return _raw.multiply(x, y, _resolve_context(context), out)
 
 def divide(
@@ -85,7 +99,21 @@ def divide(
 	context: ExecutionContext | None = None,
 	out: Array | None = None
 ) -> Array:
-	"""Compute the element-wise quotient of two arrays."""
+	"""Compute the element-wise quotient of two arrays.
+
+	Both have one data type, or the dividend is complex and the divisor real
+	of the same precision. The quotient is then complex: each part of a
+	complex element divided by the real one.
+
+	Args:
+		x: The dividend.
+		y: The divisor.
+		context: The execution context. Defaults to the active one.
+		out: An array to write the quotient into.
+
+	Returns:
+		The quotient.
+	"""
 	return _raw.divide(x, y, _resolve_context(context), out)
 
 def modulo(

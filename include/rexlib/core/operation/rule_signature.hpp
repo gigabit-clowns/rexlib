@@ -24,7 +24,7 @@ namespace rexlib
  * types, each without the other.
  *
  * @tparam ShapeRule The operand_shape_rule.
- * @tparam TypeRule The operand_type_rule.
+ * @tparam TypeRule The operand_type_rule, or the type_rule_alternatives.
  * @tparam Parameters The parameter type of the operation, no_parameters for
  * an operation without any.
  *

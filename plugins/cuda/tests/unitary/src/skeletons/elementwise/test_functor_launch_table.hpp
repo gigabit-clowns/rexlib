@@ -12,6 +12,8 @@
 #include <rexlib/core/operation/operation_signature.hpp>
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 #include <rexlib/core/operation/type_rule/type_pivot_source.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_descriptor_table.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_interpreter.hpp>
 #include <rexlib/core/span.hpp>
 
 #include <cstddef>
@@ -47,12 +49,15 @@ bool has_launcher(Launch *launch) noexcept
  * deduces its outputs for the operands that follow from the pivot of its
  * type rule taking that type, accepts the output that is the pivot with
  * that type, and the type dispatch of the rule takes them with @p Support.
+ * The entries checked of the table of a rule with alternatives are those of
+ * one of them, for operands that follow it.
  *
  * @tparam Support The predicate of the backend over the pivot, every type
  * by default.
- * @tparam Op The operation. Its type rule has one pivot.
- * @tparam Table The table: an array with one entry per element type, for
- * which @ref has_launcher tells whether it holds a launcher.
+ * @tparam Op The operation. Its type rule has one pivot, or alternatives of
+ * one pivot each.
+ * @tparam Table The table: an array with one entry per element type and
+ * alternative, for which @ref has_launcher tells whether it holds a launcher.
  * @tparam InputTypes Called with the type of the pivot, returns the type of
  * each input as a `std::vector<numerical_type>`.
  * @param operation The operation.
@@ -60,6 +65,7 @@ bool has_launcher(Launch *launch) noexcept
  * @param make_input_types Gives the types of the inputs.
  * @param input_extents The extents of each input, in the order of the
  * inputs.
+ * @param alternative The position of the alternative.
  * @return std::size_t The number of entries.
  */
 template <
@@ -72,16 +78,21 @@ std::size_t check_launch_table_of_inputs(
 	const Op &operation,
 	const Table &table,
 	InputTypes make_input_types,
-	const std::vector<std::vector<std::size_t>> &input_extents
+	const std::vector<std::vector<std::size_t>> &input_extents,
+	std::size_t alternative = 0
 )
 {
+	using alternatives =
+		typename Op::type_rule_type::alternative_list_type;
 	using pivot_type = typename type_list_element<
 		0,
-		typename Op::type_rule_type::pivot_list_type
+		typename type_list_element<0, alternatives>::type::pivot_list_type
 	>::type;
+	const auto type_count = static_cast<std::size_t>(numerical_type::count);
+	REQUIRE( table.size() == type_list_size<alternatives>::value * type_count );
 
 	std::size_t count = 0;
-	for (std::size_t type = 0; type < table.size(); ++type)
+	for (std::size_t type = 0; type < type_count; ++type)
 	{
 		const auto pivot = static_cast<numerical_type>(type);
 		INFO( to_string(pivot) );
@@ -131,11 +142,19 @@ std::size_t check_launch_table_of_inputs(
 				>::is_supported(
 					make_span(output_types),
 					make_span(input_types)
-				);
+				) &&
+				type_rule_interpreter(
+					type_rule_descriptor_table<alternatives>::get()
+				).resolve(
+					span<const numerical_type>(),
+					make_span(output_types),
+					make_span(input_types)
+				).get_alternative() == alternative;
 		}
 
-		CHECK( has_launcher(table[type]) == is_taken );
-		count += has_launcher(table[type]) ? 1 : 0;
+		const auto &entry = table[alternative * type_count + type];
+		CHECK( has_launcher(entry) == is_taken );
+		count += has_launcher(entry) ? 1 : 0;
 	}
 
 	return count;
@@ -151,6 +170,7 @@ std::size_t check_launch_table_of_inputs(
  * @param table The table.
  * @param make_input_types Gives the types of the inputs.
  * @param extents The extents of every input, rank zero by default.
+ * @param alternative The position of the alternative.
  * @return std::size_t The number of entries.
  */
 template <
@@ -163,7 +183,8 @@ std::size_t check_launch_table(
 	const Op &operation,
 	const Table &table,
 	InputTypes make_input_types,
-	const std::vector<std::size_t> &extents = {}
+	const std::vector<std::size_t> &extents = {},
+	std::size_t alternative = 0
 )
 {
 	const auto input_count = make_input_types(numerical_type::float32).size();
@@ -171,7 +192,8 @@ std::size_t check_launch_table(
 		operation,
 		table,
 		make_input_types,
-		std::vector<std::vector<std::size_t>>(input_count, extents)
+		std::vector<std::vector<std::size_t>>(input_count, extents),
+		alternative
 	);
 }
 
@@ -184,15 +206,22 @@ std::size_t check_launch_table(
  * @tparam InputTypes Called with the type of the pivot, returns the type of
  * each input as a `std::vector<numerical_type>`.
  * @param make_input_types Gives the types of the inputs.
+ * @param alternative The position of the alternative of the type rule whose
+ * launchers are checked.
  * @return std::size_t The number of launchers.
  */
 template <typename Op, typename Functor, typename InputTypes>
-std::size_t check_functor_launch_table(InputTypes make_input_types)
+std::size_t check_functor_launch_table(
+	InputTypes make_input_types,
+	std::size_t alternative = 0
+)
 {
 	return check_launch_table(
 		Op(),
 		functor_elementwise_launchers<Op, Functor>::get(),
-		make_input_types
+		make_input_types,
+		{},
+		alternative
 	);
 }
 

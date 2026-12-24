@@ -25,7 +25,28 @@
 #include <rexlib/ops/arithmetic/sign_operation.hpp>
 #include <rexlib/ops/arithmetic/subtract_operation.hpp>
 
+#include <rexlib/core/numerical/numerical_type.hpp>
+
+#include <vector>
+
 using namespace rexlib;
+
+namespace
+{
+
+/// The inputs of an operation on a complex operand and a real one.
+std::vector<numerical_type> make_complex_by_real_types(numerical_type pivot)
+{
+	return { pivot, make_real(pivot) };
+}
+
+/// The inputs of an operation on a real operand and a complex one.
+std::vector<numerical_type> make_real_by_complex_types(numerical_type pivot)
+{
+	return { pivot, make_complex(pivot) };
+}
+
+} // anonymous namespace
 
 TEST_CASE(
 	"the launchers of abs should be those of the types it takes",
@@ -64,6 +85,20 @@ TEST_CASE(
 	>();
 
 	CHECK( count == 15 );
+}
+
+TEST_CASE(
+	"the launchers of divide should include a complex dividend with a real "
+	"divisor",
+	"[arithmetic][launch_table]"
+)
+{
+	const auto count = cuda::check_functor_launch_table<
+		ops::divide_operation,
+		portable::divide_functor
+	>(make_complex_by_real_types, 1);
+
+	CHECK( count == 3 );
 }
 
 TEST_CASE(
@@ -116,6 +151,25 @@ TEST_CASE(
 	>();
 
 	CHECK( count == 16 );
+}
+
+TEST_CASE(
+	"the launchers of multiply should include a complex factor with a real "
+	"one, in either order",
+	"[arithmetic][launch_table]"
+)
+{
+	const auto complex_by_real_count = cuda::check_functor_launch_table<
+		ops::multiply_operation,
+		portable::multiply_functor
+	>(make_complex_by_real_types, 1);
+	const auto real_by_complex_count = cuda::check_functor_launch_table<
+		ops::multiply_operation,
+		portable::multiply_functor
+	>(make_real_by_complex_types, 2);
+
+	CHECK( complex_by_real_count == 3 );
+	CHECK( real_by_complex_count == 3 );
 }
 
 TEST_CASE(

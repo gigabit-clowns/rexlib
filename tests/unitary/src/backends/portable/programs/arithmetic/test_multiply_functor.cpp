@@ -79,3 +79,36 @@ TEST_CASE(
 		stand_in(5.0, 5.0)
 	);
 }
+
+TEST_CASE(
+	"multiply_functor should multiply each part of a complex element by a "
+	"real one, in either order",
+	"[multiply_functor]"
+)
+{
+	const multiply_functor multiply;
+	using standard = std::complex<float>;
+	using stand_in = rexlib::test::stand_in_complex<double>;
+
+	CHECK( multiply(standard(1.0F, -2.0F), 3.0F) == standard(3.0F, -6.0F) );
+	CHECK( multiply(3.0F, standard(1.0F, -2.0F)) == standard(3.0F, -6.0F) );
+	CHECK( multiply(stand_in(1.0, -2.0), 0.5) == stand_in(0.5, -1.0) );
+	CHECK( multiply(0.5, stand_in(1.0, -2.0)) == stand_in(0.5, -1.0) );
+}
+
+TEST_CASE(
+	"multiply_functor should keep a finite part finite beside an infinite one",
+	"[multiply_functor]"
+)
+{
+	const multiply_functor multiply;
+	using standard = std::complex<float>;
+	const auto infinity = std::numeric_limits<float>::infinity();
+
+	CHECK(
+		multiply(standard(infinity, 1.0F), 2.0F) == standard(infinity, 2.0F)
+	);
+	CHECK(
+		multiply(2.0F, standard(1.0F, infinity)) == standard(2.0F, infinity)
+	);
+}

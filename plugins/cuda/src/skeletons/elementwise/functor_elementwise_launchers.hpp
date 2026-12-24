@@ -6,6 +6,8 @@
 
 #include "../../loops/element_index_tags.hpp"
 
+#include <rexlib/core/meta/type_list.hpp>
+
 namespace rexlib
 {
 namespace cuda
@@ -20,7 +22,8 @@ namespace cuda
  * launch table source of the program instantiates this type explicitly, and
  * that is the one definition its builder links to.
  *
- * @tparam Op The operation. Its type rule has one pivot.
+ * @tparam Op The operation. Its type rule has one pivot, or alternatives of
+ * one pivot each.
  * @tparam Functor The portable functor of the operation: invoked with the
  * value of each input, and then with each index of @p Indexing as a
  * `std::size_t`, it returns the value of the output, or a pair or a tuple
@@ -36,14 +39,17 @@ struct functor_elementwise_launchers
 	using table_type = elementwise_launch_table<
 		Op::output_operand_count,
 		Op::input_operand_count,
-		Indexing::count
+		Indexing::count,
+		type_list_size<
+			typename Op::type_rule_type::alternative_list_type
+		>::value
 	>;
 
 	/**
 	 * @brief Get the launchers.
 	 *
 	 * @return const table_type& One launcher for each element type the type
-	 * rule of @p Op admits for its pivot.
+	 * rule of @p Op admits for its pivot, or for that of each alternative.
 	 */
 	static const table_type& get() noexcept;
 };

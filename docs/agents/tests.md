@@ -397,6 +397,9 @@ written once, in `tests/integration/src/elementwise/`, and a category's file,
 | `check_agreement_on_notable_values` | Every combination of the notable values of the inputs' types inside the subject's domains, but for the types a subject sets apart |
 | `check_agreement_on_excepted_notable_values` | The same, for the types each subject sets apart and no others |
 
+An operation whose type rule has alternatives has a subject for each, as
+`multiply`, whose inputs for a type are those of that alternative.
+
 The first also `CHECK`s the count of types the rule admits against the
 subject's, so a rule that gains or loses a type fails until the subject says
 so. Each `CHECK`s that some run of every subject compared outputs.

@@ -14,8 +14,10 @@ target_sources(
 		test_type_pivot_descriptor.cpp
 		test_type_pivot_descriptor_table.cpp
 		test_type_rule_accessors.cpp
+		test_type_rule_alternatives.cpp
 		test_type_rule_descriptor.cpp
 		test_type_rule_descriptor_of.cpp
+		test_type_rule_descriptor_table.cpp
 		test_type_rule_engine.cpp
 		test_type_rule_interpreter.cpp
 		test_type_rule_operand_types.cpp

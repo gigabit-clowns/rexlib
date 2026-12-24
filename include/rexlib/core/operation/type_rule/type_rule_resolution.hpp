@@ -91,6 +91,24 @@ public:
 	explicit operator bool() const noexcept;
 
 	/**
+	 * @brief Get the alternative of the rule the resolution is about.
+	 *
+	 * @return std::size_t The position of the alternative the operands
+	 * follow, or of the one a failure is described by. Zero for a rule
+	 * without alternatives.
+	 */
+	REXLIB_API
+	std::size_t get_alternative() const noexcept;
+
+	/**
+	 * @brief Set the alternative of the rule the resolution is about.
+	 *
+	 * @param index The position of the alternative in the rule.
+	 */
+	REXLIB_API
+	void set_alternative(std::size_t index) noexcept;
+
+	/**
 	 * @brief Get the number of resolved pivots.
 	 *
 	 * @return std::size_t The pivot count.
@@ -155,6 +173,7 @@ public:
 private:
 	std::array<numerical_type, max_type_pivot_count> m_pivots;
 	std::size_t m_pivot_count;
+	std::size_t m_alternative;
 	type_rule_status m_status;
 	std::size_t m_operand_index;
 	bool m_output_operand;

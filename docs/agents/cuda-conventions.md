@@ -56,7 +56,10 @@ the indices. `Launchers` is any type whose static `get()` returns a table
 with one entry per element type of the pivot of the operation's type rule,
 null where the rule does not admit the type, and whose `indexing_type` names
 the indices its kernels take. The rule must have one pivot, supplied by an
-operand. An output may be an input, element for element; operands that
+operand, or be a `type_rule_alternatives` of rules of one such pivot each,
+as that of `multiply`: the table then holds the entries of each alternative
+after those of the one before it, and `pivot_type_index` finds the entry of
+the operands. An output may be an input, element for element; operands that
 overlap in any other way give undefined results, as on the CPU, and nothing
 checks for it.
 

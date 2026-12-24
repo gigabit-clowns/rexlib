@@ -4,7 +4,7 @@
 
 #include <rexlib/core/meta/type_list.hpp>
 #include <rexlib/core/numerical/numerical_type_dispatch.hpp>
-#include <rexlib/core/operation/type_rule/type_rule_descriptor_of.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_descriptor_table.hpp>
 
 #include <stdexcept>
 
@@ -15,11 +15,46 @@ template <typename Rule, template <typename...> class Support>
 type_rule_interpreter
 rule_type_dispatch<Rule, Support>::get_interpreter() noexcept
 {
-	return type_rule_interpreter(type_rule_descriptor_of<Rule>::get());
+	return type_rule_interpreter(
+		type_rule_descriptor_table<alternative_list_type>::get()
+	);
 }
 
 template <typename Rule, template <typename...> class Support>
-template <std::size_t... PivotIndices>
+template <typename First, typename... Rest>
+bool rule_type_dispatch<Rule, Support>::check_alternative_support(
+	const type_rule_resolution &resolution,
+	std::size_t index,
+	type_list<First, Rest...> /*alternatives*/
+)
+{
+	if (index != 0)
+	{
+		return check_alternative_support(
+			resolution,
+			index - 1,
+			type_list<Rest...>()
+		);
+	}
+
+	return check_support<First>(
+		resolution,
+		std::make_index_sequence<First::pivot_count>()
+	);
+}
+
+template <typename Rule, template <typename...> class Support>
+bool rule_type_dispatch<Rule, Support>::check_alternative_support(
+	const type_rule_resolution& /*resolution*/,
+	std::size_t /*index*/,
+	type_list<> /*alternatives*/
+)
+{
+	return false;
+}
+
+template <typename Rule, template <typename...> class Support>
+template <typename Alternative, std::size_t... PivotIndices>
 bool rule_type_dispatch<Rule, Support>::check_support(
 	const type_rule_resolution &resolution,
 	std::index_sequence<PivotIndices...>
@@ -30,7 +65,10 @@ bool rule_type_dispatch<Rule, Support>::check_support(
 	return dispatch_numerical_types(
 		[] (auto... tags) -> bool
 		{
-			return is_admissible<typename decltype(tags)::type...>::value;
+			return is_admissible<
+				Alternative,
+				typename decltype(tags)::type...
+			>::value;
 		},
 		resolution.get_pivot(PivotIndices)...
 	);
@@ -55,7 +93,11 @@ bool rule_type_dispatch<Rule, Support>::is_supported(
 
 	try
 	{
-		return check_support(resolution, pivot_indices());
+		return check_alternative_support(
+			resolution,
+			resolution.get_alternative(),
+			alternative_list_type()
+		);
 	}
 	catch (...)
 	{
@@ -66,7 +108,7 @@ bool rule_type_dispatch<Rule, Support>::is_supported(
 }
 
 template <typename Rule, template <typename...> class Support>
-template <typename F, typename Pivots>
+template <typename Alternative, typename F, typename Pivots>
 std::shared_ptr<program>
 rule_type_dispatch<Rule, Support>::invoke_if(
 	std::true_type /*supported*/,
@@ -76,18 +118,18 @@ rule_type_dispatch<Rule, Support>::invoke_if(
 {
 	return std::forward<F>(factory)(
 		type_rule_operand_types_t<
-			typename Rule::output_slot_list_type,
+			typename Alternative::output_slot_list_type,
 			Pivots
 		>(),
 		type_rule_operand_types_t<
-			typename Rule::input_slot_list_type,
+			typename Alternative::input_slot_list_type,
 			Pivots
 		>()
 	);
 }
 
 template <typename Rule, template <typename...> class Support>
-template <typename F, typename Pivots>
+template <typename Alternative, typename F, typename Pivots>
 std::shared_ptr<program>
 rule_type_dispatch<Rule, Support>::invoke_if(
 	std::false_type /*supported*/,
@@ -102,7 +144,49 @@ rule_type_dispatch<Rule, Support>::invoke_if(
 }
 
 template <typename Rule, template <typename...> class Support>
-template <typename F, std::size_t... PivotIndices>
+template <typename F, typename First, typename... Rest>
+std::shared_ptr<program>
+rule_type_dispatch<Rule, Support>::dispatch_alternative(
+	F &&factory,
+	const type_rule_resolution &resolution,
+	std::size_t index,
+	type_list<First, Rest...> /*alternatives*/
+)
+{
+	if (index != 0)
+	{
+		return dispatch_alternative(
+			std::forward<F>(factory),
+			resolution,
+			index - 1,
+			type_list<Rest...>()
+		);
+	}
+
+	return dispatch_pivots<First>(
+		std::forward<F>(factory),
+		resolution,
+		std::make_index_sequence<First::pivot_count>()
+	);
+}
+
+template <typename Rule, template <typename...> class Support>
+template <typename F>
+std::shared_ptr<program>
+rule_type_dispatch<Rule, Support>::dispatch_alternative(
+	F&& /*factory*/,
+	const type_rule_resolution& /*resolution*/,
+	std::size_t /*index*/,
+	type_list<> /*alternatives*/
+)
+{
+	throw std::invalid_argument(
+		"rule_type_dispatch: the rule has no such alternative."
+	);
+}
+
+template <typename Rule, template <typename...> class Support>
+template <typename Alternative, typename F, std::size_t... PivotIndices>
 std::shared_ptr<program>
 rule_type_dispatch<Rule, Support>::dispatch_pivots(
 	F &&factory,
@@ -119,10 +203,11 @@ rule_type_dispatch<Rule, Support>::dispatch_pivots(
 			// never has to compile for an element type the operation
 			// does not accept.
 			using admissible = typename is_admissible<
+				Alternative,
 				typename decltype(tags)::type...
 			>::type;
 
-			return invoke_if(
+			return invoke_if<Alternative>(
 				admissible(),
 				std::forward<F>(factory),
 				pivot_types()
@@ -163,10 +248,11 @@ rule_type_dispatch<Rule, Support>::dispatch(
 		interpreter.throw_error(descriptor, resolution);
 	}
 
-	return dispatch_pivots(
+	return dispatch_alternative(
 		std::forward<F>(factory),
 		resolution,
-		pivot_indices()
+		resolution.get_alternative(),
+		alternative_list_type()
 	);
 }
 

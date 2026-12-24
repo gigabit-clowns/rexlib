@@ -126,6 +126,32 @@ void benchmark_divmod(const char *type)
 	});
 }
 
+/**
+ * @brief Benchmark multiply and divide over a million elements.
+ *
+ * @tparam T The element type of the first operand and of the result.
+ * @tparam U That of the second operand.
+ */
+template <typename T, typename U = T>
+void benchmark_multiply_and_divide(const char *type)
+{
+	const auto context = make_benchmark_context();
+	const auto x = make_operand<T>(context, 43);
+	const auto y = make_operand<U>(context, 47);
+
+	array product;
+	measure(describe("multiply", type), [&]
+	{
+		return multiply(x, y, context, &product);
+	});
+
+	array quotient;
+	measure(describe("divide", type), [&]
+	{
+		return divide(x, y, context, &quotient);
+	});
+}
+
 } // anonymous namespace
 
 TEST_CASE(
@@ -145,4 +171,18 @@ TEST_CASE(
 {
 	benchmark_divmod<std::int32_t>("int32");
 	benchmark_divmod<float>("float32");
+}
+
+TEST_CASE(
+	"multiply and divide of a million elements",
+	"[arithmetic][multiply][divide]"
+)
+{
+	using complex_type = std::complex<float>;
+
+	benchmark_multiply_and_divide<float>("float32");
+	benchmark_multiply_and_divide<complex_type>("complex_float32");
+	benchmark_multiply_and_divide<complex_type, float>(
+		"complex_float32 by float32"
+	);
 }

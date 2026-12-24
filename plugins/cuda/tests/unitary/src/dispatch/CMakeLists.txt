@@ -7,4 +7,5 @@ target_sources(
 		test_device_table_values_key.cpp
 		test_find_device_table.cpp
 		test_memory_reach.cpp
+		test_pivot_type_index.cpp
 )

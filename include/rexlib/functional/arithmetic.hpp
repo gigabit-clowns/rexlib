@@ -91,8 +91,10 @@ array abs(
  * @brief Compute the element-wise product of two arrays.
  *
  * The inputs must be broadcast-compatible and share the same numerical
- * type. When @p out is null, the shape and type of the result are deduced
- * from the (broadcast) inputs.
+ * type, or be a complex array and a real one of its precision, in either
+ * order. The product is then complex: each part of a complex element times
+ * the real one. When @p out is null, the shape and type of the result are
+ * deduced from the (broadcast) inputs.
  *
  * @param x The first array to be multiplied.
  * @param y The second array to be multiplied.
@@ -112,8 +114,10 @@ array multiply(
  * @brief Compute the element-wise quotient of two arrays.
  *
  * The inputs must be broadcast-compatible and share the same numerical
- * type. When @p out is null, the shape and type of the result are deduced
- * from the (broadcast) inputs.
+ * type, or be a complex dividend and a real divisor of its precision. The
+ * quotient is then complex: each part of a complex element divided by the
+ * real one. When @p out is null, the shape and type of the result are
+ * deduced from the (broadcast) inputs.
  *
  * @param x The dividend array.
  * @param y The divisor array.

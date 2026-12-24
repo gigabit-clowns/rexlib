@@ -112,6 +112,19 @@ REXLIB_PORTABLE_FUNCTION
 bool product_of(bool x, bool y) noexcept;
 
 /**
+ * @brief Multiply a complex element by a real one.
+ *
+ * @tparam T The complex type.
+ * @param x The complex factor.
+ * @param y The real factor.
+ * @return T The product: each part of the complex factor times the real one.
+ */
+template <typename T>
+REXLIB_PORTABLE_FUNCTION
+typename std::enable_if<is_complex_value<T>::value, T>::type
+product_of(const T &x, const typename T::value_type &y) noexcept;
+
+/**
  * @brief Multiply the conjugate of a real element by another element.
  *
  * @tparam T The element type.

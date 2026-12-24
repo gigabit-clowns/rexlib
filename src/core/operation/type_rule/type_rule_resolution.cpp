@@ -12,6 +12,7 @@ namespace rexlib
 type_rule_resolution::type_rule_resolution() noexcept
 	: m_pivots()
 	, m_pivot_count(0)
+	, m_alternative(0)
 	, m_status(type_rule_status::ok)
 	, m_operand_index(0)
 	, m_output_operand(false)
@@ -62,6 +63,16 @@ type_rule_status type_rule_resolution::get_status() const noexcept
 type_rule_resolution::operator bool() const noexcept
 {
 	return m_status == type_rule_status::ok;
+}
+
+std::size_t type_rule_resolution::get_alternative() const noexcept
+{
+	return m_alternative;
+}
+
+void type_rule_resolution::set_alternative(std::size_t index) noexcept
+{
+	m_alternative = index;
 }
 
 std::size_t type_rule_resolution::get_pivot_count() const noexcept

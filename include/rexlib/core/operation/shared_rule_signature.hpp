@@ -16,8 +16,8 @@ namespace rexlib
  *
  * @tparam ShapeRule The operand_shape_rule. It must read nothing from the
  * operation instance.
- * @tparam TypeRule The operand_type_rule. It must read nothing from the
- * operation instance.
+ * @tparam TypeRule The operand_type_rule, or the type_rule_alternatives. It
+ * must read nothing from the operation instance.
  *
  * @see rule_signature
  */

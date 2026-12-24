@@ -66,6 +66,14 @@ bool product_of(bool x, bool y) noexcept
 
 template <typename T>
 REXLIB_PORTABLE_FUNCTION inline
+typename std::enable_if<is_complex_value<T>::value, T>::type
+product_of(const T &x, const typename T::value_type &y) noexcept
+{
+	return T(x.real() * y, x.imag() * y);
+}
+
+template <typename T>
+REXLIB_PORTABLE_FUNCTION inline
 typename std::enable_if<!is_complex_value<T>::value, T>::type
 conjugated_product_of(T x, T y) noexcept
 {

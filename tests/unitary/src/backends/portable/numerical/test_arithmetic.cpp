@@ -181,3 +181,17 @@ TEST_CASE(
 	// (1 - 2i)(3 - i) = 1 - 7i
 	CHECK( conjugated_product_of(x, y) == complex(1.0, -7.0) );
 }
+
+TEST_CASE(
+	"product_of should multiply each part of a complex element by a real one",
+	"[arithmetic]"
+)
+{
+	using standard = std::complex<double>;
+	using stand_in = rexlib::test::stand_in_complex<float>;
+	const auto infinity = std::numeric_limits<double>::infinity();
+
+	CHECK( product_of(standard(1.5, -2.0), 4.0) == standard(6.0, -8.0) );
+	CHECK( product_of(stand_in(1.5F, -2.0F), 4.0F) == stand_in(6.0F, -8.0F) );
+	CHECK( product_of(standard(infinity, 1.0), 2.0) == standard(infinity, 2.0) );
+}

@@ -27,6 +27,8 @@
 #include <complex>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
+#include <vector>
 
 using namespace rexlib;
 using namespace rexlib::ops;
@@ -34,6 +36,7 @@ using rexlib::test::comparison_mode;
 using rexlib::test::element_value;
 using rexlib::test::result_table;
 using rexlib::test::elementwise_verb_fixture;
+using rexlib::test::operation_alternative;
 
 namespace
 {
@@ -97,6 +100,136 @@ TEST_CASE_METHOD(
 		{ element_value(2, 1), element_value(1.5, 0), element_value(3, -1) },
 		{ element_value(3, 2), element_value(0.5, 1) },
 		[](auto x, auto y) { return x * y; }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"multiply scales each part of a complex array by a real one, in either "
+	"order",
+	"[array_arithmetic]"
+)
+{
+	const std::vector<element_value> scaled = {
+		element_value(2, 1), element_value(1.5, 0), element_value(3, -1)
+	};
+	const std::vector<element_value> scales = { 3, -0.5 };
+	const auto scale = [](auto z, auto factor)
+	{
+		return decltype(z)(z.real() * factor, z.imag() * factor);
+	};
+
+	check_binary<
+		operation_alternative<multiply_operation, 1>,
+		complex_type_domain
+	>(multiply, scaled, scales, scale);
+	check_binary<
+		operation_alternative<multiply_operation, 2>,
+		floating_point_type_domain
+	>(
+		multiply,
+		scales,
+		scaled,
+		[scale](auto factor, auto z) { return scale(z, factor); }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"divide divides each part of a complex array by a real one",
+	"[array_arithmetic]"
+)
+{
+	check_binary<
+		operation_alternative<divide_operation, 1>,
+		complex_type_domain
+	>(
+		divide,
+		{ element_value(8, 4), element_value(6, -2), element_value(1, 3) },
+		{ 2, -4 },
+		[](auto z, auto divisor)
+		{
+			return decltype(z)(z.real() / divisor, z.imag() / divisor);
+		}
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"scaling a complex array keeps a finite part beside an infinite one",
+	"[array_arithmetic]"
+)
+{
+	using complex_type = std::complex<float>;
+	const auto infinity = std::numeric_limits<double>::infinity();
+	const auto z = make_operand<complex_type>(element_value(infinity, 1));
+	const auto two = make_operand<float>(2);
+
+	const auto real_infinity = std::numeric_limits<float>::infinity();
+	const complex_type product(real_infinity, 2.0f);
+	const complex_type quotient(real_infinity, 0.5f);
+	CHECK(
+		download<complex_type>(multiply(z, two, context)) ==
+		std::vector<complex_type>(6, product)
+	);
+	CHECK(
+		download<complex_type>(multiply(two, z, context)) ==
+		std::vector<complex_type>(6, product)
+	);
+	CHECK(
+		download<complex_type>(divide(z, two, context)) ==
+		std::vector<complex_type>(6, quotient)
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"a complex array is scaled in place by a real one",
+	"[array_arithmetic]"
+)
+{
+	using complex_type = std::complex<float>;
+	auto z = make_operand<complex_type>(element_value(3, 4));
+	const auto two = make_operand<float>(2);
+
+	multiply(z, two, context, &z);
+	CHECK(
+		download<complex_type>(z) ==
+		std::vector<complex_type>(6, complex_type(6.0f, 8.0f))
+	);
+	divide(z, two, context, &z);
+	CHECK(
+		download<complex_type>(z) ==
+		std::vector<complex_type>(6, complex_type(3.0f, 4.0f))
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"multiply and divide reject a complex array and a real one of another "
+	"precision, an output that is not complex, and a complex divisor of a "
+	"real array",
+	"[array_arithmetic]"
+)
+{
+	const auto z = make_operand<std::complex<float>>(element_value(3, 4));
+	const auto single = make_operand<float>(2);
+	const auto twice = make_operand<double>(2);
+	const auto whole = make_operand<std::int32_t>(2);
+	auto real_output = make_operand<float>(0);
+
+	CHECK_THROWS_AS( multiply(z, twice, context), std::invalid_argument );
+	CHECK_THROWS_AS( multiply(twice, z, context), std::invalid_argument );
+	CHECK_THROWS_AS( multiply(z, whole, context), std::invalid_argument );
+	CHECK_THROWS_AS( divide(z, twice, context), std::invalid_argument );
+	CHECK_THROWS_AS( divide(single, z, context), std::invalid_argument );
+	CHECK_THROWS_AS(
+		multiply(z, single, context, &real_output),
+		std::invalid_argument
+	);
+	CHECK_THROWS_AS(
+		divide(z, single, context, &real_output),
+		std::invalid_argument
 	);
 }
 

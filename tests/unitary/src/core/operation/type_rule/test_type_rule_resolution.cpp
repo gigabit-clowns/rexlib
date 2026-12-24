@@ -81,3 +81,24 @@ TEST_CASE(
 	CHECK( failed.get_pivot_count() == 1 );
 	CHECK( failed.get_pivot(0) == numerical_type::float64 );
 }
+
+TEST_CASE(
+	"type_rule_resolution should keep the alternative it is about when it "
+	"fails",
+	"[type_rule_resolution]"
+)
+{
+	type_rule_resolution resolution;
+	CHECK( resolution.get_alternative() == 0 );
+
+	resolution.set_alternative(2);
+	CHECK( resolution.get_alternative() == 2 );
+
+	const auto failed = resolution.fail(
+		type_rule_status::slot_mismatch,
+		1,
+		false,
+		numerical_type::int32
+	);
+	CHECK( failed.get_alternative() == 2 );
+}

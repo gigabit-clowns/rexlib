@@ -85,3 +85,24 @@ TEST_CASE(
 	CHECK( divide(std::uint64_t(7), std::uint64_t(0)) == 0U );
 	CHECK( divide(lowest, std::int32_t(-1)) == lowest );
 }
+
+TEST_CASE(
+	"divide_functor should divide each part of a complex element by a real "
+	"one",
+	"[divide_functor]"
+)
+{
+	const divide_functor divide;
+	using standard = std::complex<float>;
+	using stand_in = rexlib::test::stand_in_complex<double>;
+	const auto infinity = std::numeric_limits<float>::infinity();
+
+	CHECK( divide(standard(3.0F, -6.0F), 2.0F) == standard(1.5F, -3.0F) );
+	CHECK( divide(stand_in(3.0, -6.0), 2.0) == stand_in(1.5, -3.0) );
+	CHECK(
+		divide(standard(infinity, 1.0F), 2.0F) == standard(infinity, 0.5F)
+	);
+	CHECK(
+		divide(standard(1.0F, -1.0F), 0.0F) == standard(infinity, -infinity)
+	);
+}

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <rexlib/core/operation/type_rule/rule_type_dispatch.hpp>
 
 #include <rexlib/core/numerical/numerical_type.hpp>
 #include <rexlib/core/operation/operation_descriptor.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_alternatives.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/ops/rules/type_rules.hpp>
 
@@ -55,6 +57,11 @@ const operation_descriptor& probe_descriptor()
 using binary_rule = ops::binary_homogeneous_rule<>;
 using abs_rule = ops::unary_real_of_rule<arithmetic_type_domain>;
 using convert_rule = ops::converting_rule<>;
+using scaling_rule = type_rule_alternatives<
+	ops::binary_homogeneous_rule<>,
+	ops::binary_complex_by_real_rule,
+	ops::binary_real_by_complex_rule
+>;
 
 } // anonymous namespace
 
@@ -264,5 +271,69 @@ TEST_CASE(
 	CHECK( !rule_type_dispatch<binary_rule>::is_supported(
 		make_span(output.data(), output.size()),
 		make_span(inputs.data(), inputs.size())
+	) );
+}
+
+TEST_CASE(
+	"rule_type_dispatch reifies the alternative the operands follow",
+	"[rule_type_dispatch]"
+)
+{
+	const auto real = numerical_type::float32;
+	const auto complex = numerical_type::complex_float32;
+	const auto inputs = GENERATE_COPY(
+		std::array<numerical_type, 2>{ complex, complex },
+		std::array<numerical_type, 2>{ complex, real },
+		std::array<numerical_type, 2>{ real, complex }
+	);
+	const std::array<numerical_type, 1> outputs = { complex };
+
+	mock_factory factory;
+	REQUIRE_CALL(
+		factory,
+		call(
+			std::vector<numerical_type>{ complex },
+			std::vector<numerical_type>{ inputs[0], inputs[1] }
+		)
+	).RETURN(nullptr);
+
+	CHECK( rule_type_dispatch<scaling_rule>::is_supported(
+		make_span(outputs),
+		make_span(inputs)
+	) );
+	rule_type_dispatch<scaling_rule>::dispatch(
+		probe_descriptor(),
+		factory,
+		outputs,
+		inputs
+	);
+}
+
+TEST_CASE(
+	"rule_type_dispatch narrows each alternative by its own pivots",
+	"[rule_type_dispatch]"
+)
+{
+	using dispatch_type = rule_type_dispatch<scaling_rule, reject_float16>;
+
+	const std::array<numerical_type, 1> outputs = {
+		numerical_type::complex_float16
+	};
+	const std::array<numerical_type, 2> real_first = {
+		numerical_type::float16,
+		numerical_type::complex_float16
+	};
+	const std::array<numerical_type, 2> complex_first = {
+		numerical_type::complex_float16,
+		numerical_type::float16
+	};
+
+	CHECK_FALSE( dispatch_type::is_supported(
+		make_span(outputs),
+		make_span(real_first)
+	) );
+	CHECK( dispatch_type::is_supported(
+		make_span(outputs),
+		make_span(complex_first)
 	) );
 }

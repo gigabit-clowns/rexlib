@@ -57,6 +57,50 @@ def test_operation_refuses_an_operand_that_is_not_an_array(
 	with pytest.raises(TypeError):
 		rexlib.negate(operand, __setup_context)
 
+@pytest.mark.parametrize(
+	("complex_type", "real_type"),
+	[
+		(numpy.complex64, numpy.float32),
+		(numpy.complex128, numpy.float64),
+	]
+)
+def test_a_complex_array_is_scaled_by_a_real_one(
+	__setup_context, complex_type, real_type
+):
+	z = numpy.array([[1 + 2j, -3j, 4], [0.5, 1 - 1j, 7j]], complex_type)
+	scale = numpy.array([2, -0.5, 4], real_type)
+	x, y = rexlib.from_dlpack(z), rexlib.from_dlpack(scale)
+
+	for result, expected in (
+		(rexlib.multiply(x, y, __setup_context), z * scale),
+		(rexlib.multiply(y, x, __setup_context), scale * z),
+		(rexlib.divide(x, y, __setup_context), z / scale),
+	):
+		values = numpy.asarray(result)
+		assert values.dtype == complex_type
+		assert numpy.array_equal(values, expected)
+
+def test_scaling_a_complex_array_writes_into_out(__setup_context):
+	z = numpy.array([2 + 4j, -6j], numpy.complex64)
+	x = rexlib.from_dlpack(z)
+	scale = rexlib.from_dlpack(numpy.array([2, 4], numpy.float32))
+
+	rexlib.divide(x, scale, __setup_context, out=x)
+
+	assert numpy.array_equal(z, [1 + 2j, -1.5j])
+
+def test_scaling_a_complex_array_refuses_other_types(__setup_context):
+	z = rexlib.from_dlpack(numpy.ones(2, numpy.complex64))
+	real = rexlib.from_dlpack(numpy.ones(2, numpy.float32))
+	double = rexlib.from_dlpack(numpy.ones(2, numpy.float64))
+
+	with pytest.raises(ValueError, match="complex_float32 or float32"):
+		rexlib.multiply(z, double, __setup_context)
+	with pytest.raises(ValueError, match="'result'"):
+		rexlib.multiply(real, z, __setup_context, out=real)
+	with pytest.raises(ValueError, match="'divisor'"):
+		rexlib.divide(real, z, __setup_context)
+
 def test_floor_divide_rounds_down(__setup_context):
 	x = numpy.array([7.0, -7.0, 7.5, -0.5])
 	y = numpy.array([2.0, 2.0, -2.0, 3.0])

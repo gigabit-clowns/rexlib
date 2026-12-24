@@ -4,6 +4,7 @@
 
 #include <rexlib/core/platform/assert.hpp>
 
+#include <algorithm>
 #include <sstream>
 #include <stdexcept>
 
@@ -317,11 +318,96 @@ type_rule_resolution check_slots(
 	return resolution;
 }
 
+std::vector<numerical_type> list_other_required_types(
+	span<const type_rule_descriptor> alternatives,
+	const type_rule_resolution &rejection
+)
+{
+	std::vector<numerical_type> result;
+	if (
+		alternatives.size() < 2 ||
+		rejection.get_status() != type_rule_status::slot_mismatch ||
+		rejection.is_output_operand()
+	)
+	{
+		return result;
+	}
+
+	// The types the inputs up to the rejected one have in the alternative
+	// that rejects it.
+	const auto index = rejection.get_operand_index();
+	const auto slots =
+		alternatives[rejection.get_alternative()].get_input_slots();
+	std::vector<numerical_type> types;
+	for (std::size_t i = 0; i <= index; ++i)
+	{
+		const auto pivot = rejection.get_pivot(slots[i].get_pivot_index());
+		types.push_back(slots[i].get_transform().apply(pivot));
+	}
+	const auto required = types.back();
+	types.pop_back();
+
+	for (const auto &alternative : alternatives)
+	{
+		const auto pivots = alternative.get_pivots();
+		const auto is_resolved = std::all_of(
+			pivots.begin(),
+			pivots.end(),
+			[&types] (const type_pivot_descriptor &pivot)
+			{
+				return pivot.get_source() == type_pivot_source::input &&
+					pivot.get_index() < types.size();
+			}
+		);
+		if (!is_resolved)
+		{
+			continue;
+		}
+
+		auto resolution = resolve_pivots(
+			pivots,
+			make_span(types),
+			span<const numerical_type>()
+		);
+		const auto other_slots = alternative.get_input_slots();
+		if (resolution)
+		{
+			resolution = check_slots(
+				make_span(other_slots.data(), index),
+				resolution,
+				make_span(types),
+				false
+			);
+		}
+		auto type = numerical_type::unknown;
+		if (resolution)
+		{
+			resolution = evaluate_slots(
+				make_span(&other_slots[index], 1),
+				resolution,
+				make_span(&type, 1),
+				false
+			);
+		}
+
+		const auto is_listed =
+			type == required ||
+			std::find(result.cbegin(), result.cend(), type) != result.cend();
+		if (resolution && !is_listed)
+		{
+			result.push_back(type);
+		}
+	}
+
+	return result;
+}
+
 void throw_type_rule_error(
 	const operation_descriptor &descriptor,
 	const type_rule_resolution &resolution,
 	span<const type_slot_descriptor> slots,
-	span<const type_pivot_descriptor> pivots
+	span<const type_pivot_descriptor> pivots,
+	span<const numerical_type> other_types
 )
 {
 	REXLIB_ASSERT(!resolution);
@@ -389,6 +475,10 @@ void throw_type_rule_error(
 			const auto pivot = resolution.get_pivot(slot.get_pivot_index());
 			oss << ", but this operation requires "
 				<< slot.get_transform().apply(pivot);
+			for (const auto type : other_types)
+			{
+				oss << " or " << type;
+			}
 		}
 
 		oss << ".";

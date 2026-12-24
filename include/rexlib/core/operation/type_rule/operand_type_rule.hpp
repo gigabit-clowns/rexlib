@@ -98,6 +98,13 @@ struct operand_type_rule
 	using output_slot_list_type = Outputs;
 	using input_slot_list_type = Inputs;
 
+	/**
+	 * @brief The rules the operands may follow, which are this one alone.
+	 *
+	 * @see type_rule_alternatives
+	 */
+	using alternative_list_type = type_list<operand_type_rule>;
+
 	static REXLIB_CONST_CONSTEXPR std::size_t pivot_count =
 		type_list_size<Pivots>::value;
 	static REXLIB_CONST_CONSTEXPR std::size_t output_count =

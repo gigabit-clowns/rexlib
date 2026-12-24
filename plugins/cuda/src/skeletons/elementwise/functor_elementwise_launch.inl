@@ -80,31 +80,57 @@ template <
 	typename Rule,
 	typename Functor,
 	std::size_t Indices,
-	std::size_t... Types
+	std::size_t Entry
 >
-constexpr
-elementwise_launch_table<Rule::output_count, Rule::input_count, Indices>
-make_functor_launch_table(std::index_sequence<Types...> /*types*/) noexcept
+constexpr elementwise_launcher<Rule::output_count, Rule::input_count, Indices>
+make_functor_launch_table_entry() noexcept
+{
+	constexpr auto type_count = static_cast<std::size_t>(numerical_type::count);
+	using alternative_type = typename type_list_element<
+		Entry / type_count,
+		typename Rule::alternative_list_type
+	>::type;
+	using pivot_type = typename native_type_of<
+		static_cast<numerical_type>(Entry % type_count)
+	>::type;
+
+	static_assert(
+		alternative_type::pivot_count == 1,
+		"The type rule of the operation must have one pivot."
+	);
+
+	return make_functor_launcher<
+		alternative_type,
+		Functor,
+		Indices,
+		pivot_type
+	>(
+		std::integral_constant<
+			bool,
+			type_rule_pivots_in_domain<
+				typename alternative_type::pivot_list_type,
+				type_list<pivot_type>
+			>::value
+		>()
+	);
+}
+
+template <
+	typename Rule,
+	typename Functor,
+	std::size_t Indices,
+	std::size_t... Entries
+>
+constexpr elementwise_launch_table<
+	Rule::output_count,
+	Rule::input_count,
+	Indices,
+	type_list_size<typename Rule::alternative_list_type>::value
+>
+make_functor_launch_table(std::index_sequence<Entries...> /*entries*/) noexcept
 {
 	return {{
-		make_functor_launcher<
-			Rule,
-			Functor,
-			Indices,
-			typename native_type_of<static_cast<numerical_type>(Types)>::type
-		>(
-			std::integral_constant<
-				bool,
-				type_rule_pivots_in_domain<
-					typename Rule::pivot_list_type,
-					type_list<
-						typename native_type_of<
-							static_cast<numerical_type>(Types)
-						>::type
-					>
-				>::value
-			>()
-		)...
+		make_functor_launch_table_entry<Rule, Functor, Indices, Entries>()...
 	}};
 }
 
@@ -113,20 +139,13 @@ const typename functor_elementwise_launchers<Op, Functor, Indexing>
 ::table_type&
 functor_elementwise_launchers<Op, Functor, Indexing>::get() noexcept
 {
-	static_assert(
-		Op::type_rule_type::pivot_count == 1,
-		"The type rule of the operation must have one pivot."
-	);
-
 	static constexpr table_type table =
 		make_functor_launch_table<
 			typename Op::type_rule_type,
 			Functor,
 			Indexing::count
 		>(
-			std::make_index_sequence<
-				static_cast<std::size_t>(numerical_type::count)
-			>()
+			std::make_index_sequence<std::tuple_size<table_type>::value>()
 		);
 
 	return table;

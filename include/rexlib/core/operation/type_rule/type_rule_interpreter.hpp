@@ -34,7 +34,12 @@ namespace rexlib
  * a rejection as a type_rule_resolution, and `throw_error` turns that into
  * an exception. `accept` does both.
  *
+ * Operands of a rule with alternatives follow the first one that admits
+ * them. When none does, the rejection is described by the first alternative
+ * that admits the inputs, or by the first one of all if none does.
+ *
  * @see operand_type_rule
+ * @see type_rule_alternatives
  */
 class type_rule_interpreter
 {
@@ -47,6 +52,19 @@ public:
 	 */
 	REXLIB_API
 	explicit type_rule_interpreter(const type_rule_descriptor &rule) noexcept;
+
+	/**
+	 * @brief Construct an interpreter of a rule with alternatives.
+	 *
+	 * @param alternatives The alternatives, at least one, in the order they
+	 * are tried. All have as many slots. They must outlive the interpreter,
+	 * which type_rule_descriptor_table guarantees by holding them in static
+	 * storage.
+	 */
+	REXLIB_API
+	explicit type_rule_interpreter(
+		span<const type_rule_descriptor> alternatives
+	) noexcept;
 
 	/**
 	 * @brief Check the data types an operation instance supplies.
@@ -115,8 +133,8 @@ public:
 	 * @param operation_data_types The data types the operation supplies.
 	 * @param output_types The data type of every output.
 	 * @param input_types The data type of every input.
-	 * @return type_rule_resolution The resolved pivots, or the reason the
-	 * operands are not admissible.
+	 * @return type_rule_resolution The alternative the operands follow and
+	 * its pivots, or the reason the operands are not admissible.
 	 */
 	REXLIB_API
 	type_rule_resolution resolve(
@@ -141,12 +159,7 @@ public:
 	) const;
 
 private:
-	const type_rule_descriptor *m_rule;
-
-	type_rule_resolution check_operand_counts(
-		std::size_t output_count,
-		std::size_t input_count
-	) const noexcept;
+	span<const type_rule_descriptor> m_alternatives;
 };
 
 } // namespace rexlib

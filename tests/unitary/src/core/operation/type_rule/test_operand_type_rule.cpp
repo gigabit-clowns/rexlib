@@ -4,6 +4,8 @@
 
 #include <rexlib/core/operation/type_rule/operand_type_rule.hpp>
 
+#include <type_traits>
+
 using namespace rexlib;
 
 namespace
@@ -46,4 +48,17 @@ TEST_CASE(
 {
 	STATIC_CHECK_FALSE( input_rule::requires_parameters );
 	STATIC_CHECK( operation_rule::requires_parameters );
+}
+
+TEST_CASE(
+	"operand_type_rule should be the only alternative of itself",
+	"[operand_type_rule]"
+)
+{
+	STATIC_CHECK(
+		std::is_same<
+			input_rule::alternative_list_type,
+			type_list<input_rule>
+		>::value
+	);
 }

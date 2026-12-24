@@ -43,15 +43,15 @@ namespace cuda
  * inputs, one operand for each, whose offset is the index.
  *
  * @tparam Op The operation. Its type rule has one pivot, which an operand
- * supplies.
+ * supplies, or alternatives of one such pivot each.
  * @tparam Launchers The kernels of the program. Its `indexing_type` tells
  * the indices its kernels are handed with every element, @ref no_index_tag
  * or @ref core_index_tag. Its static `get()` returns a table with an entry
- * for every element type the type rule of @p Op admits for its pivot, over
- * as many outputs and inputs as @p Op has and the indices of
- * `indexing_type`: an @ref elementwise_launch_table, whose entries are
- * launchers, or an @ref elementwise_binder_table, whose entries make the
- * launcher from arguments of the operation.
+ * for every element type the type rule of @p Op admits for its pivot, where
+ * @ref pivot_type_index places it, over as many outputs and inputs as @p Op
+ * has and the indices of `indexing_type`: an @ref elementwise_launch_table,
+ * whose entries are launchers, or an @ref elementwise_binder_table, whose
+ * entries make the launcher from arguments of the operation.
  * @ref functor_elementwise_launchers is the one of an operation that a
  * portable functor computes, and
  * @ref parametric_functor_elementwise_launchers the one of an operation

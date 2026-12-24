@@ -398,6 +398,37 @@ struct element_checker<std::complex<T>>
 } // namespace detail
 
 /**
+ * @brief The rule of an operation a driver sweeps, which is the first
+ * alternative of its typing rule.
+ *
+ * @tparam Op The operation, or an @ref operation_alternative.
+ */
+template <typename Op>
+using swept_rule = typename type_list_element<
+	0,
+	typename Op::type_rule_type::alternative_list_type
+>::type;
+
+/**
+ * @brief An operation seen through one alternative of its typing rule, for a
+ * driver to sweep in place of the first.
+ *
+ * What the alternative does not admit another may, so a case that sweeps it
+ * restricts itself to its domain.
+ *
+ * @tparam Op The operation.
+ * @tparam I The position of the alternative.
+ */
+template <typename Op, std::size_t I>
+struct operation_alternative
+{
+	using type_rule_type = typename type_list_element<
+		I,
+		typename Op::type_rule_type::alternative_list_type
+	>::type;
+};
+
+/**
  * @brief Reify the element type of every operand of an operation.
  *
  * Reads the operation's own typing rule, so the types a driver builds its
@@ -411,7 +442,7 @@ struct element_checker<std::complex<T>>
 template <typename Op, typename Pivot>
 struct operand_element_types
 {
-	using rule_type = typename Op::type_rule_type;
+	using rule_type = swept_rule<Op>;
 
 	static_assert(
 		rule_type::pivot_count == 1,
@@ -446,7 +477,7 @@ struct operand_element_types
 template <typename Op, typename Pivot>
 struct operation_admits
 	: type_rule_pivots_in_domain<
-		typename Op::type_rule_type::pivot_list_type,
+		typename swept_rule<Op>::pivot_list_type,
 		type_list<Pivot>
 	>
 {

@@ -7,7 +7,9 @@
 
 #include <rexlib/core/operation/operation_descriptor.hpp>
 #include <rexlib/core/operation/type_rule/operand_type_rule.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_alternatives.hpp>
 #include <rexlib/core/operation/type_rule/type_rule_descriptor_of.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_descriptor_table.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
 #include <rexlib/ops/rules/type_rules.hpp>
 
@@ -61,6 +63,21 @@ template <typename Rule>
 type_rule_interpreter interpreter_of()
 {
 	return type_rule_interpreter(type_rule_descriptor_of<Rule>::get());
+}
+
+using scaling_rule = type_rule_alternatives<
+	ops::binary_homogeneous_rule<>,
+	ops::binary_complex_by_real_rule,
+	ops::binary_real_by_complex_rule
+>;
+
+type_rule_interpreter scaling_interpreter()
+{
+	return type_rule_interpreter(
+		type_rule_descriptor_table<
+			scaling_rule::alternative_list_type
+		>::get()
+	);
 }
 
 std::string rejection_of(
@@ -651,6 +668,152 @@ TEST_CASE(
 			outputs,
 			data_type_vector_type{ numerical_type::float32 }
 		),
+		Catch::Matchers::ContainsSubstring("input operand 'right' is missing.")
+	);
+}
+
+TEST_CASE(
+	"a rule with alternatives should admit what one of them admits",
+	"[type_rule_interpreter]"
+)
+{
+	const auto rule = scaling_interpreter();
+
+	for (const auto left : all_concrete_types())
+	{
+		for (const auto right : all_concrete_types())
+		{
+			// The complex type of each precision, and the real type it is
+			// paired with.
+			const std::vector<data_type_vector_type> pairs = {
+				{ numerical_type::complex_float16, numerical_type::float16 },
+				{ numerical_type::complex_float32, numerical_type::float32 },
+				{ numerical_type::complex_float64, numerical_type::float64 },
+			};
+			auto expected = left == right ? left : numerical_type::unknown;
+			for (const auto &pair : pairs)
+			{
+				if (
+					(left == pair[0] && right == pair[1]) ||
+					(left == pair[1] && right == pair[0])
+				)
+				{
+					expected = pair[0];
+				}
+			}
+
+			const auto outcome = run_deduce(rule, { left, right }, 1);
+
+			INFO( "deduce(" << left << ", " << right << ")" );
+			CHECK( outcome.rejected == (expected == numerical_type::unknown) );
+			CHECK( outcome.outputs == data_type_vector_type{ expected } );
+		}
+	}
+}
+
+TEST_CASE(
+	"type_rule_interpreter::resolve should name the alternative the operands "
+	"follow",
+	"[type_rule_interpreter]"
+)
+{
+	const auto rule = scaling_interpreter();
+	const auto real = numerical_type::float32;
+	const auto complex = numerical_type::complex_float32;
+	const data_type_vector_type outputs = { complex };
+	const std::vector<data_type_vector_type> inputs = {
+		{ complex, complex },
+		{ complex, real },
+		{ real, complex },
+	};
+
+	for (std::size_t i = 0; i < inputs.size(); ++i)
+	{
+		const auto resolution = rule.resolve(
+			span<const numerical_type>(),
+			make_span(outputs),
+			make_span(inputs[i])
+		);
+
+		REQUIRE( resolution );
+		CHECK( resolution.get_alternative() == i );
+		CHECK( resolution.get_pivot(0) == inputs[i][0] );
+	}
+}
+
+TEST_CASE(
+	"a rule with alternatives should state every type an input may have",
+	"[type_rule_interpreter]"
+)
+{
+	using Catch::Matchers::ContainsSubstring;
+
+	const auto rule = scaling_interpreter();
+	data_type_vector_type outputs(1, numerical_type::unknown);
+
+	CHECK_THROWS_WITH(
+		deduce_types(
+			rule,
+			outputs,
+			{ numerical_type::complex_float32, numerical_type::float64 }
+		),
+		ContainsSubstring("input operand 'right' has data type float64, but "
+			"this operation requires complex_float32 or float32.")
+	);
+	CHECK_THROWS_WITH(
+		deduce_types(
+			rule,
+			outputs,
+			{ numerical_type::float32, numerical_type::complex_float64 }
+		),
+		ContainsSubstring("this operation requires float32 or "
+			"complex_float32.")
+	);
+	CHECK_THROWS_WITH(
+		deduce_types(
+			rule,
+			outputs,
+			{ numerical_type::int32, numerical_type::float32 }
+		),
+		ContainsSubstring("this operation requires int32.")
+	);
+}
+
+TEST_CASE(
+	"a rule with alternatives should blame the output when one of them "
+	"admits the inputs",
+	"[type_rule_interpreter]"
+)
+{
+	const auto rule = scaling_interpreter();
+	const auto outputs = make_operands({ numerical_type::float32 });
+	const auto inputs = make_operands(
+		{ numerical_type::float32, numerical_type::complex_float32 }
+	);
+
+	CHECK_THROWS_WITH(
+		rule.accept(
+			rule_descriptor(),
+			span<const numerical_type>(),
+			make_span(outputs),
+			make_span(inputs)
+		),
+		Catch::Matchers::ContainsSubstring("output operand 'result' has data "
+			"type float32, but this operation requires complex_float32.")
+	);
+}
+
+TEST_CASE(
+	"a rule with alternatives should name the operand a count mismatch "
+	"leaves without a slot",
+	"[type_rule_interpreter]"
+)
+{
+	const auto rule = scaling_interpreter();
+	data_type_vector_type outputs(1, numerical_type::unknown);
+
+	CHECK_THROWS_WITH(
+		deduce_types(rule, outputs, { numerical_type::float32 }),
 		Catch::Matchers::ContainsSubstring("input operand 'right' is missing.")
 	);
 }

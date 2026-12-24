@@ -5,7 +5,7 @@
 #include <rexlib/core/operation/shape_rule/shape_rule_accessors.hpp>
 #include <rexlib/core/operation/shape_rule/shape_rule_descriptor_of.hpp>
 #include <rexlib/core/operation/type_rule/type_rule_accessors.hpp>
-#include <rexlib/core/operation/type_rule/type_rule_descriptor_of.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_descriptor_table.hpp>
 
 #include <utility>
 
@@ -141,7 +141,11 @@ type_rule_interpreter
 rule_signature<ShapeRule, TypeRule, Parameters>
 ::get_type_interpreter() noexcept
 {
-	return type_rule_interpreter(type_rule_descriptor_of<TypeRule>::get());
+	return type_rule_interpreter(
+		type_rule_descriptor_table<
+			typename TypeRule::alternative_list_type
+		>::get()
+	);
 }
 
 } // namespace rexlib

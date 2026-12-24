@@ -8,8 +8,10 @@
 #include <rexlib/core/numerical/numerical_type_domain_tags.hpp>
 #include <rexlib/core/operation/operand_names.hpp>
 #include <rexlib/core/operation/operation_descriptor.hpp>
+#include <rexlib/core/operation/type_rule/operand_type_rule.hpp>
 #include <rexlib/core/operation/type_rule/type_pivot.hpp>
 #include <rexlib/core/operation/type_rule/type_pivot_descriptor_table.hpp>
+#include <rexlib/core/operation/type_rule/type_rule_descriptor_table.hpp>
 #include <rexlib/core/operation/type_rule/type_slot.hpp>
 #include <rexlib/core/operation/type_rule/type_slot_descriptor_table.hpp>
 #include <rexlib/core/platform/constexpr.hpp>
@@ -17,6 +19,7 @@
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace rexlib;
 using Catch::Matchers::ContainsSubstring;
@@ -34,6 +37,24 @@ using free_pivots = type_list<
 	pivot_from_input<0>,
 	pivot_from_output<0, inexact_type_domain>,
 	pivot_from_output<1, any_type_domain, 0>
+>;
+
+using same_rule = operand_type_rule<
+	type_list<pivot_from_input<0>>,
+	type_list<slot_same_as<0>>,
+	type_list<slot_same_as<0>, slot_same_as<0>>
+>;
+
+using complex_by_real_rule = operand_type_rule<
+	type_list<pivot_from_input<0, complex_type_domain>>,
+	type_list<slot_same_as<0>>,
+	type_list<slot_same_as<0>, slot_real_of<0>>
+>;
+
+using real_first_rule = operand_type_rule<
+	type_list<pivot_from_input<1, complex_type_domain>>,
+	type_list<slot_same_as<0>>,
+	type_list<slot_real_of<0>, slot_same_as<0>>
 >;
 
 using operation_pivot = type_list<pivot_from_operation<test_target_type>>;
@@ -62,12 +83,19 @@ const operation_descriptor& engine_descriptor()
 std::string rejection_of(
 	const type_rule_resolution &resolution,
 	span<const type_slot_descriptor> slots,
-	span<const type_pivot_descriptor> pivots
+	span<const type_pivot_descriptor> pivots,
+	span<const numerical_type> other_types = span<const numerical_type>()
 )
 {
 	try
 	{
-		throw_type_rule_error(engine_descriptor(), resolution, slots, pivots);
+		throw_type_rule_error(
+			engine_descriptor(),
+			resolution,
+			slots,
+			pivots,
+			other_types
+		);
 	}
 	catch (const std::invalid_argument &error)
 	{
@@ -92,6 +120,22 @@ type_rule_resolution resolve_free(numerical_type type)
 		pivots_of<free_pivots>(),
 		make_span(inputs),
 		span<const numerical_type>()
+	);
+}
+
+/// The rejection of two inputs by same_rule.
+type_rule_resolution reject_inputs(numerical_type left, numerical_type right)
+{
+	const std::array<numerical_type, 2> inputs = {{ left, right }};
+	return check_slots(
+		slots_of<slot_same_as<0>, slot_same_as<0>>(),
+		resolve_pivots(
+			pivots_of<same_rule::pivot_list_type>(),
+			make_span(inputs),
+			span<const numerical_type>()
+		),
+		make_span(inputs),
+		false
 	);
 }
 
@@ -418,6 +462,83 @@ TEST_CASE(
 		),
 		ContainsSubstring("output operand 'result' has data type float64, "
 			"but this operation requires float32.")
+	);
+}
+
+TEST_CASE(
+	"throw_type_rule_error should state the other types an operand may have",
+	"[type_rule_engine]"
+)
+{
+	const auto slots = slots_of<slot_same_as<0>>();
+	const std::array<numerical_type, 1> types = {{ numerical_type::float64 }};
+	const std::array<numerical_type, 2> other_types = {{
+		numerical_type::int8,
+		numerical_type::boolean
+	}};
+	const auto resolution = check_slots(
+		slots,
+		resolve_inputs(numerical_type::float32),
+		make_span(types),
+		false
+	);
+
+	CHECK_THAT(
+		rejection_of(
+			resolution,
+			slots,
+			pivots_of<input_pivot>(),
+			make_span(other_types)
+		),
+		ContainsSubstring("but this operation requires float32 or int8 or "
+			"boolean.")
+	);
+}
+
+TEST_CASE(
+	"list_other_required_types should give the type each alternative "
+	"requires of a rejected input",
+	"[type_rule_engine]"
+)
+{
+	const auto alternatives = type_rule_descriptor_table<
+		type_list<same_rule, complex_by_real_rule, complex_by_real_rule>
+	>::get();
+
+	CHECK(
+		list_other_required_types(
+			alternatives,
+			reject_inputs(
+				numerical_type::complex_float32,
+				numerical_type::float64
+			)
+		) == std::vector<numerical_type>{ numerical_type::float32 }
+	);
+
+	// The second alternative does not admit the first input.
+	CHECK(
+		list_other_required_types(
+			alternatives,
+			reject_inputs(numerical_type::float32, numerical_type::float64)
+		).empty()
+	);
+}
+
+TEST_CASE(
+	"list_other_required_types should leave out an alternative that needs "
+	"the type of the rejected input itself",
+	"[type_rule_engine]"
+)
+{
+	const auto alternatives = type_rule_descriptor_table<
+		type_list<same_rule, real_first_rule>
+	>::get();
+
+	CHECK(
+		list_other_required_types(
+			alternatives,
+			reject_inputs(numerical_type::float32, numerical_type::float64)
+		).empty()
 	);
 }
 

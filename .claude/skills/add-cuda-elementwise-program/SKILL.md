@@ -29,7 +29,9 @@ say which fails.
   position of the element along the core axes of the outputs
   (`core_index_tag`), as `split_key`'s. Any other index is a new tag: stop
   and say which.
-- The type rule of the operation has one pivot, which an operand supplies.
+- The type rule of the operation has one pivot, which an operand supplies,
+  or is a `type_rule_alternatives` of such rules, as `multiply`'s, with a
+  functor that takes the inputs of each.
 - The shape rule places its core axes last and its outputs' core has a
   fixed number of axes.
 
@@ -51,7 +53,8 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
    count of launchers against the count of types the rule admits, worked
    out from the rule and not from a run. Where the inputs are not all of
    the pivot's type, as `where`'s condition, the call is given the types of
-   the inputs for a pivot. Launchers with an index or with parameters are
+   the inputs for a pivot. A rule with alternatives has a call for each,
+   given its position too. Launchers with an index or with parameters are
    checked with `check_launch_table`, which takes the operation and the
    table. A new category adds the directory of that test to
    `tests/unitary/src/programs/CMakeLists.txt`.
@@ -59,7 +62,7 @@ In `plugins/cuda/`, for an operation `<op>` of `<category>`:
    `tests/integration/src/test_<category>.cpp`: the operation, that same
    count, the inputs it defines a result for and the tolerance of each
    output; and, where the inputs are not all of the type under test, their
-   types for it. A new category writes that function and the five cases of
+   types for it. A rule with alternatives has a subject for each. A new category writes that function and the five cases of
    `test_arithmetic.cpp`, each of which is a call of a function of
    `elementwise/` over the subjects, and lists its file in
    `tests/integration/src/CMakeLists.txt`. An operation without inputs is

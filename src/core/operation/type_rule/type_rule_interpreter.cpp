@@ -4,6 +4,8 @@
 
 #include <core/operation/type_rule/type_rule_engine.hpp>
 
+#include <rexlib/core/platform/assert.hpp>
+
 #include <boost/container/small_vector.hpp>
 
 #include <algorithm>
@@ -36,13 +38,182 @@ span<const numerical_type> view(const data_type_buffer_type &types) noexcept
 	return make_span(types.data(), types.size());
 }
 
+/**
+ * @brief Check that there is one operand per slot of a rule.
+ */
+type_rule_resolution check_operand_counts(
+	const type_rule_descriptor &rule,
+	std::size_t output_count,
+	std::size_t input_count
+) noexcept
+{
+	const auto output_slot_count = rule.get_output_slots().size();
+	if (output_count != output_slot_count)
+	{
+		return type_rule_resolution::failure(
+			type_rule_status::operand_count_mismatch,
+			std::min(output_count, output_slot_count),
+			true,
+			numerical_type::unknown
+		);
+	}
+
+	const auto input_slot_count = rule.get_input_slots().size();
+	if (input_count != input_slot_count)
+	{
+		return type_rule_resolution::failure(
+			type_rule_status::operand_count_mismatch,
+			std::min(input_count, input_slot_count),
+			false,
+			numerical_type::unknown
+		);
+	}
+
+	return type_rule_resolution();
+}
+
+/**
+ * @brief Compute the data types of the outputs of one alternative.
+ */
+type_rule_resolution deduce_alternative(
+	const type_rule_descriptor &rule,
+	span<const numerical_type> operation_data_types,
+	span<numerical_type> output_types,
+	span<const numerical_type> input_types
+) noexcept
+{
+	auto resolution =
+		check_operand_counts(rule, output_types.size(), input_types.size());
+	if (resolution)
+	{
+		resolution = resolve_pivots(
+			rule.get_pivots(),
+			input_types,
+			operation_data_types
+		);
+	}
+	if (resolution)
+	{
+		resolution = check_slots(
+			rule.get_input_slots(),
+			resolution,
+			input_types,
+			false
+		);
+	}
+	if (resolution)
+	{
+		resolution = evaluate_slots(
+			rule.get_output_slots(),
+			resolution,
+			output_types,
+			true
+		);
+	}
+	return resolution;
+}
+
+/**
+ * @brief Resolve one alternative against the types of every operand.
+ */
+type_rule_resolution resolve_alternative(
+	const type_rule_descriptor &rule,
+	span<const numerical_type> operation_data_types,
+	span<const numerical_type> output_types,
+	span<const numerical_type> input_types
+) noexcept
+{
+	auto resolution =
+		check_operand_counts(rule, output_types.size(), input_types.size());
+	if (resolution)
+	{
+		resolution = resolve_pivots(
+			rule.get_pivots(),
+			input_types,
+			operation_data_types
+		);
+	}
+	if (resolution)
+	{
+		resolution = bind_free_pivots(
+			rule.get_pivots(),
+			resolution,
+			output_types
+		);
+	}
+	if (resolution)
+	{
+		resolution = check_slots(
+			rule.get_input_slots(),
+			resolution,
+			input_types,
+			false
+		);
+	}
+	if (resolution)
+	{
+		resolution = check_slots(
+			rule.get_output_slots(),
+			resolution,
+			output_types,
+			true
+		);
+	}
+	return resolution;
+}
+
+/**
+ * @brief Find the alternative operands follow.
+ *
+ * @tparam Resolve Called with an alternative, gives its resolution.
+ * @param alternatives The alternatives, at least one.
+ * @param resolve Resolves one of them.
+ * @return type_rule_resolution The resolution of the first alternative that
+ * admits the operands. If none does, that of the first one rejecting an
+ * output, or of the first one.
+ */
+template <typename Resolve>
+type_rule_resolution find_alternative(
+	span<const type_rule_descriptor> alternatives,
+	Resolve resolve
+) noexcept
+{
+	type_rule_resolution rejection;
+	for (std::size_t i = 0; i < alternatives.size(); ++i)
+	{
+		auto resolution = resolve(alternatives[i]);
+		resolution.set_alternative(i);
+		if (resolution)
+		{
+			return resolution;
+		}
+
+		const auto comes_first =
+			resolution.is_output_operand() && !rejection.is_output_operand();
+		if (i == 0 || comes_first)
+		{
+			rejection = resolution;
+		}
+	}
+
+	return rejection;
+}
+
 } // anonymous namespace
 
 type_rule_interpreter::type_rule_interpreter(
 	const type_rule_descriptor &rule
 ) noexcept
-	: m_rule(&rule)
+	: m_alternatives(make_span(&rule, 1))
 {
+}
+
+type_rule_interpreter::type_rule_interpreter(
+	span<const type_rule_descriptor> alternatives
+) noexcept
+	: m_alternatives(alternatives)
+{
+	REXLIB_ASSERT(!m_alternatives.empty());
 }
 
 void type_rule_interpreter::check_instance(
@@ -50,7 +221,8 @@ void type_rule_interpreter::check_instance(
 	span<const numerical_type> operation_data_types
 ) const
 {
-	const auto pivots = m_rule->get_pivots();
+	// Only a rule without alternatives reads data types of the instance.
+	const auto pivots = m_alternatives[0].get_pivots();
 
 	const auto read_count = static_cast<std::size_t>(std::count_if(
 		pivots.begin(),
@@ -98,42 +270,24 @@ void type_rule_interpreter::deduce(
 	span<const operand_specification> inputs
 ) const
 {
-	auto resolution =
-		check_operand_counts(canonical_outputs.size(), inputs.size());
-	if (!resolution)
-	{
-		throw_error(descriptor, resolution);
-	}
-
 	const auto input_types = gather_data_types(inputs);
 	data_type_buffer_type output_types(
 		canonical_outputs.size(),
 		numerical_type::unknown
 	);
 
-	resolution = resolve_pivots(
-		m_rule->get_pivots(),
-		view(input_types),
-		operation_data_types
+	const auto resolution = find_alternative(
+		m_alternatives,
+		[&] (const type_rule_descriptor &rule) noexcept
+		{
+			return deduce_alternative(
+				rule,
+				operation_data_types,
+				make_span(output_types.data(), output_types.size()),
+				view(input_types)
+			);
+		}
 	);
-	if (resolution)
-	{
-		resolution = check_slots(
-			m_rule->get_input_slots(),
-			resolution,
-			view(input_types),
-			false
-		);
-	}
-	if (resolution)
-	{
-		resolution = evaluate_slots(
-			m_rule->get_output_slots(),
-			resolution,
-			make_span(output_types.data(), output_types.size()),
-			true
-		);
-	}
 	if (!resolution)
 	{
 		throw_error(descriptor, resolution);
@@ -172,39 +326,18 @@ type_rule_resolution type_rule_interpreter::resolve(
 	span<const numerical_type> input_types
 ) const noexcept
 {
-	auto resolution =
-		check_operand_counts(output_types.size(), input_types.size());
-	if (!resolution)
-	{
-		return resolution;
-	}
-
-	const auto pivots = m_rule->get_pivots();
-
-	resolution = resolve_pivots(pivots, input_types, operation_data_types);
-	if (resolution)
-	{
-		resolution = bind_free_pivots(pivots, resolution, output_types);
-	}
-	if (resolution)
-	{
-		resolution = check_slots(
-			m_rule->get_input_slots(),
-			resolution,
-			input_types,
-			false
-		);
-	}
-	if (resolution)
-	{
-		resolution = check_slots(
-			m_rule->get_output_slots(),
-			resolution,
-			output_types,
-			true
-		);
-	}
-	return resolution;
+	return find_alternative(
+		m_alternatives,
+		[&] (const type_rule_descriptor &rule) noexcept
+		{
+			return resolve_alternative(
+				rule,
+				operation_data_types,
+				output_types,
+				input_types
+			);
+		}
+	);
 }
 
 void type_rule_interpreter::throw_error(
@@ -212,44 +345,20 @@ void type_rule_interpreter::throw_error(
 	const type_rule_resolution &resolution
 ) const
 {
+	const auto &rule = m_alternatives[resolution.get_alternative()];
+	const auto other_types = list_other_required_types(
+		m_alternatives,
+		resolution
+	);
 	throw_type_rule_error(
 		descriptor,
 		resolution,
 		resolution.is_output_operand()
-			? m_rule->get_output_slots()
-			: m_rule->get_input_slots(),
-		m_rule->get_pivots()
+			? rule.get_output_slots()
+			: rule.get_input_slots(),
+		rule.get_pivots(),
+		make_span(other_types)
 	);
-}
-
-type_rule_resolution type_rule_interpreter::check_operand_counts(
-	std::size_t output_count,
-	std::size_t input_count
-) const noexcept
-{
-	const auto output_slot_count = m_rule->get_output_slots().size();
-	if (output_count != output_slot_count)
-	{
-		return type_rule_resolution::failure(
-			type_rule_status::operand_count_mismatch,
-			std::min(output_count, output_slot_count),
-			true,
-			numerical_type::unknown
-		);
-	}
-
-	const auto input_slot_count = m_rule->get_input_slots().size();
-	if (input_count != input_slot_count)
-	{
-		return type_rule_resolution::failure(
-			type_rule_status::operand_count_mismatch,
-			std::min(input_count, input_slot_count),
-			false,
-			numerical_type::unknown
-		);
-	}
-
-	return type_rule_resolution();
 }
 
 } // namespace rexlib

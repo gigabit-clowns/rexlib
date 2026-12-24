@@ -48,10 +48,15 @@ struct rule_always_supported : std::true_type {};
  * can execute, which is legitimately narrower than what the operation
  * allows.
  *
- * @tparam Rule The operand_type_rule to interpret.
+ * With a rule of alternatives, the pivots are those of the alternative the
+ * operands follow, and each alternative is dispatched over its own.
+ *
+ * @tparam Rule The operand_type_rule to interpret, or the
+ * type_rule_alternatives.
  * @tparam Support Predicate instantiated as Support<Pivots...> over the
- * resolved pivot element types. When it rejects a combination the factory
- * is not invoked, so its body is never instantiated for that combination.
+ * resolved pivot element types, of whichever alternative they are. When it
+ * rejects a combination the factory is not invoked, so its body is never
+ * instantiated for that combination.
  */
 template <
 	typename Rule,
@@ -109,7 +114,7 @@ public:
 	);
 
 private:
-	using pivot_indices = std::make_index_sequence<Rule::pivot_count>;
+	using alternative_list_type = typename Rule::alternative_list_type;
 
 	/**
 	 * @brief Whether a pivot combination should be instantiated at all.
@@ -119,14 +124,15 @@ private:
 	 * the two callers must agree and because MSVC fails to compile the
 	 * expression when it is built inline from a generic lambda's pack.
 	 *
+	 * @tparam Alternative The operand_type_rule the pivots are of.
 	 * @tparam Pivots The candidate pivot element types.
 	 */
-	template <typename... Pivots>
+	template <typename Alternative, typename... Pivots>
 	struct is_admissible
 		: std::integral_constant<
 			bool,
 			type_rule_pivots_in_domain<
-				typename Rule::pivot_list_type,
+				typename Alternative::pivot_list_type,
 				type_list<Pivots...>
 			>::value &&
 			Support<Pivots...>::value
@@ -136,27 +142,74 @@ private:
 
 	static type_rule_interpreter get_interpreter() noexcept;
 
-	template <typename F, std::size_t... PivotIndices>
+	/**
+	 * @brief Dispatch the pivots of the alternative the operands follow.
+	 *
+	 * @tparam First The first alternative left to consider.
+	 * @tparam Rest The ones after it.
+	 * @param index The position of the alternative the operands follow
+	 * among those left to consider.
+	 */
+	template <typename F, typename First, typename... Rest>
+	static std::shared_ptr<program> dispatch_alternative(
+		F &&factory,
+		const type_rule_resolution &resolution,
+		std::size_t index,
+		type_list<First, Rest...> alternatives
+	);
+
+	template <typename F>
+	REXLIB_NORETURN
+	static std::shared_ptr<program> dispatch_alternative(
+		F &&factory,
+		const type_rule_resolution &resolution,
+		std::size_t index,
+		type_list<> alternatives
+	);
+
+	template <typename Alternative, typename F, std::size_t... PivotIndices>
 	static std::shared_ptr<program> dispatch_pivots(
 		F &&factory,
 		const type_rule_resolution &resolution,
 		std::index_sequence<PivotIndices...>
 	);
 
-	template <std::size_t... PivotIndices>
+	/**
+	 * @brief Check the support of the pivots of the alternative the
+	 * operands follow.
+	 *
+	 * @tparam First The first alternative left to consider.
+	 * @tparam Rest The ones after it.
+	 * @param index The position of the alternative the operands follow
+	 * among those left to consider.
+	 */
+	template <typename First, typename... Rest>
+	static bool check_alternative_support(
+		const type_rule_resolution &resolution,
+		std::size_t index,
+		type_list<First, Rest...> alternatives
+	);
+
+	static bool check_alternative_support(
+		const type_rule_resolution &resolution,
+		std::size_t index,
+		type_list<> alternatives
+	);
+
+	template <typename Alternative, std::size_t... PivotIndices>
 	static bool check_support(
 		const type_rule_resolution &resolution,
 		std::index_sequence<PivotIndices...>
 	);
 
-	template <typename F, typename Pivots>
+	template <typename Alternative, typename F, typename Pivots>
 	static std::shared_ptr<program> invoke_if(
 		std::true_type supported,
 		F &&factory,
 		Pivots pivot_types
 	);
 
-	template <typename F, typename Pivots>
+	template <typename Alternative, typename F, typename Pivots>
 	REXLIB_NORETURN
 	static std::shared_ptr<program> invoke_if(
 		std::false_type supported,
