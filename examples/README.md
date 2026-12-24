@@ -6,9 +6,11 @@ written in.
 
 | Example | What it does |
 |---|---|
+| [python/ab_initio](python/ab_initio/) | Makes a first map of the particles of a RELION STAR file without a reference, as RELION's InitialModel job: stochastic gradient descent on mini-batches, with a global search of the poses in a coarse and a fine pass |
 | [python/expectation_maximization](python/expectation_maximization/) | Runs one expectation-maximization iteration on the particles of a RELION STAR file: a global search of their poses against a reference map, in a coarse and a fine pass, and the next map |
 | [python/extract_particles](python/extract_particles/) | Extracts normalized particles from micrographs at RELION coordinates, into MRC stacks and a STAR file |
 | [python/reconstruct](python/reconstruct/) | Reconstructs a volume from the particles of a RELION STAR file by direct Fourier inversion |
+| [python/refine_3d](python/refine_3d/) | Refines a map against the particles of a RELION STAR file, as RELION's auto-refine: two independent halves, iterations of expectation and maximization, and a search of the poses that gets finer, then local, until it is finer than the data tell apart |
 
 ## Running the Python examples
 
