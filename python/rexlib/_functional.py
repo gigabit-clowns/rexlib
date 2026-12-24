@@ -1150,6 +1150,18 @@ def square(
 	"""Compute the element-wise square of an array."""
 	return _raw.square(x, _resolve_context(context), out)
 
+def abs2(
+	x: Array,
+	context: ExecutionContext | None = None,
+	out: Array | None = None
+) -> Array:
+	"""Compute the element-wise squared modulus of an array.
+
+	The result is real: that of a complex array has the real type of its
+	precision, and that of any other the type of x.
+	"""
+	return _raw.abs2(x, _resolve_context(context), out)
+
 def reciprocal(
 	x: Array,
 	context: ExecutionContext | None = None,

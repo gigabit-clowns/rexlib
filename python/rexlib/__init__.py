@@ -61,6 +61,7 @@ from ._binding.ndarray import (
 from ._ndarray import from_dlpack as from_dlpack
 from ._functional import (
 	abs as abs,
+	abs2 as abs2,
 	acos as acos,
 	acosh as acosh,
 	add as add,
@@ -212,6 +213,7 @@ __all__ = [
 	"Version",
 	"__version__",
 	"abs",
+	"abs2",
 	"acos",
 	"acosh",
 	"add",

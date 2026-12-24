@@ -49,6 +49,11 @@ void bind_power(nb::module_ &m)
 		nb::arg("out").none() = nb::none()
 	);
 	m.def(
+		"abs2", &rexlib::abs2,
+		nb::arg("x"), nb::arg("context"),
+		nb::arg("out").none() = nb::none()
+	);
+	m.def(
 		"reciprocal", &rexlib::reciprocal,
 		nb::arg("x"), nb::arg("context"),
 		nb::arg("out").none() = nb::none()

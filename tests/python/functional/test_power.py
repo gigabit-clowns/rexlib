@@ -39,6 +39,28 @@ def test_unary_operation_matches_numpy(operation, expected, __setup_context):
 
 	assert numpy.allclose(numpy.asarray(result), expected(x))
 
+@pytest.mark.parametrize(
+	("data_type", "real_type"),
+	[
+		(numpy.complex64, numpy.float32),
+		(numpy.complex128, numpy.float64),
+		(numpy.float32, numpy.float32),
+		(numpy.int16, numpy.int16),
+	]
+)
+def test_abs2_matches_numpy(data_type, real_type, __setup_context):
+	parts = numpy.array([[3.0, -1.0, 0.0], [7.0, -5.0, 2.0]])
+	x = parts.astype(data_type)
+	if numpy.iscomplexobj(x):
+		x += 1j * numpy.array([[4.0, 2.0, -6.0], [0.0, 1.0, 9.0]])
+
+	result = rexlib.abs2(rexlib.from_dlpack(x), context=__setup_context)
+
+	assert numpy.asarray(result).dtype == real_type
+	assert numpy.array_equal(
+		numpy.asarray(result), x.real * x.real + x.imag * x.imag
+	)
+
 def __softmax(x, axis=None):
 	shifted = numpy.exp(x - numpy.amax(x, axis=axis, keepdims=True))
 	return shifted / numpy.sum(shifted, axis=axis, keepdims=True)

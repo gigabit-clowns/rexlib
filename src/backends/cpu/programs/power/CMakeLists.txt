@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-cpu-programs-obj
 	PRIVATE
+		abs2_program.cpp
 		cbrt_program.cpp
 		exp2_program.cpp
 		exp_program.cpp

@@ -3,6 +3,7 @@
 target_sources(
 	rexlib-unitary-tests
 	PRIVATE
+		test_abs2_functor.cpp
 		test_cbrt_functor.cpp
 		test_exp_functor.cpp
 		test_exp2_functor.cpp

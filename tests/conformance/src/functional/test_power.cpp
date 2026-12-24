@@ -7,6 +7,7 @@
 
 #include "../fixtures/elementwise_verb_fixture.hpp"
 
+#include <rexlib/ops/power/abs2_operation.hpp>
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp2_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
@@ -24,13 +25,17 @@
 #include <rexlib/core/hardware/memory_resource_affinity.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/ndarray/array_descriptor.hpp>
+#include <rexlib/core/numerical/fixed_width_float.hpp>
+#include <rexlib/core/numerical/numerical_type_domain_tags.hpp>
 #include <rexlib/core/numerical/numerical_type_traits.hpp>
 #include <rexlib/core/span.hpp>
 #include <rexlib/functional/creation.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
@@ -116,6 +121,22 @@ void check_softmax_line(
 	}
 }
 
+// The squared modulus of an element, by the definition of it.
+struct squared_modulus
+{
+	template <typename T>
+	T operator()(T x) const
+	{
+		return static_cast<T>(x * x);
+	}
+
+	template <typename T>
+	T operator()(const std::complex<T> &x) const
+	{
+		return static_cast<T>(x.real() * x.real() + x.imag() * x.imag());
+	}
+};
+
 // Scores scattered over a range, the same on every run.
 std::vector<float> make_scores(std::size_t length, float offset)
 {
@@ -150,6 +171,136 @@ TEST_CASE_METHOD(
 		rexlib::square,
 		{ element_value(2, 1), element_value(1.5, -0.5), element_value(3, 0) },
 		[](auto x) { return x * x; }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"abs2 computes the squared modulus of each element, producing the real "
+	"equivalent type for a complex one",
+	"[array_power]"
+)
+{
+	// Every result is a small multiple of a quarter, exact in each
+	// precision.
+	check_unary<abs2_operation>(
+		rexlib::abs2,
+		{ element_value(2, 1), element_value(1.5, -0.5), element_value(3, 4) },
+		squared_modulus()
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"abs2 drops the sign of each element",
+	"[array_power]"
+)
+{
+	check_unary<abs2_operation, signed_arithmetic_type_domain>(
+		rexlib::abs2,
+		{ element_value(-3, -4), element_value(5, -2), element_value(-6, 0) },
+		squared_modulus()
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"abs2 wraps the square of an integer to its type",
+	"[array_power]"
+)
+{
+	const auto narrow = make_array(
+		context,
+		{ 3 },
+		std::vector<std::int8_t>{ 100, -128, -12 }
+	);
+	const auto wide = make_array(
+		context,
+		{ 2 },
+		std::vector<std::uint32_t>{ 65537, 4294967295 }
+	);
+
+	// 10000 is 16, 16384 is 0 and 144 is -112 modulo 256.
+	CHECK(
+		download<std::int8_t>(rexlib::abs2(narrow, context)) ==
+		std::vector<std::int8_t>{ 16, 0, -112 }
+	);
+	// 65537^2 is 2^32 + 2^17 + 1.
+	CHECK(
+		download<std::uint32_t>(rexlib::abs2(wide, context)) ==
+		std::vector<std::uint32_t>{ 131073, 1 }
+	);
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"abs2 of a half precision complex element is rounded once",
+	"[array_power]"
+)
+{
+	using complex_half = std::complex<float16_t>;
+	const auto operand = make_array(
+		context,
+		{ 2 },
+		std::vector<complex_half>{
+			complex_half(float16_t(47.0F), float16_t(41.0F)),
+			complex_half(float16_t(200.0F), float16_t(200.0F))
+		}
+	);
+
+	const auto result =
+		download<float16_t>(rexlib::abs2(operand, context));
+
+	// 47^2 + 41^2 is 3890, a half precision value. Each square rounded to
+	// half precision, 2208 and 1681, adds up to 3888.
+	REQUIRE( result.size() == 2 );
+	CHECK( static_cast<float>(result[0]) == 3890.0F );
+	// 80000 is beyond the largest half precision value.
+	CHECK( std::isinf(static_cast<float>(result[1])) );
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"abs2 of a complex element is infinite with an infinite part and "
+	"not-a-number with a part that is",
+	"[array_power]"
+)
+{
+	const auto highest = std::numeric_limits<float>::infinity();
+	const auto unordered = std::numeric_limits<float>::quiet_NaN();
+	const auto operand = make_array(
+		context,
+		{ 4 },
+		std::vector<std::complex<float>>{
+			{ -highest, 1.0F },
+			{ 0.0F, highest },
+			{ unordered, 1.0F },
+			{ highest, unordered }
+		}
+	);
+
+	const auto result = download<float>(rexlib::abs2(operand, context));
+
+	REQUIRE( result.size() == 4 );
+	CHECK( result[0] == highest );
+	CHECK( result[1] == highest );
+	CHECK( std::isnan(result[2]) );
+	CHECK( std::isnan(result[3]) );
+}
+
+TEST_CASE_METHOD(
+	elementwise_verb_fixture,
+	"abs2 writes over a real input",
+	"[array_power]"
+)
+{
+	auto operand =
+		make_array(context, { 3 }, std::vector<float>{ -1.5F, 2.0F, 0.0F });
+
+	rexlib::abs2(operand, context, &operand);
+
+	CHECK(
+		download<float>(operand) == std::vector<float>{ 2.25F, 4.0F, 0.0F }
 	);
 }
 

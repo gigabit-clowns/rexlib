@@ -4,6 +4,7 @@
 
 #include <rexlib/functional/power.hpp>
 
+#include <rexlib/ops/power/abs2_operation.hpp>
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
 #include <rexlib/ops/power/exp2_operation.hpp>
@@ -46,6 +47,15 @@ TEST_CASE_METHOD(
 )
 {
 	check_unary_verb<square_operation>(square);
+}
+
+TEST_CASE_METHOD(
+	verb_dispatch_fixture,
+	"abs2 dispatches an abs2_operation with its single input",
+	"[array_power]"
+)
+{
+	check_unary_verb<abs2_operation>(abs2);
 }
 
 TEST_CASE_METHOD(

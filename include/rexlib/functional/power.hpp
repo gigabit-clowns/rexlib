@@ -54,6 +54,27 @@ array square(
 );
 
 /**
+ * @brief Compute the element-wise squared modulus of an array.
+ *
+ * For complex types, the output is the real equivalent of the input type
+ * (e.g. complex_float32 -> float32).
+ *
+ * @param x The array whose squared modulus is computed.
+ * @param context The execution context used for dispatching.
+ * @param out Optional output parameter to be re-used.
+ * @return array The array holding the element-wise squared modulus.
+ *
+ * @note The squared modulus of a complex element is the sum of the squares
+ * of its parts, so it is NaN where either part is, whatever the other.
+ */
+REXLIB_API
+array abs2(
+	const_array_ref x,
+	const execution_context &context,
+	array *out = nullptr
+);
+
+/**
  * @brief Compute the element-wise reciprocal of an array.
  *
  * @param x The array whose reciprocal is computed.

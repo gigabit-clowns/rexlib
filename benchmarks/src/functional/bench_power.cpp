@@ -6,12 +6,14 @@
 #include "../fixtures/make_array.hpp"
 #include "../fixtures/measure.hpp"
 
+#include <rexlib/functional/arithmetic.hpp>
 #include <rexlib/functional/power.hpp>
 
 #include <rexlib/core/dispatch/execution_context.hpp>
 #include <rexlib/core/ndarray/array.hpp>
 #include <rexlib/core/span.hpp>
 
+#include <complex>
 #include <cstddef>
 #include <random>
 #include <sstream>
@@ -113,7 +115,50 @@ void benchmark_score_tables(const char *type)
 	}
 }
 
+/**
+ * @brief Benchmark abs2 of a million complex elements, and the square of
+ * abs beside it.
+ */
+template <typename T>
+void benchmark_squared_modulus(const char *type)
+{
+	const auto context = make_benchmark_context();
+	const extent_list_type extents = { 1024, 1024 };
+	std::vector<std::complex<T>> values(extents[0] * extents[1]);
+	std::mt19937 engine(89);
+	std::uniform_real_distribution<double> part(-100.0, 100.0);
+	for (auto &value : values)
+	{
+		const auto real = static_cast<T>(part(engine));
+		const auto imag = static_cast<T>(part(engine));
+		value = std::complex<T>(real, imag);
+	}
+	const auto x = make_array(context, extents, values);
+
+	array power;
+	measure(describe("abs2", type, extents, {}), [&]
+	{
+		return abs2(x, context, &power);
+	});
+
+	array magnitude;
+	measure(describe("square of abs", type, extents, {}), [&]
+	{
+		abs(x, context, &magnitude);
+		return square(magnitude, context, &power);
+	});
+}
+
 } // anonymous namespace
+
+TEST_CASE(
+	"abs2 of a million complex elements",
+	"[power][abs2]"
+)
+{
+	benchmark_squared_modulus<float>("complex_float32");
+	benchmark_squared_modulus<double>("complex_float64");
+}
 
 TEST_CASE(
 	"softmax of a table of a million scores",

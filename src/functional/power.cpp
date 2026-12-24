@@ -5,6 +5,7 @@
 #include "array_axes.hpp"
 
 #include <rexlib/core/dispatch/execute.hpp>
+#include <rexlib/ops/power/abs2_operation.hpp>
 #include <rexlib/ops/power/cbrt_operation.hpp>
 #include <rexlib/ops/power/exp_operation.hpp>
 #include <rexlib/ops/power/exp2_operation.hpp>
@@ -39,6 +40,15 @@ array square(
 )
 {
 	return execute_unary(ops::square_operation(), x, context, out);
+}
+
+array abs2(
+	const_array_ref x,
+	const execution_context &context,
+	array *out
+)
+{
+	return execute_unary(ops::abs2_operation(), x, context, out);
 }
 
 array reciprocal(

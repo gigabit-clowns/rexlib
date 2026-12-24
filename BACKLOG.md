@@ -34,15 +34,6 @@ What the operations of an expectation step still lack.
   `insert_slices` and `insert_weighted_slices`. The CPU skeleton of the
   matching already takes what stands for the CTF as a policy.
 
-## 2. `abs2`
-
-    abs2(x) = abs(x)^2
-
-per element. The result is real: for a complex `x` it has the real type of
-its precision, and for any other the type of `x`. It replaces
-`square(abs(x))`, which takes a square root to square it again and holds
-an array in between. The name is the one Eigen and Julia use.
-
 ## 3. The power of a half spectrum per shell
 
     em::half_spectrum_radial_power_2d(spectrum)
