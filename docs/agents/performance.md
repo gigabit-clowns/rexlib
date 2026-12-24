@@ -29,13 +29,39 @@ per element. Its code per element is in a header.
 
 | Write | Instead of |
 |---|---|
-| A loop of its own around `sin`, `exp` and the like | A call to one inside a loop meant to vectorize: without `-ffast-math`, which the library does not use, it has no vector form |
+| `sin`, `exp` and the like over a buffer, with [`resolve_run_function`](#elementary-functions) | A call to one per element: without `-ffast-math`, which the library does not use, it has no vector form |
 | A complex product on its real and imaginary parts | `std::complex` multiplication, which calls the library for NaN operands |
 | A later pass that skips the element, or a select between integers | `condition ? expression : 0` on floating point values |
 | A signed 32-bit index where it converts to floating point | `std::size_t` |
 | Scratch in a `std::array` on the stack of the caller | Scratch the compiler cannot prove apart from the operands |
 | A reduction into `unsigned` | A reduction into `bool` |
 | `isgreater(x, y) \| (isnan(x) & !isnan(y))` | A branch on `isnan` |
+
+### Elementary functions
+
+The CPU backend evaluates an elementary function of float32 or float64
+elements over a run, through what `resolve_run_function`
+(`numerical/elementary_run_functions.hpp`) gives for it, and writes no such
+function itself: Highway evaluates them. A kernel resolves the function when
+it is made and not in every run, and hands it a buffer of its own on the
+stack, a block at a time: the arguments are computed in one loop, the
+function is evaluated, and its results are used in another. An elementwise
+operation takes the kernel of `elementary_kernel_factory` instead.
+
+The result of an element depends on its arguments alone, so a kernel may cut
+its elements into runs as it likes. The header lists how far a result lies
+from the exact one and over which arguments; every other argument, zeros,
+subnormal numbers, infinities and NaNs included, is evaluated by the C
+library, one by one. A processor with another instruction set may give other
+bits within the same distance.
+
+The function that gives a sine and a cosine evaluates Highway's `Sin` and
+`Cos`, and not its `SinCos`: near a multiple of pi / 2 that one loses most of
+its digits, although it states a distance of 1.
+
+`tan`, `cosh`, `cbrt` and `pow` are not in the release of Highway the library
+uses. They keep a call per element, as half precision and the complex types
+do.
 
 With gcc, `-fopt-info-vec-all=<file>` says what was vectorized and why not;
 it appends, so each compilation gets a new file.

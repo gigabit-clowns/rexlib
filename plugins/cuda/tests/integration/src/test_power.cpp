@@ -71,10 +71,13 @@ std::vector<elementwise_subject> make_subjects()
 
 	// A function of the mathematical library is within some ULP of the
 	// correctly rounded result on either side, so the two results are within
-	// the sum of both bounds: glibc's, from its table of known errors for
-	// x86_64 (sysdeps/x86_64/fpu/libm-test-ulps, 2.36), and NVIDIA's, from
-	// the table of the CUDA programming guide (5.6, Floating-Point
-	// Computation). Each is given below as single and double precision.
+	// the sum of both bounds: the CPU's, and NVIDIA's, from the table of the
+	// CUDA programming guide (5.6, Floating-Point Computation). The CPU's is
+	// Highway's, which its unit tests hold it to, for the functions it
+	// evaluates in vector form, and glibc's for the others and for the
+	// arguments out of Highway's, from its table of known errors for x86_64
+	// (sysdeps/x86_64/fpu/libm-test-ulps, 2.36), never above Highway's. Each
+	// is given below as single and double precision.
 	//
 	// Half precision is computed in single precision on both sides and
 	// rounded once. The single precision results are much closer than half
@@ -103,7 +106,7 @@ std::vector<elementwise_subject> make_subjects()
 		1,
 		{ half, ulps(2), ulps(5) }
 	);
-	// glibc: exp 1 and 1. NVIDIA: 2 and 1.
+	// Highway: exp 1 and 1. NVIDIA: 2 and 1.
 	//
 	// cccl#4928: 3.21 and 3.18, 2.98 and 2.86. glibc's cexp: 1 and 2,
 	// 2 and 1. The sums: 4.21 and 5.18, 4.98 and 3.86. In double
@@ -118,17 +121,21 @@ std::vector<elementwise_subject> make_subjects()
 		{ half, ulps(3), ulps(2) },
 		{ half_parts, epsilons(6), epsilons(11) }
 	);
-	// glibc: exp2 1 and 1. NVIDIA: 2 and 1.
+	// Highway: exp2 2 and 2. NVIDIA: 2 and 1.
 	const auto exponential_of_two = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(2) }
+		{ half, ulps(4), ulps(3) }
 	);
-	// glibc: expm1 1 and 1, log1p 1 and 1. NVIDIA: 1 and 1 for both.
-	const auto near_zero = make_tolerances_by_precision(
+	// Highway: expm1 4 and 4, log1p 2 and 2. NVIDIA: 1 and 1 for both.
+	const auto exponential_less_one = make_tolerances_by_precision(
 		1,
-		{ half, ulps(2), ulps(2) }
+		{ half, ulps(5), ulps(5) }
 	);
-	// glibc: log 1 and 1. NVIDIA: 1 and 1.
+	const auto logarithm_of_one_more = make_tolerances_by_precision(
+		1,
+		{ half, ulps(3), ulps(3) }
+	);
+	// Highway: log 4 and 4. NVIDIA: 1 and 1.
 	//
 	// cccl#5185: 2.12 and 1.82, 2.28 and 1.69. glibc's clog: 3 and 1,
 	// 3 and 1. The sums: 5.12 and 2.82, 5.28 and 2.69. Both take the real
@@ -136,10 +143,10 @@ std::vector<elementwise_subject> make_subjects()
 	// it is its own error that is bounded there too.
 	const auto logarithm = make_tolerances_by_precision(
 		1,
-		{ half, ulps(2), ulps(2) },
+		{ half, ulps(5), ulps(5) },
 		{ half_parts, epsilons(6), epsilons(6) }
 	);
-	// glibc: log10 2 and 2. NVIDIA: 2 and 1.
+	// Highway: log10 2 and 2. NVIDIA: 2 and 1.
 	//
 	// The device multiplies each part of the logarithm of a complex value
 	// by a constant that is within half an ULP, and the product adds half
@@ -150,10 +157,10 @@ std::vector<elementwise_subject> make_subjects()
 		{ half, ulps(4), ulps(3) },
 		{ half_parts, epsilons(8), epsilons(7) }
 	);
-	// glibc: log2 1 and 2. NVIDIA: 1 and 1.
+	// Highway: log2 2 and 2. NVIDIA: 1 and 1.
 	const auto binary_logarithm = make_tolerances_by_precision(
 		1,
-		{ half, ulps(2), ulps(3) }
+		{ half, ulps(3), ulps(3) }
 	);
 	// A division is correctly rounded. The reciprocal of a complex value is
 	// a complex division, whose bound is that of `divide` (see
@@ -243,7 +250,7 @@ std::vector<elementwise_subject> make_subjects()
 			std::make_shared<ops::expm1_operation>(),
 			3,
 			anywhere(1),
-			near_zero,
+			exponential_less_one,
 		},
 		{
 			std::make_shared<ops::log_operation>(),
@@ -261,7 +268,7 @@ std::vector<elementwise_subject> make_subjects()
 			std::make_shared<ops::log1p_operation>(),
 			3,
 			anywhere(1),
-			near_zero,
+			logarithm_of_one_more,
 		},
 		{
 			std::make_shared<ops::log2_operation>(),

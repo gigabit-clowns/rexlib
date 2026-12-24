@@ -204,7 +204,10 @@ plugins/cuda/src/
   elementwise operation that is a function of the values of its inputs
   writes no kernel: its `<operation>_functor` is
   [portable code](#portable-code), and its kernel is a struct that derives
-  from `functor_elementwise_kernel` over that functor and adds nothing. A
+  from `functor_elementwise_kernel` over that functor and adds nothing; one
+  that computes an elementary function takes it through
+  `elementary_kernel_factory`, which evaluates float32 and float64 in vector
+  form. A
   reduction whose `<operation>_reducer` is portable code likewise derives
   its kernel from `reducer_reduction_kernel` over that reducer.
   Written or derived, the kernel of a program is declared in the anonymous

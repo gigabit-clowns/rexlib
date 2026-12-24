@@ -466,20 +466,21 @@ which are `+`, `-`, `*`, `/`, `sqrt`, `floor`, `fmod` and the conversions to
 and from half precision. Exact compares bits, a NaN matching any NaN of its
 type.
 
-A case may bound the distance between floats in ULPs, per real component,
-and states the reason beside it. For a function of the mathematical library
-the reason is the sum of two documented bounds, since each side is within
-its own of the correctly rounded result: glibc's, from its table of known
-errors for x86_64 (`sysdeps/x86_64/fpu/libm-test-ulps`, of the version CI
-runs), and NVIDIA's, from the table of the CUDA programming guide
-(Floating-Point Computation). Half precision is computed in single precision
-on both sides and rounded once, so such a function is within 1 ULP there.
-A bound is never widened until a case passes. A bound of 0 ULP is not exact:
-`-0` and `0` are 0 ULP apart. An infinity is the value after the largest
-finite one, as in the encoding and in the rule for overflow, so a result
-within its bound of the largest finite value may be infinite on one side;
-when exact, an infinity agrees only with itself. Outside the view the bases
-are compared exactly whatever the tolerance.
+A case may bound the distance between floats in ULPs, per real component, and
+states the reason beside it. For a function of the mathematical library the
+reason is the sum of two documented bounds, since each side is within its own
+of the correctly rounded result: the CPU's, which is Highway's for the
+functions it [evaluates in vector form](performance.md#elementary-functions)
+and glibc's for the others, from its table of known errors for x86_64
+(`sysdeps/x86_64/fpu/libm-test-ulps`, of the version CI runs), and NVIDIA's,
+from the table of the CUDA programming guide (Floating-Point Computation). Half
+precision is computed in single precision on both sides and rounded once, so
+such a function is within 1 ULP there. A bound is never widened until a case
+passes. A bound of 0 ULP is not exact: `-0` and `0` are 0 ULP apart. An
+infinity is the value after the largest finite one, as in the encoding and in
+the rule for overflow, so a result within its bound of the largest finite value
+may be infinite on one side; when exact, an infinity agrees only with itself.
+Outside the view the bases are compared exactly whatever the tolerance.
 
 Under a bound of either kind, two complex elements with a NaN part beside an
 infinite one agree whatever the sign of the infinity. C's Annex G counts

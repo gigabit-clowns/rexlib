@@ -56,10 +56,13 @@ std::vector<elementwise_subject> make_subjects()
 
 	// A function of the mathematical library is within some ULP of the
 	// correctly rounded result on either side, so the two results are within
-	// the sum of both bounds: glibc's, from its table of known errors for
-	// x86_64 (sysdeps/x86_64/fpu/libm-test-ulps, 2.36), and NVIDIA's, from
-	// the table of the CUDA programming guide (5.6, Floating-Point
-	// Computation). Each is given below as single and double precision.
+	// the sum of both bounds: the CPU's, and NVIDIA's, from the table of the
+	// CUDA programming guide (5.6, Floating-Point Computation). The CPU's is
+	// Highway's, which its unit tests hold it to, for the functions it
+	// evaluates in vector form, and glibc's for the others and for the
+	// arguments out of Highway's, from its table of known errors for x86_64
+	// (sysdeps/x86_64/fpu/libm-test-ulps, 2.36), never above Highway's. Each
+	// is given below as single and double precision.
 	//
 	// Half precision is computed in single precision on both sides and
 	// rounded once. Their single precision results are much closer than
@@ -82,25 +85,25 @@ std::vector<elementwise_subject> make_subjects()
 	// modulus of the difference within the greater of the two sums in
 	// epsilons of the modulus.
 
-	// glibc: acos 1 and 1. NVIDIA: 2 and 2.
+	// Highway: acos 2 and 2. NVIDIA: 2 and 2.
 	//
 	// cccl#9096: 4.77 and 4.98, 4.78 and 4.24. glibc's cacos: 2 and 2,
 	// 1 and 2. The sums: 6.77 and 6.98, 5.78 and 6.24.
 	const auto arc_cosine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(3) },
+		{ half, ulps(4), ulps(4) },
 		{ half_parts, epsilons(7), epsilons(7) }
 	);
-	// glibc: acosh 2 and 2. NVIDIA: 4 and 3.
+	// Highway: acosh 3 and 3. NVIDIA: 4 and 3.
 	//
 	// cccl#7632: 5.50 and 4.07, 4.84 and 4.04. glibc's cacosh: 2 and 2,
 	// 2 and 1. The sums: 7.50 and 6.07, 6.84 and 5.04.
 	const auto inverse_hyperbolic_cosine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(6), ulps(5) },
+		{ half, ulps(7), ulps(6) },
 		{ half_parts, epsilons(8), epsilons(7) }
 	);
-	// glibc: asin 1 and 1. NVIDIA: 2 and 2.
+	// Highway: asin 2 and 2. NVIDIA: 2 and 2.
 	//
 	// The device takes the arc sine of a complex value as the inverse
 	// hyperbolic sine of the value turned a quarter, turned back, so its
@@ -109,19 +112,19 @@ std::vector<elementwise_subject> make_subjects()
 	// sums: 6.53 and 8.62, 6.46 and 6.87.
 	const auto arc_sine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(3) },
+		{ half, ulps(4), ulps(4) },
 		{ half_parts, epsilons(9), epsilons(7) }
 	);
-	// glibc: asinh 2 and 2. NVIDIA: 3 and 3.
+	// Highway: asinh 3 and 3. NVIDIA: 3 and 3.
 	//
 	// cccl#6428: 6.62 and 5.53, 4.87 and 5.46. glibc's casinh: 2 and 1,
 	// 2 and 1. The sums: 8.62 and 6.53, 6.87 and 6.46.
 	const auto inverse_hyperbolic_sine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(5), ulps(5) },
+		{ half, ulps(6), ulps(6) },
 		{ half_parts, epsilons(9), epsilons(7) }
 	);
-	// glibc: atan 1 and 1. NVIDIA: 2 and 2.
+	// Highway: atan 3 and 3. NVIDIA: 2 and 2.
 	//
 	// The device takes the arc tangent of a complex value as the inverse
 	// hyperbolic tangent of the value turned a quarter, turned back:
@@ -129,25 +132,27 @@ std::vector<elementwise_subject> make_subjects()
 	// sums: 3.49 and 5.91, 2.90 and 5.90.
 	const auto arc_tangent = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(3) },
+		{ half, ulps(5), ulps(5) },
 		{ half_parts, epsilons(6), epsilons(6) }
 	);
-	// glibc: atan2 2 and 0. NVIDIA: 3 and 2.
+	// Highway states no bound for atan2: its unit tests hold it to 3 and 3.
+	// NVIDIA: 3 and 2.
 	const auto angle = make_tolerances_by_precision(
 		1,
-		{ half, ulps(5), ulps(2) }
+		{ half, ulps(6), ulps(5) }
 	);
-	// glibc: atanh 2 and 2. NVIDIA: 3 and 2.
+	// Highway: atanh 3 and 3. NVIDIA: 3 and 2.
 	//
 	// cccl#8601: 4.91 and 2.49, 4.90 and 1.90. glibc's catanh: 1 and 1,
 	// 1 and 1. The sums: 5.91 and 3.49, 5.90 and 2.90.
 	const auto inverse_hyperbolic_tangent = make_tolerances_by_precision(
 		1,
-		{ half, ulps(5), ulps(4) },
+		{ half, ulps(6), ulps(5) },
 		{ half_parts, epsilons(6), epsilons(6) }
 	);
 
-	// glibc: cos 1 and 1, cosh 2 and 2. NVIDIA: cos 2 and 2, cosh 2 and 1.
+	// Highway: cos 3 and 3. glibc: cosh 2 and 2. NVIDIA: cos 2 and 2, cosh
+	// 2 and 1.
 	//
 	// cccl#8804, the hyperbolic cosine: 5.52 and 4.94, 5.07 and 3.87.
 	// glibc's ccosh: 1 and 1, 1 and 1. The sums: 6.52 and 5.94, 6.07 and
@@ -156,7 +161,7 @@ std::vector<elementwise_subject> make_subjects()
 	// ccos is 1 and 1 too.
 	const auto cosine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(3) },
+		{ half, ulps(5), ulps(5) },
 		{ half_parts, epsilons(7), epsilons(7) }
 	);
 	const auto hyperbolic_cosine = make_tolerances_by_precision(
@@ -164,7 +169,8 @@ std::vector<elementwise_subject> make_subjects()
 		{ half, ulps(4), ulps(3) },
 		{ half_parts, epsilons(7), epsilons(7) }
 	);
-	// glibc: sin 1 and 1, sinh 2 and 2. NVIDIA: sin 2 and 2, sinh 3 and 2.
+	// Highway: sin 3 and 3, sinh 4 and 4. NVIDIA: sin 2 and 2, sinh 3 and
+	// 2.
 	//
 	// cccl#8773, the hyperbolic sine: 5.57 and 4.94, 5.03 and 4.89.
 	// glibc's csinh: 1 and 1, 0 and 1. The sums: 6.57 and 5.94, 5.03 and
@@ -174,22 +180,23 @@ std::vector<elementwise_subject> make_subjects()
 	// 1 and 0. The sums: 5.94 and 5.57, 5.89 and 5.03.
 	const auto sine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(3) },
+		{ half, ulps(5), ulps(5) },
 		{ half_parts, epsilons(6), epsilons(6) }
 	);
 	const auto hyperbolic_sine = make_tolerances_by_precision(
 		1,
-		{ half, ulps(5), ulps(4) },
+		{ half, ulps(7), ulps(6) },
 		{ half_parts, epsilons(7), epsilons(6) }
 	);
 	// The sine and the cosine above, one output each, both held to the
 	// bound of the cosine, the wider of the two.
 	const auto sine_and_cosine = make_tolerances_by_precision(
 		2,
-		{ half, ulps(3), ulps(3) },
+		{ half, ulps(5), ulps(5) },
 		{ half_parts, epsilons(7), epsilons(7) }
 	);
-	// glibc: tan 1 and 0, tanh 2 and 2. NVIDIA: tan 4 and 2, tanh 2 and 1.
+	// glibc: tan 1 and 0. Highway: tanh 4 and 4. NVIDIA: tan 4 and 2, tanh
+	// 2 and 1.
 	//
 	// cccl#9036, the hyperbolic tangent: 8.02 and 5.73, 8.32 and 5.82.
 	// glibc's ctanh: 2 and 2, 2 and 2. The sums: 10.02 and 7.73, 10.32 and
@@ -204,15 +211,15 @@ std::vector<elementwise_subject> make_subjects()
 	);
 	const auto hyperbolic_tangent = make_tolerances_by_precision(
 		1,
-		{ half, ulps(4), ulps(3) },
+		{ half, ulps(6), ulps(5) },
 		{ half_parts, epsilons(11), epsilons(11) }
 	);
-	// glibc: hypot 0 and 1. NVIDIA: 3 and 2. In double precision the
+	// Highway: hypot 4 and 4. NVIDIA: 3 and 2. In double precision the
 	// device is an ULP above the largest finite value where the CPU gives
 	// it, which is infinity.
 	const auto hypotenuse = make_tolerances_by_precision(
 		1,
-		{ half, ulps(3), ulps(3) }
+		{ half, ulps(7), ulps(6) }
 	);
 
 	return {

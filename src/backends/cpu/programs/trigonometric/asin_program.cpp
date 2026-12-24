@@ -3,12 +3,15 @@
 #include <rexlib/ops/trigonometric/asin_operation.hpp>
 
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
+#include <backends/cpu/skeletons/elementwise/elementary_kernel_factory.hpp>
 #include <backends/cpu/skeletons/elementwise/elementwise_program_builder.hpp>
 #include <backends/cpu/skeletons/elementwise/functor_elementwise_kernel.hpp>
-#include <backends/cpu/skeletons/default_kernel_factory.hpp>
 #include <backends/cpu/loops/elementwise_element_adaptor.hpp>
 
 #include <rexlib/backends/portable/programs/trigonometric/asin_functor.hpp>
+
+#include <type_traits>
 
 namespace rexlib
 {
@@ -22,13 +25,21 @@ struct asin_kernel : functor_elementwise_kernel<portable::asin_functor>
 {
 };
 
+using asin_function = std::integral_constant<
+	unary_elementary_function,
+	unary_elementary_function::asin
+>;
+
 } // anonymous namespace
 
 REXLIB_REGISTER_CPU_PROGRAM_BUILDER(
 	asin,
 	elementwise_program_builder<
 		ops::asin_operation,
-		default_kernel_factory<elementwise_element_adaptor<asin_kernel>>
+		elementary_kernel_factory<
+			asin_function,
+			elementwise_element_adaptor<asin_kernel>
+		>
 	>
 );
 
