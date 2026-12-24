@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
+
 #include <core/layout/operand_core.hpp>
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
@@ -63,7 +65,15 @@ public:
 		const portable::contrast_transfer_function_2d<T>&
 		get_function() const noexcept;
 
+		/**
+		 * @brief Get what evaluates the sine of the phase.
+		 *
+		 * @return unary_run_function<T> The sine over a run.
+		 */
+		unary_run_function<T> get_sine() const noexcept;
+
 	private:
+		unary_run_function<T> m_sine = nullptr;
 		portable::contrast_transfer_function_2d<T> m_function;
 	};
 

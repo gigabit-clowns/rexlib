@@ -17,7 +17,8 @@ ctf_weight::slice_state<T>::slice_state(
 	const T *ctf,
 	const operand_core &ctf_core
 ) noexcept
-	: m_function(
+	: m_sine(resolve_run_function<T>(unary_elementary_function::sin))
+	, m_function(
 		parameters,
 		static_cast<double>(ctf[0]),
 		static_cast<double>(ctf[ctf_core.get_stride(0)]),
@@ -33,6 +34,14 @@ const portable::contrast_transfer_function_2d<T>&
 ctf_weight::slice_state<T>::get_function() const noexcept
 {
 	return m_function;
+}
+
+template <typename T>
+inline
+unary_run_function<T>
+ctf_weight::slice_state<T>::get_sine() const noexcept
+{
+	return m_sine;
 }
 
 inline
@@ -61,6 +70,7 @@ void ctf_weight::fill(
 ) noexcept
 {
 	evaluate_run_along_x(
+		state.get_sine(),
 		state.get_function(),
 		static_cast<T>(k_begin),
 		static_cast<T>(k_y),

@@ -13,9 +13,11 @@ namespace cpu
 template <typename T>
 inline
 ctf_1d_map_kernel<T>::ctf_1d_map_kernel(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_1d<T> &function
 ) noexcept
-	: m_function(function)
+	: m_sine(sine)
+	, m_function(function)
 {
 }
 
@@ -30,6 +32,7 @@ void ctf_1d_map_kernel<T>::operator()(
 ) const noexcept
 {
 	evaluate_run(
+		m_sine,
 		m_function,
 		static_cast<T>(index[0]),
 		count,

@@ -16,7 +16,8 @@ ctf_transfer_evaluator<T>::ctf_transfer_evaluator(
 	const operand_core &ctf_core,
 	const slice_disc &disc
 )
-	: m_coefficients(coefficients)
+	: m_sine(resolve_run_function<T>(unary_elementary_function::sin))
+	, m_coefficients(coefficients)
 	, m_stride(ctf_core.get_stride(0))
 	, m_disc(disc)
 {
@@ -53,6 +54,7 @@ void ctf_transfer_evaluator<T>::evaluate(const T *ctf, T *image) const noexcept
 		}
 
 		evaluate_run_along_x(
+			m_sine,
 			function,
 			T(0),
 			static_cast<T>(m_disc.get_frequency(row)),

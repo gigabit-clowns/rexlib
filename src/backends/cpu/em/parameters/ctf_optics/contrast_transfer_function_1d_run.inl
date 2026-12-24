@@ -12,6 +12,7 @@ namespace cpu
 template <typename T, typename Output>
 inline
 void evaluate_run(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_1d<T> &function,
 	T first,
 	std::size_t count,
@@ -19,6 +20,7 @@ void evaluate_run(
 ) noexcept
 {
 	evaluate_sine_run<T>(
+		sine,
 		[function, first](T offset)
 		{
 			const auto k = first + offset;

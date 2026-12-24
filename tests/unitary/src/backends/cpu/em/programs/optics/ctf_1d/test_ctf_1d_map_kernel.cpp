@@ -7,6 +7,7 @@
 
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <array>
 #include <cstddef>
@@ -37,7 +38,10 @@ TEST_CASE(
 )
 {
 	const auto function = make_function();
-	const ctf_1d_map_kernel<double> kernel(function);
+	const ctf_1d_map_kernel<double> kernel(
+		resolve_run_function<double>(unary_elementary_function::sin),
+		function
+	);
 	const std::array<std::ptrdiff_t, 1> position = {{ 7 }};
 
 	std::vector<double> values(80);
@@ -61,7 +65,10 @@ TEST_CASE(
 )
 {
 	const auto function = make_function();
-	const ctf_1d_map_kernel<double> kernel(function);
+	const ctf_1d_map_kernel<double> kernel(
+		resolve_run_function<double>(unary_elementary_function::sin),
+		function
+	);
 	const std::array<std::ptrdiff_t, 1> position = {{ 0 }};
 
 	std::vector<double> values(5, -7);

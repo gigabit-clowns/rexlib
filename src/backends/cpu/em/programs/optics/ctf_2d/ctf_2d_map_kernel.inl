@@ -15,10 +15,12 @@ namespace cpu
 template <typename T>
 inline
 ctf_2d_map_kernel<T>::ctf_2d_map_kernel(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_2d<T> &function,
 	std::size_t extent
 ) noexcept
-	: m_function(function)
+	: m_sine(sine)
+	, m_function(function)
 	, m_extent(extent)
 	, m_first_negative_row((extent + 1) / 2)
 {
@@ -44,7 +46,7 @@ void ctf_2d_map_kernel<T>::operator()(
 	if (index.get_inner_axis() != 0)
 	{
 		const auto k_y = compute_row_frequency(row);
-		evaluate_run_along_x(m_function, k_x, k_y, count, values);
+		evaluate_run_along_x(m_sine, m_function, k_x, k_y, count, values);
 		return;
 	}
 
@@ -54,6 +56,7 @@ void ctf_2d_map_kernel<T>::operator()(
 		? std::min(m_first_negative_row - row, count)
 		: std::size_t(0);
 	evaluate_run_along_y(
+		m_sine,
 		m_function,
 		k_x,
 		compute_row_frequency(row),
@@ -61,6 +64,7 @@ void ctf_2d_map_kernel<T>::operator()(
 		values
 	);
 	evaluate_run_along_y(
+		m_sine,
 		m_function,
 		k_x,
 		compute_row_frequency(row + nonnegative),

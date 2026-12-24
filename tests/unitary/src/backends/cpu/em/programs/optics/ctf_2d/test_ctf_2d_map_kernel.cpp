@@ -8,6 +8,7 @@
 
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/strides/inner_loop_stride_dispatch.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <array>
 #include <cstddef>
@@ -48,7 +49,11 @@ TEST_CASE(
 	const std::size_t extent = 9;
 	const auto row = GENERATE(as<std::size_t>(), 0, 4, 5, 8);
 	const auto function = make_function(extent);
-	const ctf_2d_map_kernel<double> kernel(function, extent);
+	const ctf_2d_map_kernel<double> kernel(
+		resolve_run_function<double>(unary_elementary_function::sin),
+		function,
+		extent
+	);
 	const std::array<std::ptrdiff_t, 2> position = {{
 		static_cast<std::ptrdiff_t>(row), 1
 	}};
@@ -80,7 +85,11 @@ TEST_CASE(
 	const auto extent = GENERATE(as<std::size_t>(), 8, 9, 300);
 	const auto first = GENERATE(as<std::size_t>(), 0, 3, 5, 7);
 	const auto function = make_function(extent);
-	const ctf_2d_map_kernel<double> kernel(function, extent);
+	const ctf_2d_map_kernel<double> kernel(
+		resolve_run_function<double>(unary_elementary_function::sin),
+		function,
+		extent
+	);
 	const std::array<std::ptrdiff_t, 2> position = {{
 		static_cast<std::ptrdiff_t>(first), 2
 	}};
@@ -109,7 +118,11 @@ TEST_CASE(
 )
 {
 	const auto function = make_function(16);
-	const ctf_2d_map_kernel<double> kernel(function, 16);
+	const ctf_2d_map_kernel<double> kernel(
+		resolve_run_function<double>(unary_elementary_function::sin),
+		function,
+		16
+	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 2, 0 }};
 
 	std::vector<double> values(4);
@@ -135,7 +148,11 @@ TEST_CASE(
 )
 {
 	const auto function = make_function(1);
-	const ctf_2d_map_kernel<double> kernel(function, 1);
+	const ctf_2d_map_kernel<double> kernel(
+		resolve_run_function<double>(unary_elementary_function::sin),
+		function,
+		1
+	);
 	const std::array<std::ptrdiff_t, 2> position = {{ 0, 0 }};
 
 	double value = -7;

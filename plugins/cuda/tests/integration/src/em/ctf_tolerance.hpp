@@ -96,10 +96,11 @@ private:
  * |y·k_x·k_y|) more.
  *
  * The sine passes the error of its argument on, at most unchanged, and adds
- * its own: two units in the last place on the device, as the CUDA
- * programming guide documents for sinf and sin, and one on the host, each
- * at most ε_T for a value of modulus at most 1. The distance is therefore
- * that of the phase plus 3·ε_T.
+ * its own: it is within two units in the last place of the correctly rounded
+ * value on the device, as the CUDA programming guide documents for sinf and
+ * sin, and within three on the host, as Highway states. Rounding adds half a
+ * unit on each side, and a unit is ε_T / 2 at most for a value of modulus
+ * below 1. The distance is therefore that of the phase plus 3·ε_T.
  *
  * The distance is infinite where a term or its sum is not finite or may
  * overflow T, since the order the terms are summed in then decides whether

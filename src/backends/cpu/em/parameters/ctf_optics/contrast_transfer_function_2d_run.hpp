@@ -4,6 +4,8 @@
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
+
 #include <cstddef>
 
 namespace rexlib
@@ -15,9 +17,10 @@ namespace cpu
  * @brief Evaluate a contrast transfer function at a run of consecutive
  * frequencies along x.
  *
- * @tparam T The real type the function is evaluated in.
+ * @tparam T The real type the function is evaluated in, float or double.
  * @tparam Output Random access to the values: a pointer or a
  * strided_pointer_iterator.
+ * @param sine Evaluates the sine.
  * @param function The function.
  * @param k_x The first frequency along x, in samples.
  * @param k_y The frequency along y, in samples.
@@ -28,6 +31,7 @@ namespace cpu
  */
 template <typename T, typename Output>
 void evaluate_run_along_x(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_2d<T> &function,
 	T k_x,
 	T k_y,
@@ -39,9 +43,10 @@ void evaluate_run_along_x(
  * @brief Evaluate a contrast transfer function at a run of consecutive
  * frequencies along y.
  *
- * @tparam T The real type the function is evaluated in.
+ * @tparam T The real type the function is evaluated in, float or double.
  * @tparam Output Random access to the values: a pointer or a
  * strided_pointer_iterator.
+ * @param sine Evaluates the sine.
  * @param function The function.
  * @param k_x The frequency along x, in samples.
  * @param k_y The first frequency along y, in samples.
@@ -52,6 +57,7 @@ void evaluate_run_along_x(
  */
 template <typename T, typename Output>
 void evaluate_run_along_y(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_2d<T> &function,
 	T k_x,
 	T k_y,

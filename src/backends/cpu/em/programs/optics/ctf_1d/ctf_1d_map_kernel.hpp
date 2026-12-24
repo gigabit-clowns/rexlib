@@ -3,6 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_1d.hpp> // editorconfig-checker-disable-line
 
@@ -18,7 +19,7 @@ namespace cpu
  * @brief Run kernel evaluating the CTF of one signal over its half
  * spectrum.
  *
- * @tparam T The real type of the CTF.
+ * @tparam T The real type of the CTF, float or double.
  *
  * @see em::ctf_1d_operation
  */
@@ -29,9 +30,11 @@ public:
 	/**
 	 * @brief Construct the map of one signal.
 	 *
+	 * @param sine Evaluates the sine.
 	 * @param function The CTF of the signal.
 	 */
-	explicit ctf_1d_map_kernel(
+	ctf_1d_map_kernel(
+		unary_run_function<T> sine,
 		const portable::contrast_transfer_function_1d<T> &function
 	) noexcept;
 
@@ -52,6 +55,7 @@ public:
 	) const noexcept;
 
 private:
+	unary_run_function<T> m_sine;
 	portable::contrast_transfer_function_1d<T> m_function;
 };
 

@@ -12,6 +12,7 @@ namespace cpu
 template <typename T, typename Output>
 inline
 void evaluate_run_along_x(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_2d<T> &function,
 	T k_x,
 	T k_y,
@@ -20,6 +21,7 @@ void evaluate_run_along_x(
 ) noexcept
 {
 	evaluate_sine_run<T>(
+		sine,
 		[function, k_x, k_y](T offset)
 		{
 			return function.compute_phase(k_x + offset, k_y);
@@ -32,6 +34,7 @@ void evaluate_run_along_x(
 template <typename T, typename Output>
 inline
 void evaluate_run_along_y(
+	unary_run_function<T> sine,
 	const portable::contrast_transfer_function_2d<T> &function,
 	T k_x,
 	T k_y,
@@ -40,6 +43,7 @@ void evaluate_run_along_y(
 ) noexcept
 {
 	evaluate_sine_run<T>(
+		sine,
 		[function, k_x, k_y](T offset)
 		{
 			return function.compute_phase(k_x, k_y + offset);

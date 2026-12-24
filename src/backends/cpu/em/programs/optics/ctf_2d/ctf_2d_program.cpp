@@ -7,6 +7,7 @@
 #include <backends/cpu/dispatch/program_builder_registration_macros.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 #include <backends/cpu/loops/indices/element_index_tags.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 #include <backends/cpu/numerical/load_store.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_operand_cores.hpp>
 #include <backends/cpu/skeletons/batched_core/batched_core_program_builder.hpp> // editorconfig-checker-disable-line
@@ -29,7 +30,10 @@ namespace
 
 /**
  * @brief Makes the CTF of every image from its parameters.
+ *
+ * @tparam T The real type of the CTF.
  */
+template <typename T>
 class ctf_2d_kernel
 {
 public:
@@ -37,14 +41,14 @@ public:
 		const portable::ctf_phase_coefficients &coefficients,
 		std::size_t extent,
 		std::ptrdiff_t parameter_stride
-	) noexcept
-		: m_coefficients(coefficients)
+	)
+		: m_sine(resolve_run_function<T>(unary_elementary_function::sin))
+		, m_coefficients(coefficients)
 		, m_extent(extent)
 		, m_parameter_stride(parameter_stride)
 	{
 	}
 
-	template <typename T>
 	ctf_2d_map_kernel<T> make_map(const std::tuple<const T*> &inputs) const
 	{
 		const auto *parameters = std::get<0>(inputs);
@@ -61,10 +65,11 @@ public:
 			at(2),
 			at(3)
 		);
-		return ctf_2d_map_kernel<T>(ctf, m_extent);
+		return ctf_2d_map_kernel<T>(m_sine, ctf, m_extent);
 	}
 
 private:
+	unary_run_function<T> m_sine;
 	portable::ctf_phase_coefficients m_coefficients;
 	std::size_t m_extent;
 	std::ptrdiff_t m_parameter_stride;
@@ -72,16 +77,16 @@ private:
 
 struct ctf_2d_kernel_factory
 {
-	template <typename... Outs, typename... Ins>
-	ctf_2d_kernel operator()(
+	template <typename T>
+	ctf_2d_kernel<T> operator()(
 		const em::ctf_2d_operation &operation,
-		type_list<Outs...>,
-		type_list<Ins...>,
+		type_list<T>,
+		type_list<T>,
 		const batched_core_layout_plan &plan
 	) const
 	{
 		const auto extent = operation.get_parameters().get_extent();
-		return ctf_2d_kernel(
+		return ctf_2d_kernel<T>(
 			em::make_ctf_phase_coefficients(
 				operation.get_optics(),
 				operation.get_pixel_size(),

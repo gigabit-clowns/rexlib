@@ -3,6 +3,7 @@
 #pragma once
 
 #include <backends/cpu/em/skeletons/central_slice/slice_disc.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <core/layout/operand_core.hpp>
 
@@ -22,7 +23,7 @@ namespace cpu
  * frequency of each sample of the half spectrum of a slice of extent n.
  * Only the samples of a disc are evaluated.
  *
- * @tparam T The real type of the images.
+ * @tparam T The real type of the images, float or double.
  *
  * @see em::match_ctf_slices_likelihood_operation
  */
@@ -60,6 +61,7 @@ public:
 	void evaluate(const T *ctf, T *image) const noexcept;
 
 private:
+	unary_run_function<T> m_sine;
 	portable::ctf_phase_coefficients m_coefficients;
 	std::ptrdiff_t m_stride;
 	slice_disc m_disc;

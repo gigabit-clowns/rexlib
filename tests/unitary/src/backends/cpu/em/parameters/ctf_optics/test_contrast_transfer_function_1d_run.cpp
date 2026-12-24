@@ -4,6 +4,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <backends/cpu/em/parameters/ctf_optics/contrast_transfer_function_1d_run.hpp> // editorconfig-checker-disable-line
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 #include <rexlib/em/parameters/ctf_optics/make_ctf_phase_coefficients.hpp>
 
 #include <cstddef>
@@ -26,7 +27,9 @@ TEST_CASE(
 	);
 
 	std::vector<double> values(100);
-	evaluate_run(ctf, 5.0, values.size(), values.data());
+	const auto sine =
+		resolve_run_function<double>(unary_elementary_function::sin);
+	evaluate_run(sine, ctf, 5.0, values.size(), values.data());
 
 	for (std::size_t i = 0; i < values.size(); ++i)
 	{

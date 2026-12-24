@@ -3,6 +3,7 @@
 #pragma once
 
 #include <backends/cpu/loops/indices/multidimensional_index.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <rexlib/backends/portable/em/parameters/ctf_optics/contrast_transfer_function_2d.hpp> // editorconfig-checker-disable-line
 
@@ -20,7 +21,7 @@ namespace cpu
  * A run goes along the rows or along the columns of the half spectrum,
  * whichever the innermost axis of the traversal walks.
  *
- * @tparam T The real type of the CTF.
+ * @tparam T The real type of the CTF, float or double.
  *
  * @see em::ctf_2d_operation
  */
@@ -31,10 +32,12 @@ public:
 	/**
 	 * @brief Construct the map of one image.
 	 *
+	 * @param sine Evaluates the sine.
 	 * @param function The CTF of the image.
 	 * @param extent The number of pixels n along each axis of the image.
 	 */
 	ctf_2d_map_kernel(
+		unary_run_function<T> sine,
 		const portable::contrast_transfer_function_2d<T> &function,
 		std::size_t extent
 	) noexcept;
@@ -56,6 +59,7 @@ public:
 	) const noexcept;
 
 private:
+	unary_run_function<T> m_sine;
 	T compute_row_frequency(std::size_t row) const noexcept;
 
 	portable::contrast_transfer_function_2d<T> m_function;

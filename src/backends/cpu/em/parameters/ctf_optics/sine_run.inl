@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
 
 namespace rexlib
@@ -18,7 +17,12 @@ namespace cpu
 
 template <typename T, typename Phase, typename Output>
 inline
-void evaluate_sine_run(const Phase &phase, std::size_t count, Output values)
+void evaluate_sine_run(
+	unary_run_function<T> sine,
+	const Phase &phase,
+	std::size_t count,
+	Output values
+)
 {
 	// A guess. It is not tuned to any machine.
 	REXLIB_CONST_CONSTEXPR std::size_t block_size = 64;
@@ -35,10 +39,11 @@ void evaluate_sine_run(const Phase &phase, std::size_t count, Output values)
 		{
 			phases[i] = phase(first + static_cast<T>(i));
 		}
+		sine(phases.data(), phases.data(), static_cast<std::size_t>(size));
 		for (std::int32_t i = 0; i < size; ++i)
 		{
 			const auto position = static_cast<std::ptrdiff_t>(begin) + i;
-			store(&values[position], std::sin(phases[i]));
+			store(&values[position], phases[i]);
 		}
 	}
 }

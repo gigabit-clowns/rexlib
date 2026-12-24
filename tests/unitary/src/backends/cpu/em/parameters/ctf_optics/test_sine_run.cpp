@@ -2,16 +2,19 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <backends/cpu/em/parameters/ctf_optics/sine_run.hpp>
 
 #include <backends/cpu/loops/strides/strided_pointer_iterator.hpp>
+#include <backends/cpu/numerical/elementary_run_functions.hpp>
 
 #include <cmath>
 #include <cstddef>
 #include <vector>
 
 using namespace rexlib::cpu;
+using Catch::Matchers::WithinULP;
 
 TEST_CASE(
 	"evaluate_sine_run should write the sine of the phase of every sample",
@@ -23,6 +26,7 @@ TEST_CASE(
 
 	std::vector<double> values(count + 1, -7);
 	evaluate_sine_run<double>(
+		resolve_run_function<double>(unary_elementary_function::sin),
 		[](double offset) { return 0.5 + 0.01 * offset; },
 		count,
 		values.data()
@@ -30,7 +34,8 @@ TEST_CASE(
 
 	for (std::size_t i = 0; i < count; ++i)
 	{
-		CHECK( values[i] == std::sin(0.5 + 0.01 * static_cast<double>(i)) );
+		const auto expected = std::sin(0.5 + 0.01 * static_cast<double>(i));
+		CHECK_THAT( values[i], WithinULP(expected, 4) );
 	}
 	CHECK( values[count] == -7 );
 }
@@ -42,6 +47,7 @@ TEST_CASE(
 {
 	std::vector<float> values(300, -7);
 	evaluate_sine_run<float>(
+		resolve_run_function<float>(unary_elementary_function::sin),
 		[](float offset) { return offset; },
 		100,
 		make_strided_pointer_iterator(values.data(), std::ptrdiff_t(3))
@@ -52,6 +58,6 @@ TEST_CASE(
 		const auto expected = i % 3 == 0
 			? std::sin(static_cast<float>(i / 3))
 			: -7.0f;
-		CHECK( values[i] == expected );
+		CHECK_THAT( values[i], WithinULP(expected, 4) );
 	}
 }
