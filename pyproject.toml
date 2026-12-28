@@ -64,7 +64,7 @@ examples = [
 ]
 # What the lint preset runs.
 lint = [
-    "clang-tidy==23.1.6",
+    "clang-tidy==23.1.7",
     "editorconfig-checker==3.11.1",
     "ruff==0.17.7",
 ]
